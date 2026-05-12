@@ -622,9 +622,7 @@
 
 <script>
   // ── CONFIG ──
-  const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:3001'
-    : window.location.origin;
+  const API = 'https://zearn-backend.onrender.com';
 
   let sessionId = null;
   let busy = false;
@@ -715,7 +713,7 @@
       }
     } catch {
       hideTyping();
-      addMessage('ai', '⚠️ Cannot reach Zearn server. Make sure it\'s running at localhost:3001');
+      addMessage('ai', '⚠️ Cannot reach Zearn server at https://zearn-backend.onrender.com — it may be waking up (free tier sleeps). Try again in 30 seconds.');
     } finally {
       busy = false;
       document.getElementById('sendBtn').disabled = false;
