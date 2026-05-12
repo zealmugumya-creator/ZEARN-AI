@@ -695,7 +695,8 @@
     scrollBottom();
 
     try {
-      const res = await fetch(`${API}/chat`, {
+      const convKey = sessionId || 'default';
+      const res = await fetch(`${API}/api/chat/${convKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: msg, sessionId }),
