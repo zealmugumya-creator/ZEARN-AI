@@ -1,0 +1,112 @@
+[
+  {
+    "fact": "Long-term potentiation (LTP) is the cellular mechanism of learning and memory. When two neurons fire together repeatedly, the synapse between them strengthens — AMPA receptors are added and the dendrite may grow. 'Neurons that fire together, wire together' (Hebbian learning). LTP requires NMDA receptors — calcium influx triggers changes that strengthen the synapse for days to years",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The prefrontal cortex (PFC) is the seat of executive function: planning, decision-making, impulse control, working memory, social cognition, abstract thought. It is the last brain region to fully mature — not complete until age 25. Adolescent risk-taking reflects a fully-developed limbic system with an immature PFC",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The cerebellum has 70 billion neurons — more than the rest of the brain combined. Long thought to only coordinate movement, it is now known to be involved in attention, language, emotional regulation, and timing of mental operations. Cerebellar damage causes cognitive-affective syndrome — difficulty with planning and abstract reasoning",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Mirror neurons (discovered in macaque monkeys by Rizzolatti, 1992): neurons that fire both when an animal performs an action AND when it observes the same action. Found in premotor cortex. Proposed as basis for imitation learning, empathy, understanding others' intentions, and language evolution",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The glymphatic system: discovered by Maiken Nedergaard (2013), the brain has a waste-clearance system that operates primarily during sleep. Cerebrospinal fluid flushes out metabolic waste including amyloid-beta and tau proteins (Alzheimer's markers). Sleep deprivation dramatically reduces glymphatic clearance — potentially explaining the connection between poor sleep and Alzheimer's risk",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Self-determination theory (Deci and Ryan): three basic psychological needs — autonomy (volitional control), competence (feeling effective), relatedness (feeling connected). When these needs are met, people are intrinsically motivated and show greater well-being. External rewards can undermine intrinsic motivation (overjustification effect)",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Stanford Marshmallow Test (Mischel, 1972): children offered one marshmallow now or two if they waited 15 minutes. Those who waited showed better life outcomes. BUT later replication (Watts et al., 2018) found the effect largely disappeared when controlling for socioeconomic background — children from unstable homes may rationally choose immediate rewards",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Embodied cognition: the mind is not just in the brain — the entire body participates in cognition. Holding a warm cup increases feelings of social warmth. Walking improves creative thinking. The body is not just a vehicle for the brain — body sensations shape thoughts and decisions",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Terror Management Theory: awareness of mortality is the fundamental driver of human culture, religion, and much behavior. When reminded of death, people become more nationalistic, more hostile to those challenging their worldview, and seek symbolic immortality through legacy and culture",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Learned helplessness (Seligman, 1967): animals exposed to uncontrollable negative events eventually stop trying to escape even when escape becomes possible. This is a model for depression. The counterpoint: learned optimism — attributional style predicts depression vulnerability and resilience",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Social identity theory (Tajfel and Turner): people derive significant self-esteem from group membership. In-group favoritism emerges even in arbitrarily assigned groups. Social identity threats lead to increased in-group bias and derogation of out-groups. This explains tribalism, brand loyalty, nationalism, and much intergroup conflict",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The psychology of creativity: four stages (Wallas, 1926) — Preparation (loading the problem), Incubation (unconscious processing), Illumination (the Aha\\! moment), Verification (checking and refining). Sleep is critical for creative insight — REM sleep helps integrate disparate memories",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Hypnosis is a real phenomenon with neural correlates — not faking. Highly hypnotizable subjects show reduced anterior cingulate cortex activity and increased connection between prefrontal cortex and the rest of the brain. Hypnosis can genuinely reduce pain perception and modulate subjective experience",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Personality trait theory: the Big Five (OCEAN) — Openness, Conscientiousness, Extraversion, Agreeableness, Neuroticism. Cross-culturally valid, relatively stable across the lifespan, moderately heritable (40-60%). Conscientiousness is the strongest predictor of life outcomes. Neuroticism is the strongest predictor of mental health problems",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Positive psychology (Seligman) — PERMA model: Positive emotion, Engagement (flow), Relationships, Meaning, Achievement. Gratitude practices: writing three good things daily for two weeks reduces depression for up to 6 months. Social relationships are the single strongest predictor of happiness — stronger than wealth or health",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Imposter syndrome: a pervasive pattern where high achievers feel like frauds and fear being exposed as incompetent, despite evidence of their competence. Affects an estimated 70% of people at some point. Correlated with perfectionism. Paradoxically, less competent people often don't experience it (Dunning-Kruger)",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Sleep architecture: a typical night has 4-6 sleep cycles of ~90 minutes. First half of night is mostly deep sleep (body repair, immune function, growth hormone). Second half is mostly REM (dreaming, emotional memory processing, creativity). Cutting 1 hour of sleep eliminates a full REM cycle",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The action potential: a neuron's resting potential is -70mV. Depolarization: Na+ channels open, potential rises to +40mV. Repolarization: K+ channels open, potential falls. Absolute refractory period: cannot fire at all. Relative refractory period: needs stronger stimulus. All-or-nothing principle: once threshold (-55mV) is crossed, the full action potential fires",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Neuroplasticity: London taxi drivers have larger hippocampi from navigating complex streets. Stroke recovery works by healthy regions taking over damaged regions' functions. Learning creates new synaptic connections. The brain physically reorganizes in response to experience throughout life",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The neuroscience of vision: light hits the retina where photoreceptors convert it to electrical signals. Signals pass through the optic nerve to primary visual cortex (V1). Visual processing then branches into the ventral stream (what pathway — object recognition) and dorsal stream (where/how pathway — spatial processing and action)",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Cognitive biases are systematic errors in thinking from mental shortcuts. Confirmation bias: seek confirming information. Availability heuristic: judge probability by how easily examples come to mind. Anchoring: over-rely on first piece of information. Dunning-Kruger: incompetent people overestimate ability. Status quo bias: prefer things as they are",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The default mode network activates during rest, self-reflection, daydreaming, and social cognition — deactivates during focused tasks. Overactive DMN correlates with depression and anxiety (excessive rumination). Meditation reduces DMN activity. Disrupted in autism and schizophrenia",
+    "category": "neuroscience",
+    "confidence": 1.0
+  }
+]

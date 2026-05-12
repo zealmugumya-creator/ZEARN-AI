@@ -1,0 +1,17 @@
+[
+  {
+    "fact": "Global economics \u2014 development and inequality: GDP per capita ranges from $200 (Burundi) to $130,000 (Luxembourg). Purchasing Power Parity (PPP) adjusts for price level differences \u2014 more accurate for living standard comparisons. Kuznets curve hypothesis: inequality first increases then decreases as countries industrialize \u2014 evidence mixed. Dependency theory (Prebisch, Frank): developing countries trapped exporting raw materials, importing manufactured goods \u2014 terms of trade deteriorate over time. Washington Consensus (1990s): market liberalization, privatization, fiscal austerity \u2014 controversial results in Africa and Latin America. Human Development Index (HDI): combines income, education, life expectancy. Norway ranks #1; Niger #189. Colonial extraction is the primary historical cause of current underdevelopment",
+    "category": "economics",
+    "confidence": 1
+  },
+  {
+    "fact": "Global trade and supply chains: World Trade Organization (WTO) governs international trade rules. Comparative advantage (Ricardo): countries should specialize in goods they produce relatively more efficiently, even if another country is absolutely better at everything. Global value chains: iPhone components come from 200+ suppliers across 43 countries. Containerization (Malcolm McLean, 1956): standardized shipping containers reduced loading time from weeks to hours, reduced shipping costs by 90%, made globalization possible. Trade deficits: US runs persistent deficit (imports > exports); China surplus. Tariffs: tax on imports, protect domestic industry but raise consumer prices. Most trade economists believe free trade increases total wealth but creates winners and losers requiring redistribution",
+    "category": "economics",
+    "confidence": 1
+  },
+  {
+    "fact": "Monetary systems and central banking: fiat currency (no gold backing \u2014 backed by government authority and trust). Money supply: M0 (physical cash), M1 (cash + demand deposits), M2 (M1 + savings). Fractional reserve banking: banks keep fraction of deposits as reserves, lend rest \u2014 creates money multiplier effect. Federal Reserve (US central bank) controls money supply via: federal funds rate (target interest rate), open market operations (buying/selling bonds), reserve requirements, quantitative easing (buying long-term assets). Inflation: too much money chasing too few goods. Deflation: often worse \u2014 delays purchases, reduces investment. 2% inflation target is a consensus among central banks as optimal for growth",
+    "category": "economics",
+    "confidence": 1
+  }
+]

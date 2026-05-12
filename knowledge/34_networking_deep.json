@@ -1,0 +1,42 @@
+[
+  {
+    "fact": "TCP/IP deep dive: TCP provides reliable, ordered, connection-oriented delivery. Three-way handshake: SYN \u2192 SYN-ACK \u2192 ACK. Congestion control: Slow Start (exponential increase), Congestion Avoidance (additive increase), Fast Retransmit (retransmit on 3 duplicate ACKs), Fast Recovery. TCP CUBIC (default Linux): window grows as cubic function of time since last congestion. BBR (Google, 2016): models bandwidth and RTT rather than packet loss. Nagle's algorithm batches small packets (TCP_NODELAY disables it for low-latency apps). TCP window scaling allows windows > 64KB",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "DNS deep dive: recursive resolver receives query \u2192 checks cache \u2192 queries root nameserver \u2192 TLD nameserver \u2192 authoritative nameserver \u2192 returns IP. Root zone has 13 root server clusters (anycast \u2014 hundreds of physical servers). TTL controls caching. Record types: A (IPv4), AAAA (IPv6), CNAME (alias), MX (mail), TXT (verification, SPF, DKIM), NS (nameservers), SOA (zone authority), SRV (service discovery). DNSSEC adds cryptographic signatures to prevent cache poisoning. DNS over HTTPS (DoH) and DNS over TLS (DoT) encrypt queries. Round-robin DNS does basic load balancing",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "HTTP/2 and HTTP/3: HTTP/2 over TCP \u2014 multiplexing (multiple requests over one connection, no head-of-line blocking at HTTP layer), header compression (HPACK), server push (server sends resources before client requests), binary framing (not text). HTTP/3 over QUIC (UDP-based) \u2014 eliminates TCP head-of-line blocking (one lost packet blocks entire TCP connection), 0-RTT connection establishment, built-in TLS 1.3, connection migration (IP change doesn't drop connection). QUIC is now used by Google, Cloudflare, Facebook. HTTP/3 is used by ~30% of websites",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "WebSockets: full-duplex communication over a single TCP connection. Upgrade handshake: HTTP GET with Upgrade: websocket header, server responds 101 Switching Protocols. After upgrade, both sides can send frames at any time. Frame format: FIN bit, opcode (text/binary/close/ping/pong), masking key (client\u2192server frames masked to prevent proxy cache poisoning), payload. Use cases: real-time chat, live dashboards, collaborative editing, multiplayer games. Socket.IO adds rooms, namespaces, automatic reconnection, and fallback to long-polling",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "Load balancing algorithms: Round Robin (requests distributed evenly in order). Weighted Round Robin (servers have capacity weights). Least Connections (route to server with fewest active connections \u2014 best for variable request duration). IP Hash (same client always hits same server \u2014 session affinity). Random. Consistent Hashing (used in distributed caches \u2014 adding/removing servers only remaps 1/n of keys). Layer 4 LB (TCP/UDP level, fast, no HTTP knowledge). Layer 7 LB (HTTP level \u2014 route by URL path, headers, cookies). HAProxy and nginx are leading software LBs",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "CDN (Content Delivery Network): globally distributed servers cache static content close to users. Anycast routing: same IP advertised from multiple locations, BGP routes user to nearest PoP (Point of Presence). Edge caching: cache-control headers control TTL. Cache invalidation: purge by URL, tag, or wildcard. Origin shield: CDN PoPs fetch from a shield PoP rather than origin directly \u2014 reduces origin load. Edge computing (Cloudflare Workers, Lambda@Edge): run code at CDN edge, sub-millisecond from users. CDNs also provide DDoS protection by absorbing traffic at scale",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "gRPC: Google's high-performance RPC framework using Protocol Buffers (binary serialization) over HTTP/2. Protobuf schemas (.proto files) define service and message types \u2014 generated code for any language. Advantages over REST: binary (3-10x smaller, faster to parse), strongly typed schema, bidirectional streaming, multiplexed connections. Service mesh (Istio, Linkerd) handles gRPC load balancing, observability, mTLS. Used by Netflix, Google, Uber for microservices. gRPC-Web allows browser clients (via Envoy proxy translation)",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "VPN and tunneling protocols: WireGuard (modern, 4000 lines of code vs 70,000 for OpenVPN, ChaCha20 encryption, handshake in ~100ms). OpenVPN (SSL/TLS based, battle-tested, slower). IPSec (L3 encryption, used in enterprise site-to-site VPNs). SSH tunneling: ssh -L 8080:internal:80 user@bastion forwards local port 8080 to internal:80 through the bastion. SOCKS5 proxy: applications can route any TCP/UDP traffic through it. Split tunneling: only specific traffic goes through VPN, rest goes direct \u2014 reduces VPN load",
+    "category": "networking",
+    "confidence": 1
+  }
+]

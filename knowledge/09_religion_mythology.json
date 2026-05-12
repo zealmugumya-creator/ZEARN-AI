@@ -1,0 +1,102 @@
+[
+  {
+    "fact": "Hinduism (oldest major religion, ~4000 years): Brahman is the ultimate reality underlying all existence. Atman (individual soul) and Brahman are ultimately identical. Karma (action and its fruits), dharma (duty/right action), samsara (cycle of rebirth), moksha (liberation from the cycle). Four paths to liberation: karma yoga (action), jnana yoga (knowledge), bhakti yoga (devotion), raja yoga (meditation)",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Buddhism (founded ~500 BCE by Siddhartha Gautama): Four Noble Truths — suffering exists, suffering arises from craving, cessation of craving ends suffering, the Eightfold Path leads to cessation. Theravada focuses on individual liberation. Mahayana (includes Zen, Pure Land) emphasizes helping all beings achieve enlightenment (bodhisattva ideal). Tibetan Buddhism incorporates tantric practices",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Islam (founded 7th century CE by Prophet Muhammad): Five Pillars — Shahada (declaration of faith), Salat (5 daily prayers), Zakat (charitable giving, 2.5% of savings), Sawm (Ramadan fasting), Hajj (pilgrimage to Mecca once in lifetime if able). Quran is God's direct word revealed to Muhammad. Sunni-Shia split arose over succession after Muhammad's death",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Christianity (founded on teachings of Jesus of Nazareth, 1st century CE): belief in Jesus as Son of God who died for humanity's sins and rose from the dead. Trinity: Father, Son, Holy Spirit as one God. Major branches: Catholic (1.3 billion, authority of Pope), Protestant (900 million, Bible as sole authority, Luther's 1517 Reformation), Eastern Orthodox (260 million, split from Catholic 1054)",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Judaism (over 3500 years old): covenant between God and the Jewish people. Torah (Five Books of Moses) is the foundational text. Talmud is the rabbinic interpretation of Jewish law. Holocaust (Shoah) killed two-thirds of European Jews. Modern Israel founded 1948. Three major branches: Orthodox (strict traditional practice), Conservative (moderate), Reform (liberal adaptation)",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "African Traditional Religions: not monolithic — hundreds of distinct traditions. Common themes: ancestor veneration (the recently dead are powerful intermediaries), spirit possession, divination, balance between visible and invisible worlds. Ubuntu philosophy (I am because we are) — personhood defined through community relationships. Influences Vodou, Candomblé, Santería in the diaspora",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Animism: the belief that all things — animals, plants, rivers, mountains, storms — have spirits or consciousness. Oldest known spiritual practice, universal across early human cultures. Indigenous spiritual traditions worldwide share animistic elements. Modern ecology and deep ecology draw philosophical parallels — treating nature as having intrinsic value, not just instrumental value for humans",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Taoism (Daoism): The Tao (Way) is the ineffable principle underlying all reality. Wu wei (non-action, effortless action) — aligning with natural flow rather than forcing. Yin-yang: complementary opposites in dynamic balance. Zhuangzi's butterfly dream: how can we know if we are humans dreaming of butterflies or butterflies dreaming of being human?",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Greek mythology: 12 Olympian gods ruled from Mount Olympus. Zeus (sky/thunder, king), Hera (marriage), Poseidon (sea), Demeter (harvest), Athena (wisdom/war), Apollo (sun/arts), Artemis (hunt/moon), Ares (war), Aphrodite (love), Hephaestus (fire/craft), Hermes (messenger), Dionysus (wine). Myths explained natural phenomena and human nature, not literal history",
+    "category": "mythology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Norse mythology: Nine Worlds on the world-tree Yggdrasil. Odin (wisdom, war, death — sacrificed an eye for wisdom), Thor (thunder, protection), Loki (trickster, shapeshifter). Ragnarök: the prophesied apocalypse where gods and giants destroy each other, the world floods, and is reborn. Norse mythology deeply influenced modern fantasy (Tolkien, Marvel)",
+    "category": "mythology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Egyptian mythology: polytheistic with hundreds of deities. Ra (sun), Osiris (death/resurrection), Isis (magic/motherhood), Horus (sky/kingship — pharaohs were living Horus), Set (chaos). The Book of the Dead guided souls through the afterlife. The heart was weighed against the feather of Ma'at (truth) — too heavy from sin meant the soul was devoured",
+    "category": "mythology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Mesopotamian mythology: oldest written myths. Epic of Gilgamesh (~2100 BCE) — quest for immortality, friendship with Enkidu, flood narrative paralleling Noah's Ark story. Enuma Elish creation myth: world created from body of the slain chaos dragon Tiamat. These myths influenced later Abrahamic religions through cultural exchange in the Ancient Near East",
+    "category": "mythology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Zen Buddhism: direct pointing to the mind, no reliance on texts or ritual. Koans are paradoxical questions (What is the sound of one hand clapping?) designed to exhaust rational thinking and trigger sudden enlightenment (satori). Tea ceremony, flower arranging, archery, calligraphy — any activity done with complete mindful attention is a form of meditation",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Axial Age (~800-200 BCE): period when major philosophical and religious traditions emerged simultaneously and independently — Confucius and Laozi in China, Buddha in India, Zoroaster in Persia, Hebrew prophets in Israel, Socrates/Plato/Aristotle in Greece. Karl Jaspers noted all these traditions grappled with similar questions about individual ethics and universal principles",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Mysticism across traditions: direct personal experience of ultimate reality, transcending ordinary consciousness. Jewish Kabbalah (Ein Sof, Tree of Life, mystical interpretation of Torah). Sufi Islam (Rumi's poetry, whirling dervishes, union with God through love). Christian mysticism (Meister Eckhart, Teresa of Avila, Dark Night of the Soul). Shared features: ineffability, noetic quality, transience, passivity",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Shamanism: the world's oldest healing tradition, found on every continent. Shamans enter altered states (via drumming, fasting, plant medicines) to interact with spirit worlds and retrieve healing for the community. Recent neuroscience: shamanic drumming at 4-7 Hz induces theta brainwave states associated with hypnagogia, creativity, and receptive states",
+    "category": "religion",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Confucianism: social harmony through proper relationships and virtue. Five key relationships: ruler-subject, father-son, husband-wife, older-younger sibling, friend-friend. Ren (benevolence/humanity), Yi (righteousness), Li (ritual propriety), Zhi (moral wisdom), Xin (integrity). Shaped East Asian social structure, education, and governance for 2,500 years",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The problem of evil: if God is omnipotent, omniscient, and omnibenevolent, why does evil and suffering exist? Theodicy attempts to justify God despite evil. Free will defense: evil results from human free choices, which God permits to preserve freedom. Soul-making theodicy (Hick): suffering is necessary for moral and spiritual development. Process theology: God is not omnipotent — works with creation, not on it",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Near-death experiences (NDEs): consistent features across cultures — tunnel, light, life review, encounter with deceased relatives, reluctance to return, profound aftereffects (loss of death fear, increased compassion, decreased materialism). Materialist explanations: REM intrusion, oxygen deprivation, endorphin release, temporal lobe activity. No scientific consensus. Evidence remains deeply contested",
+    "category": "consciousness",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Meditation traditions converge on similar states: concentration (samadhi) — single-pointed focus. Insight (vipassana) — moment-to-moment observation of arising and passing phenomena. Non-dual awareness — subject and object boundary dissolves. These states are now studied scientifically. Advanced meditators show dramatic changes in default mode network activity and gamma wave coherence",
+    "category": "consciousness",
+    "confidence": 1.0
+  }
+]

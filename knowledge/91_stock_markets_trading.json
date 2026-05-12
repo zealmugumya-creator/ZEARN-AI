@@ -1,0 +1,25 @@
+{
+  "category": "Finance - Stock Markets & Trading",
+  "facts": [
+    "Stock market structure: Primary market = IPOs where companies raise capital. Secondary market = investors trade shares among themselves (NYSE, NASDAQ, LSE, NSE, USE). Exchange provides price discovery and liquidity.",
+    "Uganda Securities Exchange (USE): Kampala-based. Listed companies include Stanbic Bank Uganda, Uganda Clays, DFCU, Umeme, MTN Uganda. Market cap ~UGX 15 trillion. Cross-listed EAC companies available.",
+    "NYSE (New York Stock Exchange): world's largest by market cap ($25+ trillion). Lists Apple, Microsoft, Tesla, Amazon. Open 9:30am-4pm ET weekdays. Physical trading floor + electronic.",
+    "NASDAQ: second largest exchange, tech-focused. Home of Amazon, Google (Alphabet), Meta, Netflix. Fully electronic. Nasdaq Composite Index tracks all listed stocks.",
+    "Market indices: S&P 500 (top 500 US companies), Dow Jones (30 major US companies), FTSE 100 (UK top 100), Nikkei 225 (Japan), NSE Nifty 50 (India). Benchmarks for market performance.",
+    "Bull market vs Bear market: Bull = 20%+ rise from recent low, optimistic, risk-on. Bear = 20%+ drop from recent high, pessimistic, risk-off. Average bull market lasts 4 years, bear market 10 months.",
+    "Order types: Market order (execute immediately at current price). Limit order (execute only at specified price or better). Stop-loss order (sell if price falls to trigger level — protects from big losses). Stop-limit (combination).",
+    "Technical analysis: study of price charts and patterns to predict future moves. Tools: support/resistance levels, trend lines, moving averages, RSI, MACD, Bollinger Bands, Fibonacci retracements.",
+    "Fundamental analysis: study of company financials to determine intrinsic value. Metrics: P/E ratio, EPS, revenue growth, debt/equity ratio, ROE, free cash flow, dividend yield. Warren Buffett approach.",
+    "Price-to-Earnings (P/E) ratio: stock price ÷ earnings per share. Market average ~20x. High P/E (50x+) = growth stock, expensive. Low P/E (8x) = value stock or troubled company. Sector-specific benchmarks essential.",
+    "Moving averages: 50-day MA and 200-day MA most used. Golden Cross = 50-day crosses above 200-day (bullish). Death Cross = 50-day crosses below 200-day (bearish). Price above MA = uptrend.",
+    "RSI (Relative Strength Index): momentum oscillator 0-100. Above 70 = overbought (potential sell). Below 30 = oversold (potential buy). Divergence between RSI and price = strong reversal signal.",
+    "MACD (Moving Average Convergence Divergence): difference between 12-day and 26-day EMA. Signal line = 9-day EMA of MACD. Crossover above signal = bullish. Below = bearish. Histogram shows momentum.",
+    "Fibonacci retracements: key levels 23.6%, 38.2%, 50%, 61.8%, 78.6%. Based on Fibonacci sequence ratio. Markets frequently retrace to these levels before continuing trend. 61.8% = 'golden ratio' most important.",
+    "Support and resistance: Support = price floor where buying typically emerges. Resistance = price ceiling where selling typically occurs. When resistance breaks, it becomes new support (and vice versa).",
+    "Volume analysis: high volume confirms price moves. Breakout on high volume = real. Breakout on low volume = fake/trap. Volume declining in uptrend = weakening momentum.",
+    "Short selling: borrow shares, sell them, buy back lower to return and profit from decline. Unlimited risk if price rises. Short squeeze = heavily shorted stock rises forcing shorts to buy back, accelerating move up (GameStop 2021).",
+    "Options trading: Call option = right to buy at strike price. Put option = right to sell at strike price. Greeks: Delta (price sensitivity), Theta (time decay), Vega (volatility sensitivity), Gamma (delta rate of change). Leverage amplifies gains AND losses.",
+    "Day trading vs swing trading vs investing: Day trading = close all positions same day, avoids overnight risk, needs full-time focus. Swing trading = hold 2-14 days, catch medium moves. Investing = hold months/years, compound growth.",
+    "Market psychology and cycles: Accumulation (smart money buys quietly) → Markup (uptrend, retail joins) → Distribution (smart money sells to euphoric retail) → Decline (bear market). Wyckoff method explains this cycle."
+  ]
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "fact": "Operating system kernel: manages hardware resources and provides abstractions to user programs. System call interface: user programs request kernel services via syscalls (open, read, write, fork, exec, mmap). Kernel space vs user space: kernel runs in privileged mode (ring 0 on x86), user programs in ring 3. Context switch: kernel saves CPU registers of running process, loads registers of next process \u2014 takes ~1-10 microseconds. Linux kernel is monolithic (device drivers in kernel space). Microkernel (seL4) puts services in user space for better isolation",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "Memory management: virtual memory gives each process its own address space (illusion of private RAM). Page table maps virtual to physical addresses. TLB (Translation Lookaside Buffer) caches recent page table lookups. Page fault: accessing unmapped virtual memory \u2192 kernel allocates physical page and updates page table. Memory-mapped files (mmap): files treated as memory \u2014 OS handles I/O lazily. Huge pages (2MB vs 4KB) reduce TLB pressure for large memory workloads (databases, ML training). Memory allocators: jemalloc, tcmalloc reduce fragmentation",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "CPU cache hierarchy: L1 (32-64KB per core, 1-4 cycles), L2 (256KB-1MB per core, 4-12 cycles), L3 (4-64MB shared, 30-70 cycles), RAM (4-100 nanoseconds = 100-300 cycles). Cache line is 64 bytes \u2014 prefetched as a unit. Cache-friendly code: iterate arrays sequentially (spatial locality), reuse recently accessed data (temporal locality). False sharing: two threads writing different variables on the same cache line causes cache invalidation \u2014 pad structures to 64 bytes. Cache-oblivious algorithms perform well regardless of cache size",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "Concurrency primitives: Mutex (mutual exclusion lock) \u2014 only one thread enters critical section. Semaphore \u2014 counts permits (binary semaphore = mutex). Condition variable \u2014 wait until condition is true, atomically releasing mutex. Read-write lock \u2014 multiple readers OR one writer. Atomic operations (compare-and-swap, fetch-and-add) \u2014 CPU-level operations with no tearing. Lock-free data structures use CAS loops. Deadlock: thread A holds lock 1, waits for lock 2; thread B holds lock 2, waits for lock 1. Prevention: always acquire locks in the same order",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "Linux file system: everything is a file (regular files, directories, devices, sockets, pipes). Inode stores metadata (permissions, timestamps, block pointers) \u2014 not the filename. Directory entry maps filename \u2192 inode number. Hard links: multiple names pointing to same inode. Symbolic links: file containing a path. ext4 uses journaling (WAL) for crash recovery. /proc virtual filesystem exposes kernel state as files. /sys exposes device/driver information. File descriptor is a process-level index into the open file table. sendfile(2) syscall does zero-copy file-to-socket transfer",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "Networking internals: NIC (Network Interface Card) receives packet \u2192 DMA to kernel ring buffer \u2192 hardware interrupt \u2192 kernel network stack processes: Ethernet frame \u2192 IP packet \u2192 TCP segment \u2192 socket buffer \u2192 user space. TCP connection state machine: SYN_SENT \u2192 SYN_RECEIVED \u2192 ESTABLISHED \u2192 FIN_WAIT \u2192 TIME_WAIT. TIME_WAIT lasts 2*MSL (Maximum Segment Lifetime, ~2 minutes) \u2014 prevents old packets interfering with new connections. SO_REUSEPORT allows multiple sockets on same port (used by nginx). Kernel bypass (DPDK, io_uring) eliminates syscall overhead for high-throughput networking",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "Databases internals: B-tree index: balanced tree where each node holds multiple keys (order m means up to m-1 keys, m children). B+ tree (used in PostgreSQL, MySQL): data only in leaves, internal nodes only have keys \u2014 better for range queries. Write-Ahead Log (WAL): all changes written to log before applied to data pages \u2014 enables crash recovery and replication. MVCC (Multi-Version Concurrency Control): each transaction sees a snapshot of data \u2014 readers don't block writers. PostgreSQL stores tuple versions in the heap; old versions cleaned by VACUUM",
+    "category": "systems",
+    "confidence": 1
+  },
+  {
+    "fact": "Container internals: Docker containers use Linux namespaces (pid, net, mnt, uts, ipc, user) for isolation \u2014 each container has its own process tree, network stack, filesystem view. cgroups (control groups) limit CPU, memory, I/O usage. Union filesystem (OverlayFS): layers stacked \u2014 base image layers read-only, container layer writable. Containers share the host kernel \u2014 not true VMs. OCI (Open Container Initiative) standardizes image format and runtime. containerd is the container runtime; runc is the low-level runtime that creates containers via kernel syscalls",
+    "category": "systems",
+    "confidence": 1
+  }
+]

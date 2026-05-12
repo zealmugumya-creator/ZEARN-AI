@@ -1,0 +1,52 @@
+[
+  {
+    "fact": "Von Neumann architecture: all modern computers share this design \u2014 CPU (ALU + control unit + registers), memory (stores both data and programs), input/output devices, and a bus connecting them. The stored-program concept means instructions are data \u2014 a program can modify itself or another program. CPU fetches instruction from memory address in program counter (PC), decodes it, executes it, increments PC \u2014 the fundamental cycle of every general-purpose computer built since 1945",
+    "category": "computer-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "Semiconductor transistors: the basic building block of all digital electronics. A MOSFET (Metal-Oxide-Semiconductor Field-Effect Transistor) controls current flow with a gate voltage. NMOS: gate high = on. PMOS: gate low = on. CMOS (Complementary MOS) pairs NMOS and PMOS \u2014 only one is on at a time, consuming power only during switching. Intel's first microprocessor (4004, 1971): 2,300 transistors. Modern Apple M-series chips: 100+ billion transistors. Moore's Law (1965): transistor count doubles every ~2 years \u2014 driven by lithography shrinking from 10 micrometers to 3 nanometers",
+    "category": "computer-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "Internet architecture: the internet is a network of networks connected by BGP (Border Gateway Protocol). Autonomous Systems (AS) are independently managed networks (ISPs, universities, companies) \u2014 each has an AS number. BGP exchanges routing tables between ASes \u2014 routers learn which paths reach which IP prefixes. The internet has no center \u2014 it self-heals around failures. Tier 1 ISPs (AT&T, Telia, NTT) connect to each other for free (peering). Tier 2 pays Tier 1 for transit. IXPs (Internet Exchange Points) allow regional networks to exchange traffic locally without traversing Tier 1",
+    "category": "networking",
+    "confidence": 1
+  },
+  {
+    "fact": "Microservices communication patterns: synchronous (REST, gRPC \u2014 caller waits for response), asynchronous (message queues \u2014 caller publishes and continues). Message brokers: Apache Kafka (distributed log, high throughput, persistent \u2014 messages retained for days), RabbitMQ (traditional AMQP broker, complex routing, not persistent by default), AWS SQS (managed, at-least-once delivery). Saga pattern: distributed transaction across services via choreography (each service emits events) or orchestration (central coordinator). Circuit breaker pattern (Hystrix, Resilience4j): stops calling failing service, fails fast, allows recovery",
+    "category": "software-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "PostgreSQL query optimization: sequential scan vs index scan depends on selectivity \u2014 if query returns >5-10% of rows, sequential scan may be faster (avoids random I/O). Execution plan: EXPLAIN (ANALYZE, BUFFERS) shows actual vs estimated rows, actual time, buffer hits. Common issues: bad row estimates (stale statistics \u2014 run ANALYZE), wrong join order, missing index. Hash join: builds hash table from smaller relation, probes with larger. Nested loop: outer \u00d7 inner iterations \u2014 only good with index on inner. Merge join: both inputs sorted. pg_stat_user_tables shows n_live_tup, n_dead_tup for bloat detection",
+    "category": "databases",
+    "confidence": 1
+  },
+  {
+    "fact": "Memory-mapped I/O and DMA: memory-mapped I/O assigns device registers to memory addresses \u2014 CPU reads/writes those addresses to communicate with devices (no special I/O instructions needed). DMA (Direct Memory Access): devices transfer data directly to/from RAM without CPU involvement \u2014 CPU initiates transfer and gets interrupt when complete, freeing it for other work. PCIe (Peripheral Component Interconnect Express): high-speed serial bus for GPUs, NVMe SSDs, network cards. PCIe 5.0: 32 GT/s per lane, x16 slot = 64 GB/s bidirectional \u2014 fast enough for AI training across multiple GPUs",
+    "category": "computer-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "Functional reactive programming: programs as transformations of streams of values over time. Observable: a stream that emits values, errors, and completion. Operators: map, filter, merge, switchMap (cancel previous inner observable), debounceTime, throttleTime. RxJS (JavaScript), Reactor (Java), RxSwift. The marble diagram visualizes operators visually. Use cases: UI event handling (typing \u2192 debounce \u2192 API call \u2192 update), real-time data streams, complex async orchestration. Contrast with imperative async: callbacks \u2192 promises \u2192 async/await \u2192 reactive streams (each solves different complexity level)",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Observability \u2014 distributed tracing: a trace represents one end-to-end request through multiple services. Each service adds a span (start time, duration, metadata). Spans linked via trace ID (propagated in HTTP headers: traceparent in W3C standard). Sampling: recording every trace is expensive \u2014 head-based sampling (decision at entry), tail-based sampling (decide after seeing full trace \u2014 can sample errors 100%). OpenTelemetry auto-instrumentation: patches HTTP clients, gRPC, databases automatically. Correlation: logs, metrics, traces all tagged with trace ID enable jumping between them for debugging",
+    "category": "devops",
+    "confidence": 1
+  },
+  {
+    "fact": "Unicode and character encoding: ASCII uses 7 bits (128 characters, English only). Unicode assigns a code point to every character in every script (over 140,000 characters in Unicode 15.0). UTF-8: variable length (1-4 bytes), backward-compatible with ASCII \u2014 the standard for text on the internet. UTF-16: 2-4 bytes, used internally in Java, JavaScript, Windows. UTF-32: fixed 4 bytes, simple but wastes space. BOM (Byte Order Mark): optional marker at file start indicating endianness. Emoji are Unicode code points \u2014 \ud83d\ude00 is U+1F600. Grapheme clusters: user-perceived character may be multiple code points (e.g., \u00e9 = e + combining acute accent)",
+    "category": "computer-science",
+    "confidence": 1
+  },
+  {
+    "fact": "Formal verification: mathematically proving software correctness. Model checking (SPIN, TLA+): exhaustively checks all states of a concurrent system \u2014 finds deadlocks, race conditions. Theorem proving (Coq, Isabelle, Lean): write mathematical proof that program satisfies specification. Serenity OS, seL4 microkernel, AWS automated reasoning (s2n TLS, Firecracker) use formal methods. TLA+ (Leslie Lamport): used at AWS, Microsoft, Intel to find distributed systems bugs before implementation. Type theory: dependent types (Idris, Agda) can express full program correctness in the type system \u2014 if it compiles, it's correct",
+    "category": "computer-science",
+    "confidence": 1
+  }
+]

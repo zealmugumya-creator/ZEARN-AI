@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zearn AI</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0a0a10;
+      color: #e8e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      max-width: 800px;
+      padding: 18px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; }
+
+    header h1 {
+      font-size: 1.5rem; font-weight: 800; letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #4f8fff, #a855f7);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    header .badge {
+      font-size: 0.7rem; color: #6b6b80; background: #1a1a2e;
+      padding: 3px 8px; border-radius: 999px; border: 1px solid #2a2a42;
+    }
+
+    .header-controls { display: flex; align-items: center; gap: 8px; }
+
+    .ctrl-btn {
+      background: #1a1a2e; border: 1px solid #2a2a42; color: #9090a0;
+      padding: 6px 12px; border-radius: 8px; font-size: 0.8rem;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .ctrl-btn:hover { background: #2a2a42; color: #e8e8f0; border-color: #4f8fff; }
+    .ctrl-btn.active { background: #1a3a2e; color: #4ade80; border-color: #4ade80; }
+    .ctrl-btn.speaking { background: #1a2a3e; color: #4f8fff; border-color: #4f8fff; }
+
+    #chat {
+      flex: 1;
+      width: 100%;
+      max-width: 800px;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      scrollbar-width: thin;
+      scrollbar-color: #2a2a42 transparent;
+    }
+
+    .msg-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .msg-wrap.user { align-items: flex-end; }
+    .msg-wrap.assistant { align-items: flex-start; }
+
+    .msg-label {
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #4a4a6a; padding: 0 4px;
+    }
+
+    .msg {
+      max-width: 82%;
+      padding: 13px 17px;
+      border-radius: 16px;
+      line-height: 1.65;
+      font-size: 0.93rem;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      background: linear-gradient(135deg, #3b3bff, #6b3bff);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.assistant {
+      background: #141420;
+      color: #dcdcf0;
+      border: 1px solid #252535;
+      border-bottom-left-radius: 4px;
+      white-space: pre-wrap;
+    }
+
+    .msg.assistant.streaming::after {
+      content: "▋";
+      color: #4f8fff;
+      animation: blink 0.8s step-start infinite;
+    }
+
+    .msg-actions {
+      display: flex; gap: 6px; padding: 0 4px;
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .msg-wrap:hover .msg-actions { opacity: 1; }
+
+    .action-btn {
+      background: #1a1a2e; border: 1px solid #2a2a42; color: #6060a0;
+      padding: 3px 9px; border-radius: 6px; font-size: 0.72rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .action-btn:hover { color: #e8e8f0; border-color: #4f8fff; background: #1a2040; }
+    .action-btn.playing { color: #4f8fff; border-color: #4f8fff; }
+
+    @keyframes blink { 50% { opacity: 0; } }
+
+    #input-row {
+      width: 100%;
+      max-width: 800px;
+      padding: 12px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-box {
+      background: #141420;
+      border: 1px solid #252535;
+      border-radius: 14px;
+      transition: border-color 0.2s;
+    }
+    .input-box:focus-within { border-color: #4f8fff; box-shadow: 0 0 0 3px rgba(79,143,255,0.08); }
+
+    #user-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #e8e8f0;
+      padding: 13px 16px 8px;
+      font-size: 0.93rem;
+      outline: none;
+      resize: none;
+      line-height: 1.55;
+      max-height: 160px;
+      font-family: inherit;
+    }
+
+    .input-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px 10px;
+    }
+
+    .input-tools { display: flex; gap: 6px; }
+
+    .tool-btn {
+      background: transparent; border: none; color: #4a4a6a;
+      padding: 5px 8px; border-radius: 7px; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tool-btn:hover { color: #e8e8f0; background: #1e1e32; }
+    .tool-btn.active { color: #4ade80; }
+    .tool-btn.listening { color: #f87171; animation: pulse 1s infinite; }
+
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+    .send-btn {
+      background: linear-gradient(135deg, #3b3bff, #6b3bff);
+      color: #fff; border: none; padding: 7px 20px;
+      border-radius: 9px; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .send-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .status-bar {
+      font-size: 0.68rem; color: #3a3a5a; text-align: center;
+      padding-bottom: 2px;
+    }
+
+    /* Voice panel */
+    #voice-panel {
+      display: none;
+      position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+      background: #141420; border: 1px solid #4f8fff;
+      border-radius: 16px; padding: 16px 24px;
+      text-align: center; min-width: 240px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    #voice-panel.visible { display: block; }
+    #voice-panel .wave {
+      font-size: 2rem; letter-spacing: 4px;
+      animation: wave 1.2s infinite;
+    }
+    @keyframes wave {
+      0%,100% { opacity:0.3; } 50% { opacity:1; }
+    }
+    #voice-panel p { font-size:0.8rem; color:#6b6b80; margin-top:8px; }
+
+    /* Voice selector */
+    #voice-select {
+      background: #1a1a2e; border: 1px solid #2a2a42; color: #9090a0;
+      padding: 5px 8px; border-radius: 7px; font-size: 0.75rem;
+      outline: none; cursor: pointer;
+    }
+    #voice-select:hover { border-color: #4f8fff; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>⚡ ZEARN</h1>
+    <span class="badge">Autonomous AI · Always Learning</span>
+  </div>
+  <div class="header-controls">
+    <select id="voice-select" title="Select voice"></select>
+    <button class="ctrl-btn" id="auto-speak-btn" title="Toggle auto-speak">🔇 Auto-speak</button>
+    <button class="ctrl-btn" id="reset-btn" title="New conversation">↺ New chat</button>
+  </div>
+</header>
+
+<div id="chat">
+  <div class="msg-wrap assistant">
+    <div class="msg-label">ZEARN</div>
+    <div class="msg assistant" id="welcome-msg">Hello! I'm Zearn — an autonomous AI that knows everything from binary machine code to the physics of galaxies, from world history to advanced programming. I learn continuously from the internet every 2 hours.
+
+Ask me anything. I can think, explain, code, and now — I can speak back to you.</div>
+    <div class="msg-actions">
+      <button class="action-btn" onclick="speakMessage(document.getElementById('welcome-msg'))">🔊 Speak</button>
+      <button class="action-btn" onclick="copyMessage(document.getElementById('welcome-msg'))">📋 Copy</button>
+    </div>
+  </div>
+</div>
+
+<div id="voice-panel">
+  <div class="wave">🎤 ● ● ●</div>
+  <p>Listening… speak now</p>
+</div>
+
+<div id="input-row">
+  <div class="input-box">
+    <textarea id="user-input" rows="1" placeholder="Ask Zearn anything — from quantum physics to JavaScript debugging…"></textarea>
+    <div class="input-toolbar">
+      <div class="input-tools">
+        <button class="tool-btn" id="mic-btn" title="Voice input (speak your question)">🎤</button>
+        <button class="tool-btn" id="stop-btn" title="Stop speaking" style="display:none">⏹ Stop</button>
+      </div>
+      <button class="send-btn" id="send-btn">Send ↵</button>
+    </div>
+  </div>
+  <div class="status-bar" id="status">Ready · <span id="fact-count">Loading knowledge…</span></div>
+</div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────
+  const API_BASE = "http://localhost:3001";  // ← change to your Railway URL when deployed
+
+  // ── Elements ─────────────────────────────────────────────────────────
+  const chat         = document.getElementById("chat");
+  const input        = document.getElementById("user-input");
+  const sendBtn      = document.getElementById("send-btn");
+  const resetBtn     = document.getElementById("reset-btn");
+  const micBtn       = document.getElementById("mic-btn");
+  const stopBtn      = document.getElementById("stop-btn");
+  const autoSpeakBtn = document.getElementById("auto-speak-btn");
+  const voicePanel   = document.getElementById("voice-panel");
+  const voiceSelect  = document.getElementById("voice-select");
+  const statusEl     = document.getElementById("status");
+  const factCountEl  = document.getElementById("fact-count");
+
+  // ── State ────────────────────────────────────────────────────────────
+  let autoSpeak    = false;
+  let currentUtter = null;
+  let voices       = [];
+  let convId       = null;
+
+  // ── Speech Synthesis setup ───────────────────────────────────────────
+  function loadVoices() {
+    voices = window.speechSynthesis.getVoices().filter(v =>
+      v.lang.startsWith('en')
+    );
+    voiceSelect.innerHTML = '';
+    if (voices.length === 0) {
+      voiceSelect.innerHTML = '<option>No voices found</option>';
+      return;
+    }
+    voices.forEach((v, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = v.name.replace('Google ', '').replace(' English', '');
+      voiceSelect.appendChild(opt);
+    });
+    // Prefer a natural-sounding voice
+    const preferred = ['Google UK English Male', 'Google US English', 'Microsoft Guy', 'Alex', 'Daniel'];
+    for (const pref of preferred) {
+      const idx = voices.findIndex(v => v.name.includes(pref.split(' ').pop()));
+      if (idx !== -1) { voiceSelect.value = idx; break; }
+    }
+  }
+
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+
+  function speakText(text) {
+    window.speechSynthesis.cancel();
+    const clean = text
+      .replace(/```[\s\S]*?```/g, 'code block omitted')
+      .replace(/`[^`]+`/g, '')
+      .replace(/[#*_~>\[\]]/g, '')
+      .replace(/https?:\/\/\S+/g, 'link')
+      .trim();
+    if (!clean) return;
+
+    currentUtter = new SpeechSynthesisUtterance(clean);
+    currentUtter.rate  = 0.95;
+    currentUtter.pitch = 1.0;
+    currentUtter.volume = 1.0;
+
+    const vIdx = parseInt(voiceSelect.value);
+    if (voices[vIdx]) currentUtter.voice = voices[vIdx];
+
+    currentUtter.onstart = () => stopBtn.style.display = 'inline-flex';
+    currentUtter.onend   = () => { stopBtn.style.display = 'none'; currentUtter = null; };
+    currentUtter.onerror = () => { stopBtn.style.display = 'none'; };
+
+    window.speechSynthesis.speak(currentUtter);
+  }
+
+  function speakMessage(el) {
+    speakText(el.textContent);
+    const btn = el.closest('.msg-wrap')?.querySelector('.action-btn');
+    if (btn) { btn.textContent = '🔊 Speaking…'; btn.classList.add('playing'); }
+  }
+
+  function copyMessage(el) {
+    navigator.clipboard.writeText(el.textContent)
+      .then(() => {
+        const btn = [...el.closest('.msg-wrap').querySelectorAll('.action-btn')]
+          .find(b => b.textContent.includes('Copy'));
+        if (btn) { btn.textContent = '✓ Copied'; setTimeout(() => { btn.textContent = '📋 Copy'; }, 1500); }
+      });
+  }
+
+  stopBtn.addEventListener('click', () => {
+    window.speechSynthesis.cancel();
+    stopBtn.style.display = 'none';
+  });
+
+  autoSpeakBtn.addEventListener('click', () => {
+    autoSpeak = !autoSpeak;
+    autoSpeakBtn.textContent = autoSpeak ? '🔊 Auto-speak ON' : '🔇 Auto-speak';
+    autoSpeakBtn.classList.toggle('active', autoSpeak);
+  });
+
+  // ── Speech Recognition (voice input) ────────────────────────────────
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+
+  micBtn.addEventListener('click', () => {
+    if (!SR) { alert('Voice input not supported in this browser. Use Chrome.'); return; }
+    if (recognition) { recognition.stop(); return; }
+
+    recognition = new SR();
+    recognition.continuous    = false;
+    recognition.interimResults = true;
+    recognition.lang          = 'en-US';
+
+    recognition.onstart  = () => { micBtn.classList.add('listening'); voicePanel.classList.add('visible'); };
+    recognition.onresult = (e) => {
+      const transcript = [...e.results].map(r => r[0].transcript).join('');
+      input.value = transcript;
+      autoResize();
+    };
+    recognition.onend  = () => {
+      micBtn.classList.remove('listening');
+      voicePanel.classList.remove('visible');
+      recognition = null;
+      if (input.value.trim()) sendMessage();
+    };
+    recognition.onerror = () => {
+      micBtn.classList.remove('listening');
+      voicePanel.classList.remove('visible');
+      recognition = null;
+    };
+    recognition.start();
+  });
+
+  // ── Message rendering ────────────────────────────────────────────────
+  function addMessage(role, text = '') {
+    const wrap = document.createElement('div');
+    wrap.className = `msg-wrap ${role}`;
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = role === 'user' ? 'YOU' : 'ZEARN';
+
+    const bubble = document.createElement('div');
+    bubble.className = `msg ${role}`;
+    bubble.textContent = text;
+
+    wrap.appendChild(label);
+    wrap.appendChild(bubble);
+
+    if (role === 'assistant') {
+      const actions = document.createElement('div');
+      actions.className = 'msg-actions';
+      const speakA = document.createElement('button');
+      speakA.className = 'action-btn';
+      speakA.textContent = '🔊 Speak';
+      speakA.onclick = () => speakMessage(bubble);
+      const copyA = document.createElement('button');
+      copyA.className = 'action-btn';
+      copyA.textContent = '📋 Copy';
+      copyA.onclick = () => copyMessage(bubble);
+      actions.appendChild(speakA);
+      actions.appendChild(copyA);
+      wrap.appendChild(actions);
+    }
+
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+    return bubble;
+  }
+
+  // ── Send message ─────────────────────────────────────────────────────
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text || sendBtn.disabled) return;
+
+    input.value = '';
+    autoResize();
+    sendBtn.disabled = true;
+    statusEl.textContent = 'Thinking…';
+
+    addMessage('user', text);
+    const reply = addMessage('assistant');
+    reply.classList.add('streaming');
+
+    // Use either the simple /chat/stream or the full API depending on backend
+    const useSimple = true; // set false if using full zearn-ai backend with conv IDs
+    const url = useSimple
+      ? `${API_BASE}/chat/stream`
+      : `${API_BASE}/api/chat/${convId || 'default'}`;
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const chunk = line.slice(6).trim();
+          if (chunk === '[DONE]') break;
+          try {
+            const parsed = JSON.parse(chunk);
+            if (parsed.text) {
+              fullText += parsed.text;
+              reply.textContent = fullText;
+              chat.scrollTop = chat.scrollHeight;
+            }
+            if (parsed.error) {
+              reply.textContent = `Error: ${parsed.error}`;
+            }
+          } catch {
+            // plain text stream (from simple backend)
+            if (chunk && chunk !== '[DONE]' && !chunk.startsWith('[ERROR')) {
+              fullText += chunk;
+              reply.textContent = fullText;
+              chat.scrollTop = chat.scrollHeight;
+            }
+          }
+        }
+      }
+
+      reply.classList.remove('streaming');
+      if (autoSpeak && fullText) speakText(fullText);
+
+    } catch (err) {
+      reply.textContent = `Connection error: ${err.message}\n\nMake sure your backend server is running at ${API_BASE}`;
+      reply.classList.remove('streaming');
+    } finally {
+      sendBtn.disabled = false;
+      statusEl.textContent = 'Ready';
+      input.focus();
+    }
+  }
+
+  // ── Load knowledge stats ─────────────────────────────────────────────
+  async function loadStats() {
+    try {
+      const res = await fetch(`${API_BASE}/health`);
+      const data = await res.json();
+      factCountEl.textContent = `${data.facts?.toLocaleString() || '?'} facts in memory`;
+    } catch {
+      factCountEl.textContent = 'Backend offline — start server first';
+    }
+  }
+  loadStats();
+
+  // ── Event listeners ──────────────────────────────────────────────────
+  sendBtn.addEventListener('click', sendMessage);
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  function autoResize() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  }
+  input.addEventListener('input', autoResize);
+
+  resetBtn.addEventListener('click', async () => {
+    window.speechSynthesis.cancel();
+    try { await fetch(`${API_BASE}/session`, { method: 'DELETE' }); } catch {}
+    chat.innerHTML = '';
+    convId = null;
+    addMessage('assistant', 'Session cleared. What shall we explore?');
+    loadStats();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+[
+  {
+    "fact": "The Big Bang and cosmic evolution: Universe began ~13.8 billion years ago from an extremely hot, dense state. Planck epoch (< 10^-43 seconds): physics as we know it breaks down, quantum gravity dominates. Inflationary epoch (10^-36 to 10^-32 seconds): exponential expansion (universe expanded by factor of 10^26+ in 10^-32 seconds) \u2014 explains cosmic microwave background uniformity and flatness. Quark epoch: quarks and gluons form quark-gluon plasma. Hadron epoch: quarks bind into protons and neutrons. Lepton epoch: electrons, positrons, neutrinos dominate. Nucleosynthesis (3 minutes): hydrogen and helium nuclei form. Recombination (380,000 years): atoms form, universe becomes transparent \u2014 CMB released",
+    "category": "cosmology",
+    "confidence": 1
+  },
+  {
+    "fact": "Dark matter and dark energy: visible matter (stars, gas, planets) is only 5% of universe. Dark matter (27%): inferred from gravitational effects \u2014 galaxy rotation curves, gravitational lensing, large-scale structure formation. Galaxies should fly apart at observed rotation speeds without extra mass. Candidates: WIMPs (Weakly Interacting Massive Particles), axions, primordial black holes \u2014 none confirmed directly. Dark energy (68%): discovered 1998 (Nobel Prize 2011) \u2014 universe's expansion is accelerating. Dark energy acts like a repulsive force, described by cosmological constant (\u039b) in Einstein's equations. Nature of dark energy is the biggest open question in physics",
+    "category": "cosmology",
+    "confidence": 1
+  },
+  {
+    "fact": "Black holes: formed when massive stars (> 20 solar masses) collapse. Event horizon: boundary beyond which escape velocity exceeds c. Singularity: point of infinite density (general relativity breaks down here \u2014 quantum gravity needed). Hawking radiation: black holes slowly evaporate via quantum mechanical pair production at event horizon (theoretical, undetected). Supermassive black holes (millions to billions of solar masses) exist at centers of most galaxies \u2014 Sagittarius A* at Milky Way center is 4 million solar masses. First image: M87* (2019, Event Horizon Telescope, 6.5 billion solar masses, 55 million light-years away). Gravitational waves from merging black holes detected by LIGO (2015)",
+    "category": "cosmology",
+    "confidence": 1
+  },
+  {
+    "fact": "Stellar evolution: main sequence stars fuse hydrogen to helium in core. Sun's lifespan: ~10 billion years (halfway through). Low-mass stars (<0.5 solar masses): helium white dwarf. Medium stars (0.5-8 solar masses, like Sun): red giant \u2192 planetary nebula \u2192 white dwarf (eventually black dwarf after ~10^14 years \u2014 longer than current universe age). High-mass stars (>8 solar masses): red supergiant \u2192 supernova explosion \u2014 synthesizes elements up to iron via nuclear fusion, elements heavier than iron formed in supernova itself or neutron star mergers. Supernova remnant: neutron star (if 1.4-3 solar masses \u2014 densest object other than black holes) or black hole",
+    "category": "cosmology",
+    "confidence": 1
+  },
+  {
+    "fact": "Exoplanets and search for life: as of 2024, over 5,500 confirmed exoplanets. Detection methods: transit (Kepler, TESS \u2014 star dims as planet passes), radial velocity (star wobbles due to planet gravity), direct imaging (rare \u2014 planet must be large and far from star), gravitational microlensing. Habitable zone: distance from star where liquid water possible. Rocky planets in habitable zones: TRAPPIST-1 system has 3 potentially habitable planets 40 light-years away. Biosignatures: oxygen + methane in atmosphere (chemical disequilibrium), oxygen alone could be abiotic. James Webb Space Telescope can analyze exoplanet atmospheres via transmission spectroscopy. Drake equation estimates communicating civilizations in galaxy",
+    "category": "cosmology",
+    "confidence": 1
+  },
+  {
+    "fact": "Multiverse theories: Many-Worlds Interpretation of quantum mechanics (Everett, 1957): every quantum measurement causes universe to split \u2014 all outcomes occur in parallel branches, all equally real. Inflationary multiverse: eternal inflation creates bubble universes with different physical constants \u2014 most with different fundamental constants would be sterile. String theory landscape: 10^500 possible vacuum states, each a different universe with different physics. Cyclic/ekpyrotic universe: Big Bang is collision of membranes (branes) in higher dimensions, cycle of birth and rebirth. Level IV multiverse (Tegmark): all mathematically consistent structures exist physically. These are scientifically controversial \u2014 difficult or impossible to test",
+    "category": "cosmology",
+    "confidence": 1
+  },
+  {
+    "fact": "Quantum field theory and the Standard Model: matter is made of fermions (quarks and leptons) and forces are mediated by bosons. Quarks: up, down, charm, strange, top, bottom \u2014 held together by gluons (strong force). Leptons: electron, muon, tau and their neutrinos. Force carriers: photon (electromagnetic), W+/W-/Z bosons (weak), gluons (strong), graviton (hypothetical, gravity). Higgs boson (discovered 2012, CERN): gives particles mass via Higgs field. Standard Model unifies electromagnetic, weak, and strong forces but NOT gravity \u2014 the fundamental incompatibility between quantum mechanics and general relativity is the biggest unsolved problem in physics. String theory and loop quantum gravity attempt unification",
+    "category": "cosmology",
+    "confidence": 1
+  }
+]

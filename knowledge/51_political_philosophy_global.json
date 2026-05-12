@@ -1,0 +1,17 @@
+[
+  {
+    "fact": "Political philosophy and governance: Social contract theory \u2014 Hobbes (Leviathan, 1651): life without government is 'solitary, poor, nasty, brutish, and short' \u2014 people surrender freedom to sovereign for security. Locke (Two Treatises, 1689): government derives legitimacy from consent of governed; people have natural rights to life, liberty, property \u2014 can overthrow tyrannical government. Rousseau (Social Contract, 1762): general will of people is sovereign \u2014 foundation of democratic theory. Rawls (Theory of Justice, 1971): just society designed behind 'veil of ignorance' \u2014 not knowing your position, rational people choose equal basic liberties + inequalities only if they benefit the least advantaged (difference principle)",
+    "category": "political-philosophy",
+    "confidence": 1
+  },
+  {
+    "fact": "Global political systems: Democracy types \u2014 direct (citizens vote on all decisions, ancient Athens), representative (elect representatives), parliamentary (executive drawn from legislature, UK), presidential (separate election of executive and legislature, US), semi-presidential (France \u2014 both president and prime minister). Authoritarianism types \u2014 totalitarianism (control all aspects of life: Nazi Germany, North Korea), authoritarianism (political control without total social control: Russia, Saudi Arabia), military junta, theocracy. Democratic backsliding: erosion of democracy through legal means \u2014 term limit removal, court packing, media control, electoral manipulation. Freedom House rates 83 countries Not Free or Partly Free (2023)",
+    "category": "political-philosophy",
+    "confidence": 1
+  },
+  {
+    "fact": "International relations theories: Realism \u2014 states are rational actors maximizing power in anarchic international system; cooperation is limited, war is always possible (Morgenthau, Waltz). Liberalism \u2014 international institutions (UN, WTO, NATO), trade interdependence, and democracy reduce conflict (Kant's perpetual peace thesis). Constructivism \u2014 states' identities and interests are socially constructed through interactions, not fixed (Wendt: 'anarchy is what states make of it'). World Systems Theory (Wallerstein): core countries (industrialized) exploit periphery (developing) structurally. International Law \u2014 binding on states that consent: UN Charter prohibits aggressive war; ICC prosecutes war crimes, genocide, crimes against humanity",
+    "category": "political-philosophy",
+    "confidence": 1
+  }
+]

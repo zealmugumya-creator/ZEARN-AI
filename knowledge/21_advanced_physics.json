@@ -1,0 +1,117 @@
+[
+  {
+    "fact": "Wave-particle duality: light and matter exhibit both wave and particle properties depending on measurement. The double-slit experiment shows electrons create an interference pattern when unobserved, but behave as particles when measured — the act of observation collapses the quantum superposition. This is not a limitation of our instruments but a fundamental feature of reality",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Schrödinger's equation iℏ∂ψ/∂t = Ĥψ governs quantum wavefunction evolution. The wavefunction ψ encodes all information about a quantum system. |ψ|² gives probability density. The equation is linear (superposition principle) and deterministic — it is only the measurement act that introduces probabilistic collapse",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Heisenberg's uncertainty principle ΔxΔp ≥ ℏ/2 is not about measurement disturbance — it reflects that conjugate properties like position and momentum do not simultaneously have definite values. It arises from the mathematics of Fourier transforms: a precisely localized wave packet requires a broad range of wavelengths (momenta)",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Quantum tunneling: particles can penetrate energy barriers they classically cannot surmount because their wavefunction has nonzero amplitude on the other side. Enables: nuclear fusion in stars (protons tunnel through Coulomb barrier), radioactive alpha decay, scanning tunneling microscopes (image individual atoms), tunnel diodes, flash memory storage",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Spin is an intrinsic quantum angular momentum with no classical analogue. Electrons have spin-1/2: can be spin-up or spin-down along any measurement axis. Fermions (half-integer spin) obey Pauli exclusion principle — no two can occupy the same quantum state. Bosons (integer spin) can all occupy the same state — enables lasers and Bose-Einstein condensates",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Bell's theorem (1964) proved that no local hidden variable theory can reproduce all quantum mechanical predictions. Bell inequalities were violated in experiments by Aspect (1982) and Zeilinger (2022 Nobel Prize) — confirming quantum nonlocality is real. Entangled particles exhibit correlations that cannot be explained by any pre-existing local properties",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The EPR paradox: Einstein, Podolsky, and Rosen argued quantum mechanics was incomplete — entangled particle correlations required 'spooky action at a distance' or hidden variables. Bell's theorem and subsequent experiments proved Einstein wrong. Nature is genuinely nonlocal in quantum correlations, though this cannot be used to transmit information faster than light (no-communication theorem)",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Many-Worlds interpretation (Everett, 1957): the universal wavefunction never collapses. Every quantum measurement causes the universe to branch into multiple parallel worlds where each outcome occurs. There is no wavefunction collapse — only entanglement with the measuring apparatus. Favored by many physicists for its mathematical simplicity; criticized for being experimentally indistinguishable from Copenhagen",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Relativistic mass increase: as an object's velocity approaches the speed of light c, its relativistic mass increases as m = m₀/√(1-v²/c²). At v=0.9c, mass increases 2.3x. At v=0.99c, 7x. At v=0.999c, 22x. This is why a particle accelerator requires exponentially more energy to approach c — infinite energy would be needed to reach it",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Time dilation: a clock moving at velocity v relative to an observer ticks slower by factor √(1-v²/c²). GPS satellites orbit at 14,000 km/h — their clocks tick 7 microseconds per day slower from velocity (special relativity) but 45 microseconds per day faster from reduced gravity (general relativity). Net correction of 38 microseconds per day is applied — without it, GPS would drift 10 km per day",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Gravitational waves are ripples in spacetime caused by accelerating masses. Predicted by Einstein 1916. First detected by LIGO September 2015 from two merging black holes 1.3 billion light-years away — the signal lasted 0.2 seconds, peak strain was 10⁻²¹. Nobel Prize 2017 to Weiss, Barish, Thorne",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Hawking radiation: Stephen Hawking (1974) showed that black holes emit thermal radiation due to quantum effects near the event horizon. Virtual particle-antiparticle pairs form near the horizon; one falls in, the other escapes. The black hole slowly loses mass and eventually evaporates. A solar-mass black hole would take 10⁶⁷ years to evaporate",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The holographic principle: the information contained in a volume of space can be encoded on its boundary surface. Black hole entropy is proportional to the event horizon area, not volume. The AdS/CFT correspondence (Maldacena, 1997) makes this precise — a duality between gravity and quantum field theory",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Entropy and the arrow of time: the Second Law of Thermodynamics states entropy of an isolated system can only increase. This defines time's direction — past has lower entropy than future. The fundamental laws of physics are all time-symmetric — the arrow of time arises from the low-entropy initial condition of the universe",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Noether's theorem (Emmy Noether, 1915): every continuous symmetry of a physical system corresponds to a conserved quantity. Time-translation symmetry → energy conservation. Spatial-translation symmetry → momentum conservation. Rotational symmetry → angular momentum conservation. Gauge symmetry in electromagnetism → charge conservation",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Spontaneous symmetry breaking: a system's equations may be symmetric but its lowest-energy ground state is not. The Higgs mechanism uses this — the Higgs field has nonzero vacuum expectation value, breaking electroweak symmetry and giving W and Z bosons their masses while keeping the photon massless",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Casimir effect: two uncharged parallel conducting plates in vacuum attract each other due to quantum vacuum fluctuations. The plates restrict which vacuum field modes can exist between them, creating a net inward pressure. This effect has been measured experimentally and is relevant for nanoscale machines",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nuclear binding energy: the strong nuclear force binds protons and neutrons into nuclei. Binding energy per nucleon peaks at iron-56 — the most stable nucleus. Fission (splitting heavy nuclei) and fusion (combining light nuclei) both release energy by moving toward iron. Stars collapse when iron accumulates because further fusion consumes energy",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Cosmic inflation: in the first 10⁻³⁶ seconds after the Big Bang, the universe expanded exponentially by a factor of at least 10²⁶. This explains the horizon problem (CMB uniformity), the flatness problem, and the absence of magnetic monopoles. Quantum fluctuations during inflation seeded large-scale structure",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The vacuum is not empty: quantum field theory describes all particles as excitations of underlying quantum fields that permeate all space. The vacuum has nonzero energy from zero-point fluctuations. The theoretical vacuum energy value disagrees with observation by 120 orders of magnitude — the worst prediction in physics",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Feynman diagrams represent particle interactions as mathematical terms in a perturbative expansion. Each diagram corresponds to a specific quantum amplitude. Loop diagrams represent quantum corrections causing infinities — renormalization removes these by absorbing them into measured physical constants. QED is the most precisely tested theory in science",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Superfluid helium-4 below 2.17 K flows with zero viscosity — it can climb container walls, flow through nanoscale holes, and creates persistent currents. Explained by Bose-Einstein condensation of helium atoms. Superfluid helium-3 requires temperatures below 2.5 mK and pairs of fermionic helium-3 atoms",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Phase transitions and universality: at the critical point, systems become scale-invariant — fluctuations occur at all length scales. The renormalization group (Wilson, Nobel 1982) explains why vastly different physical systems show identical critical behavior — universality classes",
+    "category": "physics",
+    "confidence": 1.0
+  }
+]

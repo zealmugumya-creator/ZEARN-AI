@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "Universal grammar (Chomsky, 1957): all human languages share deep structural principles — recursion, phrase structure rules, a distinction between surface structure and deep structure. The language acquisition device (LAD) is an innate mental faculty that enables children to acquire any language with minimal input. Children master complex grammatical rules by age 4-5 (poverty of the stimulus argument)",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Language and color perception: the Sapir-Whorf hypothesis — language shapes thought. Russian has separate basic color words for light blue and dark blue — Russian speakers are faster at discriminating blues at the boundary. Pirahã language lacks number words — speakers perform poorly at tasks requiring exact quantity discrimination. Language influences but doesn't determine perception",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The evolution of language: no other species has language with recursion (embedding sentences within sentences). Sign languages are fully equivalent to spoken languages — they have phonology, morphology, and syntax. Writing was invented ~5,400 years ago. The earliest writing was Sumerian cuneiform — originally accounting records, not literature",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Counterpoint in music: the art of combining independent melodic lines. Bach's fugues are the supreme achievement. A fugue has a subject (main theme), answer (subject in different voice), countersubject (theme against the answer). In a 3-voice fugue, three independent melodies sound simultaneously coherent",
+    "category": "music",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Electronic music synthesis methods: additive (sum sine waves). Subtractive (start with harmonically rich waveform, filter out frequencies). FM synthesis (Yamaha DX7, 1983 — one oscillator modulates frequency of another). Wavetable synthesis (cycle through stored waveform tables). Granular synthesis (play thousands of tiny samples simultaneously — creates textures)",
+    "category": "music",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Cinema history and technique: D.W. Griffith developed film language: cross-cutting, close-ups, tracking shots. Eisenstein's montage theory: meaning is created by collision of images. Citizen Kane (Welles, 1941) invented deep focus cinematography. The French New Wave (Godard, Truffaut, 1960s) broke all conventions — jump cuts, handheld cameras, direct address",
+    "category": "culture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Narrative point of view: first person (intimate, limited, unreliable narrator possible). Second person ('you' — unusual, forces reader into character). Third person limited (narrator follows one character's perspective). Third person omniscient (narrator knows all characters' thoughts). Stream of consciousness (Woolf, Joyce) abandons conventional narrative for the associative flow of thought",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The sublime in aesthetics: Edmund Burke (1757) — the sublime is the experience of overwhelming natural power that produces a mix of terror and awe. Kant distinguished the mathematical sublime (incomprehensibly vast scale — the starry sky) from the dynamical sublime (overwhelming power — a storm). The basis of Romantic landscape painting (Turner, Friedrich)",
+    "category": "art-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "African literary tradition: oral literature predates writing and was no less sophisticated. The griots of West Africa memorized and performed centuries of history, genealogy, and epic poetry. Sundiata: the epic of the founding of the Mali Empire, performed by griots since the 13th century. Ubuntu philosophy ('I am because we are') permeates African storytelling",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Post-colonial theory (Said, Spivak, Bhabha): Orientalism (Edward Said, 1978) — Western knowledge about the 'Orient' is not objective but a discourse that constructs the East as inferior to justify colonial domination. Hybridity (Bhabha): colonial contact creates ambivalent identities that are neither purely colonizer nor colonized",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Graphic design principles: visual hierarchy guides the eye using size, color, contrast, whitespace. Gestalt principles: Proximity (nearby elements are grouped), Similarity (similar elements are grouped), Continuation (eye follows implied lines), Closure (mind completes incomplete shapes), Figure/Ground (foreground vs background). The 60-30-10 rule for dominant/secondary/accent colors",
+    "category": "design",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Photography theory: the decisive moment (Cartier-Bresson) — capture the instant when visual elements align perfectly to express the essence of a situation. Depth of field: large aperture (small f-number, f/1.8) creates shallow depth of field (blurred background). RAW files capture unprocessed sensor data; JPEG compresses and processes in-camera",
+    "category": "design",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Street art and public space: Banksy uses stencils to create politically provocative art in public spaces — art that cannot be sold or owned. Keith Haring's subway drawings democratized art. The public mural tradition connects to Diego Rivera's Mexican muralism (political art for illiterate peasants) and ancient cave paintings",
+    "category": "art-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Music psychology: consonance (notes that sound pleasing together) corresponds to frequency ratios of small integers (octave 2:1, fifth 3:2, major third 5:4). Tension and resolution is the fundamental grammar of Western tonal music — dissonance creates expectation of resolution. Music activates the dopamine system — anticipation of a predicted beat or resolution is pleasurable",
+    "category": "music",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The physics of instrument acoustics: strings vibrate at frequencies determined by length, tension, and mass per unit length. Open pipes have all harmonics present. Closed pipes have only odd harmonics (clarinet's characteristic sound). The Bernoulli effect causes reed instruments to oscillate. Percussion produces complex vibrations of membranes or bars — not simply harmonic",
+    "category": "music",
+    "confidence": 1.0
+  }
+]

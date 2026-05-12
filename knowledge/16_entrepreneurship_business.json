@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "Lean Startup methodology (Eric Ries): Build-Measure-Learn cycle. Minimum Viable Product (MVP) tests core assumptions with minimum effort. Validated learning over building on assumptions. Pivot (change strategy) or persevere based on data. Customer discovery before product development. Most startups fail not from execution failure but from building something nobody wants",
+    "category": "entrepreneurship",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Business model canvas (Osterwalder): 9 building blocks — Customer Segments, Value Propositions, Channels, Customer Relationships, Revenue Streams, Key Resources, Key Activities, Key Partnerships, Cost Structure. Forces entrepreneurs to articulate what they do and for whom before writing a single line of code. Value proposition is the most important: what problem do you solve and for whom?",
+    "category": "entrepreneurship",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Product-market fit: when your product strongly satisfies a market's needs. Sean Ellis test: >40% of users would be 'very disappointed' if your product disappeared. Signs of fit: word-of-mouth growth, high retention, customers apologizing when they churn. Before product-market fit, focus on learning. After fit, focus on scaling. Most startup failures come from scaling before achieving fit",
+    "category": "entrepreneurship",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Venture capital: VCs raise funds from limited partners (pension funds, endowments), deploy into startups expecting 10x+ returns. Power law: one investment returns the whole fund; the rest lose money. VC terms: pre-money valuation (before investment), post-money (after), dilution (existing shareholders' percentage decreases), liquidation preference (VCs get paid first in exit), anti-dilution protection",
+    "category": "finance",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Unit economics: do individual customer transactions make money? LTV (Lifetime Value) must exceed CAC (Customer Acquisition Cost) for a sustainable business. LTV:CAC ratio >3:1 is healthy. Payback period (time to recover CAC) should be under 12 months ideally. Gross margin (revenue minus COGS) must be high enough to cover other costs. These metrics determine whether a business model is fundamentally viable",
+    "category": "business",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Porter's Five Forces: Competitive Rivalry (how intense is competition?), Supplier Power (can suppliers dictate terms?), Buyer Power (can customers demand lower prices?), Threat of New Entrants (how easy to enter the market?), Threat of Substitutes (can customers solve the problem differently?). High forces in all five = low profitability industry. Strong companies build moats against each force",
+    "category": "business",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Compound annual growth rate (CAGR): measures investment growth rate assuming constant annual compounding. Formula: (End Value / Start Value)^(1/years) - 1. More useful than absolute returns for comparing investments. Rule of 72: divide 72 by annual return % to get years to double. At 10%, money doubles in 7.2 years. At 7%, doubles in ~10 years",
+    "category": "finance",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Financial statements: Income Statement (P&L) shows revenue, costs, and profit over a period. Balance Sheet shows assets, liabilities, and equity at a point in time (Assets = Liabilities + Equity). Cash Flow Statement shows actual cash movements — a profitable company can run out of cash (accrual vs cash accounting difference). Cash flow is reality; profit is opinion",
+    "category": "finance",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Pricing strategies: cost-plus (cost + margin — simple but ignores value). Value-based (charge what it's worth to customer — most profitable but requires understanding customer). Penetration (low price to gain market share, raise later). Freemium (free basic, paid premium — must convert enough to paid). Price anchoring (show high price first to make real price seem reasonable). Odd pricing ($9.99 not $10) reduces perceived price",
+    "category": "business",
+    "confidence": 1.0
+  },
+  {
+    "fact": "African fintech opportunity: 57% of sub-Saharan Africans are unbanked but most have mobile phones. Mobile money (M-Pesa model) provides financial services without traditional banks. Remittances to Africa are $48B/year — typically 8-9% fees vs 2-3% for digital alternatives. Cross-border payments within Africa are expensive and slow due to lack of direct correspondent banking. Enormous opportunity for Zearn to help build fintech solutions",
+    "category": "africa-tech",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Supply chain management: just-in-time (JIT) manufacturing (Toyota) minimizes inventory, requires precise coordination. COVID-19 exposed JIT fragility — single-source dependencies caused global shortages. Nearshoring and friend-shoring reduce geopolitical risk. Supply chain visibility (blockchain, IoT tracking) is a major competitive advantage. Bullwhip effect: small demand fluctuations amplify dramatically up the supply chain",
+    "category": "business",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Marketing funnels: Awareness (know you exist) → Interest (engage with content) → Desire (want your product) → Action (purchase). AARRR pirate metrics (Dave McClure): Acquisition, Activation, Retention, Revenue, Referral. Retention is most important — acquiring customers who don't stay wastes all acquisition investment. Referred customers have lower CAC, higher LTV, and are better retained",
+    "category": "marketing",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Intellectual property: Patents protect inventions (20 years, must be novel/non-obvious/useful, full disclosure required). Trademarks protect brand identifiers (unlimited if maintained). Copyright protects creative expression automatically (life + 70 years in most countries). Trade secrets protect confidential business info indefinitely (Coca-Cola recipe). Open source licenses (MIT, GPL, Apache) define permitted use of software",
+    "category": "business",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The innovator's dilemma (Christensen): successful companies fail not from incompetence but from making rational decisions that leave them vulnerable to disruption. They focus on profitable customers, ignore 'bad' low-end markets where disruptors enter, and by the time the disruptors improve, it's too late. Examples: Kodak (ignored digital), Nokia (ignored smartphones), Blockbuster (ignored streaming)",
+    "category": "business",
+    "confidence": 1.0
+  },
+  {
+    "fact": "First principles thinking (Elon Musk): break problems down to fundamental truths and reason up from there, rather than reasoning by analogy (doing what others do). Why are rocket parts expensive? List the raw materials cost — 2% of the total price. The rest is manufacturing assumptions. This approach identified that SpaceX could build rockets for 10x less than industry assumed",
+    "category": "entrepreneurship",
+    "confidence": 1.0
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "category": "Advanced TypeScript Patterns & Type-Level Programming",
+  "facts": [
+    "TypeScript's structural type system means type compatibility is determined by shape, not name; a type with a superset of properties is assignable to a type with fewer properties — enabling duck typing while maintaining compile-time safety.",
+    "Conditional types (`T extends U ? X : Y`) enable type-level branching; distributive conditional types automatically distribute over union types when the checked type is a bare type parameter, enabling powerful utility types like `NonNullable<T>`.",
+    "Template literal types enable string manipulation at the type level: `type EventName<T extends string> = \`on\${Capitalize<T>}\`` transforms `'click'` to `'onClick'` purely in the type system, enabling strong API typing.",
+    "Mapped types transform every property of a type: `{ [K in keyof T]: ... }` enables building Readonly<T>, Partial<T>, Required<T>, and custom transformations; the `as` clause enables key remapping in TypeScript 4.1+.",
+    "Infer keyword in conditional types extracts type components: `type ReturnType<T> = T extends (...args: any[]) => infer R ? R : never` — this pattern powers dozens of built-in utility types and enables advanced type inference.",
+    "Discriminated unions with exhaustiveness checking: using a common literal property as discriminant enables TypeScript to narrow types in switch statements; adding `never` assertion in default case catches unhandled cases at compile time.",
+    "Recursive types enable modeling tree structures, JSON values, and nested data; TypeScript 4.1+ supports recursive conditional types properly: `type JSONValue = string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue }`.",
+    "Variance annotations (`in`/`out` modifiers on type parameters) in TypeScript 4.7 enable explicit covariance/contravariance declarations, improving type checking performance and catching subtle variance bugs in complex generic hierarchies.",
+    "The `satisfies` operator (TypeScript 4.9) validates that a value matches a type without widening it — allowing `const palette = { red: [255, 0, 0] } satisfies Record<string, unknown>` while preserving the literal tuple type of `red`.",
+    "Declaration merging allows adding properties to existing interfaces across files; module augmentation extends third-party module types: `declare module 'express' { interface Request { user?: User } }` adds type-safe custom properties.",
+    "Branded types (nominal typing workaround) use intersection with a unique tag: `type UserId = string & { readonly __brand: unique symbol }` — prevents accidentally passing a `string` where a `UserId` is required even though both are structurally strings.",
+    "The `never` type represents impossibility; functions that throw always, infinite loops, or exhausted unions return `never`; it is assignable to every type but nothing is assignable to it — making it the bottom type of TypeScript's type hierarchy.",
+    "Variadic tuple types enable type-safe rest parameters and tuple manipulation: `type Concat<T extends unknown[], U extends unknown[]> = [...T, ...U]` — enables building strongly-typed pipe/compose functions with exact parameter and return types.",
+    "Template literal inference with `infer` allows parsing string types: `type ParseRoute<T extends string> = T extends \`\${infer Path}/\${infer Rest}\` ? [Path, ...ParseRoute<Rest>] : [T]` extracts URL segments at the type level.",
+    "const assertions (`as const`) make TypeScript infer the narrowest possible type — literal types for primitives and readonly tuples/objects for arrays/objects; essential for discriminated unions and type-safe configuration objects.",
+    "Function overloads allow multiple signatures for a function; the implementation signature (not visible externally) handles all cases; overload resolution proceeds in declaration order — earlier signatures take precedence for ambiguous calls.",
+    "Using `unknown` instead of `any` for external data is best practice — `unknown` requires type narrowing before use, while `any` bypasses the type system entirely; `unknown` is the type-safe counterpart to `any`.",
+    "Utility types in TypeScript's standard library — `Pick<T, K>`, `Omit<T, K>`, `Exclude<T, U>`, `Extract<T, U>`, `Parameters<T>`, `ConstructorParameters<T>`, `InstanceType<T>` — are all implemented using the conditional/mapped type primitives.",
+    "Type narrowing via type guards (`typeof`, `instanceof`, `in`, custom `is` predicates) informs TypeScript's control flow analysis; user-defined type guards with `value is Type` return type enable narrowing with arbitrary logic.",
+    "Performance optimization for complex TypeScript projects: use `skipLibCheck`, prefer interface over type for object shapes (interfaces are cached by identity), use project references for large monorepos, and profile with `tsc --diagnostics` to identify expensive type computations."
+  ]
+}

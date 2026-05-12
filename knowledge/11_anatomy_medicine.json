@@ -1,0 +1,102 @@
+[
+  {
+    "fact": "The human heart beats ~100,000 times per day, pumping ~7,500 liters of blood. The circulatory system has two loops: pulmonary (heart → lungs → heart) for oxygenation, systemic (heart → body → heart) for oxygen delivery. Blood pressure is measured as systolic/diastolic (120/80 mmHg normal). Arteries carry oxygenated blood away from heart; veins carry deoxygenated blood back",
+    "category": "anatomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The liver performs 500+ functions: detoxifies alcohol and drugs, produces bile for fat digestion, stores glycogen (glucose reserve), synthesizes proteins (including clotting factors), metabolizes fats, carbohydrates, proteins. Unique regenerative capacity — can regrow from 25% of original mass. Alcohol, hepatitis viruses, and non-alcoholic fatty liver disease are leading threats",
+    "category": "anatomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The respiratory system: lungs have 300 million alveoli providing ~70 m² of gas exchange surface. Oxygen diffuses from alveoli into blood (high to low concentration), CO2 diffuses out. Breathing is controlled by medulla oblongata responding primarily to CO2 levels (not O2). Surfactant prevents alveolar collapse — its absence causes infant respiratory distress syndrome in premature babies",
+    "category": "anatomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The endocrine system regulates the body via hormones: thyroid (metabolism), adrenals (cortisol-stress, adrenaline-fight/flight), pancreas (insulin-glucose lowering, glucagon-glucose raising), ovaries/testes (sex hormones), pituitary (master gland regulates all others), hypothalamus (links nervous and endocrine systems). Endocrine disruptors in plastics (BPA, phthalates) mimic hormones",
+    "category": "anatomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The lymphatic system: parallel circulation that returns excess interstitial fluid to blood, transports dietary fats from intestines, and is central to immunity. Lymph nodes filter pathogens. Spleen filters blood and recycles old red blood cells. Tonsils and Peyer's patches are lymphoid tissue guarding entry points. Blockage causes lymphedema (severe swelling)",
+    "category": "anatomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nutrition macronutrients: carbohydrates (4 kcal/g) — primary energy source, glycemic index measures blood sugar impact. Proteins (4 kcal/g) — 9 essential amino acids must come from diet. Fats (9 kcal/g) — saturated (raise LDL), unsaturated (beneficial), trans fats (banned in many countries — severe cardiovascular harm). Fiber (indigestible carbohydrate) feeds gut microbiome and slows glucose absorption",
+    "category": "nutrition",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Vitamins: A (vision, immune function — deficiency causes blindness, major problem in sub-Saharan Africa), B12 (nerve function, red blood cells — deficient in vegans), C (collagen synthesis, antioxidant — scurvy from deficiency), D (calcium absorption, immune function — synthesized from sunlight, widespread deficiency globally), K (blood clotting, bone metabolism). Fat-soluble vitamins (A, D, E, K) accumulate; water-soluble are excreted",
+    "category": "nutrition",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Malaria: caused by Plasmodium parasites (mainly P. falciparum in Africa) transmitted by female Anopheles mosquitoes. Infects red blood cells, causing cyclic fevers. Kills ~600,000 people annually, mostly African children under 5. Artemisinin-based combination therapy (ACT) is first-line treatment. RTS,S vaccine approved 2021 (first malaria vaccine). Bed nets and indoor spraying are key prevention",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "HIV/AIDS: HIV attacks CD4+ T-helper cells, destroying immunity. AIDS is end-stage HIV when CD4 count falls below 200 cells/μL. Antiretroviral therapy (ART) suppresses virus to undetectable levels — cannot transmit (Undetectable = Untransmittable, U=U). PrEP (pre-exposure prophylaxis) prevents transmission in HIV-negative people. Sub-Saharan Africa has 67% of global HIV burden",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Tuberculosis: caused by Mycobacterium tuberculosis, spreads via respiratory droplets. Latent TB (1/4 of global population carries it) can reactivate when immune system weakens. Kills ~1.5 million annually — leading infectious disease killer. Drug-resistant TB (MDR-TB, XDR-TB) is a growing crisis requiring expensive, long, toxic treatment regimens",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Mental health: depression is the leading cause of disability worldwide. Antidepressants (SSRIs — fluoxetine, sertraline) work for ~40-60% of patients. Cognitive Behavioral Therapy (CBT) has equal or superior evidence to medication, with no side effects, and longer-lasting results. Exercise has strong evidence for depression equal to antidepressants in mild-moderate cases",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Surgery history: anesthesia introduced 1846 (ether, Morton). Antiseptic technique (Lister, 1860s) using carbolic acid dramatically reduced surgical death rates. Germ theory (Pasteur, Koch) explained why. Penicillin discovered 1928 (Fleming). Minimally invasive laparoscopic surgery (keyhole) since 1980s. Robotic surgery (da Vinci system) since 2000. Gene therapy and personalized medicine are the frontier",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Epigenetics and health: your gene expression is shaped by lifestyle. Exercise upregulates anti-inflammatory genes. Chronic stress methylates genes increasing depression risk. Maternal nutrition during pregnancy affects child's metabolism decades later. Famine during pregnancy (Dutch Hunger Winter) increased grandchildren's obesity and metabolic disease risk — transgenerational epigenetic inheritance",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The blood-brain barrier (BBB): tight junctions between brain capillary cells prevent most molecules from entering the brain. Protects from pathogens and toxins but also blocks most drugs — the major challenge for brain disease treatment. Small lipid-soluble molecules and certain carriers cross it. Nanoparticle drug delivery systems are being developed to cross the BBB for cancer and Alzheimer's treatment",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Pain management: opioids (morphine, oxycodone) are effective for severe pain but highly addictive — bind to same receptors as endorphins. NSAIDs (ibuprofen, aspirin) reduce inflammation. Chronic pain is now understood as a brain disease (central sensitization) not just tissue damage. Multimodal approaches — combining medication, physiotherapy, psychology, and social support — work best",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Traditional medicine: WHO estimates 80% of the world's population relies on traditional medicine for primary healthcare. Artemisinin (malaria cure) came from Traditional Chinese Medicine plant Artemisia. Aspirin from willow bark. Morphine from opium poppy. Taxol (cancer drug) from Pacific yew tree. Systematic pharmacological screening of traditional medicines continues to yield drugs",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Exercise physiology: aerobic exercise (running, cycling) improves cardiovascular efficiency, mitochondrial density, and insulin sensitivity. Resistance training increases muscle mass, bone density, and metabolic rate. HIIT (High-Intensity Interval Training) provides cardiovascular benefits in shorter time. Exercise is the single most evidence-backed intervention for longevity, mental health, cognitive function, and metabolic disease prevention",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Circadian rhythm: ~24-hour internal clock driven by SCN (suprachiasmatic nucleus) in the hypothalamus, synchronized by light via melanopsin-containing retinal cells. Controls sleep, hormone release, metabolism, body temperature, and cell division. Disruption (shift work, jet lag, screens at night) strongly associated with obesity, diabetes, cardiovascular disease, depression, and cancer. Light exposure timing is powerful medicine",
+    "category": "neuroscience",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The gut-liver axis: everything absorbed from the intestines goes directly to the liver via the portal vein. The liver processes nutrients, produces bile, and detoxifies. Intestinal bacteria produce compounds that regulate liver function. Non-alcoholic fatty liver disease (NAFLD), affecting 25% of global adults, is strongly linked to gut microbiome dysbiosis, high-fructose diet, and sedentary lifestyle",
+    "category": "medicine",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Neurogenesis: adult humans generate new neurons primarily in the hippocampus (memory formation) and olfactory bulb. Exercise, learning, and antidepressants promote neurogenesis. Chronic stress, alcohol, and sleep deprivation suppress it. This challenges the old dogma that the adult brain cannot grow new cells and explains why exercise and learning protect against dementia",
+    "category": "neuroscience",
+    "confidence": 1.0
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "category": "Computer Networks — TCP/IP Deep Dive",
+  "facts": [
+    "TCP uses a three-way handshake (SYN, SYN-ACK, ACK) to establish connections; the four-way handshake (FIN, ACK, FIN, ACK) tears them down, with TIME_WAIT state lasting 2×MSL (Maximum Segment Lifetime, typically 60s) to absorb delayed packets.",
+    "TCP's congestion control comprises four algorithms: Slow Start (exponential cwnd growth), Congestion Avoidance (linear growth past ssthresh), Fast Retransmit (retransmit on 3 duplicate ACKs), and Fast Recovery (halve cwnd instead of resetting to 1).",
+    "TCP Selective Acknowledgment (SACK) allows receivers to acknowledge non-contiguous blocks, enabling senders to retransmit only missing segments rather than everything after the loss — dramatically improving performance on lossy links.",
+    "The IP header contains: Version (4 bits), IHL, DSCP/ECN, Total Length, Identification, Flags (DF/MF), Fragment Offset, TTL, Protocol, Header Checksum, Source IP, Destination IP — totaling 20 bytes minimum with up to 40 bytes of options.",
+    "QUIC (RFC 9000) runs over UDP and implements TLS 1.3 natively, eliminating TCP's handshake latency; connection IDs survive IP changes (enabling seamless mobile handoffs), and stream multiplexing prevents head-of-line blocking at the transport layer.",
+    "BGP (Border Gateway Protocol) is a path-vector protocol using TCP port 179; it selects routes based on AS_PATH, LOCAL_PREF, MED, and community attributes. BGP hijacking occurs when malicious ASes announce more-specific prefixes to intercept traffic.",
+    "NAT (Network Address Translation) rewrites IP/port in packet headers; NAT traversal techniques include STUN (discover public IP/port), TURN (relay server fallback), and ICE (framework combining both) — essential for WebRTC and P2P applications.",
+    "IPv6 uses 128-bit addresses in 8 groups of 4 hex digits; its header is fixed at 40 bytes (simpler than IPv4), uses NDP (Neighbor Discovery Protocol) instead of ARP, supports stateless address autoconfiguration (SLAAC), and has mandatory IPsec support.",
+    "DNS resolution order: browser cache → OS cache → /etc/hosts → recursive resolver → root nameserver → TLD nameserver → authoritative nameserver. DNSSEC adds cryptographic signatures to prevent cache poisoning; DNS-over-HTTPS (DoH) encrypts queries.",
+    "TCP Nagle's algorithm batches small segments to reduce overhead: a new segment is sent only if there's no unacknowledged data OR the data to send equals MSS. Disabling it (TCP_NODELAY) is critical for low-latency applications like games and trading systems.",
+    "HTTP/2 introduces binary framing, header compression (HPACK), stream multiplexing over a single TCP connection, server push, and stream prioritization. HTTP/3 replaces TCP with QUIC, eliminating TCP's head-of-line blocking entirely.",
+    "TLS 1.3 reduces handshake from 2 round-trips (TLS 1.2) to 1 RTT, and supports 0-RTT resumption for reconnecting clients. It removed weak ciphers (RC4, 3DES, MD5), mandates forward secrecy via ECDHE, and uses only AEAD ciphers.",
+    "The OSI model's 7 layers: Physical (bits), Data Link (frames, MAC addresses), Network (packets, IP), Transport (segments, TCP/UDP), Session (connections), Presentation (encoding/encryption), Application (HTTP, DNS). TCP/IP collapses this into 4 layers.",
+    "TCP receive window flow control prevents buffer overflow at the receiver; window scaling (RFC 7323) extends the window field to 30 bits, enabling windows up to 1GB — essential for high-bandwidth long-delay links where throughput = BDP (bandwidth × delay).",
+    "ARP (Address Resolution Protocol) maps IP→MAC addresses using broadcast requests on local networks; gratuitous ARP announces IP ownership and is used for failover. ARP spoofing/poisoning enables MITM attacks by responding with attacker's MAC.",
+    "OSPF (Open Shortest Path First) is a link-state IGP using Dijkstra's algorithm; routers flood LSAs (Link State Advertisements) to build identical topology databases. OSPF areas reduce flooding scope, with Area 0 (backbone) connecting all areas.",
+    "TCP timestamps (RFC 7323) enable RTTM (round-trip time measurement) and PAWS (Protection Against Wrapped Sequence numbers), preventing old duplicate segments from being accepted. They add 10 bytes to the TCP header.",
+    "Multicast uses Class D addresses (224.0.0.0–239.255.255.255); IGMP manages group membership between hosts and routers; PIM-SM (Protocol Independent Multicast Sparse Mode) builds shared distribution trees, used for IPTV and financial data feeds.",
+    "ECN (Explicit Congestion Notification) marks packets at congested routers instead of dropping them; endpoints detect the mark and reduce sending rate, avoiding the retransmission overhead of drop-based congestion signals — improving latency in data centers.",
+    "TCP BBR (Bottleneck Bandwidth and RTT) congestion control, developed by Google, models network pipe parameters rather than reacting to loss; it maintains optimal throughput at shallow queues and dramatically improves performance on long-fat networks and lossy links."
+  ]
+}

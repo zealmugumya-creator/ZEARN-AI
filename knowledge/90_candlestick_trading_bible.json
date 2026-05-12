@@ -1,0 +1,25 @@
+{
+  "category": "Finance - Complete Candlestick Trading Bible",
+  "facts": [
+    "Candlestick basics: Japanese rice traders (1700s) invented candlestick charts. Each candle = Open, High, Low, Close (OHLC). Green/white = bullish (close > open). Red/black = bearish (close < open). Body = open-to-close range. Wicks/shadows = high/low extremes.",
+    "Doji: open and close nearly equal — tiny body, long wicks. Signals indecision, potential reversal. Types: standard Doji (cross), Gravestone Doji (long upper wick = bearish), Dragonfly Doji (long lower wick = bullish).",
+    "Hammer: small body at top, long lower wick (2x body), tiny/no upper wick. Appears after downtrend = BULLISH reversal. Body color less important than position. Confirmation: next candle closes higher.",
+    "Hanging Man: identical shape to Hammer but appears after uptrend = BEARISH reversal warning. Long lower wick shows sellers tried to push down. Bears gaining strength.",
+    "Shooting Star: small body at bottom, long upper wick, after uptrend = BEARISH. Bulls pushed price up but bears rejected it. Opposite of Hammer. Confirmation: next candle red.",
+    "Inverted Hammer: small body at bottom, long upper wick, after downtrend = BULLISH reversal. Bears in control but bulls testing resistance. Needs confirmation green candle.",
+    "Engulfing patterns: Bullish Engulfing = large green candle completely engulfs previous red candle, after downtrend = strong buy signal. Bearish Engulfing = large red candle engulfs previous green, after uptrend = strong sell signal.",
+    "Morning Star: 3-candle bullish reversal. 1) Large red candle (downtrend continues). 2) Small candle gapping down (indecision). 3) Large green candle recovering. One of most reliable reversal patterns.",
+    "Evening Star: 3-candle bearish reversal (opposite of Morning Star). 1) Large green candle. 2) Small gap-up candle (indecision). 3) Large red candle. Signals end of uptrend.",
+    "Three White Soldiers: three consecutive large green candles each opening within previous body and closing near high. Strong bullish continuation signal. Confirms uptrend resumption.",
+    "Three Black Crows: three consecutive large red candles each opening within previous body, closing near low. Strong bearish continuation. Signals sustained selling pressure.",
+    "Harami: small candle completely inside previous large candle's body. Bullish Harami = small green inside large red (potential reversal up). Bearish Harami = small red inside large green (potential reversal down). Weaker signal than engulfing.",
+    "Piercing Line: bearish candle followed by bullish candle that opens below low but closes above midpoint of first candle. Bullish reversal. Dark Cloud Cover is the bearish opposite.",
+    "Tweezer tops/bottoms: two candles with identical highs (Tweezer Top = bearish reversal at resistance) or identical lows (Tweezer Bottom = bullish reversal at support). Shows price rejection at exact level.",
+    "Marubozu: candle with no wicks — full body. Bullish Marubozu (all green, opens at low, closes at high) = extreme bullish momentum. Bearish Marubozu = extreme selling. Strongest directional candles.",
+    "Spinning Top: small body, long wicks both sides. Indecision — neither bulls nor bears in control. Context matters — after strong trend, suggests exhaustion and potential reversal.",
+    "Abandoned Baby: rare 3-candle reversal. Gap between all three candles. Bullish: red candle, gapping Doji, gapping green candle. Very strong reversal when volume confirms.",
+    "Kicker pattern: strongest reversal. Day 1 strong candle, Day 2 opens at opposite direction with gap — no overlap. Signals total sentiment change. High reliability when on high volume.",
+    "Key candlestick rules: 1) Context is everything — same pattern means different things in uptrend vs downtrend. 2) Always wait for confirmation candle. 3) Volume must confirm pattern. 4) Works best at key support/resistance levels. 5) Higher timeframes (daily, weekly) more reliable than 1-minute.",
+    "Combining candlesticks with indicators: RSI divergence + reversal candle = high probability trade. MACD crossover + engulfing pattern = strong signal. Bollinger Band squeeze + Marubozu = breakout confirmation. Support/resistance + Doji = critical decision point."
+  ]
+}

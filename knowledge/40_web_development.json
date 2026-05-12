@@ -1,0 +1,32 @@
+[
+  {
+    "fact": "React performance optimization: React.memo wraps component, prevents re-render if props unchanged. useMemo caches computed value between renders. useCallback caches function reference between renders. Avoid creating new objects/arrays in render \u2014 they break memo comparisons. React Profiler identifies which components re-render most. Code splitting: React.lazy + Suspense loads component bundles on demand. Virtual DOM diffing (reconciliation) uses keys to identify elements \u2014 always provide stable keys for lists. React 18 concurrent rendering: useTransition marks updates as non-urgent, startTransition keeps UI responsive",
+    "category": "web-development",
+    "confidence": 1
+  },
+  {
+    "fact": "Web performance metrics (Core Web Vitals): LCP (Largest Contentful Paint) < 2.5s \u2014 main content loaded. FID (First Input Delay) < 100ms \u2192 replaced by INP (Interaction to Next Paint) < 200ms \u2014 interactivity. CLS (Cumulative Layout Shift) < 0.1 \u2014 visual stability. Improvement strategies: lazy load images (loading='lazy'), preload critical resources (<link rel='preload'>), eliminate render-blocking scripts (defer/async), use CDN, compress images (WebP, AVIF), critical CSS inlined, font-display: swap for web fonts. PageSpeed Insights and Lighthouse measure these metrics",
+    "category": "web-development",
+    "confidence": 1
+  },
+  {
+    "fact": "Next.js architecture: file-based routing (app/ directory in Next 13+). Server Components (default): render on server, zero JavaScript sent to client, can directly query databases. Client Components ('use client'): interactive, run in browser. Server Actions: async functions that run on server, called from client (replaces API routes for mutations). Streaming with Suspense: server streams HTML progressively. Static Generation (SSG), Server-Side Rendering (SSR), Incremental Static Regeneration (ISR). Edge Runtime: server components run at CDN edge globally. Next.js is the dominant React meta-framework",
+    "category": "web-development",
+    "confidence": 1
+  },
+  {
+    "fact": "Web security headers: Content-Security-Policy (CSP) \u2014 controls which resources browser can load (prevents XSS). Strict-Transport-Security (HSTS) \u2014 forces HTTPS. X-Frame-Options: DENY \u2014 prevents clickjacking. X-Content-Type-Options: nosniff \u2014 prevents MIME sniffing. Referrer-Policy \u2014 controls referrer header. Permissions-Policy \u2014 restricts browser features (camera, microphone, geolocation). Cross-Origin-Resource-Policy (CORP), Cross-Origin-Opener-Policy (COOP), Cross-Origin-Embedder-Policy (COEP) \u2014 enable SharedArrayBuffer safely (required for WebAssembly threads)",
+    "category": "web-development",
+    "confidence": 1
+  },
+  {
+    "fact": "API design best practices: REST constraints \u2014 stateless (no server session), uniform interface, resource-based URLs (/users/123, not /getUser?id=123). HTTP verbs: GET (read, idempotent), POST (create), PUT (replace, idempotent), PATCH (partial update), DELETE (idempotent). Status codes: 200 OK, 201 Created, 204 No Content, 400 Bad Request, 401 Unauthorized (not authenticated), 403 Forbidden (authenticated but not permitted), 404 Not Found, 409 Conflict, 422 Unprocessable Entity, 429 Too Many Requests, 500 Internal Server Error. Pagination: cursor-based (stable) vs offset (can miss/duplicate records). Always version APIs (/v1/, /v2/)",
+    "category": "web-development",
+    "confidence": 1
+  },
+  {
+    "fact": "GraphQL: query language where client specifies exactly what data it needs \u2014 solves REST over-fetching and under-fetching. Schema defines types and resolvers. Queries (read), Mutations (write), Subscriptions (real-time). N+1 problem: naive resolvers make one DB query per item \u2014 solved with DataLoader (batch and cache queries within a request). Persisted queries: client sends hash instead of full query (reduces bandwidth, enables caching). Apollo Client caches responses in normalized store. Federation: multiple GraphQL services combined into one supergraph (Apollo Federation, Graphql Mesh). Hasura generates GraphQL from PostgreSQL schema automatically",
+    "category": "web-development",
+    "confidence": 1
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "category": "Finance - Bonds, Government Securities & Investments",
+  "facts": [
+    "Bonds: debt instruments. Issuer (government/company) borrows money from investor, promises to pay interest (coupon) periodically and return principal at maturity. Bond price and yield move inversely — when rates rise, bond prices fall.",
+    "Government bonds (sovereign bonds): lowest risk — backed by government's taxing power. US Treasury bonds (T-Bills <1yr, T-Notes 1-10yr, T-Bonds 10-30yr). Uganda Treasury Bills and Bonds issued by Ministry of Finance through BOU auctions.",
+    "Uganda government securities: 91-day, 182-day, 364-day Treasury Bills. 2-year, 5-year, 10-year, 15-year Treasury Bonds. Yields typically 12-16% — far higher than developed world (US 4-5%) reflecting Uganda's risk premium.",
+    "Bond yield: annual return expressed as % of current price. Yield = Annual Coupon ÷ Current Price. If bond ($1,000 face, $80 coupon) trades at $900, yield = 8.9%. Higher yield = higher risk or lower price.",
+    "Yield curve: plots yields vs maturity. Normal (upward sloping) = short-term yields lower than long-term. Inverted yield curve (short > long) = recession predictor. Has predicted every US recession since 1960.",
+    "Corporate bonds: company debt. Higher yield than government bonds (credit risk). Investment grade (AAA to BBB) = safer. High yield/junk bonds (BB and below) = higher risk and return. Uganda has limited corporate bond market.",
+    "Unit trusts (mutual funds): pool of money from many investors, managed by professional fund manager. Diversification at low capital entry. Types: equity funds, bond funds, money market funds, balanced funds. UAP, African Alliance operate in Uganda.",
+    "Money market funds: invest in short-term debt (T-Bills, commercial paper). Very safe, liquid. Return roughly equals central bank rate. In Uganda, MM funds yield ~12-14%. Better than savings account (2-3%). NSSF money market operations.",
+    "NSSF (National Social Security Fund) Uganda: mandatory savings scheme — 15% of salary (5% employee, 10% employer). Manages UGX 20 trillion+. Invests in government securities, real estate, equities. Mid-term access reform allows partial withdrawal at 45.",
+    "Private equity (PE): investment in private companies not listed on stock exchange. Acquire companies, improve operations, sell at profit (3-7 year horizon). PE funds raised from institutional investors. Africa PE growing — Helios, Actis, CDC.",
+    "Venture capital (VC): high-risk investment in early-stage startups. Typical investment $100K-$10M for 10-30% equity. Expect most investments to fail, few to generate 10-100x returns. East Africa VC hubs: Nairobi, Kampala. Active VCs: Founders Factory Africa, EchoVC.",
+    "Angel investing: wealthy individuals invest personal capital in startups (pre-VC stage). Typically $10K-$500K. More than money — mentorship, networks. Uganda angel networks: Uganda Angel Investors Network. Requires accredited investor status in most jurisdictions.",
+    "Real estate investment: direct (buy property) or REIT (Real Estate Investment Trust — listed on exchange). Uganda property market: Kampala commercial yields 8-12%, residential 6-9%. REITs not yet available on USE but developing.",
+    "ETFs (Exchange-Traded Funds): baskets of securities trading like stocks. Low cost (0.03-0.5% expense ratio vs 1-2% for mutual funds). Vanguard S&P 500 ETF (VOO) — track S&P 500. African ETFs: VanEck Africa ETF. Can be bought on international brokers.",
+    "Portfolio theory (Modern Portfolio Theory — Markowitz): diversification reduces risk without sacrificing return. Correlation between assets matters. Efficient frontier = maximum return for given risk. Asset allocation: stocks/bonds/real estate/cash.",
+    "Asset allocation by age: aggressive rule: 110 minus age = % in stocks. Age 25: 85% stocks, 15% bonds. Age 60: 50% stocks, 50% bonds. More conservative with age. Rebalance annually.",
+    "Dollar-cost averaging (DCA): invest fixed amount regularly regardless of price. Buy more shares when cheap, fewer when expensive. Removes emotion, lowers average cost over time. Warren Buffett recommends for most investors.",
+    "Compound interest power: Einstein called it 'eighth wonder of the world.' $10,000 at 15% for 30 years = $662,000. Formula: A = P(1+r/n)^(nt). Starting early is most powerful variable. $1 invested at 20 worth more than $1 at 40.",
+    "Impact investing: investments targeting social/environmental return alongside financial return. ESG (Environmental, Social, Governance) screening. Growing fast — $35 trillion in ESG assets globally. Africa: off-grid solar, agri-finance, healthcare.",
+    "Commodity trading: raw materials — gold, oil, silver, copper, agricultural products. Traded via futures contracts. Gold = safe haven in uncertainty. Oil = tracks global economic activity. Uganda exports: coffee, fish, gold — commodity price exposure."
+  ]
+}

@@ -1,0 +1,112 @@
+[
+  {
+    "fact": "The periodic table organizes elements by atomic number (protons). Periods are rows (same number of electron shells). Groups are columns (same valence electrons, similar chemical behavior). Dmitri Mendeleev (1869) arranged known elements by atomic weight and predicted properties of undiscovered elements — gaps were later filled exactly as he predicted",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Chemical bonding: ionic bonds form when electrons transfer between atoms (salt NaCl — Na gives electron to Cl). Covalent bonds share electrons (water H2O). Metallic bonds share electrons freely in a sea (explains conductivity). Hydrogen bonds are weak attractions between polar molecules — explains water's unusually high boiling point and why DNA strands pair",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Organic chemistry is the chemistry of carbon compounds. Carbon forms 4 bonds and can chain indefinitely. Functional groups determine chemical behavior: hydroxyl (-OH) makes alcohols, carboxyl (-COOH) makes acids, amino (-NH2) makes amines. Isomers have same formula but different structures — can have radically different properties",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Thermite reaction: aluminum powder + iron oxide → aluminum oxide + molten iron, releasing enormous heat (2500°C). Burns underwater and cannot be extinguished with water. Used industrially for welding railroad tracks. The high reactivity comes from aluminum's greater affinity for oxygen than iron",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Catalysts speed up chemical reactions without being consumed. Enzymes are biological catalysts — incredibly specific (lock-and-key model). Industrial Haber-Bosch process uses iron catalyst to fix atmospheric nitrogen into ammonia (fertilizer) — feeds half the world's population. Catalytic converters in cars convert toxic exhaust gases using platinum and palladium",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "pH is logarithmic: pH 7 is neutral, below 7 is acidic, above 7 is alkaline. pH 6 is 10x more acidic than pH 7. Stomach acid is pH 1.5-3.5. Ocean acidification (pH dropping from 8.2 to 8.1) represents a 26% increase in acidity — devastating to shell-forming organisms whose calcium carbonate shells dissolve in acid",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Polymers are long chains of repeating molecular units (monomers). Natural polymers: DNA, proteins, cellulose, rubber. Synthetic: nylon (1935, first fully synthetic fiber), polyethylene (most produced plastic), Kevlar (bulletproof vests — stronger than steel by weight), PTFE (Teflon — lowest friction coefficient of any solid material)",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Electrochemistry: batteries use redox reactions (simultaneous oxidation and reduction) to generate electric current. Lithium-ion batteries use lithium cobalt oxide cathode, graphite anode. Energy density ~250 Wh/kg. Solid-state batteries promise higher energy density and safety. Fuel cells convert hydrogen + oxygen directly to electricity + water",
+    "category": "chemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The greenhouse effect: solar radiation passes through atmosphere and warms Earth's surface. Earth radiates infrared (heat) back. Greenhouse gases (CO2, methane, water vapor, nitrous oxide) absorb and re-emit this infrared, warming the lower atmosphere. Without any greenhouse effect, Earth would be -18°C. Human emissions have increased CO2 from 280 to 420+ ppm since industrialization",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Plate tectonics: Earth's lithosphere is divided into ~15 major plates moving 2-10 cm/year on the asthenosphere. Convergent boundaries: plates collide (mountains form, subduction zones create volcanoes and earthquakes). Divergent: plates separate (mid-ocean ridges, new crust forms). Transform: plates slide past each other (San Andreas Fault, earthquakes)",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The rock cycle: igneous rocks form from cooled magma (granite — intrusive, basalt — extrusive). Weathering and erosion break rocks into sediment. Sedimentary rocks form from compressed sediment (sandstone, limestone, coal). Extreme heat and pressure metamorphose rocks (marble from limestone, quartzite from sandstone). Rocks can cycle through all stages over millions of years",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Earth's interior layers: crust (5-70km, solid, silicon-rich), mantle (2900km, semi-solid, silicate minerals, convection drives tectonics), outer core (liquid iron-nickel, generates magnetic field via dynamo effect), inner core (solid iron-nickel, 5700°C, extreme pressure prevents melting). The magnetic field deflects solar wind — without it, solar radiation would strip the atmosphere",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Soil formation takes 500-1000 years per inch. Topsoil contains organic matter (humus), minerals, water, air, fungi, bacteria, worms. Five soil-forming factors: parent material, climate, organisms, topography, time. Loam (balanced sand, silt, clay) is ideal for agriculture. Industrial farming is depleting topsoil 13x faster than natural replenishment",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The water cycle: evaporation (solar energy vaporizes water), transpiration (plants release water vapor), condensation (water vapor forms clouds), precipitation (rain, snow), runoff and infiltration (to rivers, groundwater). Human activity disrupts it: deforestation increases runoff and reduces transpiration, urban surfaces prevent infiltration, climate change intensifies all stages",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Ocean conveyor belt (thermohaline circulation): density-driven global circulation. Cold, salty (dense) water sinks in North Atlantic, flows south along deep ocean, upwells in other regions bringing nutrients. The Gulf Stream carries warm water to Europe, keeping it 5-10°C warmer. Climate change could disrupt this by adding fresh water from melting ice, potentially causing rapid cooling in Europe",
+    "category": "earth-sciences",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Materials science: crystalline structure determines metal properties. Face-centered cubic (FCC) metals (copper, aluminum, gold) are ductile — slip planes allow deformation. Body-centered cubic (BCC) metals (iron at room temp) are stronger but less ductile. Adding carbon to iron creates steel — carbon atoms block dislocation movement, massively increasing strength",
+    "category": "materials-science",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Semiconductors have conductivity between conductors and insulators. Silicon has a bandgap of 1.1 eV — controllably conductive. Doping adds impurities: n-type (phosphorus adds free electrons), p-type (boron creates electron holes). P-n junction at their boundary creates diodes, transistors, and solar cells. The entire digital revolution rests on this physics",
+    "category": "materials-science",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Graphene is a single layer of carbon atoms in a hexagonal lattice — discovered 2004 (Nobel Prize 2010, Geim and Novoselov). Strongest material ever measured (200x stronger than steel), conducts electricity faster than copper, transparent, flexible. Carbon nanotubes rolled graphene sheets. Applications: flexible electronics, ultra-strong composites, filtration membranes, next-generation semiconductors",
+    "category": "materials-science",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nuclear fission: heavy nuclei (uranium-235, plutonium-239) split when struck by neutrons, releasing energy + more neutrons → chain reaction. Critical mass is the minimum needed for self-sustaining chain reaction. Nuclear reactors control the chain reaction with control rods. 1 kg of uranium-235 contains energy equivalent to ~3,000 tons of coal",
+    "category": "nuclear-physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nuclear fusion powers stars — hydrogen nuclei fuse into helium, releasing enormous energy (E=mc²). Requires extreme temperature (~100 million°C) and pressure to overcome electromagnetic repulsion between protons. ITER (France) and NIF (California) are attempting controlled fusion. Private companies (Commonwealth Fusion, Helion) aim for commercial fusion by 2030s — would provide unlimited clean energy",
+    "category": "nuclear-physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Radioactive decay: unstable nuclei emit radiation to become stable. Alpha decay (helium nucleus, low penetration, dangerous if ingested). Beta decay (electron or positron emission). Gamma decay (high-energy photons, most penetrating). Half-life: time for half of sample to decay. Carbon-14 half-life 5,730 years enables radiocarbon dating of organic materials up to 50,000 years old",
+    "category": "nuclear-physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nanotechnology operates at 1-100 nanometer scale (1nm = billionth of a meter; a human hair is ~80,000nm wide). At nanoscale, quantum effects dominate, and surface area-to-volume ratio is enormous. Nanoparticles of gold appear red/purple (not gold-colored). Drug delivery nanoparticles can target tumors specifically. Nanoscale transistors in modern chips are approaching physical limits",
+    "category": "nanotechnology",
+    "confidence": 1.0
+  }
+]

@@ -1,0 +1,102 @@
+[
+  {
+    "fact": "The Indus Valley Civilization (3300–1300 BCE) in present-day Pakistan had cities of 40,000+ people. Mohenjo-daro and Harappa had sophisticated urban planning: grid streets, standardized brick sizes, covered drainage systems, and public baths. The script remains undeciphered. The civilization declined around 1900 BCE — possibly due to climate change and shifting rivers",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Çatalhöyük (Turkey, 7500–5700 BCE) is one of the world's first large human settlements with 8,000 people. Houses had no doors — entry was through roof hatches. The dead were buried under house floors. No public buildings or obvious hierarchy — one of the most egalitarian societies archaeologists have found",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Library of Alexandria was not destroyed in a single dramatic event. Julius Caesar accidentally burned part of it in 48 BCE. Aurelian's attack damaged it in 270s CE. It declined gradually over centuries through funding cuts and cultural shifts — the knowledge was slowly lost rather than suddenly burned",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Roman concrete (opus caementicium) used volcanic ash mixed with seawater and lime. This reaction created crystals that actually strengthened over centuries — the opposite of modern concrete. The Pantheon's unreinforced dome (diameter 43.3m) has stood 2,000 years. Modern engineers are trying to replicate this durability",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Bronze Age Collapse (1200–1150 BCE) was one of history's most mysterious catastrophes. Nearly every major civilization in the Eastern Mediterranean collapsed within 50 years: Mycenaean Greek kingdoms, Hittite Empire, Ugarit. Causes included 'Sea Peoples' migrations, climate drought, earthquakes, and collapse of the Bronze Age trade network — a systems collapse",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Phoenicians (modern-day Lebanon, 1200–300 BCE) created the first widely-used alphabet — 22 consonants, no vowels. The Greeks added vowels to create the first true alphabet. The Phoenician alphabet is the ancestor of Greek, Latin, Arabic, Hebrew, and virtually all modern alphabets",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Mayan calendar system: the Long Count calendar tracks days from a mythological creation date. The 365-day Haab' and 260-day Tzolk'in meshed to create a 52-year Calendar Round. Maya astronomers predicted solar eclipses centuries in advance. The 2012 'end of the Maya calendar' was just a bak'tun cycle completion",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Khmer Empire (802–1431 CE) at its peak controlled the world's largest preindustrial city — Angkor, Cambodia covered 1,000 km² with population up to 1 million. Angkor Wat is the world's largest religious monument (162.6 hectares). Its collapse likely resulted from overextension of the water management system combined with prolonged drought",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Silk Road connected China to Rome for over a millennium. Beyond trade goods, it transmitted: Buddhism from India to East Asia, Islam into Central Asia, the Black Death westward to Europe (1347), paper and printing from China to the Islamic world and then Europe, and mathematical notation including zero from India through Arabia to Europe",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Stonehenge was built in multiple phases from 3000–1500 BCE. The massive sarsen stones (up to 25 tons) were transported 25 miles. The bluestones (4 tons) came from Preseli Hills in Wales — 240 miles. Recent research suggests it was a burial site and healing destination. The alignment with solstices was intentional",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Mongol Pax (Pax Mongolica, 1250–1350): after brutal conquests, the Mongol Empire established the safest trade route in history. Marco Polo's journey was possible because of Mongol order. The empire collapsed from the Black Death (which spread along Mongol trade routes) and internal succession disputes",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Genghis Khan's genetic legacy: approximately 16 million men alive today carry his Y chromosome — roughly 0.5% of the male population. In some Central Asian populations, 8% carry this lineage. This is because Genghis Khan and his male descendants had hundreds of children across the conquered empire",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Great Wall of China was not built primarily to stop invasion — horsemen could simply go around it. It served as: a military road, watchtower communication network (fire signals relayed messages hundreds of miles in hours), trade regulation, and psychological deterrent. The wall we know today was mostly built by the Ming Dynasty (1368–1644)",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Green Revolution (1950s–1970s): Norman Borlaug's high-yield wheat and rice varieties, combined with fertilizers, pesticides, and irrigation, tripled food production in South Asia. Saved an estimated 1 billion from famine. However, it required expensive inputs, reduced biodiversity, depleted aquifers, and increased chemical pollution",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Spanish Flu pandemic (1918–1919) infected 500 million people (one-third of humanity) and killed 50–100 million — more than WWI itself. Unusually lethal to young adults 20–40 (cytokine storm). Named 'Spanish Flu' because Spain, not censored by wartime propaganda, freely reported it",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Apollo program cost $280 billion in 2023 dollars and employed 400,000 people. The Apollo Guidance Computer had 4KB of RAM — less than a digital watch today. The Moon landing was 99% impossible when Kennedy made the promise in 1961 — it required solving 10,000 unsolved problems simultaneously",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Decolonization and its contradictions: most African states inherited arbitrary borders drawn at the 1884–1885 Berlin Conference where European powers divided Africa without regard for ethnic, linguistic, or cultural boundaries. These borders split ethnic groups across multiple states — a root cause of many post-independence conflicts",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Manhattan Project (1942–1945): 130,000 people, $2 billion ($23 billion today), across 30 sites. J. Robert Oppenheimer directed Los Alamos laboratory. The Trinity test July 16, 1945 was the first nuclear explosion. Hiroshima and Nagasaki bombings killed 129,000–226,000 people and ended WWII",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Internet was not invented by the US military to survive nuclear attack. ARPANET was designed for resource sharing between computers. Tim Berners-Lee invented the World Wide Web in 1989 at CERN for scientific paper sharing. The first commercial web browser (Mosaic) appeared in 1993 — the commercial internet is only ~30 years old",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Black Death (1347–1353) killed 30–60% of Europe's population. Labor shortages empowered the peasant class, contributing to feudalism's end. Traumatized survivors questioned the Church's power. The need for medical knowledge spurred early scientific inquiry",
+    "category": "history",
+    "confidence": 1.0
+  }
+]

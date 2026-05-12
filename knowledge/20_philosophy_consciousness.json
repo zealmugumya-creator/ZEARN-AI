@@ -1,0 +1,82 @@
+[
+  {
+    "fact": "Consciousness: William James described the stream of consciousness as a continuous flow, not discrete moments. The binding problem: how does the brain integrate sensory information from different brain areas into a unified experience? Global Workspace Theory (Baars): consciousness is a 'broadcast' making information globally available to specialized processes. Integrated Information Theory (Tononi): consciousness is identical to integrated information (phi)",
+    "category": "consciousness",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The philosophical zombie (p-zombie) thought experiment (Chalmers): imagine a being physically identical to a human but with no subjective experience — just information processing with no 'what it's like'. If p-zombies are conceivable, consciousness cannot be explained purely physically. Physicalists counter: conceivability does not imply possibility. This debate remains the sharpest divide in philosophy of mind",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Free will debate: hard determinism — every event including mental events is caused by prior events (physical law). Compatibilism (most philosophers): free will compatible with determinism — free will means acting from internal desires without external compulsion. Hard incompatibilism: neither determinism nor randomness allows for genuine agency. Neuroscience (Libet experiments): unconscious brain activity precedes conscious decision by ~500ms — widely discussed but interpretations vary",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The nature of time: Newton — absolute time flows uniformly regardless of anything external. Einstein — time is relative to the observer's velocity and position in gravity. The block universe (eternalism): past, present, and future all exist equally; 'now' is an illusion. The arrow of time (why does time go forward?) is connected to the Second Law of Thermodynamics and entropy increase. At quantum level, physics is time-symmetric",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Simulation hypothesis (Nick Bostrom): at least one of three must be true: (1) nearly all civilizations go extinct before becoming technologically mature, (2) nearly all mature civilizations have no interest in running simulations of their ancestors, or (3) we are almost certainly living in a computer simulation. Elon Musk has stated the odds we are NOT in a simulation are 'one in billions'. The hypothesis is unfalsifiable but philosophically serious",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Gödel's Incompleteness Theorems (1931): 1st — in any consistent formal system powerful enough to express arithmetic, there are true statements that cannot be proved within the system. 2nd — such a system cannot prove its own consistency. Implications: mathematical truth exceeds formal proof. Penrose uses this to argue human consciousness is not computational (Gödelian argument — controversial)",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The measurement problem in quantum mechanics: before measurement, a particle exists in superposition of all possible states. Upon measurement, the wavefunction 'collapses' to a definite value. But what counts as a measurement? Copenhagen interpretation: just accept the math, stop asking. Many-Worlds interpretation (Everett): no collapse — every measurement branches the universe into separate worlds where each outcome occurs",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The origin of life (abiogenesis): how did chemistry become biology? RNA world hypothesis: RNA can both store information AND catalyze reactions — could have been the first self-replicating molecule. Hydrothermal vents (alkaline, deep sea) provide chemical gradients and mineral surfaces. The Miller-Urey experiment (1953) showed that amino acids form spontaneously from simple molecules + energy. Life's origin remains one of science's deepest unsolved problems",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The anthropic fine-tuning problem: the universe's physical constants appear precisely calibrated for complexity and life. Change the strong nuclear force by 2% and carbon doesn't form. Change gravity by a small amount and stars don't form or explode immediately. Three explanations: (1) a designer (theism), (2) physical necessity (we don't know the constraints), (3) multiverse (infinite universes with random constants — we're in one compatible with life)",
+    "category": "cosmology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Meaning of life: existentialists (Sartre, Camus) — life has no inherent meaning; we must create it. Aristotle — eudaimonia (flourishing through virtuous activity). Positive psychology (Seligman) PERMA model: Positive emotion, Engagement, Relationships, Meaning, Achievement. Viktor Frankl (Holocaust survivor) — will to meaning is the primary human motivation. Logotherapy: find meaning through creation, experience, or attitude toward unavoidable suffering",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Death and mortality: every 0.7 seconds a human dies. Terror Management Theory (Solomon, Greenberg): awareness of mortality drives enormous amounts of human behavior — religion, cultural worldviews, legacy-seeking, heroism, and prejudice against those with different worldviews (who implicitly threaten our mortality management system). Reminding people of death increases nationalism, in-group favoritism, and hostility to outgroups",
+    "category": "psychology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Fermi Paradox's deepest implication: the universe is 13.8 billion years old. Intelligent civilizations would have had billions of years to colonize the galaxy at even 1% light speed. The fact that we see no evidence of extraterrestrial intelligence is a profound anomaly. If the Great Filter is ahead of us (civilizations reliably self-destruct), the silence of space is the most terrifying fact in existence",
+    "category": "cosmology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "What is information? Claude Shannon defined it mathematically — information reduces uncertainty. John Wheeler (physicist) proposed 'It from Bit' — physical reality is fundamentally informational; matter and energy emerge from information processing. Max Tegmark's Mathematical Universe Hypothesis: the universe IS a mathematical structure. Gregory Chaitin's algorithmic information theory connects information, randomness, and complexity",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The observer effect and measurement: in quantum mechanics, the act of measuring a system disturbs it. Electrons fired through a double-slit create an interference pattern (wave behavior) unless you measure which slit they go through — then they behave like particles. It is not just that measurement disturbs; the act of gaining information about which path eliminates the interference. The observer is not passive",
+    "category": "physics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "What makes humans unique: humans are the only species known to have language with recursive syntax (can embed sentences within sentences infinitely), cumulative culture (each generation builds on previous), theory of mind (understanding others have different mental states), abstract planning across long time horizons, creating art for non-functional purposes, and contemplating their own mortality. Whether any of these are truly unique is actively debated as animal cognition research advances",
+    "category": "anthropology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The overview effect: astronauts who see Earth from space consistently describe a profound perceptual shift — seeing the fragility of the thin atmosphere, the absence of borders, the isolation of Earth in the void. Many become environmentalists and philosophers after returning. Frank White coined the term. Virtual reality experiences designed to induce similar perspective shifts are being studied for therapeutic and behavior change applications",
+    "category": "consciousness",
+    "confidence": 1.0
+  }
+]

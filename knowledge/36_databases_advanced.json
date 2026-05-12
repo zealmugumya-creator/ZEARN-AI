@@ -1,0 +1,27 @@
+[
+  {
+    "fact": "PostgreSQL advanced features: EXPLAIN ANALYZE shows query execution plan with actual times. Common Table Expressions (WITH clauses) for readable complex queries, including recursive CTEs for tree traversal. Window functions: ROW_NUMBER(), RANK(), LAG(), LEAD(), SUM() OVER (PARTITION BY ... ORDER BY ...) \u2014 analytics without GROUP BY collapsing. JSONB stores JSON as binary with indexing support (GIN index for containment queries). Partial indexes (WHERE clause) reduce index size. pg_stat_statements tracks query statistics. VACUUM reclaims space from dead tuples. Connection pooling: PgBouncer, Pgpool-II",
+    "category": "databases",
+    "confidence": 1
+  },
+  {
+    "fact": "Database indexing strategies: B-tree index (default) \u2014 good for equality and range queries. Hash index \u2014 only equality, faster for exact matches. GIN (Generalized Inverted Index) \u2014 full-text search, JSONB, arrays. GiST (Generalized Search Tree) \u2014 geometric data, nearest-neighbor. BRIN (Block Range Index) \u2014 huge tables with natural ordering (timestamps), tiny index size. Composite index column order matters: (a, b) index used for queries filtering on a or on a+b, but NOT only on b. Index-only scans avoid heap access when all needed columns are in index. Index bloat from UPDATEs needs periodic REINDEX",
+    "category": "databases",
+    "confidence": 1
+  },
+  {
+    "fact": "Database sharding and scaling: Vertical scaling (bigger server) hits limits. Read replicas: async replication to read-only copies \u2014 eventual consistency. Horizontal sharding: partition data across multiple database servers. Sharding strategies: Range-based (shard by user ID range \u2014 risk of hotspots), Hash-based (hash of key \u2192 shard \u2014 even distribution), Directory-based (lookup table maps key to shard \u2014 flexible but lookup overhead). Cross-shard queries and transactions are complex and expensive. Vitess (YouTube): sharding middleware for MySQL. Citus: PostgreSQL extension for sharding",
+    "category": "databases",
+    "confidence": 1
+  },
+  {
+    "fact": "Redis deep dive: single-threaded event loop (no lock contention). Data structures: String, List (doubly linked list), Hash, Set, Sorted Set (skip list \u2014 O(log n) operations), Bitmap, HyperLogLog (cardinality estimation), Stream (append-only log). Pub/Sub for message broadcasting. Lua scripts executed atomically. Redis Cluster: automatic sharding with 16384 hash slots. Persistence: RDB (point-in-time snapshots), AOF (append-only log of write commands \u2014 better durability). Eviction policies: LRU, LFU, allkeys-random. Redis 7.0 introduced Redis Functions replacing Lua scripts",
+    "category": "databases",
+    "confidence": 1
+  },
+  {
+    "fact": "Search engines: Elasticsearch/OpenSearch use inverted index (term \u2192 list of documents containing it). Relevance scoring: TF-IDF (term frequency \u00d7 inverse document frequency) and BM25. Analyzers: tokenization \u2192 lowercase \u2192 stop words removal \u2192 stemming. Full-text queries: match (analyzed), term (exact, not analyzed), range, bool (must/should/must_not). Aggregations: terms, date histogram, stats. Kibana for visualization. For simple search, PostgreSQL tsvector/tsquery with GIN index often sufficient. Typesense and Meilisearch are modern simpler alternatives to Elasticsearch",
+    "category": "databases",
+    "confidence": 1
+  }
+]

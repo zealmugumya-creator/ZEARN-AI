@@ -1,0 +1,17 @@
+[
+  {
+    "fact": "Mathematics of machine learning: Gradient descent: w = w - \u03b1\u2207L(w) where \u03b1 is learning rate, \u2207L is gradient of loss with respect to weights. Backpropagation: chain rule applied recursively through the computation graph \u2014 each parameter's gradient = how much it contributes to loss. Vanishing gradients: gradients shrink through layers (sigmoid, tanh) \u2014 solved by ReLU, residual connections, batch normalization. Overfitting: model memorizes training data \u2014 prevented by dropout (randomly zero neurons during training), L1/L2 regularization, data augmentation, early stopping. Bias-variance tradeoff: underfit vs overfit",
+    "category": "mathematics",
+    "confidence": 1
+  },
+  {
+    "fact": "Linear algebra for computing: Vectors as lists of numbers, matrices as linear transformations. Matrix multiplication: (AB)ij = sum of Aik * Bkj \u2014 represents composition of transformations. Dot product: a\u00b7b = |a||b|cos(\u03b8) \u2014 measures similarity (used in attention mechanisms, cosine similarity). Eigenvalues/eigenvectors: Av = \u03bbv \u2014 PCA uses eigenvectors of covariance matrix. SVD (Singular Value Decomposition) A = U\u03a3V^T \u2014 used in recommendation systems (matrix factorization), dimensionality reduction. GPU acceleration: matrices multiplied in parallel \u2014 why GPUs revolutionized deep learning. BLAS (Basic Linear Algebra Subprograms) is the foundational library",
+    "category": "mathematics",
+    "confidence": 1
+  },
+  {
+    "fact": "Probability and statistics for developers: Bayes' theorem: P(A|B) = P(B|A)P(A)/P(B). Maximum Likelihood Estimation: find parameters that maximize probability of observed data. Central Limit Theorem: sum of many independent random variables approaches normal distribution regardless of original distribution \u2014 foundation of statistical inference. A/B testing: t-test determines if difference between variants is statistically significant. p-value < 0.05: less than 5% probability the result is due to chance. Statistical power: probability of detecting a real effect. Bonferroni correction for multiple comparisons. Monte Carlo simulation: estimate by random sampling",
+    "category": "mathematics",
+    "confidence": 1
+  }
+]

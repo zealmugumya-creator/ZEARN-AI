@@ -1,0 +1,25 @@
+{
+  "category": "Coding - Python Complete Mastery",
+  "facts": [
+    "Python basics: dynamically typed, interpreted, garbage-collected. Everything is an object. Indentation defines blocks. CPython is reference implementation. PyPy for speed (JIT compiled, 10x faster).",
+    "Python data types: int (arbitrary precision), float (64-bit IEEE 754), complex, str (immutable Unicode), bytes, bytearray, list (mutable), tuple (immutable), dict (hash map), set (hash set), frozenset, bool, NoneType.",
+    "List comprehensions: [x**2 for x in range(10) if x%2==0]. Generator expressions: (x**2 for x in range(10)). Dict comprehension: {k:v for k,v in items}. Set comprehension: {x for x in lst}. Faster and more Pythonic than loops.",
+    "Python functions: *args (variable positional), **kwargs (variable keyword), default params, keyword-only args (after *). Lambda: lambda x,y: x+y. Closures capture enclosing scope. Decorators wrap functions: @decorator syntax.",
+    "Python OOP: class MyClass(Parent): __init__, __str__, __repr__, __len__, __eq__, __hash__, __iter__, __next__, __getitem__, __setitem__. @property, @staticmethod, @classmethod. Multiple inheritance, MRO (Method Resolution Order), super().",
+    "Python decorators deep dive: functools.wraps preserves metadata. @lru_cache (memoization). @dataclass (auto-generates __init__, __repr__, __eq__). Class decorators. Decorator factories (decorators with arguments).",
+    "Python context managers: with statement calls __enter__ and __exit__. contextlib.contextmanager turns generator into CM. Examples: file handling, database connections, threading locks, timing code.",
+    "Python generators: yield keyword creates generator. yield from delegates to sub-generator. Lazy evaluation — generate values on demand. Memory efficient for large datasets. next(), send(), throw(), close() methods.",
+    "Python async/await: asyncio event loop. async def creates coroutine. await suspends coroutine. asyncio.gather() runs concurrently. aiohttp for async HTTP. FastAPI built on asyncio. Better than threads for I/O-bound tasks.",
+    "Python metaclasses: class's class. type is default metaclass. __new__ creates instance, __init__ initializes. Custom metaclass: class Meta(type): def __new__(mcs, name, bases, namespace). Used in ORMs (SQLAlchemy, Django).",
+    "Python type hints (PEP 484): def greet(name: str) -> str. typing module: List, Dict, Optional, Union, Tuple, Any, Callable, TypeVar, Generic. mypy for static type checking. Python 3.10+ union: int | str.",
+    "Python standard library essentials: os, sys, pathlib (Path objects), shutil (file ops), subprocess, threading, multiprocessing, concurrent.futures, collections (defaultdict, Counter, deque, namedtuple, OrderedDict), itertools, functools, contextlib, io.",
+    "Python package management: pip, pipenv, poetry. virtual environments: venv, conda. requirements.txt vs pyproject.toml. setup.py vs setup.cfg vs pyproject.toml (PEP 517/518). Publishing to PyPI: twine upload.",
+    "Python web frameworks: Django (batteries-included, ORM, admin, auth), Flask (microframework, extensions), FastAPI (async, auto-docs, type hints), Tornado (async, WebSocket), Starlette (ASGI). WSGI vs ASGI.",
+    "Python data science stack: NumPy (vectorized arrays, broadcasting), pandas (DataFrames, groupby, merge, pivot), matplotlib/seaborn (visualization), scikit-learn (ML), scipy (scientific computing), Jupyter notebooks.",
+    "Python performance: avoid global variables (local is faster), use built-ins over loops, numpy over Python lists for math, slots=True in dataclass for memory, profile with cProfile/line_profiler, Cython for C extensions, multiprocessing for CPU-bound.",
+    "Python testing: unittest (built-in), pytest (preferred — fixtures, parametrize, plugins), mock.patch, coverage.py, hypothesis (property-based testing). TDD approach. pytest fixtures scope: function, class, module, session.",
+    "Python error handling: try/except/else/finally. except (TypeError, ValueError) as e. raise from e (chained exceptions). Custom exceptions inherit from Exception. contextlib.suppress. Python 3.11 ExceptionGroup.",
+    "Python design patterns: Singleton (module-level), Factory, Observer (using __slots__ + weakref), Descriptor protocol (__get__/__set__/__delete__), Abstract Base Classes (abc.ABC, @abstractmethod).",
+    "Python internals: GIL (Global Interpreter Lock) — only one thread runs Python bytecode at a time. Affects multithreading for CPU-bound tasks. dis module shows bytecode. id() returns memory address. is vs == (identity vs equality). Integer caching (-5 to 256)."
+  ]
+}

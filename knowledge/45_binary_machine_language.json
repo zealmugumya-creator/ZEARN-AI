@@ -1,0 +1,52 @@
+[
+  {
+    "fact": "Binary number system: computers use base-2 (0 and 1) because transistors have two stable states (off/on, low voltage/high voltage). Conversion: binary 1011 = 1\u00d72\u00b3 + 0\u00d72\u00b2 + 1\u00d72\u00b9 + 1\u00d72\u2070 = 8+0+2+1 = 11 decimal. Two's complement represents negative integers: flip all bits and add 1. -5 in 8-bit: 5=00000101 \u2192 flip=11111010 \u2192 +1=11111011. This is why 8-bit signed range is -128 to +127. Addition works identically for signed and unsigned with two's complement \u2014 no special hardware needed. 0b prefix (Python/C) or 0B denotes binary literals",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "Hexadecimal (base-16) in computing: digits 0-9 then A-F (A=10, B=11, C=12, D=13, E=14, F=15). One hex digit represents exactly 4 bits (a nibble). Two hex digits = one byte (8 bits). 0xFF = 11111111 = 255 decimal. Memory addresses, colors (#FF5733), file signatures (magic numbers), and machine code are always written in hex for compactness. x86 prefixes: 0x (C/Python), $ (assembly). Conversion: 0xDEAD = D\u00d716\u00b3 + E\u00d716\u00b2 + A\u00d716\u00b9 + D\u00d716\u2070 = 13\u00d74096 + 14\u00d7256 + 10\u00d716 + 13 = 57005",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "Machine code and instruction sets: machine code is the binary encoding of CPU instructions. x86-64 instructions are variable-length (1-15 bytes). MOV RAX, 1 encodes as 48 B8 01 00 00 00 00 00 00 00 in hex \u2014 REX prefix (48), opcode (B8), then 8-byte little-endian immediate value. RISC (ARM, RISC-V) uses fixed 32-bit instructions \u2014 simpler decoding, better pipelining. Little-endian (x86, ARM): least significant byte at lowest address. Big-endian (network protocols, some RISC): most significant byte first. Intel processors use little-endian \u2014 0x1234 stored as 34 12 in memory",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "x86-64 assembly language: human-readable representation of machine code. Registers: RAX (accumulator, function return value), RBX (base), RCX (counter), RDX (data), RSI (source index), RDI (destination index, first arg), RSP (stack pointer), RBP (frame pointer), R8-R15 (additional 64-bit registers). Instructions: MOV (copy data), ADD/SUB/MUL/DIV (arithmetic), CMP (compare, sets flags), JMP/JE/JNE/JL/JG (conditional jumps), PUSH/POP (stack operations), CALL/RET (function call/return), SYSCALL (enter kernel). AT&T syntax: MOV src, dst. Intel syntax: MOV dst, src",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "CPU instruction pipeline: modern CPUs execute instructions in stages \u2014 Fetch (load instruction from memory/cache), Decode (interpret opcode and operands), Execute (ALU performs operation), Memory Access (read/write RAM if needed), Write Back (store result to register). Superscalar CPUs execute multiple instructions per clock cycle (out-of-order execution, branch prediction). Pipeline hazards: data hazard (instruction needs result from previous), control hazard (branch changes flow \u2014 CPU speculatively executes predicted branch). Spectre/Meltdown (2018): exploited speculative execution to read kernel memory from user space",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "Logic gates and digital circuits: NOT (inverter), AND, OR, NAND, NOR, XOR, XNOR. NAND is universal \u2014 any logic function can be built from NANDs alone. Half adder: XOR gives sum bit, AND gives carry bit. Full adder adds three bits (includes carry-in). Ripple-carry adder chains full adders \u2014 slow due to carry propagation. Carry-lookahead adder computes carries in parallel (faster). Flip-flops (SR, D, JK) store one bit \u2014 the foundation of registers and memory. Combinational logic: output depends only on current inputs. Sequential logic: output depends on inputs AND stored state (flip-flops)",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "Memory hierarchy and types: SRAM (Static RAM): flip-flop based, fast (< 1ns), expensive, used in CPU caches. DRAM (Dynamic RAM): capacitor-based, must be refreshed every 64ms, cheaper, used for main RAM. NAND Flash: non-volatile (retains data without power), slower writes, limited write cycles, used in SSDs and phones. NOR Flash: byte-addressable, used for BIOS/firmware. Magnetic HDD: spinning platters, cheapest per GB, slowest. Optane (Intel 3D XPoint): faster than NAND, non-volatile, positioned between DRAM and SSD. NVDIMM: DRAM + Flash in one DIMM \u2014 persistent memory",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "BIOS/UEFI and boot process: Power On \u2192 CPU executes code at fixed address (0xFFFFFFF0) \u2192 UEFI/BIOS initializes hardware (POST \u2014 Power-On Self Test) \u2192 finds bootable device \u2192 loads bootloader (GRUB, Windows Boot Manager) from EFI partition \u2192 bootloader loads kernel \u2192 kernel initializes drivers, mounts root filesystem \u2192 init system (systemd) starts user-space services. UEFI replaced legacy BIOS: supports GPT disks > 2TB, secure boot (verifies bootloader signature), faster initialization, mouse/GUI interface. BIOS stored in SPI Flash chip on motherboard",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "Floating point numbers (IEEE 754): 32-bit float: 1 sign bit, 8 exponent bits (biased by 127), 23 mantissa bits. 64-bit double: 1 sign, 11 exponent (bias 1023), 52 mantissa. Value = (-1)^sign \u00d7 2^(exponent-bias) \u00d7 (1.mantissa). Special values: Infinity (exponent all 1s, mantissa 0), NaN (exponent all 1s, mantissa non-zero), Denormal/Subnormal (exponent all 0s \u2014 allows gradual underflow). 0.1 + 0.2 \u2260 0.3 in floating point (0.30000000000000004) \u2014 decimal fractions are often non-representable in binary. Use integer cents for money calculations. Kahan summation reduces floating-point accumulation error",
+    "category": "low-level-computing",
+    "confidence": 1
+  },
+  {
+    "fact": "Instruction Set Architectures: CISC (Complex Instruction Set Computing): x86 \u2014 many complex variable-length instructions, legacy compatibility (8086 \u2192 x86-64), high power use. RISC (Reduced): ARM \u2014 few simple fixed-length instructions, load/store architecture, power efficient \u2014 dominates mobile and embedded. RISC-V: open-source ISA, no licensing fees, growing in IoT/embedded/HPC. MIPS: classic RISC used in embedded, taught in computer architecture courses. PowerPC: IBM, used in old Macs and game consoles (Xbox 360, PS3). SIMD extensions: SSE/AVX (x86), NEON (ARM) \u2014 operate on multiple data elements simultaneously (used in video, ML inference)",
+    "category": "low-level-computing",
+    "confidence": 1
+  }
+]

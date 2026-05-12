@@ -1,0 +1,25 @@
+{
+  "category": "Coding - Rust Systems Programming",
+  "facts": [
+    "Rust ownership model: every value has exactly one owner. When owner goes out of scope, value is dropped (memory freed). No garbage collector needed — deterministic memory management at compile time. Prevents use-after-free, double-free, dangling pointers.",
+    "Borrowing rules: you can have either ONE mutable reference (&mut T) or ANY NUMBER of immutable references (&T) at a time — never both simultaneously. This prevents data races at compile time. The borrow checker enforces these rules statically.",
+    "Lifetimes: annotations that tell the compiler how long references are valid. Syntax: fn longest<'a>(x: &'a str, y: &'a str) -> &'a str. Lifetime elision rules often make explicit annotations unnecessary. Prevents dangling references.",
+    "Rust enums with data: enum Result<T,E> { Ok(T), Err(E) } and enum Option<T> { Some(T), None }. Pattern matching with match ensures all cases handled. No null pointers — Option replaces null. Error handling without exceptions.",
+    "Traits: Rust's interfaces. Define shared behavior. impl Display for MyType { fn fmt(&self, f: &mut Formatter) -> fmt::Result }. Trait bounds: fn print<T: Display>(x: T). Where clauses for complex bounds. Default implementations allowed.",
+    "Generics in Rust: zero-cost abstractions — monomorphization compiles generic code into specific versions per type. fn largest<T: PartialOrd>(list: &[T]) -> T. Struct generics: struct Point<T> { x: T, y: T }. No runtime overhead unlike Java generics.",
+    "Rust iterators: lazy evaluation. .iter() borrows, .into_iter() consumes, .iter_mut() mutable borrow. Chain methods: .map().filter().collect(). Iterator adapters: zip, enumerate, flat_map, take, skip. Implementing Iterator trait: define next() method.",
+    "Closures: anonymous functions capturing environment. |x| x + 1. Captures by reference (Fn), mutable reference (FnMut), or value (FnOnce). Move closures: move |x| x + captured_value. Stored in structs with Box<dyn Fn()> for dynamic dispatch.",
+    "Smart pointers: Box<T> (heap allocation), Rc<T> (reference counting, single-thread), Arc<T> (atomic reference counting, multi-thread), RefCell<T> (interior mutability, runtime borrow checking), Mutex<T> (thread-safe mutability). Cell<T> for Copy types.",
+    "Concurrency in Rust: thread::spawn returns JoinHandle. Channels: mpsc::channel() — multiple producer single consumer. Send trait marks types safe to send between threads. Sync trait marks types safe to share references between threads. Fearless concurrency.",
+    "Async Rust: async fn returns Future. .await suspends until ready. Tokio runtime most popular (tokio::main macro). async-std alternative. Futures are lazy — do nothing until polled. Pin<T> prevents futures from being moved. Select! macro for racing futures.",
+    "Error handling patterns: ? operator propagates errors. From trait enables automatic conversion between error types. thiserror crate for deriving error types. anyhow crate for application-level error handling. Result chaining with .and_then(), .map_err().",
+    "Unsafe Rust: unsafe block allows raw pointers, calling unsafe functions, implementing unsafe traits, accessing mutable statics. Still memory-safe outside unsafe blocks. Used for FFI (Foreign Function Interface), performance-critical code, OS interaction.",
+    "Cargo build system: Cargo.toml declares dependencies with semver. cargo build, cargo test, cargo doc, cargo bench, cargo publish. Workspaces for monorepos. Features for conditional compilation. Build scripts (build.rs) for code generation.",
+    "Rust macros: declarative macros (macro_rules!) for pattern matching on syntax. Procedural macros: #[derive(Debug, Clone, Serialize)], attribute macros, function-like macros. syn + quote crates for writing proc macros. Much more powerful than C macros.",
+    "Performance: Rust competes with C/C++. Zero-cost abstractions. LLVM backend. Profile-guided optimization. SIMD intrinsics via std::arch. Benchmarking with criterion crate. Memory layout control with #[repr(C)], #[repr(packed)].",
+    "WebAssembly with Rust: wasm-pack compiles Rust to WASM. wasm-bindgen for JS interop. Used by Figma (performance-critical rendering), Cloudflare Workers (serverless), blockchain (smart contracts). Near-native performance in browser.",
+    "Embedded Rust (no_std): #![no_std] removes standard library. embedded-hal crate defines hardware abstraction traits. RTIC (Real-Time Interrupt-driven Concurrency) framework. Runs on ARM Cortex-M microcontrollers, ESP32, RISC-V. Memory-safe embedded systems.",
+    "Popular Rust frameworks: Axum/Actix-web (web servers — often #1 in TechEmpower benchmarks), Diesel/SeaORM (database), Tokio (async runtime), Serde (serialization — most downloaded crate), Rayon (data parallelism), Clap (CLI parsing).",
+    "Rust ecosystem (crates.io): 150,000+ crates. Most important: serde (serialization), tokio (async), reqwest (HTTP client), sqlx (async SQL), tracing (observability), criterion (benchmarking), rand (randomness). cargo add adds dependencies. docs.rs for documentation."
+  ]
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "fact": "Quantum mechanics principles: Wave-particle duality: light and matter exhibit both wave and particle properties depending on how measured. Double-slit experiment: electron fired at barrier with two slits creates interference pattern (wave behavior) when not observed; when observed which slit, pattern collapses (particle behavior) \u2014 observation affects outcome. Uncertainty principle (Heisenberg): \u0394x\u00b7\u0394p \u2265 \u210f/2 \u2014 cannot simultaneously know exact position and momentum. The more precisely you measure position, the more uncertain momentum becomes \u2014 fundamental limit, not a measurement limitation. Schr\u00f6dinger equation: wave function \u03c8 describes quantum state; |\u03c8|\u00b2 gives probability distribution. Copenhagen interpretation: wave function collapses on measurement",
+    "category": "physics",
+    "confidence": 1
+  },
+  {
+    "fact": "Quantum entanglement and quantum computing: Entanglement: two particles share quantum state \u2014 measuring one instantly determines the other regardless of distance. Einstein called it 'spooky action at a distance' and thought it disproved quantum mechanics; Bell's theorem (1964) and Aspect experiments (1982) confirmed quantum mechanics is correct. Qubit: quantum bit exists in superposition (0 and 1 simultaneously until measured). Quantum gates: Hadamard (creates superposition), CNOT (controlled-NOT, creates entanglement), Pauli-X (quantum NOT). Quantum algorithms: Shor's (factors integers exponentially faster than classical \u2014 breaks RSA), Grover's (searches unsorted database in O(\u221an) vs O(n)). Current quantum computers are NISQ (Noisy Intermediate-Scale Quantum) \u2014 error-prone",
+    "category": "physics",
+    "confidence": 1
+  },
+  {
+    "fact": "General relativity consequences: Gravity is not a force but curvature of spacetime caused by mass and energy (Einstein 1915). Geodesics: objects follow straightest possible paths through curved spacetime \u2014 what we call 'falling.' Gravitational time dilation: clocks run slower in stronger gravitational fields \u2014 GPS satellites must correct for this (38 microseconds/day faster in weaker field, 7 microseconds/day slower from orbital velocity \u2014 net 38-7=31 microseconds). Gravitational lensing: mass bends light \u2014 used to detect dark matter, magnify distant galaxies. Gravitational waves: ripples in spacetime \u2014 LIGO detected two merging black holes (2015), strain of 10^-21 (1/1000th diameter of proton over 4km arm). Schwarzschild radius: size at which object becomes black hole (Sun: 3km)",
+    "category": "physics",
+    "confidence": 1
+  },
+  {
+    "fact": "Thermodynamics laws: Zeroth: thermal equilibrium is transitive \u2014 if A=B and B=C in temperature, then A=C. First: energy is conserved \u2014 \u0394U = Q - W (internal energy change = heat added - work done). Second: entropy of isolated system never decreases \u2014 heat flows from hot to cold spontaneously, never reverse. Perpetual motion machines of the second kind are impossible. Third: entropy approaches constant minimum as temperature approaches absolute zero (0 K = -273.15\u00b0C). Entropy measures disorder/microstates: S = k_B \u00d7 ln(\u03a9). Maxwell's demon thought experiment: could a demon decrease entropy by sorting molecules? Resolution: demon must store/erase information \u2014 Landauer's principle: erasing one bit dissipates k_B T ln(2) energy",
+    "category": "physics",
+    "confidence": 1
+  },
+  {
+    "fact": "Special relativity: Einstein (1905). Postulates: 1. Laws of physics are same in all inertial reference frames. 2. Speed of light c = 299,792,458 m/s is constant for all observers. Consequences: Time dilation: moving clocks run slow \u2014 t' = t/\u221a(1-v\u00b2/c\u00b2). Length contraction: moving objects shrink in direction of motion. Mass-energy equivalence: E = mc\u00b2 \u2014 1kg of matter = 9\u00d710^16 joules (energy of ~21 megatons TNT). Relativistic mass increases to infinity as v\u2192c \u2014 nothing with mass can reach c. Simultaneity is relative \u2014 two events simultaneous in one frame may not be in another. Muons from cosmic ray interactions: should decay before reaching Earth's surface but do \u2014 time dilation confirmed experimentally",
+    "category": "physics",
+    "confidence": 1
+  }
+]

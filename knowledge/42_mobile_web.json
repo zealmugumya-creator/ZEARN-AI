@@ -1,0 +1,17 @@
+[
+  {
+    "fact": "Mobile development with React Native: JavaScript/TypeScript runs in separate JS thread, communicates with native modules via bridge (new Architecture: JSI \u2014 direct C++ calls, no bridge). Expo simplifies setup (managed workflow \u2014 no native code editing needed; bare workflow \u2014 full native access). Platform-specific code: Platform.OS === 'ios' or 'android'. StyleSheet creates optimized styles. FlatList for large lists (only renders visible items). React Navigation for routing (Stack, Tab, Drawer navigators). Reanimated 2 for smooth 60fps animations on UI thread. For full native performance: Swift (iOS) / Kotlin (Android)",
+    "category": "mobile-dev",
+    "confidence": 1
+  },
+  {
+    "fact": "Flutter: Google's cross-platform framework \u2014 one codebase for iOS, Android, web, desktop. Dart language (AOT compiled to native ARM, JIT for development). Everything is a widget (StatelessWidget, StatefulWidget). Widget tree is rebuilt efficiently via diffing. setState triggers rebuild of StatefulWidget subtree. State management: Provider (simple), Riverpod (improved Provider), BLoC (Business Logic Component \u2014 streams), GetX. Hot reload: change code, see result in milliseconds without losing state. Flutter's custom rendering engine (Skia/Impeller) draws every pixel \u2014 pixel-perfect consistency across platforms",
+    "category": "mobile-dev",
+    "confidence": 1
+  },
+  {
+    "fact": "Progressive Web Apps (PWA): web apps with native-like capabilities. Service Worker: JavaScript that runs in background, intercepts network requests, enables offline caching (Cache API), push notifications. Web App Manifest: JSON file defining app name, icons, theme color, display mode (standalone removes browser UI). PWAs are installable on Android and (recently) iOS. Lighthouse audits PWA readiness. Workbox (Google) simplifies Service Worker caching strategies: Cache First (offline), Network First (fresh content), Stale While Revalidate (instant load + background update). Twitter Lite, Uber PWA achieved massive performance improvements",
+    "category": "mobile-dev",
+    "confidence": 1
+  }
+]

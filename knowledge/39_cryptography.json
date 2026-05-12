@@ -1,0 +1,27 @@
+[
+  {
+    "fact": "Cryptography fundamentals: symmetric encryption (AES-256-GCM \u2014 same key to encrypt/decrypt, fast, used for bulk data). Asymmetric encryption (RSA-2048/4096, ECC \u2014 public key encrypts or verifies, private key decrypts or signs, slow, used for key exchange and signatures). Hash functions (SHA-256, SHA-3 \u2014 one-way, fixed output, used for integrity verification). AES-GCM provides authenticated encryption (confidentiality + integrity + authenticity in one operation). Never implement cryptography from scratch \u2014 use libsodium, OpenSSL, or language-native crypto libraries",
+    "category": "cryptography",
+    "confidence": 1
+  },
+  {
+    "fact": "Elliptic Curve Cryptography (ECC): based on algebraic structure of elliptic curves over finite fields. Smaller keys than RSA for equivalent security (256-bit ECC \u2248 3072-bit RSA). Elliptic Curve Diffie-Hellman (ECDH): key agreement protocol \u2014 both parties compute shared secret without transmitting it. Curve25519 (Daniel Bernstein): most widely recommended curve \u2014 designed to avoid potential NSA backdoors in NIST curves. secp256k1: curve used by Bitcoin. ECDSA: digital signature algorithm used in TLS, SSH, Bitcoin. EdDSA (Ed25519): faster, safer signature scheme, used in SSH, Signal, WireGuard",
+    "category": "cryptography",
+    "confidence": 1
+  },
+  {
+    "fact": "Zero-Knowledge Proofs (ZKP): prove knowledge of information without revealing the information itself. Classic example: proving you know the solution to a maze without revealing the path. zk-SNARKs (Succinct Non-interactive ARguments of Knowledge): constant-size proof, fast verification, requires trusted setup. zk-STARKs: no trusted setup, post-quantum secure, larger proofs. Applications: blockchain privacy (Zcash, zkSync), identity verification (prove you're over 18 without revealing birthdate), authentication without passwords. zkEVM: Ethereum-compatible chain with ZK validity proofs (Polygon zkEVM, zkSync Era)",
+    "category": "cryptography",
+    "confidence": 1
+  },
+  {
+    "fact": "Blockchain internals: linked list of blocks where each block contains: transactions, timestamp, Merkle root of transactions (allows efficient verification), and hash of previous block (creating the chain). Merkle tree: transactions are leaves, each parent is hash of its two children \u2014 root commits to all transactions, O(log n) proof that a transaction is included. Proof of Work (Bitcoin): miners find nonce such that hash(block) < target \u2014 computationally expensive, anyone can verify instantly. Proof of Stake (Ethereum post-Merge): validators stake ETH as collateral, randomly selected to propose blocks \u2014 99.95% less energy than PoW",
+    "category": "cryptography",
+    "confidence": 1
+  },
+  {
+    "fact": "Authentication protocols: OAuth 2.0 \u2014 authorization framework (delegated access). OpenID Connect (OIDC) \u2014 identity layer on top of OAuth 2.0 (authentication). PKCE (Proof Key for Code Exchange) \u2014 prevents authorization code interception in public clients. Passkeys (FIDO2/WebAuthn) \u2014 replace passwords with public key cryptography \u2014 private key on device, public key on server, biometric to unlock. TOTP (Time-based One-Time Password): shared secret + current time \u2192 6-digit code (Google Authenticator, Authy). Hardware security keys (YubiKey) are most phishing-resistant MFA. Magic links: email verification as authentication",
+    "category": "cryptography",
+    "confidence": 1
+  }
+]

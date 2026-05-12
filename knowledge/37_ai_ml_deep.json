@@ -1,0 +1,37 @@
+[
+  {
+    "fact": "Transformer architecture (Attention Is All You Need, Vaswani 2017): Self-attention computes relevance of every token to every other token. Q (Query), K (Key), V (Value) matrices. Attention(Q,K,V) = softmax(QK^T / sqrt(d_k))V. Multi-head attention runs multiple attention heads in parallel, capturing different relationships. Positional encoding adds token position information (transformers have no inherent sequence order). LayerNorm and residual connections enable training deep networks. BERT: encoder-only, bidirectional, good for classification. GPT: decoder-only, autoregressive, good for generation",
+    "category": "ai-ml",
+    "confidence": 1
+  },
+  {
+    "fact": "Large Language Model training: pre-training on massive text corpora (self-supervised \u2014 predict next token). RLHF (Reinforcement Learning from Human Feedback): 1. Fine-tune on human-written examples (SFT). 2. Train reward model on human preference comparisons. 3. PPO (Proximal Policy Optimization) maximizes reward model score. Constitutional AI (Anthropic): model critiques and revises own outputs against principles. Scaling laws (Chinchilla): optimal training uses ~20 tokens per parameter \u2014 70B model should train on 1.4T tokens. Mixture of Experts (MoE): only a subset of parameters activated per token (GPT-4, Mixtral)",
+    "category": "ai-ml",
+    "confidence": 1
+  },
+  {
+    "fact": "Retrieval-Augmented Generation (RAG): combines LLM with external knowledge retrieval. Pipeline: query \u2192 embed query (text embedding model) \u2192 semantic search in vector database \u2192 retrieve top-k relevant chunks \u2192 inject into LLM context \u2192 generate answer. Vector databases: Pinecone, Weaviate, Qdrant, pgvector (PostgreSQL extension). Embedding models: text-embedding-ada-002 (OpenAI), all-MiniLM-L6-v2 (sentence-transformers). Chunking strategy matters: chunk size, overlap, semantic chunking vs fixed-size. Reranking (Cohere Rerank, cross-encoders) improves retrieval precision after initial search",
+    "category": "ai-ml",
+    "confidence": 1
+  },
+  {
+    "fact": "Diffusion models: learn to reverse a noise-adding process. Forward process: gradually add Gaussian noise to image over T steps until pure noise. Reverse process: neural network (U-Net) learns to predict and subtract noise at each step. Conditioned on text via CLIP embeddings (Stable Diffusion) or T5 (Imagen). Classifier-free guidance: simultaneously train conditioned and unconditioned model, interpolate at inference for quality/diversity tradeoff. DDIM (Denoising Diffusion Implicit Models) enables fewer inference steps. LoRA fine-tuning adapts models efficiently with small adapter matrices",
+    "category": "ai-ml",
+    "confidence": 1
+  },
+  {
+    "fact": "Reinforcement learning foundations: agent takes actions in environment, receives rewards, learns policy to maximize cumulative reward. Q-learning: learns Q(state, action) = expected future reward. DQN (DeepMind, 2013): deep neural network as Q function, experience replay buffer, target network. Policy gradient: directly optimize policy parameters (REINFORCE). Actor-Critic: actor learns policy, critic evaluates it (reduces variance). Proximal Policy Optimization (PPO): most widely used, clips policy updates to prevent instability. AlphaGo combined deep learning, MCTS, and RL to defeat world Go champion",
+    "category": "ai-ml",
+    "confidence": 1
+  },
+  {
+    "fact": "Vector databases and embeddings: text embeddings map text to dense vectors in high-dimensional space where semantic similarity = geometric proximity. Cosine similarity = dot product of unit vectors (1 = identical, 0 = orthogonal, -1 = opposite). Approximate Nearest Neighbor (ANN) search algorithms: HNSW (Hierarchical Navigable Small World \u2014 graph-based, best quality/speed tradeoff), IVF (Inverted File Index \u2014 cluster-based), PQ (Product Quantization \u2014 compress vectors). pgvector adds vector types and HNSW/IVF indexes to PostgreSQL. Hybrid search combines semantic (vector) + keyword (BM25) search",
+    "category": "ai-ml",
+    "confidence": 1
+  },
+  {
+    "fact": "AI agents and tool use: LLMs augmented with tools (functions they can call). ReAct pattern: Reasoning + Acting \u2014 model generates thought, action, observation in a loop. Function calling (OpenAI/Gemini): model outputs structured JSON specifying tool name and arguments, application executes tool, result fed back to model. Multi-agent systems: orchestrator decomposes task, specialist agents execute subtasks. Memory types: in-context (conversation history), external (vector DB retrieval), episodic (past task records). AutoGPT, CrewAI, LangGraph, Claude's tool use implement these patterns",
+    "category": "ai-ml",
+    "confidence": 1
+  }
+]

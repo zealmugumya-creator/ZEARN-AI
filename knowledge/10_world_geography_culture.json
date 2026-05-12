@@ -1,0 +1,117 @@
+[
+  {
+    "fact": "The world has 195 countries, 7 continents, and ~7.9 billion people. Asia contains 60% of humanity. The 10 most populous countries: China (1.4B), India (1.4B, now surpassed China), USA (335M), Indonesia (275M), Pakistan (230M), Brazil (215M), Nigeria (220M), Bangladesh (170M), Russia (145M), Ethiopia (125M). Africa will contain 40% of humanity by 2100",
+    "category": "geography",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Rivers as cradles of civilization: Nile (Egypt — predictable floods, agriculture, writing, mathematics), Tigris-Euphrates (Mesopotamia — first cities, law, wheel), Indus (Harappan civilization — advanced urban planning, sewage systems), Yellow River (Chinese civilization — silk, porcelain, gunpowder). Rivers provided water, transport, fertile silt, and defense",
+    "category": "geography",
+    "confidence": 1.0
+  },
+  {
+    "fact": "World's highest mountains: Everest (8,849m, Nepal-China border), K2 (8,611m, Pakistan-China), Kangchenjunga (8,586m, Nepal-India). Kilimanjaro (5,895m) is Africa's highest — a dormant stratovolcano in Tanzania. Aconcagua (6,961m) is Americas' highest. The Mariana Trench (10,994m deep) is deeper than Everest is tall",
+    "category": "geography",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Biodiversity hotspots: regions with extraordinary species richness under threat. Amazon rainforest has 10% of all species on Earth. Congo Basin is world's second-largest tropical forest. Madagascar has 90% endemic species — entirely unique evolution after 160 million years of isolation. Coral Triangle (Southeast Asia) has the most marine biodiversity. All are under severe pressure",
+    "category": "geography",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Language families: Indo-European (English, Spanish, Hindi, Russian — share common ancestor ~6,000 years ago). Sino-Tibetan (Mandarin, Tibetan). Afroasiatic (Arabic, Hebrew, Amharic, Hausa). Niger-Congo (Swahili, Yoruba, Zulu — largest by number of languages). Austronesian (Malay, Tagalog, Malagasy — spans from Madagascar to Easter Island, extraordinary maritime spread)",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Swahili (Kiswahili) is the most widely spoken African language, serving as lingua franca across East Africa. It is a Bantu language with significant Arabic vocabulary (from centuries of Indian Ocean trade). Spoken by 200+ million people in Uganda, Kenya, Tanzania, DRC, Rwanda, and beyond. Increasingly used in education, business, and regional diplomacy",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Sign languages are complete, fully expressive natural languages — not universal (each country has its own), not pantomime. ASL (American Sign Language) has 500,000+ native users. Neural processing of sign language activates same brain areas as spoken language. Deaf culture views deafness as a cultural identity, not a disability — a distinction profoundly important to the community",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Silk Road was not a single road but a network of trade routes connecting China to the Mediterranean (~2nd century BCE to 15th century CE). Traded: silk (China), spices (India/Southeast Asia), glass (Rome), cotton (India), paper (China). Also transmitted: Buddhism, Islam, Black Death, gunpowder, mathematical knowledge, and genetic diversity",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Mongol Empire (1206-1368) was the largest contiguous land empire in history, stretching from Korea to Poland. Genghis Khan created a meritocratic military. The Mongols destroyed Baghdad (1258) ending the Islamic Golden Age, but also created the Pax Mongolica — safe trade routes connecting East and West, enabling the transmission of ideas and technology",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Islamic Golden Age (8th-13th centuries): Baghdad's House of Wisdom translated Greek texts and advanced mathematics (algebra from al-Khwarizmi, whose name gives us 'algorithm'), astronomy, medicine (Ibn Sina's Canon of Medicine standard for 600 years), optics (Ibn al-Haytham — first scientific method for optics), chemistry, and philosophy. European Renaissance drew heavily on these works",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Maya civilization (2000 BCE - 1500 CE): advanced astronomy (predicted eclipses accurately), mathematics (independently invented zero), sophisticated calendar system (Long Count, 365-day solar, 260-day ritual), complex writing system (partially deciphered), monumental architecture without metal tools or wheel. Collapsed around 900 CE — likely combination of drought, warfare, and political fragmentation",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Inca Empire (1438-1533) had no writing system but used quipus — knotted strings encoding numerical and possibly narrative information. Built 40,000 km of roads in the Andes. Terrace farming at altitude. Masonry so precise no mortar was needed (stones still stand after earthquakes). Conquered by 168 Spanish conquistadors against an empire of millions — enabled by disease (smallpox killed 90%), political divisions, and firearms",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Transatlantic Slave Trade (1526-1867): ~12.5 million Africans forcibly transported to the Americas. 2 million died during the Middle Passage. Concentrated in West and Central Africa (present-day Nigeria, Ghana, DRC, Angola). Shaped the Americas' demographics, culture, and economy. Its legacy — structural racism, wealth gaps, psychological trauma — persists across the Americas and Caribbean",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "China's four great inventions: paper (105 CE, Cai Lun), printing (woodblock ~600 CE, movable type 1040 CE Bi Sheng), gunpowder (9th century, alchemists seeking immortality), compass (2nd century BCE lodestone, 11th century magnetic needle). These technologies transmitted westward along the Silk Road and fundamentally transformed European civilization",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Japanese culture concepts: Ikigai (reason for being — intersection of what you love, what you're good at, what the world needs, what you can be paid for). Wabi-sabi (beauty in imperfection). Kaizen (continuous improvement — Toyota Production System). Hara hachi bun me (eating until 80% full — Okinawan longevity practice). Bushido (warrior code — loyalty, honor, martial mastery)",
+    "category": "culture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Swahili Coast civilization (900-1500 CE): sophisticated trading cities (Kilwa, Zanzibar, Mombasa) linked Africa to India, Arabia, Persia, and China. Exported gold, ivory, and enslaved people. Imported porcelain, textiles, and glass beads. Ibn Battuta called Kilwa 'one of the most beautiful and well-constructed cities in the world'. Great Zimbabwe (1000-1400 CE) was a major inland trading center",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Great Wall of China stretches ~21,000 km (including all sections across dynasties). Built over centuries primarily to defend against nomadic invasions from the north. Most visited sections (near Beijing) are Ming Dynasty (1368-1644). Visible from space is a myth — it is too narrow. The wall was often ineffective as nomads bribed guards or went around",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Cultural universals (found in all known human societies): music and dance, religion and ritual, family structure and marriage, mourning rituals for death, language with grammar, children's play, gift-giving norms, rules against murder within the group, concepts of justice and fairness, art and decoration, storytelling and mythology, medicine and healing practices",
+    "category": "anthropology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "High-context vs low-context cultures (Hall): high-context (Japan, China, Middle East, much of Africa) — meaning conveyed through context, relationship, silence, nonverbal. Low-context (USA, Germany, Scandinavia) — meaning explicit in words. Misunderstandings arise: directness seen as rude in high-context; indirectness seen as dishonest in low-context",
+    "category": "culture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Food as cultural identity: rice agriculture shaped East and Southeast Asian social structures (labor-intensive, cooperative, precision-requiring). Wheat agriculture shaped Middle Eastern and European cultures (extensive, individual, less cooperative). Corn (maize) shaped Mesoamerican civilization. Cassava's drought resistance makes it a food security crop across Africa. Diet reflects geography, trade history, and cultural exchange",
+    "category": "culture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Bantu expansion (~3000 BCE to 1 CE): Bantu-speaking peoples from West/Central Africa (Cameroon/Nigeria region) spread across sub-Saharan Africa, bringing iron smelting, agriculture, and their languages. Today Bantu languages (Swahili, Zulu, Shona, Kikuyu, Luganda, Kinyarwanda, etc.) are spoken by ~350 million people across central, eastern, and southern Africa",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Kingdom of Kush (Nubia, present-day Sudan, 1070 BCE - 350 CE): conquered Egypt and ruled as the 25th Dynasty. Sophisticated metallurgy. Developed the Meroitic script (still partially undeciphered). The kingdom's wealth came from trade in gold, ivory, ebony, and enslaved people. Often neglected in Eurocentric history — one of antiquity's most powerful African kingdoms",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Ottoman Empire (1299-1922) at its peak controlled Southeast Europe, Western Asia, and North Africa. Constantinople fell 1453, ending the Byzantine Empire. The empire was relatively tolerant of religious minorities (millets system). Declined due to military losses, nationalism, economic stagnation. Defeat in WWI led to its dissolution and the creation of modern Turkey under Atatürk",
+    "category": "history",
+    "confidence": 1.0
+  }
+]

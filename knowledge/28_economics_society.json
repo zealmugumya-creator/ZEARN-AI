@@ -1,0 +1,92 @@
+[
+  {
+    "fact": "Comparative advantage (Ricardo, 1817): even if one country is better at producing everything, both countries benefit from specialization and trade based on opportunity cost. This is the theoretical foundation of free trade and explains why trade is not zero-sum even when one party is more productive at everything",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Money creation: commercial banks create money through lending. When a bank loans $1,000, it creates a new deposit of $1,000 — money supply increases. Banks are only required to hold a fraction as reserves (fractional reserve banking). Most money in modern economies is created by commercial banks, not central banks printing cash",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The resource curse: countries with abundant natural resources often have worse economic development, more corruption, and more civil conflict. Mechanisms: Dutch Disease (resource exports raise exchange rates, making other exports uncompetitive), institutions weakened by easy resource rents, elite capture. Norway is an exception — a strong pre-existing state managed oil wealth through the sovereign wealth fund",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Institutional economics (Douglass North, Nobel 1993): institutions — the rules of the game (laws, norms, property rights, contracts) — are the fundamental cause of differences in economic performance between countries. Extractive institutions prevent growth. Inclusive institutions enable sustained growth. Why Nations Fail (Acemoglu, Robinson) extends this framework",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Piketty's Capital in the 21st Century: when return on capital (r) exceeds economic growth rate (g), inequality naturally increases — r>g has been the historical norm and is returning post-WWII equality. The Gini coefficient measures inequality from 0 (perfect equality) to 1. South Africa: 0.63 (world's most unequal). Nordic countries: 0.25-0.30",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Soft power (Joseph Nye, 1990): the ability to get what you want through attraction rather than coercion. Cultural exports (Hollywood, K-pop, Bollywood), educational exchanges, and international institutions are tools of soft power. China's Belt and Road Initiative combines hard economic power with soft power outreach",
+    "category": "political-science",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The global wealth gap: the richest 1% own 47.8% of global wealth. The bottom 50% own 2%. Extreme poverty ($2.15/day) declined from 36% in 1990 to 9% in 2019 — primarily driven by China's growth. The 2020 pandemic wiped out a decade of progress on extreme poverty",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Urbanization and development: for the first time in history, more than half the world's population lives in cities (2007 crossing). Cities are engines of innovation — density enables knowledge spillovers and specialization. Agglomeration effects: productivity increases 2-4% for each doubling of city size. African cities are growing at 3-4% per year",
+    "category": "sociology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The sociology of religion (Durkheim): religion serves social functions — the sacred and profane distinction reinforces collective identity. Weber's Protestant Ethic: the Protestant Reformation's emphasis on calling and individual salvation created the psychological conditions for capitalism — asceticism drove capital accumulation",
+    "category": "sociology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Network theory in society: bonding social capital (strong ties within a group). Bridging social capital (weak ties between groups). The strength of weak ties (Granovetter): weak acquaintances provide more diverse, novel information than strong ties who tend to share the same knowledge",
+    "category": "sociology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Demographic transition theory: societies move from high birth rates + high death rates → high birth rates + falling death rates (population explosion) → falling birth rates + low death rates → stable/declining population. Most of sub-Saharan Africa is in phase 2. Europe and Japan are in phase 4. Uganda's median age is 15 — one of the world's youngest populations",
+    "category": "sociology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Cultural evolution: human cultures evolve through variation, selection, and inheritance — analogous to biological evolution but much faster. Memes (Dawkins, 1976) are cultural replicators — ideas that spread from mind to mind. Dual inheritance theory models the co-evolution of genes and culture",
+    "category": "anthropology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Hunter-gatherer societies: humans lived as nomadic foragers for 95% of our species' history. Work hours: 20-30 per week (the 'original affluent society'). Social structure: relatively egalitarian, cooperative child-rearing, small band size (~30). Reverse dominance hierarchy: groups actively prevent individuals from becoming too dominant",
+    "category": "anthropology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Modern monetary theory (MMT): a country that issues its own currency cannot become involuntarily insolvent in that currency — it can always create more money. The real constraint is inflation, not solvency. Taxes don't fund government spending — they control inflation and enforce the currency. Critics argue this ignores inflation risk",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Geopolitics and geography: Mackinder's Heartland Theory (1904) — whoever controls the Eurasian heartland can dominate the world. Mahan's Sea Power — naval supremacy determines great power dominance (explains British and US strategy). These theories still influence US, Russian, and Chinese strategic thinking",
+    "category": "political-science",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Financialization: the growing dominance of financial markets in the economy. The US financial sector grew from 3% of GDP in 1950 to 8% today. Shareholder primacy forces companies to prioritize short-term returns over long-term investment, innovation, and wages. The 2008 crisis revealed systemic risks of complex financial instruments",
+    "category": "economics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Social stratification systems: caste (ascribed at birth, hereditary occupations, endogamy). Class (economic position, basis of capitalist societies). All societies have some form of stratification; open vs closed mobility determines life chances",
+    "category": "sociology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Behavioral economics (Kahneman, Thaler): humans are not rational actors. System 1 (fast, intuitive, emotional) vs System 2 (slow, deliberate, rational) thinking. Loss aversion: people feel losses about twice as strongly as equivalent gains. Nudge theory uses default choices to guide behavior without restricting options",
+    "category": "economics",
+    "confidence": 1.0
+  }
+]

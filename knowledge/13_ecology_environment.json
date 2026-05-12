@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "Ecological trophic levels: producers (plants convert sunlight to chemical energy via photosynthesis), primary consumers (herbivores eat plants), secondary consumers (carnivores eat herbivores), tertiary consumers (top predators). Only ~10% of energy transfers between levels (10% rule) — explains why food chains rarely exceed 4-5 levels and why carnivore diets require much more land than plant-based diets",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Keystone species have disproportionate impact on ecosystem relative to their abundance. Sea otters eat sea urchins — without otters, urchins explode and devour kelp forests. Wolves reintroduced to Yellowstone in 1995 changed elk behavior, allowing riverside vegetation to recover, which stabilized riverbanks, changed river channels — a trophic cascade demonstrating ecosystem complexity",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nitrogen cycle: N2 in atmosphere is inert. Nitrogen-fixing bacteria (Rhizobium in legume roots) convert N2 to ammonia. Nitrification converts ammonia to nitrates (plant-usable). Denitrification returns nitrogen to atmosphere. Haber-Bosch nitrogen fixation produces synthetic fertilizer — feeds ~4 billion people but excess nitrates cause algal blooms and dead zones in waterways",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The sixth mass extinction: species are currently going extinct 100-1000x the natural background rate. The previous five mass extinctions include the K-Pg event (asteroid that killed non-avian dinosaurs, 66 million years ago). Current drivers: habitat destruction (deforestation, agriculture), climate change, invasive species, overexploitation, pollution. Unlike previous extinctions, this one has a known cause: human activity",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Coral reefs cover 0.1% of ocean floor but support 25% of all marine species. Coral is an animal (polyp) in symbiosis with algae (zooxanthellae) that provide energy through photosynthesis — giving coral its color. Above 29°C, zooxanthellae are expelled (bleaching) and coral starves. The Great Barrier Reef has bleached 5 times since 1998. Half of world's coral reefs have died since 1950",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Amazon deforestation: the Amazon stores 150-200 billion tons of carbon. Deforestation releases stored carbon and reduces transpiration (trees pump water vapor, creating rain). At ~20-25% deforestation, the Amazon approaches a tipping point where it can no longer generate enough rainfall to sustain itself — would convert from rainforest to savanna (dieback), releasing catastrophic carbon",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Plastic pollution: 8 million tons of plastic enter oceans annually. The Great Pacific Garbage Patch spans 1.6 million km². Microplastics (particles <5mm) are found everywhere: human blood, placentas, Arctic snow, Mariana Trench. Marine animals ingest plastic — physical harm, chemical leaching. Biodegradable plastics require industrial composting conditions; they don't degrade in oceans",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Climate tipping points: self-reinforcing thresholds that, once crossed, drive further warming regardless of human action. Arctic sea ice loss (white ice reflects heat → dark ocean absorbs more → more melting), permafrost thaw (releases methane → more warming), Amazon dieback, Atlantic circulation collapse, Greenland and West Antarctic ice sheet collapse. Some may already be crossing",
+    "category": "climate",
+    "confidence": 1.0
+  },
+  {
+    "fact": "IPCC climate science consensus: Earth has warmed ~1.1°C since pre-industrial era (1850-1900). Paris Agreement aims for 1.5°C limit. Current policies lead to ~2.7°C. 1.5°C: 70% fewer coral reefs, 10cm sea level rise, worse extreme weather. 2°C: virtually all corals gone, 25cm sea rise, 37% of global population exposed to extreme heat every 5 years. 3°C+: widespread crop failures, coastal city flooding, mass migration",
+    "category": "climate",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Solar energy: photovoltaic cells convert photons to electrons via photoelectric effect. Solar panel efficiency: ~20-22% for commercial silicon panels, 47% for multi-junction research cells. Solar cost has fallen 90% in 10 years — now cheapest electricity source in history. Perovskite solar cells could further reduce costs. Sun delivers 173,000 TW to Earth — humanity uses 17 TW",
+    "category": "energy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Wind energy: wind turbines convert kinetic energy to electrical energy via electromagnetic induction. Betz's law: maximum 59.3% of wind energy can be extracted. Modern turbines reach 45-50% efficiency. Offshore wind has stronger, more consistent wind than onshore. Floating offshore wind platforms can access deep water. Wind is now cheaper than coal in most markets",
+    "category": "energy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Energy storage is the key challenge for 100% renewable energy. Lithium-ion batteries dominate short-duration storage. Pumped hydro (80% of world's grid storage): pump water uphill when energy surplus, release to generate power when needed. Iron-air, flow batteries, and compressed air storage for long-duration. Green hydrogen (electrolysis using renewable electricity) for seasonal storage and hard-to-electrify sectors",
+    "category": "energy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Biodiversity and ecosystem services: ecosystems provide free services worth trillions annually — pollination (crops), water purification (wetlands), flood control (forests), climate regulation (carbon storage), soil formation, medicine discovery. Bee colony collapse disorder threatens $265 billion/year in pollination services. Healthy ecosystems are infrastructure — their destruction has economic consequences beyond just species loss",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Land use: agriculture uses 50% of habitable land and 70% of freshwater. Meat production uses 83% of agricultural land while providing 18% of calories. Shifting to plant-based diets could free up land equivalent to the USA, China, EU, and Australia combined. Regenerative agriculture, vertical farming, cellular agriculture (lab-grown meat) could radically reduce land use",
+    "category": "sustainability",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Environmental justice: pollution, climate impacts, and resource extraction disproportionately affect low-income communities and communities of color. Polluting industries are systematically located near poor and minority communities. Climate change hits poorest countries hardest while they contributed least to it. Pacific Island nations face existential threat from sea level rise from emissions they barely produce",
+    "category": "sustainability",
+    "confidence": 1.0
+  }
+]

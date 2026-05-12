@@ -1,0 +1,72 @@
+[
+  {
+    "fact": "The Solar System formed ~4.6 billion years ago from a collapsing cloud of gas and dust (solar nebula). The Sun contains 99.86% of all the Solar System's mass. Inner rocky planets (Mercury, Venus, Earth, Mars) formed close to Sun where only high-temperature compounds survived. Outer gas giants (Jupiter, Saturn) and ice giants (Uranus, Neptune) formed where water could exist as ice, enabling more rapid growth",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Jupiter is the Solar System's shield — its massive gravity deflects and captures many comets and asteroids that would otherwise hit Earth. The Great Red Spot is a storm larger than Earth that has persisted for at least 350 years. Jupiter's moon Europa has a liquid water ocean beneath its ice shell with more liquid water than all of Earth's oceans — considered one of the best candidates for extraterrestrial life",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Saturn's rings are mostly water ice particles ranging from microscopic to house-sized, extending 282,000 km from Saturn but only ~10 meters thick. They are geologically young (10-100 million years) and will disappear within 100 million years as Saturn pulls them in. Saturn's moon Titan has a thick nitrogen atmosphere and lakes of liquid methane/ethane — the only other world with stable surface liquids",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Mars: 24h 37min day, 687 Earth-day year. Olympus Mons is the Solar System's largest volcano (21km tall, 600km wide). Valles Marineris canyon system (4000km long, 7km deep) dwarfs Grand Canyon. Mars lost its magnetic field ~4 billion years ago — solar wind stripped its atmosphere. Evidence of ancient rivers and oceans. Current Mars missions: Perseverance rover (NASA), Tianwen-1 (China)",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Moon formed ~4.5 billion years ago when a Mars-sized body (Theia) struck early Earth — ejecta coalesced into the Moon. The Moon stabilizes Earth's axial tilt (preventing extreme seasonal and climate variations), drives tides (which may have catalyzed life's origin in tidal pools), and is slowing Earth's rotation (days are lengthening by 1.4ms per century). The Moon is slowly receding at 3.8cm/year",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Exoplanets: over 5,500 confirmed planets around other stars. Detection methods: transit (star dims when planet passes in front — Kepler Space Telescope found thousands), radial velocity (star wobbles from planet gravity), direct imaging (rare — planet must be large and far from star), gravitational microlensing. The habitable zone (liquid water range) contains many candidates. TRAPPIST-1 system has 3 Earth-sized planets in the habitable zone, 40 light-years away",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Light pollution: 80% of the world population lives under light-polluted skies. The Milky Way is invisible to one-third of humanity. Light pollution disrupts animal navigation, migration, and reproduction. It wastes energy and increases CO2. Dark sky preserves: Atacama Desert (Chile) has some of the darkest skies, enabling major observatories. Light pollution has increased 10% per year globally",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Space exploration milestones: Sputnik (1957, first satellite), Yuri Gagarin (1961, first human in space), Apollo 11 (1969, first Moon landing), Voyager 1 (1977, now in interstellar space, most distant human object), Hubble Space Telescope (1990, transformed cosmology), International Space Station (continuously inhabited since 2000), SpaceX Crew Dragon (2020, first commercial crewed spacecraft to ISS)",
+    "category": "space-exploration",
+    "confidence": 1.0
+  },
+  {
+    "fact": "James Webb Space Telescope (JWST, launched 2021): observes in infrared, allowing it to see through dust clouds and observe the earliest galaxies (less than 400 million years after the Big Bang). Orbits at L2 (1.5 million km from Earth). Has already imaged the most distant galaxies ever seen, detected water vapor on an exoplanet, and revealed previously unseen details of our Solar System",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Pulsars are rapidly rotating neutron stars emitting beams of radio waves. Some spin hundreds of times per second (millisecond pulsars). They are the most precise natural clocks in the universe. Gravitational waves from merging neutron stars (GW170817, 2017) were detected by LIGO and corresponded with a gamma-ray burst, confirming neutron star mergers produce heavy elements (gold, platinum)",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Hubble constant measures the universe's expansion rate in km/s per megaparsec. Current observations give ~67-73 km/s/Mpc depending on method — the 'Hubble tension' is a significant unresolved discrepancy. The universe's expansion is accelerating (confirmed 1998) — implying dark energy. The observable universe is 93 billion light-years in diameter despite being only 13.8 billion years old because space itself has expanded",
+    "category": "cosmology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Astrobiology: life on Earth exists in extremes (extremophiles) — suggesting life could exist elsewhere. Hydrothermal vent life doesn't need sunlight. Tardigrades survive vacuum, radiation, and extreme temperature. The building blocks of life (amino acids, nucleobases) are found in meteorites and molecular clouds. Phosphine detected in Venus's atmosphere (contested), methane on Mars (unexplained), and the detection of glycine in space all suggest organic chemistry is widespread",
+    "category": "astrobiology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Lagrange points are five positions in orbital mechanics where a small body maintains a stable position relative to two larger bodies. L1 (between Earth and Sun — SOHO solar observatory), L2 (behind Earth from Sun — JWST, Planck), L4 and L5 (60° ahead/behind Jupiter in its orbit — Trojan asteroids). L1/L2/L3 are unstable (station-keeping needed), L4/L5 are stable",
+    "category": "astronomy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Terraforming Mars: theoretical process to make Mars habitable. Phase 1: warm the planet (release greenhouse gases, darken polar caps). Phase 2: thicken atmosphere. Phase 3: add liquid water. Timeline: centuries to millennia. Major challenges: Mars's weak gravity can't retain thick atmosphere long-term, lack of magnetic field means atmosphere stripped by solar wind. Requires technologies far beyond current capability",
+    "category": "space-exploration",
+    "confidence": 1.0
+  }
+]

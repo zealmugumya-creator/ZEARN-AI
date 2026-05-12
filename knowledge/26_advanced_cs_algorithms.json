@@ -1,0 +1,112 @@
+[
+  {
+    "fact": "Amortized analysis: instead of analyzing the worst case of each operation, analyze the average cost over a sequence of operations. A dynamic array doubles its capacity when full — each individual resize is O(n), but averaged over all insertions, each insertion costs O(1) amortized. The banker and potential function methods formalize this analysis",
+    "category": "algorithms",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Red-black trees are self-balancing BSTs with O(log n) guaranteed for insert, delete, and search. Properties: every node is red or black; root is black; red nodes have only black children; every path from root to null has the same number of black nodes. Used in: Linux kernel's scheduler, Java TreeMap, C++ std::map",
+    "category": "algorithms",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Bloom filters use multiple hash functions to test set membership with zero false negatives and tunable false positive rate. A bit array of m bits; to add element, set k bit positions from k hash functions. Used in: Google BigTable (avoid disk reads for nonexistent keys), Cassandra, CDNs, spell checkers. Space-efficient for huge sets",
+    "category": "algorithms",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Consistent hashing: when a node is added or removed from a hash ring, only K/n keys need to be remapped (K total keys, n nodes) — compared to O(K) remapping with standard modular hashing. Used in distributed caches (Memcached, Redis cluster), load balancers, and distributed storage (Amazon Dynamo, Cassandra)",
+    "category": "distributed-systems",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The two-phase commit (2PC) protocol for distributed transactions: Phase 1 (Prepare) — coordinator asks all participants if they can commit. Phase 2 (Commit/Abort) — if all say yes, commit; if any says no, abort. Problem: if coordinator crashes after prepare but before commit, participants are blocked forever (blocking protocol)",
+    "category": "distributed-systems",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Byzantine Generals Problem (Lamport, Shostak, Pease, 1982): distributed systems must reach consensus even when some nodes are malicious. For n nodes with f Byzantine faults, consensus requires n ≥ 3f+1 nodes. Bitcoin's proof of work solves Byzantine fault tolerance for open networks at the cost of massive computational waste",
+    "category": "distributed-systems",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Zero-knowledge proofs (ZKP): prove that you know a secret without revealing the secret. ZK-SNARKs (zero-knowledge Succinct Non-interactive ARguments of Knowledge) enable: Zcash private transactions, Ethereum layer-2 scaling (zkSync, StarkNet), anonymous credential systems",
+    "category": "cryptography",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Memory safety vulnerabilities cause approximately 70% of critical security vulnerabilities (Microsoft, Google studies). Buffer overflows, use-after-free, double-free, null pointer dereferences. The C and C++ languages give direct memory access without bounds checking. Rust's ownership model eliminates these at compile time",
+    "category": "cybersecurity",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Side-channel attacks: extract information from physical implementation rather than breaking the algorithm. Timing attacks measure how long operations take. Cache timing attacks measure cache hits/misses from another process. Spectre/Meltdown exploited CPU speculative execution cache timing — affecting virtually all modern processors",
+    "category": "cybersecurity",
+    "confidence": 1.0
+  },
+  {
+    "fact": "eBPF (extended Berkeley Packet Filter) allows running sandboxed programs in the Linux kernel without changing kernel source. Programs are verified by the eBPF verifier before loading (safety guarantee). Used for: high-performance network packet filtering (Cloudflare DDoS protection), observability, and security monitoring",
+    "category": "linux",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Formal verification mathematically proves software correctness. The seL4 microkernel is the world's most-verified OS kernel — every function's behavior mathematically proved. CompCert is a verified C compiler. The aerospace and defense industries require formal verification for critical systems",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Language server protocol (LSP): standardized communication between editors and language intelligence tools. Before LSP, every editor needed a custom plugin for every language. With LSP, any editor (VS Code, Neovim, Emacs) can use the same language server. Invented by Microsoft for VS Code, now an open standard",
+    "category": "programming-tools",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Actor model: concurrent programming where computation is organized around 'actors' that receive messages, process them, and send messages to other actors. Actors have private state — no shared mutable state, no locks needed. Erlang built the BEAM VM around actors — 'let it crash' philosophy with supervisors that restart failed actors",
+    "category": "programming",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Event sourcing: instead of storing current state, store every event that led to it. The current state is derived by replaying all events. Benefits: complete audit trail, time travel debugging, replay for testing. Combined with CQRS separates read and write models. Used in financial systems, e-commerce order management",
+    "category": "architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "GitOps: using Git as the single source of truth for declarative infrastructure. All changes go through pull requests (audit trail, review, rollback). A continuous reconciliation loop (Flux, ArgoCD) ensures actual cluster state matches desired state in Git. Enables reproducible deployments and disaster recovery",
+    "category": "devops",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Tensor processing units (TPUs): Google's custom ASICs designed for matrix multiplication in neural networks. A matrix multiply unit with 128x128 systolic array of multiply-accumulators. 8-bit integer inference instead of 32-bit floating point — 4x more operations per cycle. The systolic array passes data between adjacent units without loading from memory — maximizes data reuse",
+    "category": "hardware",
+    "confidence": 1.0
+  },
+  {
+    "fact": "WebRTC (Web Real-Time Communication): peer-to-peer audio/video/data in browsers without plugins. Uses ICE (Interactive Connectivity Establishment) to punch through NATs and firewalls, STUN/TURN servers to discover public IPs, DTLS for encryption, SRTP for media. Powers: Google Meet, Discord screenshare, many video calling applications",
+    "category": "web-development",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Software defined networking (SDN) separates the control plane (routing decisions) from the data plane (packet forwarding). A centralized SDN controller has a global view of the network and programs forwarding rules into network devices via OpenFlow protocol. Underpins cloud data center networking (Google's B4, Microsoft's SWAN)",
+    "category": "networking",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Skip lists provide O(log n) average search, insert, delete using probabilistic balancing instead of rotational invariants. Multiple linked list layers — bottom has all elements, each higher layer has a random 50% subset. Simpler to implement than balanced trees, easier to make concurrent. Used in Redis sorted sets",
+    "category": "algorithms",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Ethereum's EVM (Ethereum Virtual Machine) is a quasi-Turing-complete stack-based VM. 'Quasi' because gas limits bound computation — every opcode costs gas, preventing infinite loops from halting the network. Smart contracts are immutable once deployed — bugs (like the DAO reentrancy attack) cannot be patched without a hard fork",
+    "category": "blockchain",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Circuit breaker patterns prevent cascading failures in microservices. States: Closed (normal operation, count failures), Open (short-circuit all calls, return immediately), Half-Open (allow one test call). Prevents the thundering herd problem where a recovering service gets overwhelmed by backed-up requests",
+    "category": "architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Post-quantum cryptography: NIST standardized three algorithms in 2024 — CRYSTALS-Kyber (ML-KEM) for key encapsulation, CRYSTALS-Dilithium (ML-DSA) and FALCON for digital signatures. Based on lattice problems (Learning with Errors) believed resistant to quantum computers. All current TLS and SSH deployments will need migration",
+    "category": "cryptography",
+    "confidence": 1.0
+  }
+]

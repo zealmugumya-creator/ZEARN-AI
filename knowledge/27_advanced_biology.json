@@ -1,0 +1,87 @@
+[
+  {
+    "fact": "The endosymbiotic theory (Lynn Margulis, 1967): mitochondria were once free-living alpha-proteobacteria engulfed by an archaeal cell. Evidence: mitochondria have their own circular DNA, their own ribosomes (more bacterial than eukaryotic), they divide by binary fission, and cannot be created de novo. Chloroplasts similarly originated from cyanobacteria",
+    "category": "evolution",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Cambrian explosion (541–485 million years ago): in a geologically brief period, nearly all major animal body plans appeared. Before: simple, soft-bodied organisms. After: eyes, limbs, shells, skeletons, segmentation, bilateral symmetry. Causes debated: rise in atmospheric oxygen, arms race driven by first predators, Snowball Earth ending, and Hox gene innovations",
+    "category": "evolution",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Kin selection (Hamilton's Rule): an altruistic behavior evolves if rb > c, where r is the coefficient of relatedness, b is the benefit to the recipient, and c is the cost to the actor. This explains why workers in ant and bee colonies sacrifice their reproductive success — they share more genes with the queen's offspring than they would with their own",
+    "category": "evolution",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Horizontal gene transfer (HGT) is rampant in bacteria and archaea, making their evolutionary relationships a web rather than a tree. About 8% of the human genome consists of endogenous retroviruses — ancient viral infections that integrated into the genome. Some became beneficial: syncytins (retroviral genes essential for placenta formation in mammals)",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The tree of life: three domains — Bacteria, Archaea, Eukarya. Archaea were discovered as a separate domain by Carl Woese (1977) through 16S ribosomal RNA sequencing. Archaea look like bacteria but are genetically closer to eukaryotes. A 2015 discovery suggests eukaryotes evolved from within the Asgard archaea",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Epigenetic inheritance: some acquired characteristics can be inherited through epigenetic marks (methylation patterns, histone modifications) transmitted through gametes. The Dutch Hunger Winter showed that famine during pregnancy affected grandchildren's health. Lamarck was wrong about the mechanism but acquired inheritance has some validity in specific contexts",
+    "category": "evolution",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Sexual selection: traits that reduce survival but increase reproductive success can evolve. The peacock's tail costs energy and predation risk — but it signals health and genetic quality to peahens (handicap principle). Sexual conflict: what is optimal for male reproductive success may be detrimental to females. Runaway selection can produce maladaptive extremes",
+    "category": "evolution",
+    "confidence": 1.0
+  },
+  {
+    "fact": "CRISPR-Cas9 guide RNA design: the guide RNA (20 nucleotides) must match the target DNA and be adjacent to a PAM sequence (NGG for SpCas9). Cas9 creates a double-strand break repaired via NHEJ (error-prone, gene knockout) or HDR (precise editing, requires donor template). Improved variants: base editors (no double-strand break), prime editors (search-and-replace for DNA)",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Phenotypic plasticity: organisms can change their phenotype in response to environmental conditions without changing their genotype. A Daphnia water flea grows a protective 'helmet' when it senses predator chemicals. Some fish change sex based on social conditions. Human brain development is highly plastic during childhood",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Programmed aging theories: antagonistic pleiotropy (genes beneficial in youth become harmful in old age). Disposable soma theory: limited energy budget creates trade-off between reproduction and somatic maintenance — organisms optimized to reproduce, not to live forever. Telomere shortening limits cell divisions",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Antibiotic resistance mechanisms: target modification (mutate the antibiotic's binding site — MRSA's modified penicillin-binding protein). Enzymatic degradation (beta-lactamases break the beta-lactam ring). Efflux pumps (actively export antibiotics). These mechanisms can be on plasmids and transferred horizontally between species",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Photosynthesis biochemistry: Light reactions in thylakoid membranes split water, producing O2, electrons, and H+ ions that drive ATP and NADPH synthesis. Calvin cycle fixes CO2 into glyceraldehyde-3-phosphate via RuBisCO enzyme. C4 plants (corn, sugarcane) and CAM plants (succulents) concentrate CO2 around RuBisCO, reducing wasteful photorespiration",
+    "category": "biochemistry",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The microbiome in numbers: the human gut contains ~38 trillion bacteria, roughly equal to the number of human cells. The gut microbiome weighs 1–2 kg and encodes 150x more genes than the human genome. A 'healthy' microbiome is diverse — antibiotics reduce diversity and allow pathogens to proliferate",
+    "category": "biology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The origin of multicellularity: multicellular life evolved at least 25 independent times. Challenges: cell differentiation (different cells do different jobs from the same DNA), cooperation (preventing cheating cells), and communication. Cancer can be viewed as multicellularity breaking down — cells reverting to unicellular selfish behavior",
+    "category": "evolution",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Ocean chemistry and life: the ocean's pH is dropping (ocean acidification from CO2 absorption). Calcium carbonate shells dissolve below a pH threshold — threatening oysters, coral, pteropods. Hypoxic dead zones grow at river mouths where agricultural fertilizer runoff causes algal blooms — the Gulf of Mexico dead zone covers 22,000 km²",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Invasive species ecology: when a species is introduced to a new environment, it often lacks natural predators — allowing exponential growth. Cane toads in Australia (introduced 1935) now number 200 million and are toxic to native predators. Brown tree snakes eliminated 9 of Guam's 11 native forest bird species. Prevention is far easier than eradication",
+    "category": "ecology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Programmed cell death (apoptosis): an essential process where cells deliberately destroy themselves. During development, fingers form by apoptosis of the webbing between them. About 50-70 billion cells die each day in the human body through apoptosis. Cancer cells that evade apoptosis become immortal — it is one of the hallmarks of cancer",
+    "category": "biology",
+    "confidence": 1.0
+  }
+]

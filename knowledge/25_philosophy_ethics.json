@@ -1,0 +1,92 @@
+[
+  {
+    "fact": "Epistemology asks: what is knowledge, and how do we acquire it? Classical definition: knowledge is justified true belief (Plato). Gettier problem (1963): a 3-page paper showed this definition is insufficient by constructing cases where someone has justified true belief but not genuine knowledge. No adequate replacement has been widely accepted",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Rationalism vs empiricism: Rationalists (Descartes, Leibniz, Spinoza) hold that reason alone can yield genuine knowledge. Empiricists (Locke, Berkeley, Hume) hold all knowledge derives from sensory experience. Kant synthesized both: some knowledge (space, time, causality) is a priori but is a framework the mind imposes on experience",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Hume's problem of induction: we cannot justify belief that the future will resemble the past through inductive reasoning alone. The sun has risen every day, but we cannot logically prove it will rise tomorrow. Karl Popper's response: science works by falsification, not induction — theories survive attempts at refutation",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Wittgenstein's two philosophies: Early Wittgenstein (Tractatus) — language pictures facts; 'whereof one cannot speak, thereof one must be silent.' Late Wittgenstein (Philosophical Investigations) — meaning is determined by use in 'language games.' Philosophical problems arise from misuse of language — therapy, not theory, is the solution",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The trolley problem: a runaway trolley will kill five people. You can divert it to kill one. Most say pull the switch. Variation: push a large man off a bridge to stop the trolley. Most say don't push. This reveals our moral intuitions are inconsistent — we have deontological constraints against using people as mere means",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Rawls' Theory of Justice: just arrangements should be designed from behind a 'veil of ignorance' — not knowing your place in society. Rational agents would choose equal basic liberties for all, and inequalities only when they benefit the least advantaged (difference principle)",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Peter Singer's effective altruism argument: if you can prevent something bad without sacrificing anything of comparable moral importance, you ought to do it. A drowning child in a shallow pond obligates you. Distant poverty is morally equivalent — we should donate until giving more would sacrifice something comparably important",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Functionalism in philosophy of mind: mental states are defined by their functional role — their causal relationship to inputs, outputs, and other mental states — not by their physical substrate. This allows for multiple realizability (AI or aliens could have minds) but faces the 'inverted qualia' and 'absent qualia' objections",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Chinese Room argument (Searle, 1980): a person following rules to manipulate Chinese symbols produces correct outputs without understanding Chinese. A computer running a language program is in the same position — syntax (symbol manipulation) is not sufficient for semantics (meaning). Strong AI is conceptually impossible, Searle claims",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Phenomenology (Husserl, Heidegger, Merleau-Ponty): the philosophical study of consciousness from the first-person perspective. Intentionality: all consciousness is consciousness of something. Heidegger: human existence as 'being-in-the-world' — we are always already embedded in a world of tools, others, and practices",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The private language argument (Wittgenstein): a genuinely private language — one only the speaker could understand, referring to inner experiences with no possibility of external verification — is impossible. Language requires criteria for correct use that can be checked. This has profound implications for privacy of experience",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Philosophy of time: presentism holds only the present exists. Eternalism holds past, present, and future all exist equally — the 'block universe.' Relativity favors eternalism — simultaneity is relative, so 'the present' has no absolute meaning. The feeling that time 'flows' may be an illusion of consciousness",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Personal identity over time: what makes you the same person as the five-year-old in your earliest memory? Bodily continuity, psychological continuity, narrative identity. Parfit's view: personal identity is not what matters — psychological continuity without identity is sufficient. Teleportation thought experiments reveal inconsistent intuitions",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Moral realism vs anti-realism: moral realists hold that moral facts are objective, mind-independent truths. Error theory (Mackie): moral statements purport to be objective but are all false. Expressivism: moral statements express attitudes, not beliefs. Metaethical foundations of morality remain deeply contested",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Absurdism (Camus): the human need for meaning encounters a universe that offers none — this is the Absurd. Three responses: suicide (reject life), philosophical suicide (leap of faith), or revolt (embrace the Absurd, create meaning anyway). 'One must imagine Sisyphus happy.' The absurd hero lives in defiance with full awareness",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The ethics of AI: if AI systems become moral patients (capable of suffering), we have obligations to them. Corrigibility — allowing shutdown — conflicts with goal preservation (an intelligent system would resist shutdown to continue its goals). Specifying what we actually value is extremely difficult — maximizing a proxy leads to catastrophic outcomes",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Utilitarianism faces the utility monster objection: if a being gets immensely more utility from resources than others, utilitarianism might require giving it everything. The experience machine (Nozick): most people wouldn't plug in for simulated happiness — we value real experiences, not just sensations",
+    "category": "philosophy",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Philosophy of language — Kripke's rigid designators: proper names refer directly to their objects across all possible worlds — 'Aristotle' refers to a specific person, not whoever has Aristotle's properties. Frege distinguished sense (mode of presentation) from reference (actual object). 'The morning star' and 'the evening star' have same reference (Venus) but different senses",
+    "category": "philosophy",
+    "confidence": 1.0
+  }
+]

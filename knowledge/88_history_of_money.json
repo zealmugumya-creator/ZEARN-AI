@@ -1,0 +1,25 @@
+{
+  "category": "Finance - History of Money",
+  "facts": [
+    "Barter system (pre-3000 BC): earliest trade — goods exchanged directly, e.g. grain for cattle. Problem: 'double coincidence of wants' made trade inefficient.",
+    "Commodity money (3000 BC): Sumerians used silver shekel weights; Egyptians used gold rings. Value tied to physical commodity weight and purity.",
+    "Coins (600 BC): Lydia (modern Turkey) minted first official coins from electrum (gold-silver alloy). Coins solved portability and divisibility problems of commodity money.",
+    "Chinese paper money (700 AD): Tang Dynasty issued 'flying money' — receipts redeemable for metal. Song Dynasty (960 AD) issued first true paper currency (jiaozi).",
+    "European banking (1400s): Medici Bank of Florence invented double-entry bookkeeping and letters of credit — enabling trade without physically moving gold.",
+    "Gold Standard (1871-1971): currencies pegged to fixed gold price. Pound Sterling = 1/4 oz gold. Provided price stability but limited money supply growth.",
+    "Bretton Woods (1944): 44 nations agreed USD pegged to gold at $35/oz; all other currencies pegged to USD. Created IMF and World Bank.",
+    "Nixon Shock (1971): US President Nixon ended USD-gold convertibility, creating the modern fiat money system where currencies have no commodity backing.",
+    "Fiat money: currency declared legal tender by government decree. Value comes from trust and government authority, not intrinsic commodity. All modern currencies are fiat.",
+    "Fractional reserve banking: banks hold only fraction (e.g. 10%) of deposits as reserves and lend the rest, effectively creating new money. M1/M2/M3 money supply measures.",
+    "Cheques (1659): invented in England as written orders to pay. Allowed large transactions without carrying cash. Dominated commerce until 1990s.",
+    "Credit cards (1950): Diners Club first general-purpose card. Visa/Mastercard followed. Enabled 'buy now pay later' — transformed consumer spending.",
+    "ATMs (1967): Barclays Bank London installed first ATM. Democratized cash access 24/7. Global network now exceeds 3 million ATMs.",
+    "Electronic funds transfer (1970s): SWIFT network (1973) connected banks globally for wire transfers. ACH (Automated Clearing House) enabled batch electronic payments.",
+    "Bitcoin (2009): Satoshi Nakamoto's whitepaper introduced blockchain-based decentralized currency — first money without central authority in human history.",
+    "Mobile money (2007): M-Pesa launched in Kenya — enabled millions of unbanked Africans to send/receive money via basic mobile phones. Revolutionary for developing world.",
+    "Contactless payments (2007): NFC technology enabled tap-to-pay. Apple Pay (2014), Google Pay — payments now take milliseconds via smartphone or card tap.",
+    "CBDCs (2020s): Central Bank Digital Currencies — digital fiat money issued by central banks. China's digital yuan (e-CNY) most advanced. 100+ countries exploring.",
+    "Inflation throughout history: Roman Empire debased coins (reduced silver content) causing inflation. Weimar Germany (1923) — wheelbarrows of cash to buy bread. Zimbabwe (2008) — 100 trillion dollar notes.",
+    "Money supply metrics: M0 = physical cash. M1 = cash + demand deposits. M2 = M1 + savings + money market. M3 = M2 + large deposits. Central banks monitor all levels."
+  ]
+}

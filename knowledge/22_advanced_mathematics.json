@@ -1,0 +1,112 @@
+[
+  {
+    "fact": "Cantor's diagonal argument proves the real numbers are uncountably infinite — a strictly larger infinity than the natural numbers. Assume a complete list of all reals between 0 and 1 exists. Construct a new number by taking the nth digit of the nth number and changing it. This number differs from every listed number, so no complete list exists",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Gödel's First Incompleteness Theorem: any consistent formal system powerful enough to encode arithmetic contains true statements that cannot be proved within the system. The proof constructs a statement saying 'This statement cannot be proved' — if provable, the system is inconsistent; if unprovable, it is true but unprovable",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Riemann Hypothesis: all nontrivial zeros of the Riemann zeta function ζ(s) lie on the critical line Re(s) = 1/2. The zeta function encodes the distribution of prime numbers. It has been verified for the first 10¹³ zeros. A proof or disproof would have profound implications for number theory and cryptography",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Fermat's Last Theorem: no positive integers x, y, z satisfy xⁿ + yⁿ = zⁿ for n > 2. Fermat wrote in 1637 that he had a proof but the margin was too small. Andrew Wiles proved it in 1995 using elliptic curves and modular forms after 7 years of secret work — one of the greatest mathematical achievements",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The P vs NP problem is the most important open problem in computer science. P is problems solvable in polynomial time. NP is problems whose solutions can be verified in polynomial time. The question is whether P = NP — whether every quickly-verifiable problem can also be quickly solved. If P = NP, cryptography would collapse",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The halting problem (Turing, 1936): there is no algorithm that can determine whether an arbitrary program will halt or run forever. Proof by contradiction: assume such a program H(P,I) exists. Construct D that calls H on itself and halts if H says it loops, loops if H says it halts — creating a contradiction",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The four-color theorem: any planar map can be colored with at most 4 colors so no adjacent regions share a color. First proved 1976 by Appel and Haken using computer to check 1,936 configurations — first major theorem proved by computer",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Banach-Tarski paradox: it is mathematically possible to decompose a sphere into a finite number of pieces and reassemble them into two spheres of the same size. This uses the axiom of choice and unmeasurable sets — the pieces have no defined volume and it is not physically realizable",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nash equilibrium (John Nash, Nobel 1994): in a game where each player acts rationally, a Nash equilibrium is a state where no player can improve their outcome by changing strategy while others hold theirs fixed. Every finite game has at least one Nash equilibrium in mixed strategies",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The birthday paradox: in a group of just 23 people, the probability that two share a birthday exceeds 50%. In a group of 70, it exceeds 99.9%. This arises because we consider all pairs — the number grows as n(n-1)/2. Relevant to cryptography: hash collisions are likely before 2^(n/2) attempts — the birthday attack",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Taylor series: any smooth function can be represented as an infinite sum f(x) = f(a) + f'(a)(x-a) + f''(a)(x-a)²/2\\! + ... This is how calculators compute sin, cos, exp, ln. Setting x=iπ in the exponential series yields Euler's identity e^(iπ) = -1",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "There are different sizes of infinity. ℵ₀ is the cardinality of natural numbers. The Continuum Hypothesis states |ℝ| = ℵ₁. Gödel proved it cannot be disproved from standard axioms (1940), Cohen proved it cannot be proved (1963) — it is independent of ZFC set theory",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Cryptographic mathematics: RSA relies on difficulty of factoring n = pq (product of large primes). Public key (n,e), private key (n,d). Encryption: c = mᵉ mod n. Decryption: m = cᵈ mod n. Security rests on no efficient classical factoring algorithm existing — Shor's quantum algorithm can factor efficiently",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Euler's formula for polyhedra: V - E + F = 2 for any convex polyhedron. A cube: 8 - 12 + 6 = 2. This topological invariant generalizes to all surfaces: sphere χ=2, torus χ=0. Topology studies properties preserved under continuous deformation — a sphere and cube are topologically identical",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Linear programming: optimize a linear objective function subject to linear constraints. The feasible region is a convex polytope; the optimal solution lies at a vertex. The simplex method traverses vertices efficiently. Fundamental to operations research, economics, and network flow problems",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The prime number theorem: the number of primes up to x is approximately x/ln(x). Proved simultaneously by Hadamard and de la Vallée-Poussin in 1896 using complex analysis. Prime gaps become arbitrarily large, yet there are infinitely many twin primes (probably) — the Twin Prime Conjecture remains unproved",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Differential geometry: curvature of surfaces described by Gaussian curvature K = κ₁κ₂. Sphere: K = 1/r² (positive). Saddle: K < 0. Flat: K = 0. Gauss-Bonnet theorem: ∫∫K dA = 2πχ — connects local geometry to global topology. Einstein's field equations use the Riemann curvature tensor",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Monte Carlo methods use random sampling to solve deterministic problems. Estimate π by randomly placing points in a square and counting what fraction fall in an inscribed circle. Markov Chain Monte Carlo (MCMC) samples from complex probability distributions — essential for Bayesian statistics and machine learning",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Post-quantum cryptography: NIST standardized three algorithms in 2024: CRYSTALS-Kyber (ML-KEM) for key encapsulation, CRYSTALS-Dilithium (ML-DSA) and FALCON for digital signatures. Based on lattice problems believed resistant to quantum computers",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The mathematics of music: a piano string's fundamental frequency f₀ produces overtones at 2f₀, 3f₀, 4f₀ (harmonic series). The ratio 3:2 gives a perfect fifth. Equal temperament: each semitone is multiplied by 2^(1/12) ≈ 1.0595 — enables playing in any key at the cost of pure ratios",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Optimization landscape: a function of many variables has local minima, saddle points, and global minima. In high dimensions, saddle points are far more common than local minima — neural network training mostly escapes through saddle points. Stochastic gradient descent's noise helps escape local traps",
+    "category": "mathematics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Category theory: the mathematics of mathematical structures themselves. Objects, morphisms, functors, and natural transformations. Reveals deep structural similarities between different areas of mathematics. Foundation of algebraic geometry (Grothendieck), theoretical computer science (type theory), and formal verification",
+    "category": "mathematics",
+    "confidence": 1.0
+  }
+]

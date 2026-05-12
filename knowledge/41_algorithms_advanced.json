@@ -1,0 +1,32 @@
+[
+  {
+    "fact": "Data structures \u2014 advanced: Skip list: probabilistic alternative to balanced BST \u2014 tower of linked lists with random heights, O(log n) average search/insert/delete, used in Redis Sorted Sets. Bloom filter: space-efficient probabilistic set \u2014 tells you 'definitely not in set' or 'probably in set', no false negatives, configurable false positive rate, used in databases to avoid disk lookups (LevelDB, Cassandra). Trie (prefix tree): tree where each node is a character, enables O(k) lookup/insert for strings of length k, used in autocomplete, IP routing (longest prefix match). Segment tree: range queries (sum, min, max) in O(log n)",
+    "category": "algorithms",
+    "confidence": 1
+  },
+  {
+    "fact": "Graph algorithms: Dijkstra's algorithm: shortest path from source to all vertices, O((V+E) log V) with min-heap, fails with negative edges. Bellman-Ford: handles negative edges, O(VE), detects negative cycles. A*: Dijkstra with heuristic (estimates remaining distance), used in pathfinding games and maps. Floyd-Warshall: all-pairs shortest path O(V^3). Minimum Spanning Tree: Kruskal's (sort edges, union-find) and Prim's (greedy, grow tree). Topological sort: ordering of DAG vertices \u2014 used in build systems, course prerequisite scheduling. Strongly Connected Components: Tarjan's or Kosaraju's algorithm",
+    "category": "algorithms",
+    "confidence": 1
+  },
+  {
+    "fact": "Dynamic programming patterns: Overlapping subproblems + optimal substructure = DP. Memoization (top-down): recursive with cache. Tabulation (bottom-up): iterative table. Classic problems: Fibonacci, Longest Common Subsequence (LCS), Longest Increasing Subsequence (LIS) \u2014 O(n log n) with patience sorting, 0/1 Knapsack, Matrix Chain Multiplication, Edit Distance (Levenshtein), Coin Change. Bitmask DP: state represented as bitmask over subsets \u2014 exponential states but tractable for small n (Traveling Salesman Problem on 20 cities). Interval DP: problems on segments [i,j] (matrix chain, burst balloons)",
+    "category": "algorithms",
+    "confidence": 1
+  },
+  {
+    "fact": "System design \u2014 distributed systems: CAP theorem: a distributed system can guarantee only 2 of 3: Consistency (all nodes see same data), Availability (every request gets response), Partition tolerance (works despite network failures). Network partitions always happen \u2014 choose CP (banks, financial systems) or AP (DNS, social media). PACELC extends CAP: even without partitions, choose latency vs consistency tradeoff. Eventual consistency: all nodes converge to same state given no new updates \u2014 Amazon DynamoDB, Apache Cassandra. Vector clocks track causality in distributed systems. Lamport timestamps provide partial ordering of events",
+    "category": "algorithms",
+    "confidence": 1
+  },
+  {
+    "fact": "Algorithmic complexity \u2014 practical implications: O(1) constant (hash lookup), O(log n) logarithmic (binary search \u2014 1 billion elements in 30 steps), O(n) linear (array scan), O(n log n) linearithmic (merge sort \u2014 optimal comparison sort), O(n\u00b2) quadratic (bubble sort \u2014 avoid for n > 10,000), O(2^n) exponential (subset enumeration), O(n\\!) factorial (permutation enumeration). Space complexity matters equally \u2014 in-place algorithms (O(1) extra space) vs O(n) additional memory. Amortized analysis: dynamic array doubling \u2014 O(1) amortized per push even though occasional O(n) resize. Big-O is worst case; Big-Theta is tight bound",
+    "category": "algorithms",
+    "confidence": 1
+  },
+  {
+    "fact": "Competitive programming problem patterns: Two pointers (sorted array, window problems), Sliding window (max subarray of size k), Binary search on answer (find minimum valid k), Monotonic stack/queue (next greater element, sliding window max), Prefix sums (range sum queries in O(1)), Union-Find (connected components, Kruskal's MST), Segment trees (range update/query), BFS for shortest path in unweighted graphs, DFS for connectivity/cycle detection, Greedy (interval scheduling, Huffman coding), Math (modular arithmetic, Euler's totient, Sieve of Eratosthenes for primes). LeetCode, Codeforces, USACO for practice",
+    "category": "algorithms",
+    "confidence": 1
+  }
+]

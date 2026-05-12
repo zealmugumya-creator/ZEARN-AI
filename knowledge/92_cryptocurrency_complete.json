@@ -1,0 +1,25 @@
+{
+  "category": "Finance - Cryptocurrency Complete",
+  "facts": [
+    "Bitcoin (BTC): created 2009 by Satoshi Nakamoto (unknown). Fixed supply of 21 million BTC — deflationary by design. Proof-of-Work consensus. Halving every 210,000 blocks (approx 4 years) cuts miner reward by 50%. Store of value narrative — 'digital gold'.",
+    "Blockchain technology: distributed ledger of transactions in cryptographically linked blocks. Each block contains: transaction data, timestamp, previous block hash, nonce. Immutable — altering one block invalidates all subsequent blocks.",
+    "Ethereum (ETH): programmable blockchain created by Vitalik Buterin (2015). Enables smart contracts — self-executing code on blockchain. Foundation of DeFi, NFTs, DAOs. Switched to Proof-of-Stake (2022 'Merge') — cut energy use 99.95%.",
+    "Smart contracts: code on blockchain that auto-executes when conditions met. No middleman needed. Example: 'Release payment to seller ONLY IF buyer confirms delivery.' Bugs are permanent — DAO hack (2016) lost $60M.",
+    "DeFi (Decentralized Finance): financial services on blockchain without banks. Includes: DEXs (Uniswap, SushiSwap), lending (Aave, Compound), yield farming, liquidity pools. Total Value Locked (TVL) peaked $180B (2021).",
+    "Crypto mining (Proof-of-Work): miners compete to solve complex math puzzles (SHA-256 for Bitcoin). Winner adds next block, earns block reward (currently 3.125 BTC) + transaction fees. Requires massive computing power (ASICs). Energy-intensive.",
+    "Proof-of-Stake (PoS): validators stake crypto as collateral to be chosen to validate blocks. More energy efficient than PoW. Ethereum, Cardano, Solana use PoS. Risk: 'nothing at stake' problem and validator centralization.",
+    "Crypto wallets: store private keys (not actual crypto). Hot wallet = internet-connected (MetaMask, Trust Wallet) — convenient but hackable. Cold wallet = hardware device offline (Ledger, Trezor) — most secure. Seed phrase = 12-24 words to recover wallet.",
+    "Stablecoins: crypto pegged to fiat currency. Types: Fiat-backed (USDC, USDT — each backed by $1 in reserve), Crypto-backed (DAI — overcollateralized), Algorithmic (Terra/Luna — failed catastrophically in 2022, $40B wiped).",
+    "DeFi yield farming: provide liquidity to DEX pools, earn fees + token rewards. APY can be 100-10,000% (unsustainable, often crashes). Impermanent loss = losing value when pool token prices diverge.",
+    "NFTs (Non-Fungible Tokens): unique digital asset on blockchain. Proof of ownership of digital art, collectibles, game items. ERC-721 standard. Boom 2021 (Bored Ape Yacht Club $200M+). Crashed 90%+ by 2023. Use case: digital ownership proof.",
+    "Crypto trading pairs: BTC/USDT, ETH/BTC, etc. Base/Quote currency. Order books on centralized exchanges (Binance, Coinbase). AMMs (Automated Market Makers) on DEXs use x*y=k formula for pricing.",
+    "Crypto market cycles: 4-year Bitcoin halving cycle historically drives bull runs (2013, 2017, 2021, 2025). Altcoin season follows Bitcoin surge. Bear markets last 1-2 years. Key metric: Bitcoin dominance % — high dominance = risk-off.",
+    "On-chain analysis: analyzing blockchain data for investment signals. Metrics: Exchange flows (BTC leaving exchanges = accumulation = bullish), HODL waves, NVT ratio, Miner reserves, Long/Short-term holder supply.",
+    "Crypto regulations globally: USA (SEC vs CFTC jurisdiction battle, ETF approvals 2024), EU (MiCA regulation 2024), UAE (crypto-friendly hub), China (banned mining 2021), El Salvador (Bitcoin legal tender 2021). Uganda — no clear framework yet.",
+    "Layer 2 solutions: built on top of main blockchain to scale. Ethereum L2s: Polygon, Arbitrum, Optimism, Base. Lightning Network for Bitcoin. Enable thousands of TPS vs Ethereum's 15 TPS. Gas fees dramatically lower.",
+    "Tokenomics: economics of a crypto token. Key factors: total supply, circulating supply, inflation/deflation rate, vesting schedules, utility (why hold?), token burns. Bad tokenomics = price collapse regardless of product quality.",
+    "Crypto tax: most countries tax crypto as property. Capital gains tax on profits. Mining income = ordinary income. DeFi yields taxable. Record every transaction. Uganda Revenue Authority beginning enforcement.",
+    "Crypto scams to know: Rug pulls (developers abandon project after raising funds), Pump and dump, Phishing (fake wallet sites), Honeypot contracts (can buy not sell), Ponzi schemes (BitConnect), Romance scams (pig butchering).",
+    "Web3 and crypto future: Decentralized Internet vision — users own their data, digital identity, digital assets. Challenges: UX complexity, regulatory uncertainty, scalability, energy, centralization creep. Real utility emerging in payments, DeFi, gaming, AI x crypto intersection."
+  ]
+}

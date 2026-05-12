@@ -1,0 +1,27 @@
+[
+  {
+    "fact": "Software architecture patterns: Monolith: all code in one deployable unit \u2014 simple to develop, test, deploy; scales poorly, team coupling. Microservices: each service is independently deployable, scales, and fails \u2014 complex operationally, network latency, distributed data. Service Mesh (Istio): handles cross-cutting concerns (mTLS, observability, circuit breaking) at infrastructure level. Event-Driven Architecture: services communicate via events (Kafka, RabbitMQ) \u2014 loose coupling, async, but eventual consistency. CQRS (Command Query Responsibility Segregation): separate read and write models. Event Sourcing: store events, not state \u2014 full audit trail, replay history",
+    "category": "software-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "Clean Architecture (Robert C. Martin): concentric circles \u2014 Entities (business rules) at center, Use Cases, Interface Adapters, Frameworks/Drivers at outside. Dependency Rule: source code dependencies only point inward. Inner layers know nothing about outer layers. Domain-Driven Design (DDD): model software around business domains. Ubiquitous Language: developers and domain experts share vocabulary. Bounded Contexts: explicit boundaries within which a model applies. Aggregates: cluster of domain objects treated as a unit. Domain Events: record of something significant that happened. Repository pattern abstracts data access",
+    "category": "software-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "Testing strategy \u2014 testing pyramid: Unit tests (many, fast, isolated \u2014 test individual functions/classes), Integration tests (fewer, test component interactions \u2014 DB queries, API calls), E2E tests (few, slow, expensive \u2014 test full user flows via browser). Unit test frameworks: Jest (JavaScript), pytest (Python), JUnit (Java), Go testing package. Mocking: isolate code under test from dependencies. Test coverage: 80%+ branch coverage is typical target \u2014 100% has diminishing returns. TDD (Test-Driven Development): write failing test \u2192 write minimum code \u2192 refactor. BDD (Behavior-Driven Development): Gherkin syntax (Given/When/Then), Cucumber",
+    "category": "software-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "Git internals and advanced workflows: Git stores snapshots not diffs \u2014 each commit is a complete snapshot of all tracked files (stored efficiently via hashing and deduplication). Commit is SHA-1 hash of (tree, parent commits, author, message). Rebase rewrites history \u2014 never rebase shared branches. Interactive rebase: squash, reword, reorder commits. git bisect: binary search through commit history to find bug-introducing commit. git reflog: recovery log \u2014 retrieve any lost commit. Conventional commits: fix:/feat:/chore:/docs: prefixes enable semantic versioning automation. Trunk-based development: short-lived branches, frequent merges to main",
+    "category": "software-architecture",
+    "confidence": 1
+  },
+  {
+    "fact": "API security beyond authentication: Rate limiting by user, IP, and endpoint \u2014 sliding window counter in Redis. Input validation: validate type, length, format, range \u2014 reject early. Output filtering: never return password hashes, internal IDs, or excessive data. Mass assignment: explicitly whitelist accepted fields (never Object.assign(entity, req.body)). Timing attacks: use constant-time comparison for secrets (crypto.timingSafeEqual). API versioning for non-breaking changes. CORS: only allow specific origins. Always log authentication attempts, admin actions, and unusual patterns. Rotate API keys regularly",
+    "category": "software-architecture",
+    "confidence": 1
+  }
+]

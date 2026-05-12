@@ -1,0 +1,25 @@
+{
+  "category": "Biochemistry & Enzyme Kinetics",
+  "facts": [
+    "Enzymes are biological catalysts — predominantly proteins (though some RNAs called ribozymes also catalyze reactions) that accelerate chemical reactions by lowering the activation energy without being consumed in the process.",
+    "The active site is the specific region of an enzyme where substrates bind and the catalytic reaction occurs. It is typically a cleft or pocket with a precise three-dimensional shape complementary to the substrate.",
+    "The lock-and-key model (Fischer, 1894) proposed rigid complementarity between enzyme and substrate. The induced fit model (Koshland, 1958) — now more accepted — holds that both enzyme and substrate undergo conformational changes upon binding.",
+    "Michaelis-Menten kinetics describes enzyme reaction rates. The Michaelis constant (Km) is the substrate concentration at which reaction velocity is half its maximum (Vmax). Low Km indicates high substrate affinity.",
+    "The Michaelis-Menten equation: v = (Vmax × [S]) / (Km + [S]), where v is reaction velocity and [S] is substrate concentration. At very high [S], the enzyme becomes saturated and velocity approaches Vmax asymptotically.",
+    "The Lineweaver-Burk plot (double reciprocal plot) of 1/v vs. 1/[S] linearizes Michaelis-Menten data, allowing graphical determination of Km and Vmax. The x-intercept equals -1/Km and the y-intercept equals 1/Vmax.",
+    "Competitive inhibition occurs when an inhibitor structurally resembles the substrate and binds reversibly to the active site. It increases apparent Km (reduces affinity) but does not change Vmax — excess substrate can overcome it.",
+    "Noncompetitive inhibition occurs when an inhibitor binds to an allosteric site (not the active site), reducing catalytic efficiency. Vmax decreases but Km is unchanged — excess substrate cannot overcome the inhibition.",
+    "Uncompetitive inhibition occurs when an inhibitor only binds to the enzyme-substrate complex, decreasing both Vmax and Km proportionally. This is relatively rare but significant in pharmacology.",
+    "Allosteric regulation involves effector molecules binding to sites other than the active site, causing conformational changes that either activate (positive allosteric modulators) or inhibit (negative allosteric modulators) enzyme activity.",
+    "Cooperativity in allosteric enzymes (like hemoglobin) means binding of one substrate molecule increases or decreases affinity for subsequent molecules. Positive cooperativity produces a sigmoidal (S-shaped) rather than hyperbolic kinetic curve.",
+    "Covalent modification regulates enzyme activity post-translationally. Phosphorylation (by kinases) and dephosphorylation (by phosphatases) are the most common reversible covalent modifications, acting as on/off switches for many metabolic enzymes.",
+    "Zymogen (proenzyme) activation is an irreversible regulatory mechanism where enzymes are synthesized in inactive form and activated by proteolytic cleavage. Examples include trypsinogen → trypsin and pepsinogen → pepsin.",
+    "Cofactors are non-protein components required for enzyme activity. Inorganic cofactors include metal ions (Mg²⁺, Zn²⁺, Fe²⁺). Organic cofactors (coenzymes) include NAD⁺, FAD, CoA, and ATP, often derived from vitamins.",
+    "The catalytic mechanisms enzymes use include: acid-base catalysis (proton transfer), covalent catalysis (transient enzyme-substrate covalent bond), metal ion catalysis, electrostatic catalysis, and proximity/orientation effects.",
+    "Enzyme turnover number (kcat) is the maximum number of substrate molecules an enzyme can convert to product per unit time per active site when fully saturated. High kcat enzymes like carbonic anhydrase can process ~10⁶ molecules/second.",
+    "Catalytic efficiency is measured by kcat/Km (the specificity constant), which reflects how well an enzyme performs at low substrate concentrations. The theoretical maximum is the diffusion limit: ~10⁸–10⁹ M⁻¹s⁻¹.",
+    "Multienzyme complexes (like pyruvate dehydrogenase complex) coordinate sequential reactions by channeling intermediates directly between active sites, preventing diffusion losses and increasing overall metabolic efficiency.",
+    "Isoenzymes (isozymes) are different molecular forms of the same enzyme that catalyze the same reaction but differ in kinetic properties, tissue distribution, or regulatory characteristics. Lactate dehydrogenase (LDH) has five isoforms used in clinical diagnosis.",
+    "Enzyme inhibition underpins many pharmaceuticals: statins inhibit HMG-CoA reductase (cholesterol synthesis), ACE inhibitors block angiotensin-converting enzyme (blood pressure), and many antibiotics inhibit bacterial enzymes not found in human cells."
+  ]
+}

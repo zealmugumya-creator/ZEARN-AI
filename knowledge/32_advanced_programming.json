@@ -1,0 +1,62 @@
+[
+  {
+    "fact": "Rust ownership system eliminates memory bugs at compile time. Every value has one owner. When owner goes out of scope, value is dropped (memory freed automatically \u2014 no GC needed). Borrowing: you can have either one mutable reference (&mut T) OR any number of immutable references (&T) at a time \u2014 never both. This prevents data races at compile time. The borrow checker enforces these rules. Rust programs are memory-safe without a garbage collector, matching C performance. Used in Firefox, Linux kernel, AWS Firecracker, Discord",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Go (Golang) concurrency model: goroutines are lightweight green threads (2KB stack vs 1MB for OS threads). Go runtime multiplexes goroutines onto OS threads (M:N scheduling). Channels are the primary communication mechanism ('Do not communicate by sharing memory; share memory by communicating'). select statement waits on multiple channels. sync.WaitGroup coordinates goroutine completion. go tool is a complete build system. Go compiles to a single static binary. Used at Google, Cloudflare, Docker, Kubernetes, Uber",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "C memory model: malloc() allocates heap memory, free() releases it. Common errors: 1. Memory leak (malloc without free). 2. Double free (freeing already-freed memory \u2014 undefined behavior). 3. Use after free (accessing freed memory). 4. Buffer overflow (writing past array bounds). 5. Null pointer dereference. Valgrind detects memory errors at runtime. Address Sanitizer (ASan) detects buffer overflows and use-after-free. Understanding C is essential for systems programming, embedded systems, and understanding how higher-level languages work",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Python internals: CPython uses reference counting + cyclic garbage collector. The GIL (Global Interpreter Lock) prevents true thread parallelism for CPU-bound tasks \u2014 use multiprocessing instead. Bytecode is compiled to .pyc files (CPython bytecode), interpreted by the Python VM. Python objects are heap-allocated; everything is an object including functions and classes. PyPy JIT compiler can be 10-100x faster than CPython. CPython is written in C \u2014 you can read and understand it at github.com/python/cpython",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "TypeScript advanced features: Mapped types transform existing types (type Readonly<T> = { readonly [K in keyof T]: T[K] }). Conditional types (T extends U ? X : Y). Template literal types (type EventName = `on${Capitalize<string>}`). Discriminated unions with exhaustive checking. The 'infer' keyword extracts types within conditional types. Declaration merging allows adding to existing interfaces. Module augmentation extends third-party types. 'satisfies' operator validates type without widening. TypeScript structural typing means types are compatible if they have the same shape",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Functional programming core concepts: Pure functions (same input always produces same output, no side effects). Immutability (data is never mutated, transformations produce new data). First-class functions (functions are values). Higher-order functions (functions that take or return functions). Currying: f(a, b) \u2192 g(a)(b). Composition: h = g \u2218 f means h(x) = g(f(x)). Monads manage side effects functionally (Maybe monad for null safety, IO monad for I/O). Haskell is purely functional; Scala, F#, Clojure are functional-first but allow OOP",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Assembly language and CPU execution: instructions execute in fetch-decode-execute cycle. Registers (x86-64): RAX/RBX/RCX/RDX (general purpose), RSP (stack pointer), RBP (base pointer), RIP (instruction pointer), RFLAGS (condition flags). Stack grows downward. Function calls: push arguments, call instruction pushes return address, callee pushes RBP, creates new stack frame. System calls transition from user mode to kernel mode via syscall instruction. Understanding assembly enables reverse engineering, exploit analysis, and compiler optimization understanding",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Design patterns \u2014 Creational: Singleton (one instance globally), Factory Method (subclasses decide object creation), Abstract Factory (families of related objects), Builder (complex object construction step by step), Prototype (clone existing object). Structural: Adapter (incompatible interfaces), Bridge (abstraction from implementation), Decorator (add behavior dynamically), Facade (simplified interface to subsystem), Proxy (control access). Behavioral: Observer (event subscription), Strategy (swappable algorithms), Command (encapsulate requests), Iterator, State. Patterns are solutions to recurring problems, not templates to copy",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Compiler pipeline: 1. Lexical analysis (tokenizer \u2014 source code \u2192 tokens). 2. Parsing (tokens \u2192 AST via grammar rules). 3. Semantic analysis (type checking, symbol resolution). 4. Intermediate representation (IR \u2014 language-independent). 5. Optimization (constant folding, dead code elimination, inlining, loop unrolling). 6. Code generation (IR \u2192 machine code). LLVM provides a powerful IR and optimization pipeline used by Clang, Rust, Swift, Julia. JIT compilers (V8, HotSpot) compile hot code paths at runtime based on profiling data",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Regular expressions (regex) \u2014 advanced: Lookahead (?=...) asserts what follows without consuming. Lookbehind (?<=...) asserts what precedes. Non-greedy quantifiers (*?, +?) match as little as possible. Named groups (?P<name>...) in Python. Backreferences \\1 match previously captured group. Atomic groups (?>...) prevent backtracking. PCRE (Perl Compatible Regular Expressions) is the standard. Catastrophic backtracking: O(2^n) time from nested quantifiers \u2014 a ReDoS attack vector. Tools: regex101.com, ripgrep uses Rust regex engine which is immune to ReDoS",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "WebAssembly (WASM): binary instruction format that runs in browsers at near-native speed. Languages that compile to WASM: C/C++ (via Emscripten), Rust (via wasm-pack), Go, C#. WASM runs in a sandboxed virtual machine with no DOM access \u2014 communicates with JavaScript via a bridge. WASM modules are typed, validated, and memory-safe. WASI (WebAssembly System Interface) lets WASM run outside browsers (server-side). Use cases: game engines in browsers (Figma uses WASM), scientific computation, video processing, running Python/Ruby in browser",
+    "category": "programming",
+    "confidence": 1
+  },
+  {
+    "fact": "Metaprogramming: code that generates or transforms code. Python decorators are metaprogramming (modify function/class behavior). Python metaclasses control class creation (Django ORM uses metaclasses). Macros in Rust (macro_rules\\!, proc_macros) generate code at compile time. Lisp homoiconicity: code is data (lists), enabling powerful macros. C preprocessor macros are text substitution (avoid \u2014 they ignore scope and type). Reflection (Java, C#) inspects and modifies program structure at runtime. Code generation: Prisma generates TypeScript types from schema",
+    "category": "programming",
+    "confidence": 1
+  }
+]

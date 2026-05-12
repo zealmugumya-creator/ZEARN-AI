@@ -1,0 +1,52 @@
+[
+  {
+    "fact": "Sports science: VO2 max is the maximum oxygen consumption rate during intense exercise — the gold standard for aerobic fitness. Elite cyclists/rowers have VO2 max ~90+ ml/kg/min (average male ~40). Lactate threshold (point where lactate accumulates faster than cleared) is more predictive of endurance performance than VO2 max. Heart rate variability (HRV) measures autonomic nervous system balance and recovery status",
+    "category": "sports",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Olympics: ancient Greek games at Olympia began 776 BCE, held every 4 years (Olympiad as time unit). Banned by Christian Emperor Theodosius I in 393 CE. Modern Olympics revived 1896, Athens (Pierre de Coubertin). First female participants 1900. First televised globally 1964. The Olympics combine athletics with diplomacy — boycotts (1980 Moscow, 1984 Los Angeles), political protests (1968 Black Power salutes) reflect geopolitics",
+    "category": "sports",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Chess: invented in India (~600 CE, Chaturanga), spread to Persia (Shatranj), then Arab world, then Europe where modern rules solidified ~15th century. Deep Blue (IBM) beat Garry Kasparov 1997 — first computer defeat of world champion. Stockfish and AlphaZero now vastly surpass humans. AlphaZero taught itself chess from zero in 4 hours then crushed Stockfish — revolutionary self-play training demonstration",
+    "category": "games",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Game theory in games: Poker involves incomplete information (unknown cards) and psychological play — fundamentally different from chess. Optimal poker strategy is a Nash equilibrium mixed strategy (randomize to prevent opponents exploiting patterns). Libratus AI beat top human poker players 2017 using counterfactual regret minimization. Go was considered AI-impossible until AlphaGo 2016",
+    "category": "games",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Human physical performance limits: 100m sprint — Usain Bolt 9.58s (2009), theoretical limit ~9.4s. Marathon — Eliud Kipchoge 2:00:35 (2019, unofficial) / 2:01:39 official. Free diving — 214m deep without equipment (Alexey Molchanov). High altitude: free solo climbs Everest (~8849m). Bodies push limits through training, technique, genetics (ACTN3 gene — sprinters vs endurance athletes), and psychology",
+    "category": "sports",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Flow state in sports: athletes describe being 'in the zone' — automatic execution without conscious thought, heightened perception of time, feeling of effortless excellence. Neuroscientifically: prefrontal cortex (self-monitoring, doubt) temporarily downregulates (transient hypofrontality). Achieved through thousands of hours of deliberate practice making skills automatic, then letting go of conscious control in performance",
+    "category": "sports",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Traditional African games: Bao (East Africa) — complex mathematical strategy game played on a 4×8 board with seeds, considered one of the world's most complex strategy games. Oware (West Africa, called Omweso in Uganda) — mancala game requiring deep strategic thinking. Morabaraba (southern Africa) — similar to Nine Men's Morris. These games develop mathematical thinking through play",
+    "category": "games",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Music and performance: the 10,000-hour rule (Gladwell/Ericsson) — elite performance requires ~10,000 hours of deliberate practice. But practice must be deliberate (focused, outside comfort zone, with immediate feedback) not just repetitive. Some prodigies show innate talent reduces hours needed. Deliberate practice principles: identify weaknesses, focus on them specifically, get expert feedback, repeat with full concentration",
+    "category": "sports",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Video games as culture: gaming is a $200B+ industry larger than movies and music combined. E-sports tournaments fill stadiums (League of Legends World Championship — 5 million concurrent viewers). Video games develop spatial reasoning, pattern recognition, strategic thinking, and coordination. Minecraft has sold 250M+ copies. Grand Theft Auto V has earned $8B — more than any other entertainment product ever",
+    "category": "games",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Human records and extremes: oldest verified human (Jeanne Calment, 122 years, France). Fastest human reaction time ~0.15s (Formula 1 drivers train this). Human eye distinguishes ~10 million colors. The ear can hear 20Hz-20,000Hz (decreasing with age). Humans can detect a single photon. The brain processes ~11 million bits of sensory information per second but only ~50 bits reach conscious awareness",
+    "category": "human-biology",
+    "confidence": 1.0
+  }
+]

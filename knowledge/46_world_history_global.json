@@ -1,0 +1,32 @@
+[
+  {
+    "fact": "Pre-Columbian civilizations of the Americas: Maya (250-900 CE peak) \u2014 sophisticated calendar (365-day haab, 260-day tzolkin), base-20 mathematics, zero concept, writing system, city-states. Aztec (1300-1521 CE) \u2014 Tenochtitlan (modern Mexico City) had 200,000+ population, aqueducts, causeways, tribute empire. Inca (1438-1533 CE) \u2014 largest pre-Columbian empire (10 million people, 4000km Andes), no writing but quipu (knotted cords for record keeping), terrace agriculture, road network rivaling Rome. All three civilizations had advanced astronomy, architecture, agriculture, and sophisticated social organization",
+    "category": "world-history",
+    "confidence": 1
+  },
+  {
+    "fact": "Chinese history and civilization: China has the world's longest continuous civilization (over 4000 years). Zhou Dynasty (1046-256 BCE): feudal system, Confucius (551-479 BCE), Taoism, Legalism. Qin Dynasty (221-206 BCE): first unified China, standardized weights/measures/writing, Great Wall began, terracotta army. Han Dynasty (206 BCE-220 CE): Silk Road trade, paper invented, civil service exams. Tang Dynasty (618-907 CE): golden age, cosmopolitan empire, Buddhism flourished. Song Dynasty (960-1279): gunpowder weapons, printing press (Bi Sheng, 1040), compass, paper money \u2014 200 years before Europe. Ming Dynasty (1368-1644): Forbidden City, maritime exploration (Zheng He voyaged to Africa before Columbus reached Americas)",
+    "category": "world-history",
+    "confidence": 1
+  },
+  {
+    "fact": "Indian subcontinent history: Indus Valley Civilization (2600-1900 BCE) \u2014 Harappa and Mohenjo-daro had planned cities, sewage systems, standardized weights, still undeciphered script. Vedic Period (1500-600 BCE): Sanskrit, the Vedas, caste system formation. Maurya Empire (322-185 BCE): Ashoka converted to Buddhism after the Kalinga War, spread Buddhism across Asia, sent missionaries as far as Greece and Egypt. Gupta Empire (320-550 CE): golden age \u2014 Aryabhata calculated pi, discovered Earth's rotation, gave value of pi; decimal numeral system, zero concept. Mughal Empire (1526-1857): Taj Mahal, administrative excellence, religious syncretism under Akbar",
+    "category": "world-history",
+    "confidence": 1
+  },
+  {
+    "fact": "European history \u2014 critical turning points: Renaissance (14th-17th century): revival of Greek/Roman learning, perspective in art (Brunelleschi), humanism, scientific observation. Scientific Revolution (16th-17th century): Copernicus (heliocentrism), Galileo (telescope, laws of motion), Newton (gravity, calculus), Vesalius (human anatomy). Enlightenment (18th century): reason over tradition, Locke (natural rights), Rousseau (social contract), Voltaire (religious tolerance) \u2014 directly inspired American and French Revolutions. Industrial Revolution (1760-1840): steam engine, factory system, urbanization, capitalism \u2014 transformed global economy. World Wars I and II reshaped geopolitics, ended European colonial empires",
+    "category": "world-history",
+    "confidence": 1
+  },
+  {
+    "fact": "Islamic Golden Age (8th-13th century CE): Abbasid Caliphate centered in Baghdad (House of Wisdom) preserved Greek knowledge and made original advances. Al-Khwarizmi: algebra (the word comes from his name), algorithms (algorism from his Latinized name). Ibn Sina (Avicenna): Canon of Medicine \u2014 medical textbook used in Europe until 17th century. Al-Biruni: calculated Earth's radius accurately, studied Indian mathematics. Ibn al-Haytham: optics, scientific method before Bacon. Al-Jazari: mechanical engineering, automatons. Islamic scholars transmitted Greek philosophy to medieval Europe, enabling the Renaissance. Islamic mathematics: Arabic numerals (originally from India), development of trigonometry",
+    "category": "world-history",
+    "confidence": 1
+  },
+  {
+    "fact": "Pacific and Oceania: Polynesian navigation \u2014 without instruments, navigated the entire Pacific Ocean using stars, ocean swells, wind patterns, bird behavior, and phosphorescence. Settled Hawaii (~400 CE), New Zealand (~1300 CE), Easter Island (~900 CE) from Western Polynesia \u2014 the most extraordinary maritime migration in human history. Aboriginal Australians: oldest continuous culture on Earth (60,000+ years), sophisticated ecological management (fire-stick farming), complex kinship systems, Dreamtime cosmology. Maori of New Zealand: arrived ~1280 CE, carved complex social hierarchy, haka war dance, ta moko (facial tattoos) carry genealogy",
+    "category": "world-history",
+    "confidence": 1
+  }
+]

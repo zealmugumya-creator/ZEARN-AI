@@ -1,0 +1,27 @@
+[
+  {
+    "fact": "Africa technology ecosystem: Africa has 1.4 billion people, median age 19 (youngest continent) \u2014 enormous tech workforce and consumer market forming. Mobile-first infrastructure: most Africans access internet via mobile (not desktop). M-Pesa (Kenya, 2007) demonstrated mobile money before it existed elsewhere \u2014 processes more transactions than PayPal. African tech hubs: Lagos (Nigeria), Nairobi (Kenya \u2014 'Silicon Savannah'), Cape Town (South Africa), Kigali (Rwanda), Kampala (Uganda), Accra (Ghana). 2021 saw $5B invested in African startups, up from $1.4B in 2020",
+    "category": "africa-tech",
+    "confidence": 1
+  },
+  {
+    "fact": "Uganda technology sector: Kampala is Uganda's tech hub with a growing startup ecosystem. Notable companies: SafeBoda (ride-hailing/fintech), Flutterwave Uganda, mTac, Fenix International (solar energy fintech), Pegasus Technologies. Makerere University produces strong engineering graduates. National ICT Authority Uganda (NITA-U) drives digital transformation. Uganda's National Broadband Policy targets 80% coverage. Airtel Uganda and MTN Uganda provide mobile internet. The Innovation Village and Outbox Hub are key co-working/incubator spaces in Kampala. Uganda startups often solve agriculture, health, and financial inclusion challenges",
+    "category": "africa-tech",
+    "confidence": 1
+  },
+  {
+    "fact": "African agriculture technology: agriculture employs 60% of Africa's workforce. Key problems: market information asymmetry (farmers don't know prices in distant markets), access to finance, supply chain inefficiency. Solutions: USSD-based price information services (work on basic phones), mobile money for farmer payments, satellite imagery for crop monitoring (Geopoll, Farmerline). AgriBridge model: connecting farmers directly to buyers (hotels, vendors) eliminates middlemen and increases farmer income. East Africa dominates agri-tech with solutions tailored to smallholder farmers",
+    "category": "africa-tech",
+    "confidence": 1
+  },
+  {
+    "fact": "African fintech landscape: financial inclusion is the dominant theme \u2014 57% of sub-Saharan Africans are unbanked but most have mobile phones. Mobile money interoperability between telecoms (Kenya achieved this) dramatically increases utility. Flutterwave, Paystack (acquired by Stripe $200M), Chipper Cash enable cross-border payments. CBDC (Central Bank Digital Currency) pilots: Nigeria's eNaira (first in Africa, 2021). Bank of Uganda exploring CBDC. Remittances to Africa ($100B/year) are major opportunity \u2014 current fees 7-9%, fintechs targeting sub-3%. Regulatory sandboxes in Rwanda, Ghana, Kenya accelerate fintech innovation",
+    "category": "africa-tech",
+    "confidence": 1
+  },
+  {
+    "fact": "East African internet infrastructure: SEACOM (2009), EASSy, TEAMS submarine cables brought affordable broadband to East Africa. IXPs (Internet Exchange Points) in Nairobi, Kampala, Dar es Salaam keep local traffic local (reduces cost and latency). Google and Meta investing in Equiano and 2Africa submarine cables encircling Africa. Starlink now operational in Uganda, Kenya, Nigeria \u2014 transformative for rural connectivity. Data centre growth: Nairobi Data Centre (Liquid Telecom), RACK Centre Lagos. AWS and Azure have African regions (Cape Town, Johannesburg) reducing cloud latency for developers",
+    "category": "africa-tech",
+    "confidence": 1
+  }
+]

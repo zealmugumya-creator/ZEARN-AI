@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "Cybersecurity CIA Triad: Confidentiality (only authorized parties access data), Integrity (data is not altered without authorization), Availability (systems are accessible when needed). Every security decision maps to one or more of these three pillars. A ransomware attack violates Availability. A man-in-the-middle attack violates Confidentiality and Integrity. Data exfiltration violates Confidentiality. The triad was formalized in NIST SP 800-33 and underpins all security frameworks",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "OWASP Top 10 Web Application Security Risks (2021): 1. Broken Access Control (most common \u2014 94% of apps tested). 2. Cryptographic Failures (sensitive data exposed). 3. Injection (SQL, NoSQL, OS command injection). 4. Insecure Design (missing security controls in architecture). 5. Security Misconfiguration. 6. Vulnerable Components. 7. Authentication Failures. 8. Software/Data Integrity Failures. 9. Logging/Monitoring Failures. 10. Server-Side Request Forgery (SSRF). OWASP is the gold standard for web security",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "SQL Injection: attacker inserts malicious SQL into an input field. Classic example: login form with username ' OR '1'='1 -- bypasses authentication because the query becomes SELECT * FROM users WHERE username='' OR '1'='1' -- and password='' which always returns true. Prevention: parameterized queries/prepared statements ALWAYS. ORMs like SQLAlchemy and Prisma use them by default. Never concatenate user input into SQL strings. Input validation is secondary defense, not primary",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Cross-Site Scripting (XSS): attacker injects malicious JavaScript into a web page that other users view. Stored XSS: malicious script saved in database (e.g., a comment field), executes for every visitor. Reflected XSS: malicious script in URL parameter, server reflects it in response. DOM XSS: JavaScript on the page writes attacker-controlled data to the DOM. Prevention: output encoding (escape < > & ' \" in HTML contexts), Content Security Policy (CSP) headers, HttpOnly cookies (prevent JS cookie access)",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Penetration Testing Methodology (PTES/OWASP): 1. Reconnaissance \u2014 passive (OSINT: Google, LinkedIn, Shodan, WHOIS) and active (nmap scans). 2. Scanning \u2014 vulnerability scanners (Nessus, OpenVAS), service enumeration. 3. Exploitation \u2014 using found vulnerabilities to gain access. 4. Post-Exploitation \u2014 privilege escalation, lateral movement, persistence. 5. Reporting \u2014 document findings with CVSS scores and remediation steps. Ethical hackers operate under written scope and rules of engagement",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Buffer overflow: program writes more data to a fixed-size buffer than it can hold, overwriting adjacent memory including the return address. Classic C vulnerability: char buf[64]; strcpy(buf, userInput) \u2014 if userInput > 64 bytes, attacker can overwrite the return address to point to shellcode. Modern mitigations: ASLR (Address Space Layout Randomization \u2014 randomizes memory locations), Stack Canaries (sentinel value between buffer and return address), DEP/NX (marks stack non-executable), safe functions like strncpy",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Password security: bcrypt, scrypt, and Argon2 are the correct password hashing algorithms \u2014 they are deliberately slow (work factor), making brute-force computationally expensive. MD5 and SHA-1 are cryptographic hashes, NOT password hashers \u2014 they are fast by design, making them unsuitable for passwords (billions of guesses/second on modern GPUs). Salting: unique random string added to each password before hashing, preventing rainbow table attacks. PBKDF2 applies a hash function thousands of times",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Network security: nmap is the gold-standard port scanner. 'nmap -sV -sC target' runs service version detection (-sV) and default scripts (-sC). SYN scan (-sS) is stealthy \u2014 sends SYN, receives SYN-ACK, but never completes handshake. Firewalls work at L3/L4 (IP/port rules). Web Application Firewalls (WAF) inspect L7 (HTTP). IDS (Intrusion Detection System) alerts on suspicious traffic; IPS (Prevention) blocks it. Wireshark captures and analyzes all network packets at protocol level",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Social engineering: exploits human psychology rather than technical vulnerabilities. Phishing: fraudulent emails impersonating trusted entities to steal credentials. Spear-phishing: targeted phishing using personal details. Vishing: voice phishing (phone calls). Smishing: SMS phishing. Pretexting: fabricating a scenario to manipulate a target (e.g., pretending to be IT support). Baiting: leaving infected USB drives in car parks. 91% of cyberattacks begin with a phishing email. Security awareness training is critical defense",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Public Key Infrastructure (PKI) and TLS: HTTPS uses TLS (Transport Layer Security). TLS handshake: client sends supported cipher suites \u2192 server selects one and sends certificate \u2192 client verifies certificate against trusted CA \u2192 key exchange (ECDHE) generates session keys \u2192 symmetric encryption (AES-256-GCM) for all subsequent communication. Certificate Authority (CA) like Let's Encrypt digitally signs certificates, vouching for identity. Certificate Transparency logs allow monitoring of issued certificates",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "JWT (JSON Web Tokens): Base64-encoded header.payload.signature. Commonly used for stateless authentication. Common vulnerabilities: 1. 'alg: none' attack \u2014 if server accepts unsigned tokens. 2. Algorithm confusion \u2014 HS256 vs RS256 mismatch. 3. Weak secret \u2014 brute-forceable HMAC secret. 4. Not validating expiry (exp claim). Best practices: use RS256 (asymmetric), validate all claims, store in httpOnly cookies (not localStorage \u2014 vulnerable to XSS), short expiry with refresh tokens",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "CVSS (Common Vulnerability Scoring System): standardized 0-10 score for vulnerability severity. Base metrics: Attack Vector (Network/Adjacent/Local/Physical), Attack Complexity (Low/High), Privileges Required, User Interaction, Scope, Confidentiality/Integrity/Availability Impact. Score 0.1-3.9: Low. 4.0-6.9: Medium. 7.0-8.9: High. 9.0-10.0: Critical. CVE (Common Vulnerabilities and Exposures) is the naming system: CVE-2021-44228 is Log4Shell. CVSS enables prioritized patching",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Incident Response (NIST framework): 1. Preparation (policies, tools, training). 2. Detection and Analysis (identify breach, determine scope). 3. Containment (isolate affected systems \u2014 short-term and long-term). 4. Eradication (remove attacker presence, patch vulnerabilities). 5. Recovery (restore systems, verify clean). 6. Post-Incident Activity (lessons learned, update defenses). The average time to identify a breach is 197 days; to contain it, 69 more days (IBM Cost of Data Breach Report)",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Zero Trust Architecture: 'Never trust, always verify.' Replaces the old perimeter model (trust everything inside the firewall). Principles: verify explicitly (authenticate and authorize every request), use least privilege access (minimal permissions), assume breach (design as if attacker is already inside). Implemented via: identity-based access (MFA, conditional access), micro-segmentation (networks divided into small zones), continuous monitoring. Google's BeyondCorp moved all employees off VPN, pioneering Zero Trust",
+    "category": "cybersecurity",
+    "confidence": 1
+  },
+  {
+    "fact": "Secure coding principles: 1. Input validation \u2014 validate all inputs server-side, never trust client. 2. Output encoding \u2014 encode before rendering in HTML/JS/SQL. 3. Principle of least privilege \u2014 processes and users have minimum permissions needed. 4. Defense in depth \u2014 multiple layers of security. 5. Fail securely \u2014 errors should not reveal sensitive information or grant access. 6. Keep security simple \u2014 complex systems have more vulnerabilities. 7. Fix security issues immediately \u2014 never defer security bugs. SAST tools (SonarQube) scan code; DAST tools (Burp Suite) test running apps",
+    "category": "cybersecurity",
+    "confidence": 1
+  }
+]

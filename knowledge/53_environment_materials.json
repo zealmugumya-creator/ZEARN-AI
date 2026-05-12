@@ -1,0 +1,22 @@
+[
+  {
+    "fact": "Climate science: Greenhouse effect \u2014 solar radiation (short wavelength) passes through atmosphere; Earth radiates infrared (long wavelength); greenhouse gases (CO\u2082, CH\u2084, N\u2082O, H\u2082O vapor) absorb and re-emit infrared, warming surface. Without any greenhouse effect, Earth would be -18\u00b0C (average is +15\u00b0C). CO\u2082 concentration: 280 ppm pre-industrial \u2192 420+ ppm (2023) \u2014 highest in 3 million years. Climate sensitivity: 2\u00b0C warming per CO\u2082 doubling (best estimate, range 2.5-4\u00b0C). Tipping points: Amazon dieback, West Antarctic ice sheet collapse, permafrost methane release \u2014 self-reinforcing feedbacks that become irreversible. IPCC AR6: limiting warming to 1.5\u00b0C requires net-zero CO\u2082 by 2050 and immediate emission reductions",
+    "category": "environment",
+    "confidence": 1
+  },
+  {
+    "fact": "Renewable energy physics and economics: Solar PV: photovoltaic effect \u2014 photons knock electrons free in semiconductor junction, generating electricity. Efficiency: commercial panels 20-23%, theoretical max (Shockley-Queisser limit) 33.7% for single junction. Levelized Cost of Energy (LCOE): solar and wind now cheapest electricity sources in history \u2014 below $20/MWh in best locations. Wind: kinetic energy = \u00bdmv\u00b2, power extracted = \u00bd\u03c1Av\u00b3 (Betz limit: max 59.3%). Grid challenges: intermittency requires storage or backup. Grid-scale batteries (Tesla Megapack, lithium iron phosphate), pumped hydro (95% of grid storage), green hydrogen, demand response. Energy transition: global electricity generation 30% renewable in 2023, must reach 90%+ by 2050 for 1.5\u00b0C",
+    "category": "environment",
+    "confidence": 1
+  },
+  {
+    "fact": "Materials science frontiers: Graphene (Geim, Novoselov, Nobel 2010): single layer of carbon atoms in hexagonal lattice \u2014 strongest material ever tested (200\u00d7 stronger than steel), conducts electricity better than copper, transparent, imperme\u00adable to gases. Current manufacturing challenges prevent mass applications. Carbon nanotubes: rolled graphene sheets, extraordinary tensile strength, potential for space elevator. Metamaterials: engineered structures with properties not found in nature \u2014 negative refractive index, invisibility cloaks (microwave frequencies demonstrated). Topological insulators: conduct on surface, insulate in bulk \u2014 quantum computing applications. 2D materials beyond graphene: molybdenum disulfide (MoS\u2082 \u2014 semiconductor), hexagonal boron nitride, stanene",
+    "category": "science",
+    "confidence": 1
+  },
+  {
+    "fact": "Neuroscience and consciousness: Hard problem of consciousness (Chalmers): why does physical brain activity produce subjective experience (qualia)? Neural correlates of consciousness (NCC): minimum neural mechanisms sufficient for any conscious experience. Global Workspace Theory (Baars, Dehaene): consciousness arises when information is broadcast widely across cortex and becomes available to many cognitive processes. Integrated Information Theory (Tononi): consciousness = integrated information (\u03a6) \u2014 a system is conscious to the degree information is integrated. Predictive processing (Clark, Friston): brain is a prediction machine constantly generating models of world, updating on prediction errors. Anesthesia suppresses consciousness by disrupting thalamocortical communication and cortical integration",
+    "category": "neuroscience",
+    "confidence": 1
+  }
+]

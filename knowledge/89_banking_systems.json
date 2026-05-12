@@ -1,0 +1,25 @@
+{
+  "category": "Finance - Banking Systems",
+  "facts": [
+    "Central banks: apex of banking system. Control money supply, set interest rates, act as lender of last resort. Examples: US Federal Reserve, Bank of England, Bank of Uganda, ECB, Bank of Japan.",
+    "Federal Reserve (The Fed): US central bank created 1913. Sets federal funds rate — benchmark for all US lending. Conducts open market operations (buying/selling government bonds) to control money supply.",
+    "Quantitative Easing (QE): central bank creates money to buy government bonds/assets, injecting liquidity. Used after 2008 financial crisis and COVID-19. Risk: inflation if overdone.",
+    "Commercial banks: accept deposits, make loans, provide basic financial services. Revenue from interest rate spread (borrow at 2%, lend at 8% = 6% net interest margin). Examples: Stanbic, Equity Bank, Barclays, JPMorgan.",
+    "Investment banks: facilitate capital markets — underwrite securities, M&A advisory, trading. Goldman Sachs, Morgan Stanley, JP Morgan. Do NOT take retail deposits.",
+    "Reserve requirements: central banks mandate commercial banks hold minimum % of deposits as reserves. Uganda BOU requires 10% cash reserve ratio. US Fed reduced to 0% in 2020 — banks self-regulate.",
+    "Interbank lending: banks lend overnight to each other to meet reserve requirements. Rate called Federal Funds Rate (US), LIBOR/SOFR (global), or KIBOR (Kenya). Benchmark for all lending rates.",
+    "Basel III regulations: global banking standards after 2008 crisis. Require banks to hold minimum 8% Tier 1 capital ratio. Limits leverage. Makes banking safer but more expensive.",
+    "Correspondent banking: banks without direct relationships use intermediary (correspondent) banks for international transfers. Multiple hops add cost and delay — problem SWIFT is modernizing.",
+    "SWIFT network: Society for Worldwide Interbank Financial Telecommunication. Connects 11,000+ banks in 200 countries. Processes $5 trillion/day in messages. Based in Belgium — geopolitically significant.",
+    "Bank of Uganda (BOU): Uganda's central bank. Sets monetary policy. Manages foreign exchange reserves ($4.5B+). Regulates all commercial banks and MFIs. Issues Ugandan Shilling (UGX).",
+    "Microfinance Institutions (MFIs): provide small loans to low-income borrowers without traditional collateral. BRAC, Grameen Bank model. Uganda has 50+ licensed MFIs.",
+    "Development Finance Institutions: AfDB, World Bank IFC, Uganda Development Bank — provide long-term capital for infrastructure and development projects commercial banks won't fund.",
+    "Shadow banking: non-bank entities performing banking functions — hedge funds, money market funds, SPVs. $50 trillion globally. Less regulated, contributed to 2008 crisis.",
+    "Islamic banking: Sharia-compliant finance. No interest (riba) — uses profit-sharing (mudaraba), leasing (ijara), partnership (musharaka). $3 trillion industry. Growing in East Africa.",
+    "Bank failure mechanics: bank run (everyone withdraws simultaneously) → insolvency. FDIC (US) insures deposits up to $250,000. Deposit Protection Fund of Uganda covers UGX 10 million.",
+    "Net Interest Margin (NIM): primary profitability metric for banks. NIM = (Interest Income - Interest Expense) / Average Earning Assets. Ugandan banks average 8-12% NIM (high vs developed world).",
+    "Non-Performing Loans (NPLs): loans where borrower hasn't paid 90+ days. High NPLs = troubled bank. COVID caused NPLs to spike globally. Banks must provision (set aside reserves) for NPLs.",
+    "Open banking: regulations requiring banks to share customer data with third parties (with consent) via APIs. Enables fintech innovation. PSD2 in Europe. Emerging in Africa through payment platforms.",
+    "Correspondent banking decline: global banks exiting African correspondent relationships due to AML/compliance costs — hurting remittances to Uganda, Kenya, Nigeria. Blockchain-based solutions emerging."
+  ]
+}

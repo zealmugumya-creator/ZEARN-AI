@@ -1,0 +1,82 @@
+[
+  {
+    "fact": "Structural analysis: structures carry loads through tension (cables, ropes, steel), compression (columns, arches, stone), shear (bolts, welds), torsion (driveshafts), and bending (combination of tension and compression). The I-beam is efficient because most bending stress is in the flanges, not the web — material is where the stress is highest",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Prestressed concrete: steel tendons are tensioned before or after the concrete is cast, creating compression in the concrete. Since concrete is strong in compression but weak in tension, prestressing eliminates tensile stress that would cause cracking. Enables longer bridge spans, thinner slabs, more efficient use of materials",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Earthquake engineering: seismic isolation places flexible bearings between building and foundation — the building moves slowly while the ground shakes quickly. Tuned mass dampers (TMD): a large mass on springs at the top of a tall building oscillates opposite to the building's sway. Taipei 101's 660-ton TMD reduced sway by 40%",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Fluid mechanics: Bernoulli's equation P + ½ρv² + ρgh = constant along a streamline. As velocity increases, pressure decreases — explains lift (airplane wings), carburetors, atomizers. Reynolds number Re = ρvL/μ determines flow regime: Re < 2000 is laminar (smooth), Re > 4000 is turbulent (chaotic)",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Heat transfer: conduction (molecular vibration through solid — Q = kAΔT/L). Convection (fluid motion). Radiation (electromagnetic waves — Stefan-Boltzmann: P = εσAT⁴). Thermal resistance is analogous to electrical resistance — circuit analysis applies to complex thermal systems. Used in: CPU cooling, building insulation, spacecraft thermal control",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Control systems: PID controller is the workhorse of industrial control. Proportional term reacts to current error. Integral term eliminates steady-state error. Derivative term predicts future error from rate of change. Model Predictive Control (MPC) optimizes over a future horizon — used in aircraft autopilots, chemical plants, autonomous vehicles",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Bridge engineering: beam bridge (simplest, limited span). Truss bridge (members in tension or compression only, more efficient). Arch bridge (transfers loads to abutments through compression). Suspension bridge (deck hangs from cables — longest spans: Akashi Kaikyō 1991m). Cable-stayed bridge (cables run directly from towers to deck — stiffer than suspension)",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Failure modes and effects analysis (FMEA): systematic identification of ways a system can fail, assessment of consequences, and mitigation measures. Risk Priority Number (RPN) = Severity × Occurrence × Detection. Used in aerospace, automotive (required by IATF 16949), medical devices (required by FDA), and nuclear industries",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Sustainable building: passive solar design aligns the building with the sun — south-facing windows capture winter sun, overhangs block summer sun. Thermal mass stores solar heat and releases it at night. Natural ventilation (stack effect). Net-zero buildings produce as much energy as they consume over a year",
+    "category": "architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Hydraulic engineering: Bernoulli's equation governs pipe flow. Darcy-Weisbach equation calculates head loss from friction. Cavitation (vapor bubbles form and collapse) damages pump impellers when inlet pressure drops too low. Open channel flow governed by Manning's equation — depends on channel geometry, slope, and roughness",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Power systems engineering: alternating current (AC) was chosen over DC for transmission because transformers can step up voltage (reducing current, reducing I²R losses). High-voltage DC (HVDC) is now preferred for very long distances (>1000 km) or undersea cables. Smart grids use two-way communication to optimize generation, storage, and consumption in real-time",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Aerospace propulsion: jet engines work on Newton's third law — accelerate air mass backward, get forward thrust. Turbofan (commercial aircraft): intake → compressor → combustion → turbine → exhaust. Rocket engines carry their own oxidizer — works in vacuum. Specific impulse (Isp): chemical rockets ~450s, ion thrusters 3000-10000s (low thrust, high efficiency)",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Manufacturing processes: casting (molten metal into mold). Forming (plastic deformation — forging, rolling, extrusion, drawing). Machining (material removal — turning, milling, drilling). Joining (welding, brazing, adhesive bonding). Additive manufacturing (3D printing — FDM, SLA, SLS, DMLS for metal). Each has trade-offs in cost, precision, surface finish, and material options",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Environmental engineering: activated sludge process for wastewater treatment uses bacteria to break down organic matter. Anaerobic digestion produces biogas (methane) from organic waste. Water treatment: coagulation, flocculation, sedimentation, filtration, chlorination. Reverse osmosis removes dissolved salts for desalination — Israel gets 85% of its water from desalination",
+    "category": "engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Nanotechnology fabrication: top-down (lithography — etching patterns into bulk material). Bottom-up (self-assembly, atomic layer deposition). IBM spelled 'IBM' with 35 xenon atoms in 1989 using a scanning tunneling microscope. DNA nanotechnology uses DNA strands as programmable building material — DNA origami folds DNA into precise 3D shapes",
+    "category": "nanotechnology",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Electrical machines: DC motors convert electrical energy to mechanical through electromagnetic force on current-carrying conductors in a magnetic field (F = BIL). AC induction motors use rotating magnetic field to induce currents in rotor — no brushes needed (more reliable). Permanent magnet synchronous motors (Tesla's, EV motors) are more efficient",
+    "category": "engineering",
+    "confidence": 1.0
+  }
+]

@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "Narrative structure: Aristotle's three-act structure (setup, confrontation, resolution). Hero's Journey (Joseph Campbell) — found across world mythologies: ordinary world, call to adventure, refusal, mentor, crossing threshold, tests, ordeal, reward, road back, resurrection, return with elixir. In medias res (starting in the middle) creates immediate tension. Frame narrative (story within a story) adds complexity",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Show don't tell: 'She was angry' (telling) vs 'She slammed the door, her hands shaking' (showing). Specificity over abstraction — not 'a nice house' but 'a house with a porch where roses climbed the railings'. Anton Chekhov's gun: if you introduce a gun in Act 1, it must go off by Act 3. Every element should serve the story. Cut everything that doesn't earn its place",
+    "category": "writing",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Poetry forms: Sonnet (14 lines, iambic pentameter — Shakespearean ABAB CDCD EFEF GG, Petrarchan ABBAABBA CDECDE). Haiku (5-7-5 syllables, seasonal reference, present moment). Villanelle (19 lines, two repeating rhymes, two repeating lines — Dylan Thomas 'Do Not Go Gentle'). Free verse (no fixed pattern, relies on rhythm, imagery, line breaks). Prose poetry (paragraph form with poetic density)",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Homer's Iliad and Odyssey (oral tradition, written ~8th century BCE) established Western literary tradition. The Iliad is 24 books about weeks of the Trojan War — human pride, fate, war's horror. The Odyssey is the 10-year journey home — wit over strength, loyalty, the return archetype. Both explore what it means to be human facing mortality. They influenced Virgil, Dante, Joyce (Ulysses), and modern literature endlessly",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Modernist literature (early 20th century) rejected Victorian conventions. Stream of consciousness (Woolf, Joyce) renders the flow of thought directly. Unreliable narrator (Nabokov's Lolita) makes readers question the story. T.S. Eliot's The Waste Land (1922) — fragmented, allusive, reflecting post-WWI disillusionment. Kafka's surrealist bureaucratic nightmares presaged totalitarianism and existential alienation",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Magical realism (Latin American literature): fantastic elements presented as matter-of-fact reality, no special explanation given. García Márquez' One Hundred Years of Solitude — a village where the dead walk alongside the living. Salman Rushdie, Toni Morrison, Günter Grass. Reflects Latin American and postcolonial experience where extreme political violence and folklore coexist with ordinary life",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "African literature: Chinua Achebe's Things Fall Apart (1958) — first major African novel in English, told from inside Igbo culture as colonialism destroys it. Deliberately countered Conrad's dehumanizing portrayal in Heart of Darkness. Ngugi wa Thiong'o writes in Gikuyu rather than English — language as decolonization. Wole Soyinka (1986 Nobel) fused Yoruba mythology with Western drama forms",
+    "category": "literature",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Semiotics (Saussure, Barthes): signs consist of signifier (sound/image) and signified (concept). The relationship is arbitrary — no natural connection between the word 'tree' and the concept of a tree. Barthes extended this: myth is a second-order semiotic system that naturalizes cultural constructs (the French wine ritual presented as natural rather than constructed). Advertising and media create meaning through signs",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Orality vs literacy (Walter Ong): oral cultures think in narrative, concrete, situational, participatory ways. Literate cultures think abstractly, individually, analytically. Primary oral cultures (no writing) are not primitive — they have extraordinary memory techniques (Australian Aboriginal songlines encode navigation data over thousands of kilometers). Technology of writing restructured human consciousness",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Rhetoric (Aristotle): ethos (speaker credibility/character), pathos (emotional appeal), logos (logical argument). Rhetorical devices: metaphor (direct comparison), simile (like/as comparison), anaphora (repetition at beginning — 'I have a dream'), chiasmus (reversed parallel structure — 'Ask not what your country can do for you...'), irony (saying the opposite of what you mean), hyperbole (deliberate exaggeration)",
+    "category": "communication",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Technical writing: clarity over elegance. Active voice stronger than passive. Short sentences for complex ideas. One idea per paragraph. Inverted pyramid: most important information first (newspapers, documentation). Plain language principles: use common words, avoid jargon unless your audience expects it, define technical terms on first use. Good technical writing is invisible — the idea is all that remains",
+    "category": "writing",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Dyslexia affects 10-15% of people — difficulty with phonological processing (matching sounds to letters) not visual reversal as commonly believed. Dyslexics often have strengths in big-picture thinking, creativity, and spatial reasoning. Orton-Gillingham multisensory approach most evidence-backed for teaching. Famous dyslexics: Einstein, Da Vinci, Edison, Richard Branson, Agatha Christie",
+    "category": "linguistics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The power of framing: how information is presented dramatically affects decisions. 'Surgery succeeds 90% of the time' vs '10% die' — same fact, different effect (loss aversion). Media framing of issues as 'immigration crisis' vs 'refugee situation' vs 'humanitarian need' primes entirely different responses. Politicians, marketers, and journalists understand and exploit framing constantly",
+    "category": "communication",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Great oral traditions: West African griot (jeli) — hereditary historian/musician/storyteller who memorized centuries of genealogy, history, and poetry. Aboriginal Dreamtime songlines — navigational routes encoded in song across Australia for 65,000 years. Homeric rhapsodes memorized and performed Iliad and Odyssey. These demonstrate human memory's extraordinary capacity with proper mnemonic techniques",
+    "category": "culture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Propaganda vs persuasion: persuasion presents evidence and allows evaluation. Propaganda bypasses critical thinking through emotion, repetition, and in-group/out-group framing. Big lie technique (Hitler): lie so enormous people assume it couldn't be fabricated. Goebbels: 'Repeat a lie often enough and it becomes the truth' (illusory truth effect confirmed by psychology research). Prebunking (inoculation theory) is more effective than debunking",
+    "category": "communication",
+    "confidence": 1.0
+  }
+]

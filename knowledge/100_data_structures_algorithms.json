@@ -1,0 +1,25 @@
+{
+  "category": "Coding - Data Structures & Algorithms Complete",
+  "facts": [
+    "Big O notation: O(1) constant, O(log n) logarithmic, O(n) linear, O(n log n) linearithmic, O(n²) quadratic, O(2^n) exponential, O(n!) factorial. Space complexity equally important. Amortized analysis for dynamic arrays.",
+    "Arrays: contiguous memory, O(1) random access, O(n) insert/delete middle. Dynamic arrays (ArrayList, Python list) double capacity when full — amortized O(1) append. Cache-friendly due to memory locality.",
+    "Linked Lists: singly linked (next pointer), doubly linked (prev+next), circular. O(1) insert/delete at known position, O(n) search. No random access. Used for: queues, undo systems, music playlists. Detect cycle: Floyd's algorithm (fast/slow pointers).",
+    "Stacks: LIFO. Push/pop O(1). Use cases: function call stack, undo/redo, expression evaluation, DFS, balanced brackets. Implement with array or linked list.",
+    "Queues: FIFO. Enqueue/dequeue O(1). Deque (double-ended). Priority queue (heap-backed). Use cases: BFS, task scheduling, print spooler, rate limiting. Circular buffer for fixed-size queue.",
+    "Hash Tables: O(1) average insert/lookup/delete. Hash function maps key to bucket. Collision resolution: chaining (linked list per bucket) or open addressing (linear probing, quadratic probing, double hashing). Load factor: resize at 0.75. Python dict, JS Map.",
+    "Trees: hierarchical structure. Binary tree (≤2 children). BST (left < node < right): O(log n) balanced, O(n) worst. AVL tree (self-balancing, |height diff| ≤ 1). Red-Black tree (used in TreeMap, Linux scheduler). B-tree (databases, filesystems).",
+    "Binary Search Tree operations: insert, search, delete (3 cases: leaf, one child, two children — replace with inorder successor). Inorder traversal gives sorted output. Morris traversal: O(1) space inorder.",
+    "Heaps: complete binary tree. Min-heap: parent ≤ children. Max-heap: parent ≥ children. insert O(log n), extract-min/max O(log n), peek O(1). Heapify O(n). Uses: priority queues, heap sort, Dijkstra's, median of stream.",
+    "Graphs: vertices + edges. Directed/undirected, weighted/unweighted. Representations: adjacency matrix O(V²) space, adjacency list O(V+E) space. Sparse graphs → adjacency list. Dense → matrix.",
+    "Graph traversal: BFS (queue, shortest path unweighted, level-order). DFS (stack/recursion, detect cycles, topological sort, SCC). Time O(V+E). BFS finds shortest path, DFS good for maze solving, cycle detection.",
+    "Sorting algorithms: Bubble O(n²), Selection O(n²), Insertion O(n²) — good for small/nearly sorted. Merge sort O(n log n) stable, O(n) space. Quick sort O(n log n) average, O(n²) worst, in-place. Heap sort O(n log n) in-place. Counting/Radix O(n) for integers.",
+    "Binary search: O(log n) on sorted array. Template: lo=0, hi=n-1, mid=(lo+hi)//2. Find leftmost/rightmost occurrence. Search in rotated array. Find peak element. Bisect module in Python.",
+    "Dynamic programming: optimal substructure + overlapping subproblems. Memoization (top-down) vs tabulation (bottom-up). Classic: fibonacci, knapsack, LCS (longest common subsequence), LIS, coin change, edit distance, matrix chain multiplication.",
+    "Greedy algorithms: make locally optimal choice at each step. Correct when exchange argument holds. Examples: activity selection, fractional knapsack, Huffman coding, Dijkstra, Prim's MST, interval scheduling.",
+    "Shortest path algorithms: Dijkstra O((V+E) log V) — no negative edges. Bellman-Ford O(VE) — handles negative edges, detects negative cycles. Floyd-Warshall O(V³) — all pairs. A* — heuristic-guided for pathfinding.",
+    "Minimum Spanning Tree: Kruskal O(E log E) — sort edges, union-find. Prim O((V+E) log V) — start vertex, grow tree. Applications: network design, cluster analysis, approximation algorithms.",
+    "Trie (prefix tree): each node is character. O(m) insert/search where m=word length. Uses: autocomplete, spell checker, IP routing, word games. Space-efficient variant: compressed trie (Patricia tree).",
+    "Union-Find (Disjoint Set Union): find (with path compression) + union (by rank). Nearly O(1) amortized. Uses: Kruskal MST, detecting cycles, connected components, network connectivity.",
+    "Advanced: Segment tree O(log n) range queries+updates. Fenwick tree (BIT) O(log n) prefix sums. Suffix array + LCP array for string problems. KMP/Rabin-Karp for string matching. Matrix exponentiation O(log n) for linear recurrences."
+  ]
+}

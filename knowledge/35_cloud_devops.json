@@ -1,0 +1,32 @@
+[
+  {
+    "fact": "Docker and container orchestration: Dockerfile defines image layers (each RUN/COPY instruction is a layer). docker-compose.yml defines multi-container applications. Best practices: multi-stage builds (build in one stage, copy artifact to minimal runtime image \u2014 reduces image size), non-root user in container, .dockerignore to exclude unnecessary files, pin specific versions not :latest, one process per container. Docker volumes persist data beyond container lifecycle. Networks: bridge (default), host (no isolation), overlay (multi-host, Swarm/K8s)",
+    "category": "devops",
+    "confidence": 1
+  },
+  {
+    "fact": "Kubernetes architecture: Control Plane (API Server \u2014 all communication hub, etcd \u2014 distributed key-value store for cluster state, Scheduler \u2014 places pods on nodes, Controller Manager \u2014 maintains desired state). Worker nodes (kubelet \u2014 communicates with API server, container runtime \u2014 runs containers, kube-proxy \u2014 network rules). Pod: smallest deployable unit (one or more containers sharing network and storage). Deployment manages pod replicas with rolling updates. Service provides stable DNS and load balancing. Ingress routes external HTTP traffic",
+    "category": "devops",
+    "confidence": 1
+  },
+  {
+    "fact": "CI/CD pipeline: Continuous Integration \u2014 developers push code, automated pipeline runs tests immediately (GitHub Actions, GitLab CI, Jenkins). Continuous Delivery \u2014 code is always in deployable state, deployment is manual trigger. Continuous Deployment \u2014 every passing commit deploys to production automatically. GitHub Actions workflow: trigger (push, PR, schedule), jobs (runs on runners), steps (actions or shell commands). Secrets stored encrypted, injected as environment variables. Deployment strategies: rolling (gradual replacement), blue-green (parallel environments, instant switch), canary (small % of traffic)",
+    "category": "devops",
+    "confidence": 1
+  },
+  {
+    "fact": "Infrastructure as Code (IaC): Terraform uses HCL declarative language \u2014 defines desired state, plans diff, applies changes. State file tracks real infrastructure. Providers: AWS, GCP, Azure, Cloudflare. Modules for reusability. Pulumi: IaC using real programming languages (TypeScript, Python). AWS CDK: TypeScript/Python that generates CloudFormation. Ansible: imperative configuration management, idempotent playbooks, agentless (SSH). Key IaC principles: version control everything, test infrastructure, immutable infrastructure (replace instead of modify)",
+    "category": "devops",
+    "confidence": 1
+  },
+  {
+    "fact": "Observability: three pillars \u2014 Logs (timestamped event records), Metrics (numerical measurements over time), Traces (distributed request lifecycle across services). OpenTelemetry is the emerging standard for all three. Prometheus scrapes metrics endpoints, stores time-series data. Grafana visualizes Prometheus metrics. ELK stack (Elasticsearch, Logstash, Kibana) for log aggregation and search. Jaeger/Zipkin for distributed tracing. SLI (Service Level Indicator): actual measurement (latency p99, error rate). SLO (Objective): target (99.9% availability). SLA (Agreement): contract with customers",
+    "category": "devops",
+    "confidence": 1
+  },
+  {
+    "fact": "Cloud cost optimization: EC2 On-Demand vs Reserved (1-3 year commitment, 40-60% discount) vs Spot (spare capacity, up to 90% discount, can be interrupted). Right-sizing: match instance type to actual CPU/memory usage. Auto-scaling: scale out under load, scale in when idle. S3 storage classes: Standard \u2192 Intelligent-Tiering \u2192 Infrequent Access \u2192 Glacier (archive). Data transfer costs: ingress free, egress expensive \u2014 design to minimize cross-region and internet egress. Savings Plans (AWS): commit to $/hour spend, flexible across services. FinOps: cloud financial management practice",
+    "category": "devops",
+    "confidence": 1
+  }
+]

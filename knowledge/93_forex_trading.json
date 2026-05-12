@@ -1,0 +1,25 @@
+{
+  "category": "Finance - Forex & Foreign Exchange",
+  "facts": [
+    "Forex market: largest financial market on Earth — $7.5 trillion traded daily. 24 hours/day, 5 days/week. No central exchange — decentralized, OTC. Major sessions: Sydney, Tokyo, London (most volatile), New York.",
+    "Currency pairs: Major pairs (EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NZD/USD) — highest liquidity, lowest spreads. Minor pairs (EUR/GBP, EUR/JPY) — no USD. Exotic pairs (USD/UGX, EUR/KES) — wide spreads, less liquidity.",
+    "Pips: smallest price movement. EUR/USD at 1.0850 — one pip = 0.0001 change = 1.0851. Pipette = 0.1 pip = 1.08501. For JPY pairs, pip = 0.01 (e.g. USD/JPY: 150.01 to 150.02 = 1 pip).",
+    "Lot sizes: Standard lot = 100,000 units of base currency (1 pip = $10). Mini lot = 10,000 units (1 pip = $1). Micro lot = 1,000 units (1 pip = $0.10). Nano = 100 units. Most retail traders use micro/mini lots.",
+    "Leverage in forex: 1:100 leverage means $1,000 controls $100,000 position. Amplifies both profits and losses. $1,000 × 100 = 1 pip = $10. Account blown in 100 pips of loss. Most beginners LOSE due to overleveraging.",
+    "Spread: difference between bid (sell) and ask (buy) price. Broker profit. EUR/USD spread typically 0.1-1 pip on major brokers. Exotic pairs: 20-50+ pips. Wider spread during low liquidity (news events, market open/close).",
+    "Fundamental analysis in forex: interest rate differentials (higher rates attract capital → currency strengthens). GDP growth, inflation (CPI), employment data (US Non-Farm Payrolls — biggest monthly market mover), trade balance, political stability.",
+    "Technical analysis in forex: same tools as stocks. Key: London-New York overlap (1pm-5pm UTC) — highest volume. Asian session — range-bound. Support/resistance on HTF (weekly, daily) most important.",
+    "Carry trade: borrow in low-interest currency (JPY at 0.1%), invest in high-interest currency (AUD at 4.5%) = earn 4.4% interest differential. Works in stable markets. Unwinds violently in risk-off events.",
+    "UGX (Ugandan Shilling) dynamics: 1 USD ≈ 3,700-3,800 UGX (2024). BOU intervenes to prevent excessive depreciation. Uganda runs trade deficit — imports oil, manufactured goods in USD. Remittances major source of forex (emigrants).",
+    "EAC forex integration: East African Community working toward common currency (East African Shilling). Kenya, Uganda, Tanzania, Rwanda, Burundi. Trade increasingly settled in KES/TZS/UGX to reduce USD dependency.",
+    "Forex broker types: Market maker (takes opposite of client trade — conflict of interest), ECN/STP (straight-through processing to real market — true interbank rates). Choose regulated broker: FCA (UK), ASIC (Australia), CySEC (EU).",
+    "Risk management rules in forex: Never risk more than 1-2% per trade. Set stop-loss before every trade. Risk:reward minimum 1:2 (risk $50 to make $100). Position sizing formula: Risk$ ÷ (Stop-loss pips × pip value) = lot size.",
+    "Currency correlation: EUR/USD and GBP/USD typically +0.8 correlated (move together). USD/JPY and EUR/USD typically -0.7 (move opposite). Trading correlated pairs simultaneously doubles exposure. Dangerous without awareness.",
+    "Forex trading psychology: most important skill. Fear of missing out (FOMO) → overtrade. Hope → hold losing trades too long. Greed → ignore take profit. Anger → revenge trade after loss. Solution: mechanical system, trading journal, strict rules.",
+    "Price action trading: trade based purely on candles and structure — no lagging indicators. Read: higher highs/higher lows (uptrend), lower highs/lower lows (downtrend). Enter on pullbacks to structure. ICT (Inner Circle Trader) methodology popular.",
+    "Smart money concepts (SMC): institutional trading framework. Order blocks (areas where banks placed orders), Fair value gaps (FVGs — imbalances price returns to fill), Liquidity sweeps (price hunts stop-losses before reversing). ICT and SMC communities very active.",
+    "Forex scams: unregulated brokers (steal deposits), signal sellers (99% useless), EA robots (over-optimized to historical data, fail live), forex course gurus (show rented Lamborghinis). Rule: if someone guarantees profits in forex, it's a scam.",
+    "Algorithmic forex trading: use Python/MQL5 to automate strategies. Backtest on historical data (MT4/MT5 Strategy Tester). Forward test on demo. Live trade with strict risk management. Common algos: trend following, mean reversion, arbitrage.",
+    "Forex success statistics: 70-80% of retail forex traders lose money. Primary reasons: overleveraging, no risk management, trading against trend, emotional decisions, no edge. Profitable traders treat it as business, not gambling."
+  ]
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "fact": "Evolution by natural selection: Darwin and Wallace (1858) independently proposed that species change over time via differential reproductive success. Mechanism: random genetic mutations \u2192 variation in traits \u2192 traits that enhance survival/reproduction become more common over generations. Evidence: fossil record (transitional forms), comparative anatomy (homologous structures), biogeography (island species relate to nearby mainland species), molecular biology (DNA sequence similarity mirrors evolutionary relatedness). Evolution is the central organizing principle of biology \u2014 'nothing in biology makes sense except in the light of evolution' (Dobzhansky). Human evolution: Australopithecus afarensis (3.9 MYA) \u2192 Homo habilis (2.8 MYA) \u2192 Homo erectus (1.9 MYA) \u2192 Homo sapiens (300,000 YA)",
+    "category": "biology",
+    "confidence": 1
+  },
+  {
+    "fact": "Plate tectonics: Earth's lithosphere is divided into ~15 major plates floating on the semi-molten asthenosphere. Continental drift (Wegener, 1912 \u2014 ridiculed, vindicated in 1960s). Plate boundaries: divergent (plates apart \u2014 mid-ocean ridges, new ocean floor created, e.g. Mid-Atlantic Ridge, Iceland), convergent (plates together \u2014 subduction zones, trenches, volcanoes, e.g. Andes, Japan, Himalayas formed by India-Asia collision), transform (plates slide \u2014 earthquakes, e.g. San Andreas fault). Seafloor spreading and magnetic stripes proved continental drift. Supercontinent cycle: Pangaea broke up 200 MYA; before it was Rodinia (750 MYA); future Amasia or Pangaea Proxima in ~250 MY",
+    "category": "earth-science",
+    "confidence": 1
+  },
+  {
+    "fact": "Chemical bonds and molecular structure: covalent bonds (atoms share electrons \u2014 directional, strong, hold molecules together), ionic bonds (electron transfer between atoms \u2014 non-directional, strong, form crystals, e.g. NaCl), metallic bonds (electrons delocalized across metal lattice \u2014 explains conductivity and malleability), hydrogen bonds (weak electrostatic attraction between H and F/O/N \u2014 critical for DNA base pairing and water's unusual properties), van der Waals forces (temporary induced dipoles \u2014 hold noble gases together as liquids at very low temperatures, responsible for gecko adhesion). Molecular geometry: VSEPR theory predicts shape from electron pair repulsion \u2014 water is bent (104.5\u00b0), ammonia is pyramidal, methane is tetrahedral",
+    "category": "chemistry",
+    "confidence": 1
+  },
+  {
+    "fact": "Germ theory of disease: before Pasteur and Koch (1860s-1880s), miasma theory held that disease arose from 'bad air.' Pasteur's swan-neck flask experiment (1859) disproved spontaneous generation \u2014 life comes from life. Koch's postulates (1884): the pathogen must be found in all diseased organisms, must be isolated and grown in pure culture, must cause disease when introduced to healthy organism, must be re-isolated from infected organism. This framework identified causative agents of tuberculosis (Koch, 1882), cholera, anthrax. Led directly to: sterilization, antiseptic surgery (Lister), vaccines, antibiotics. The single greatest advance in medicine in human history",
+    "category": "medicine",
+    "confidence": 1
+  },
+  {
+    "fact": "The periodic table: Mendeleev (1869) arranged 63 known elements by atomic mass, noticed periodic repetition of properties, and predicted existence of unknown elements (gallium, scandium, germanium \u2014 all discovered within 15 years). Modern table organized by atomic number (protons). Periods: rows \u2014 electron shells fill left to right. Groups: columns \u2014 same valence electrons, similar chemistry. Alkali metals (Group 1): one valence electron, highly reactive. Noble gases (Group 18): full outer shell, nearly unreactive. Transition metals: d-block, multiple oxidation states. Lanthanides/actinides: f-block. Element 118 (Oganesson) is the heaviest synthesized element \u2014 exists for less than a millisecond",
+    "category": "chemistry",
+    "confidence": 1
+  },
+  {
+    "fact": "Electromagnetic spectrum: all electromagnetic radiation travels at c (speed of light) in vacuum. Wavelength \u00d7 frequency = c. Radio waves (longest, km-scale \u2014 radio, TV, WiFi, cell phones), microwaves (mm-cm \u2014 radar, microwave ovens, 5G), infrared (heat radiation \u2014 night vision, remote controls, heat sensors), visible light (400-700nm \u2014 only portion human eye detects), ultraviolet (causes sunburn, kills bacteria, used in sterilization), X-rays (penetrate tissue, image bones, airport scanners), gamma rays (shortest wavelength, highest energy \u2014 nuclear decay, cancer treatment, sterilization). All are photons \u2014 particles of electromagnetic energy, energy = hf (Planck's constant \u00d7 frequency)",
+    "category": "physics",
+    "confidence": 1
+  },
+  {
+    "fact": "Mendel's laws of inheritance: Gregor Mendel (1865) crossed pea plants, tracked traits across generations. Law of Segregation: each organism carries two alleles for each trait, which separate during gamete formation \u2014 offspring get one from each parent. Law of Independent Assortment: genes on different chromosomes assort independently. Dominant/recessive: one allele masks the other. Genotype (genetic makeup) vs phenotype (expressed trait). Punnett square predicts offspring ratios. Mendel's work was ignored until 1900 when it was independently rediscovered by three biologists. Integration with Darwin's natural selection (Modern Synthesis, 1940s) completed the explanation of evolution's mechanism: mutations create variation, selection acts on it",
+    "category": "biology",
+    "confidence": 1
+  }
+]

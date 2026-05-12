@@ -1,0 +1,27 @@
+[
+  {
+    "fact": "Human genetics and evolution: human genome is ~3 billion base pairs, ~20,000-25,000 protein-coding genes (only 1.5% of DNA \u2014 98.5% is non-coding, regulating genes, structural). 99.9% of DNA is identical between any two humans. Humans share: 98.7% DNA with chimpanzees, 85% with mice, 60% with fruit flies, 50% with bananas. Out of Africa model: modern humans (Homo sapiens) evolved in Africa ~300,000 years ago, left Africa in waves. Non-African populations carry 1-4% Neanderthal DNA (interbreeding occurred). Mitochondrial Eve: most recent common ancestor through maternal line (~150,000 years ago). Y-chromosomal Adam: ~200,000-340,000 years ago \u2014 not contemporaries, lived far apart in time",
+    "category": "biology",
+    "confidence": 1
+  },
+  {
+    "fact": "CRISPR-Cas9 gene editing: Cas9 protein guided by RNA to specific DNA sequence \u2192 cuts double-strand DNA \u2192 cell's repair mechanisms activated. NHEJ (Non-Homologous End Joining) repair: error-prone, disables gene. HDR (Homology-Directed Repair): precise replacement using provided template. Applications: correcting sickle cell disease (first approved CRISPR therapy, 2023), beta-thalassemia, potential for Huntington's, cancer. Base editing and prime editing: modify individual bases without double-strand breaks \u2014 more precise. CRISPR screens: deactivate every gene systematically to find which ones cancer cells depend on. Ethical concerns: germline editing (heritable changes), off-target effects, designer babies (He Jiankui scandal, 2018)",
+    "category": "biology",
+    "confidence": 1
+  },
+  {
+    "fact": "Virology and pandemics: viruses are non-living particles (cannot replicate independently) \u2014 protein capsid surrounding RNA or DNA genome. RNA viruses (influenza, HIV, SARS-CoV-2) mutate rapidly \u2014 error-prone RNA polymerase. SARS-CoV-2: positive-sense RNA virus, spike protein binds ACE2 receptor on cells. mRNA vaccines (Pfizer/Moderna): inject mRNA encoding spike protein \u2192 cells produce spike \u2192 immune response \u2014 first approved mRNA vaccines. Viral evolution: antigenic drift (point mutations) and antigenic shift (reassortment of gene segments, e.g., flu pandemic strains). R\u2080 (basic reproduction number): average infections per case in susceptible population. R\u2080 > 1 = exponential growth. Herd immunity threshold = 1 - 1/R\u2080",
+    "category": "biology",
+    "confidence": 1
+  },
+  {
+    "fact": "Ecology and systems: trophic levels \u2014 producers (plants, photosynthesis), primary consumers (herbivores), secondary consumers (carnivores), tertiary consumers, decomposers (fungi, bacteria). Only ~10% of energy transfers between trophic levels (ecological efficiency). Keystone species: disproportionate impact on ecosystem (sea otters control sea urchins, which control kelp forests). Trophic cascade: removing apex predator causes collapse (wolves removed from Yellowstone \u2192 deer overgrazing \u2192 riverbank erosion \u2192 river changed course \u2014 wolves reintroduced, rivers healed). Symbiosis types: mutualism (+/+), commensalism (+/0), parasitism (+/-), predation, competition (-/-). Planet's biodiversity hotspots: tropical rainforests cover 6% of land but hold 50%+ of species",
+    "category": "biology",
+    "confidence": 1
+  },
+  {
+    "fact": "Neuroscience of learning and memory: long-term potentiation (LTP) is the cellular mechanism of memory \u2014 repeated synapse activation strengthens connection (AMPA receptors inserted into postsynaptic membrane). Hippocampus is essential for forming new explicit memories (H.M. \u2014 hippocampus removed 1953, couldn't form new memories but retained old ones and procedural skills). Neuroplasticity: brain rewires throughout life. Sleep is critical for memory consolidation \u2014 slow-wave sleep replays memories; REM sleep integrates them. Spaced repetition (Ebbinghaus forgetting curve): reviewing information at increasing intervals is dramatically more efficient than massed practice. Emotion enhances memory \u2014 amygdala tags emotional events for stronger encoding (flashbulb memories)",
+    "category": "biology",
+    "confidence": 1
+  }
+]

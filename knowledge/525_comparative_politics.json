@@ -1,0 +1,25 @@
+{
+  "category": "Comparative Politics & Electoral Systems",
+  "facts": [
+    "Comparative politics is the subfield of political science that studies and compares political systems, institutions, behavior, and processes across different countries to identify patterns, causes, and consequences of political phenomena.",
+    "Electoral systems are the rules governing how votes are translated into seats or offices. The three main families are: plurality/majority systems, proportional representation (PR) systems, and mixed systems.",
+    "First-Past-the-Post (FPTP) or plurality voting awards the seat to the candidate with the most votes, even without a majority. Used in the US, UK, Canada, and India. Tends to produce two-party systems (Duverger's Law) and manufactured majorities.",
+    "Proportional representation (PR) allocates seats in proportion to vote shares. The party-list PR system (used in Israel, Netherlands) gives parties seats matching their vote percentage. Tends to produce multiparty systems and coalition governments.",
+    "The Single Transferable Vote (STV) is a preferential PR system where voters rank candidates. Used in Ireland and Malta, it achieves proportionality while maintaining a direct candidate-voter link — considered highly democratic but complex.",
+    "Mixed-Member Proportional (MMP) systems (Germany, New Zealand) combine FPTP constituency seats with PR list seats to correct for disproportionality. Voters cast two ballots — one for a local candidate and one for a party.",
+    "Duverger's Law (Maurice Duverger, 1954) states that plurality electoral systems tend to produce two-party competition, while proportional systems produce multipartism. This is one of the most durable empirical regularities in political science.",
+    "Presidential systems (US, Brazil, Mexico) feature separation of powers with an independently elected executive. Parliamentary systems (UK, Germany, Japan) have the executive (prime minister/cabinet) responsible to and drawn from the legislature.",
+    "Semi-presidential systems (France, Russia, Finland) combine a directly elected president with a prime minister responsible to parliament. Power-sharing between president and PM depends on the political situation — 'cohabitation' occurs when they are from different parties.",
+    "Federal systems divide sovereignty between national and subnational (state/provincial) governments. True federalism requires constitutionally guaranteed state powers. Examples: US, Germany, India, Australia, Switzerland, Brazil.",
+    "Unitary systems concentrate sovereignty in the central government, with subnational units exercising only delegated powers. Examples: UK, France, Japan, China. Devolution can create quasi-federal arrangements within unitary systems.",
+    "Party systems are classified by the number and relative size of parties: one-party systems (authoritarian), dominant-party systems (e.g., Japan's LDP era), two-party systems (US), moderate multiparty (Germany), and fragmented multiparty (Italy, Israel).",
+    "Consociationalism (Arend Lijphart) is a form of power-sharing democracy designed for deeply divided societies. Features include grand coalition governments, minority veto rights, proportionality, and segmental autonomy. Examples: Lebanon, Belgium, Switzerland.",
+    "The Westminster model (UK-derived) features winner-take-all elections, single-party majority governments, strong party discipline, cabinet dominance, and parliamentary sovereignty. Former British colonies often inherited this model.",
+    "Consensus democracy (Lijphart's typology) contrasts with Westminster majority democracy. Features proportional representation, coalition governments, bicameralism, federalism, judicial review, and central bank independence — associated with better policy outcomes.",
+    "Electoral threshold requirements prevent extreme fragmentation in PR systems. Germany's 5% threshold excludes small parties from the Bundestag. Israel's low 3.25% threshold allows many small parties, creating complex coalition politics.",
+    "Gerrymandering is the manipulation of electoral district boundaries to advantage one party. Named after Massachusetts Governor Elbridge Gerry (1812), it is pervasive in FPTP systems where district drawing is controlled by partisan actors.",
+    "Turnout and electoral participation vary enormously: Swiss referendums often see 40–50% turnout while Australian compulsory voting achieves 90%+. Factors include electoral system, registration rules, day of election, and political culture.",
+    "Democratization research identifies three waves: the first wave (1828–1926), the second wave post-WWII (1943–1962), and the third wave (1974–1990s, beginning with Portugal). Huntington's theory spawned debates about democratic backsliding and consolidation.",
+    "Democratic backsliding — gradual erosion of democratic norms rather than sudden coups — has been observed in Hungary, Poland, Turkey, and Venezuela. It typically involves executive aggrandizement, judicial capture, media control, and undermining of electoral integrity."
+  ]
+}

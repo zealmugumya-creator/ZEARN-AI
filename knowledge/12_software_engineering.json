@@ -1,0 +1,122 @@
+[
+  {
+    "fact": "SOLID principles: Single Responsibility (a class has one reason to change), Open/Closed (open for extension, closed for modification), Liskov Substitution (subtypes replaceable for base types), Interface Segregation (specific interfaces better than one general), Dependency Inversion (depend on abstractions not concretions). Following SOLID produces maintainable, testable code",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Design patterns (Gang of Four): Creational (Singleton, Factory, Builder, Prototype), Structural (Adapter, Decorator, Proxy, Facade, Composite), Behavioral (Observer, Strategy, Command, Iterator, State, Template Method). These are solutions to recurring design problems — vocabulary for communicating architecture decisions",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "REST API best practices: nouns not verbs in URLs (/users not /getUsers), HTTP methods for actions (GET=read, POST=create, PUT/PATCH=update, DELETE=delete), HTTP status codes (200=OK, 201=Created, 400=Bad Request, 401=Unauthorized, 403=Forbidden, 404=Not Found, 409=Conflict, 422=Unprocessable Entity, 500=Server Error), versioning (/v1/users), pagination, filtering",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "GraphQL vs REST: REST has multiple endpoints each returning fixed data shapes — can cause over-fetching (too much data) or under-fetching (need multiple requests). GraphQL has single endpoint, client specifies exactly what data it needs, can fetch related data in one query. REST is simpler and more cacheable. GraphQL better for complex client requirements and rapid frontend development",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "TypeScript key features: static typing catches errors at compile time, interfaces define contracts, generics enable reusable type-safe code, type inference reduces annotation burden, utility types (Partial, Required, Pick, Omit, Record, Readonly), discriminated unions for type-safe state, strict mode for maximum safety. TypeScript adoption has grown dramatically — most large codebases now use it",
+    "category": "programming",
+    "confidence": 1.0
+  },
+  {
+    "fact": "React hooks: useState (local state), useEffect (side effects/lifecycle), useContext (consume context), useReducer (complex state logic like Redux), useMemo (memoize expensive computations), useCallback (memoize functions to prevent rerenders), useRef (mutable ref that persists across renders, access DOM elements), custom hooks (extract and reuse stateful logic)",
+    "category": "programming",
+    "confidence": 1.0
+  },
+  {
+    "fact": "React performance optimization: React.memo wraps components to skip rerenders if props unchanged. useMemo/useCallback prevent expensive recalculations. Code splitting with React.lazy and Suspense loads components on demand. Virtualization (react-window, react-virtualized) renders only visible items in long lists. Profiler identifies bottlenecks. Key prop stability prevents unnecessary remounts",
+    "category": "programming",
+    "confidence": 1.0
+  },
+  {
+    "fact": "PostgreSQL advanced features: JSONB stores semi-structured data with indexing. Window functions (ROW_NUMBER, RANK, LAG, LEAD, SUM OVER) perform calculations across related rows. CTEs (WITH clauses) make complex queries readable. Partial indexes index only rows matching a condition. Full-text search built-in. Listen/Notify for pub-sub. Foreign Data Wrappers connect to other databases",
+    "category": "databases",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Database connection pooling: opening a new database connection is expensive (~100ms+). Connection pools maintain a set of pre-opened connections reused across requests. PgBouncer (PostgreSQL), HikariCP (Java), pg-pool (Node.js). Pool size: typically (2 × CPU cores) + disk spindles. Too few connections = bottleneck. Too many = memory exhaustion and connection overhead",
+    "category": "databases",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Message queues decouple producers and consumers. RabbitMQ uses AMQP — queues, exchanges, routing keys. Apache Kafka is a distributed log — consumers read at their own pace, messages retained for configurable period, supports replay. Kafka is better for high-throughput event streaming. RabbitMQ better for task queues. Redis Pub/Sub for low-latency, fire-and-forget messaging",
+    "category": "distributed-systems",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Rate limiting algorithms: Token Bucket — tokens added at constant rate, each request consumes a token, allows bursting up to bucket size. Leaky Bucket — requests processed at constant rate, excess queued or dropped, smooths traffic. Sliding Window — count requests in rolling time window. Fixed Window — simple but allows double rate at window boundaries. Redis sorted sets implement sliding window efficiently",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "OAuth 2.0 flows: Authorization Code (server-side apps — most secure), Implicit (deprecated, was for SPAs), Client Credentials (machine-to-machine, no user), Device Code (TVs, IoT). JWT access tokens contain claims and are self-verifying (no database lookup needed). Refresh tokens are longer-lived and used to obtain new access tokens. Store JWTs in httpOnly cookies, not localStorage (XSS risk)",
+    "category": "security",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Caching strategies: Cache-Aside (application checks cache first, on miss loads from DB and populates cache). Write-Through (write to cache and DB simultaneously — consistent but slower writes). Write-Behind (write to cache immediately, async write to DB — fast but risk of data loss). Refresh-Ahead (proactively refresh before expiry). Cache invalidation is hard — Phil Karlton: 'there are only two hard things in CS: cache invalidation and naming things'",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Load balancing algorithms: Round Robin (requests distributed sequentially). Weighted Round Robin (servers with more capacity get proportionally more requests). Least Connections (route to server with fewest active connections — best for variable request duration). IP Hash (same client always goes to same server — useful for sessions). Health checks remove unhealthy servers automatically",
+    "category": "distributed-systems",
+    "confidence": 1.0
+  },
+  {
+    "fact": "WebSocket security: authenticate on connection upgrade (check JWT in query param or cookie). Rate limit per connection. Validate and sanitize all messages (same risks as HTTP — XSS, injection). Use WSS (WebSocket Secure over TLS), never unencrypted WS in production. Connection limits per IP prevent resource exhaustion. Heartbeat/ping-pong detects dead connections",
+    "category": "security",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Microservice patterns: API Gateway (single entry point, handles auth, rate limiting, routing). Circuit Breaker (stop calling failing services, fail fast, try again after timeout). Saga Pattern (distributed transaction coordination — choreography or orchestration). Strangler Fig (gradually migrate from monolith to microservices by replacing features one by one). Sidecar (attach helper container to each service for logging, metrics, tracing)",
+    "category": "architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Serverless (FaaS): functions execute in stateless containers on demand, billed per execution. AWS Lambda, Google Cloud Functions, Cloudflare Workers. Cold starts (first invocation delay) are the main performance issue. Ideal for: event-driven workloads, variable traffic, scheduled tasks. Poor fit for: long-running processes, stateful workloads, latency-sensitive applications",
+    "category": "cloud-computing",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Git workflows: Gitflow (main, develop, feature, release, hotfix branches — structured but complex). GitHub Flow (just main + feature branches, deploy from main — simpler, continuous deployment). Trunk-Based Development (everyone commits to main daily, feature flags control visibility — enables true CI). Monorepo (all code in one repository) vs polyrepo trade-offs",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Code review best practices: review for correctness, security, maintainability, and performance — in that order. Limit reviews to ~400 lines (larger reviews have dramatically lower defect detection). Be specific, kind, and explain why. Approve with suggestions rather than blocking. Automate style/lint checks so humans focus on logic. Code review is the highest-value software quality practice",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Technical debt: Ward Cunningham coined the term — shortcuts taken now that require more work later (interest payments). Deliberate debt (conscious trade-off for speed) vs inadvertent debt (not knowing better). Refactoring reduces debt. Boy Scout Rule: leave code cleaner than you found it. Boy Scout Rule, DRY (Don't Repeat Yourself), YAGNI (You Aren't Gonna Need It) are essential practices",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Testing pyramid: many unit tests (fast, isolated, test logic), fewer integration tests (test component interactions), few E2E tests (test full user flows, slow and brittle). Test coverage measures lines executed by tests — 80% is common target but coverage doesn't measure test quality. Property-based testing (Hypothesis, QuickCheck) generates random inputs to find edge cases",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Accessibility (a11y): WCAG 2.1 standards — Perceivable (alt text, captions, sufficient contrast), Operable (keyboard navigation, no seizure-inducing content), Understandable (readable text, predictable behavior), Robust (works with assistive technology). 1 in 4 adults has a disability. Accessible websites are also better for SEO, mobile users, and slow connections",
+    "category": "software-engineering",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Web performance metrics: Core Web Vitals (Google ranking signals) — LCP (Largest Contentful Paint, should be <2.5s), FID (First Input Delay, <100ms), CLS (Cumulative Layout Shift, <0.1). TTFB (Time to First Byte) reflects server response. Performance improvements: CDN, image optimization (WebP, lazy loading), code splitting, compression (Brotli > gzip), HTTP/2 multiplexing",
+    "category": "web-development",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Prompt engineering for LLMs: be specific and provide context. Use chain-of-thought prompting (ask model to 'think step by step'). Few-shot examples dramatically improve output. Role assignment ('You are an expert in...') shapes tone and knowledge depth. System prompts set persistent behavior. Temperature controls creativity vs consistency. Token limits require concise prompts for complex tasks",
+    "category": "machine-learning",
+    "confidence": 1.0
+  }
+]

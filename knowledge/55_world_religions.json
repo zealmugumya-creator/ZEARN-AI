@@ -1,0 +1,32 @@
+[
+  {
+    "fact": "Hinduism \u2014 the world's oldest living religion (~4000 years): no single founder, no single sacred text (Vedas, Upanishads, Bhagavad Gita, Puranas). The Vedas (1500-1200 BCE) are the oldest scriptures \u2014 Rigveda contains over 1,000 hymns. Core concepts: Brahman (ultimate reality/cosmic consciousness), Atman (individual soul), the relationship between them is the central philosophical question (Advaita Vedanta: they are identical; Dvaita: they are distinct). Samsara (cycle of birth, death, rebirth), karma (action and consequence), dharma (duty/moral order), moksha (liberation from samsara). 330 million deities are manifestations of one Brahman. Yoga (physical, mental, devotional) is a path to union with Brahman",
+    "category": "religion",
+    "confidence": 1
+  },
+  {
+    "fact": "Buddhism \u2014 Four Noble Truths and Eightfold Path: 1. Dukkha (suffering/unsatisfactoriness pervades existence). 2. Samudaya (craving/tanha is the origin of suffering). 3. Nirodha (cessation of craving ends suffering). 4. Magga (the Eightfold Path is the way). Eightfold Path: Right View, Intention, Speech, Action, Livelihood, Effort, Mindfulness, Concentration. Three marks of existence: impermanence (anicca), suffering (dukkha), non-self (anatta \u2014 no permanent self). Theravada (oldest, South/Southeast Asia \u2014 individual liberation), Mahayana (East Asia \u2014 bodhisattva ideal, help all beings), Vajrayana (Tibet \u2014 tantric practice, mantra, visualization). Buddhism spread without violence \u2014 the only major religion to never fight a religious war",
+    "category": "religion",
+    "confidence": 1
+  },
+  {
+    "fact": "Islam \u2014 five pillars and theological foundations: Shahada (testimony: 'There is no god but God, Muhammad is His messenger'). Salat (prayer five times daily facing Mecca). Zakat (giving 2.5% of savings to the poor annually). Sawm (fasting during Ramadan). Hajj (pilgrimage to Mecca once in lifetime if able). Quran: 114 suras (chapters), believed to be the direct word of God revealed to Muhammad (610-632 CE) through the angel Gabriel. Hadith: recorded sayings and actions of Muhammad. Sharia (Islamic law): derived from Quran + Hadith + scholarly consensus. Sunni (85%): caliphate by consensus. Shia (15%): caliphate through Ali (Muhammad's cousin/son-in-law)",
+    "category": "religion",
+    "confidence": 1
+  },
+  {
+    "fact": "Indigenous spiritual traditions: animism \u2014 belief that natural objects (rivers, mountains, animals, plants) have spiritual essence or consciousness. Shamanism (worldwide): the shaman mediates between human and spirit worlds, heals through ritual trance. Dreamtime (Aboriginal Australia): the ancestral period when creator beings shaped the world \u2014 it is not past time but an ever-present reality accessible through ceremony. Yoruba religion (West Africa): Orishas are divine beings mediating between Olodumare (supreme creator) and humanity \u2014 this tradition gave rise to Candombl\u00e9, Santer\u00eda, Vodou in the Americas via the slave trade. Over 7,000 indigenous traditions exist globally",
+    "category": "religion",
+    "confidence": 1
+  },
+  {
+    "fact": "Taoism and Confucianism: Taoism \u2014 Laozi (6th century BCE), Tao Te Ching (81 chapters, ~5,000 characters). The Tao (Way) is the formless source of all things \u2014 indefinable ('The Tao that can be named is not the eternal Tao'). Wu wei: effortless action, non-interference with natural flow. Yin-yang: complementary opposites in dynamic balance \u2014 neither is purely good or evil. Confucianism \u2014 Kong Qiu (Confucius, 551-479 BCE): social harmony through proper relationships. Five relationships (ruler-subject, parent-child, husband-wife, elder-younger, friend-friend) \u2014 each has specific duties. Ren (benevolence/humaneness) is the highest virtue. Meritocratic civil service exams (605-1905 CE) spread Confucian ideals across East Asia",
+    "category": "religion",
+    "confidence": 1
+  },
+  {
+    "fact": "Ancient Greek religion and philosophy: Greek pantheon \u2014 12 Olympian gods (Zeus, Hera, Poseidon, Demeter, Athena, Apollo, Artemis, Ares, Hephaestus, Aphrodite, Hermes, Dionysus). Oracle at Delphi: priestess (Pythia) delivered cryptic prophecies \u2014 consulted for major decisions for 1,000 years. Greek mysteries (Eleusinian): secret initiatory rites promising blessed afterlife \u2014 initiates included Socrates, Plato, Marcus Aurelius. Greek philosophy emerged alongside (not against) religion. Pre-Socratics searched for arche (fundamental substance): Thales (water), Heraclitus (fire/logos), Democritus (atoms). Socratic method: dialogue to expose contradictions and reach truth. Aristotle's logic dominated Western thought for 2,000 years",
+    "category": "religion",
+    "confidence": 1
+  }
+]

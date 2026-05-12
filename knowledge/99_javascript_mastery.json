@@ -1,0 +1,25 @@
+{
+  "category": "Coding - JavaScript Complete Mastery",
+  "facts": [
+    "JavaScript engine: V8 (Chrome/Node), SpiderMonkey (Firefox), JavaScriptCore (Safari). JIT compilation. Call stack + heap + event loop + callback queue + microtask queue. Single-threaded but non-blocking via async.",
+    "JS data types: undefined, null, boolean, number (IEEE 754 float64), bigint, string, symbol, object. typeof null === 'object' (historical bug). NaN !== NaN. Use Number.isNaN(). Loose equality (==) vs strict equality (===).",
+    "Closures: function retains access to outer scope even after outer function returns. Key to module pattern, data privacy, currying, memoization. Every function in JS is a closure.",
+    "Prototypal inheritance: every object has [[Prototype]]. Object.create(), __proto__, Object.getPrototypeOf(). class keyword is syntactic sugar over prototypes. Prototype chain for property lookup.",
+    "Event loop: call stack (sync code), microtask queue (Promises, queueMicrotask), macrotask queue (setTimeout, setInterval, I/O). Microtasks drain completely before next macrotask. requestAnimationFrame before paint.",
+    "Promises and async/await: Promise states: pending, fulfilled, rejected. Promise.all (all must resolve), Promise.allSettled (wait for all), Promise.race (first settles), Promise.any (first resolves). async functions return Promises. await pauses execution.",
+    "Destructuring and spread: const {a, b: renamed, c=default} = obj. const [x,,z] = arr. Rest: const {a, ...rest} = obj. Spread: {...obj1, ...obj2}. Function params: function({name, age}){}.",
+    "ES6+ features: let/const, arrow functions (no own this), template literals, destructuring, spread/rest, default params, modules (import/export), class, Symbol, Map, Set, WeakMap, WeakSet, Proxy, Reflect, generators, iterators.",
+    "JavaScript modules: ES modules (import/export, static analysis, tree-shakeable), CommonJS (require/module.exports, Node.js default). Dynamic import(): lazy loading. Named vs default exports. Barrel files (index.js re-exports).",
+    "Functional programming in JS: pure functions, immutability, higher-order functions (map, filter, reduce), function composition, currying, partial application, functor, monad patterns. Ramda, lodash/fp libraries.",
+    "JavaScript performance: avoid layout thrashing (read all, write all), requestAnimationFrame for animations, web workers for CPU tasks, service workers for caching, lazy loading (IntersectionObserver), debounce/throttle, virtual DOM diffing.",
+    "DOM manipulation: querySelector, addEventListener, event delegation (listen on parent), event bubbling vs capturing, CustomEvent, MutationObserver, IntersectionObserver, ResizeObserver, requestAnimationFrame.",
+    "Web APIs: fetch (returns Promise), XMLHttpRequest (legacy), WebSocket (real-time), Web Workers (background threads), Service Workers (offline PWA), localStorage/sessionStorage, IndexedDB, Cache API, Geolocation, WebRTC, Canvas, WebGL.",
+    "Node.js specifics: CommonJS and ESM modules, EventEmitter, streams (Readable, Writable, Transform, Duplex), Buffer, fs, path, http/https, net, crypto, child_process, cluster, worker_threads, process object.",
+    "TypeScript: superset of JS. Static typing, interfaces, generics, enums, decorators, namespaces, declaration files (.d.ts). Structural typing (duck typing). Type inference. keyof, typeof, conditional types, mapped types, template literal types.",
+    "React fundamentals: component (function), JSX (transpiles to React.createElement), props (read-only), state (useState), effects (useEffect), context (useContext), refs (useRef), memo, useMemo, useCallback. Virtual DOM diffing/reconciliation.",
+    "JavaScript security: XSS (sanitize user input, CSP headers, avoid innerHTML), CSRF (tokens, SameSite cookies), prototype pollution (Object.create(null)), eval() is evil, Content Security Policy, HTTPS, Subresource Integrity.",
+    "JavaScript testing: Jest (unit, mocking, coverage), Vitest (Vite-native), Cypress (E2E), Playwright (E2E, multi-browser), Testing Library (user-centric testing), Storybook (component testing). TDD, BDD approaches.",
+    "JavaScript bundlers: Webpack (powerful, complex), Vite (fast, ESM-based dev server), Rollup (library bundling, tree-shaking), esbuild (fastest, written in Go), Parcel (zero-config). Tree shaking removes unused code.",
+    "Advanced JS patterns: Observer pattern (EventEmitter), Proxy for meta-programming, Generator-based state machines, Tagged template literals, Symbol.iterator for custom iterables, WeakRef for caches, FinalizationRegistry for cleanup."
+  ]
+}

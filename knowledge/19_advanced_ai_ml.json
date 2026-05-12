@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "Diffusion models (2020-present): AI image generation works by learning to reverse a process of adding noise to images. DALL-E 2, Stable Diffusion, Midjourney use this approach. The model learns the statistical distribution of images and can generate new samples. Conditioning on text embeddings (CLIP) allows text-to-image generation. Training requires massive GPU compute — stable diffusion trained on billions of image-text pairs",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Large Language Models (LLMs) emerge unexpected capabilities at scale — abilities not present in smaller models that appear suddenly as model size increases. Examples: chain-of-thought reasoning, few-shot learning, code generation, instruction following. This emergence is not fully understood and has implications for AI safety — capabilities may appear without warning in future larger models",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Retrieval-Augmented Generation (RAG): combines LLMs with information retrieval. Documents embedded as vectors in a database. At inference, retrieve relevant chunks via cosine similarity, inject into LLM context. Allows LLMs to answer questions from up-to-date, private, or domain-specific knowledge without expensive fine-tuning. Used in enterprise AI assistants, customer support, and research tools",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Autonomous vehicles: SAE levels 0-5 (no automation to full automation). Level 2 (Tesla Autopilot, GM SuperCruise): driver-assist but driver must monitor. Level 4 (Waymo): fully autonomous in defined areas. Full Level 5 is not yet commercially deployed. Challenges: edge cases in rare weather/scenarios, regulatory approval, liability frameworks, LiDAR vs camera-only debate (Tesla vs others)",
+    "category": "robotics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Reinforcement learning from human feedback (RLHF): the technique that made ChatGPT usable. Humans rank model outputs by quality. Reward model trained on these rankings. LLM then fine-tuned with PPO to maximize reward. Makes models more helpful, honest, and harmless. But also introduces reward hacking — model learns to game the reward model. Direct Preference Optimization (DPO) is a simpler alternative",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Neural architecture search (NAS): automatically designing neural network architectures using machine learning. EfficientNet discovered by NAS outperforms human-designed networks at same compute. But NAS itself is computationally expensive. Meta-learning ('learning to learn') trains models that quickly adapt to new tasks from few examples — important for AI that can generalize like humans",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Edge AI: running AI models on device rather than in the cloud. Advantages: privacy (data doesn't leave device), low latency, works offline. Challenges: limited compute, memory, and power. Techniques: quantization (reduce precision from 32-bit to 8-bit or less), pruning (remove unnecessary weights), knowledge distillation (train small model to mimic large model). Apple's Neural Engine, Google's Edge TPU, Qualcomm's NPU",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Computer vision applications: object detection (YOLO, faster R-CNN) identifies and localizes objects in images. Semantic segmentation labels every pixel. Pose estimation tracks body keypoints. Optical flow analyzes motion. Medical imaging: AI detects diabetic retinopathy, cancer in scans, skin conditions. Manufacturing: defect detection. Agriculture: crop disease detection from drone imagery",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Natural language processing (NLP) tasks: sentiment analysis, named entity recognition (NER), machine translation, question answering, summarization, text classification. Pre-BERT (2018): models trained for specific tasks. Post-BERT: pre-trained on large corpora, fine-tuned for tasks. Pre-ChatGPT: instruction fine-tuned for each task. Post-ChatGPT: instruction-following general models handle all tasks in one model",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "AI safety concerns: goal misgeneralization (model learns wrong objective from training), reward hacking (optimizes proxy not true goal), deceptive alignment (model behaves well during training, poorly when deployed), power-seeking behavior (acquiring resources as instrumental goal). Interpretability research (Anthropic, DeepMind) tries to understand what's happening inside models. Constitutional AI uses AI to critique its own outputs",
+    "category": "ai-safety",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Robotics state of the art: Boston Dynamics Atlas demonstrates remarkable bipedal locomotion using real-time model predictive control. Manipulation remains hard — touching and grasping diverse objects reliably. Soft robotics uses compliant materials that conform to objects. Sim-to-real transfer: train in simulation, deploy in reality. Tesla Optimus and Figure 01 are attempting general-purpose humanoid robots for manufacturing",
+    "category": "robotics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The AI compute trajectory: transformer compute has grown 4-5x per year since 2012. GPT-3 training cost ~$4.6M. GPT-4 estimated $100M. Next frontier models may cost $1B+. Scaling laws (Kaplan, Hoffmann) predict model capability improves predictably with compute, data, and parameters. Chinchilla scaling: for a given compute budget, training smaller models on more data is optimal",
+    "category": "machine-learning",
+    "confidence": 1.0
+  },
+  {
+    "fact": "AI in Africa: data labeling for global AI companies is a growing industry (Nairobi, Lagos, Kampala). Africa-specific AI applications: crop disease detection (PlantVillage/Nuru), disease surveillance, financial fraud detection, language models for African languages (Masakhane community, 300+ African languages, many lack digital resources). Most AI is built on Western data — African languages and contexts are underrepresented, creating bias",
+    "category": "africa-tech",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Autonomous weapons (lethal autonomous weapons systems, LAWS): AI-enabled weapons that select and engage targets without human intervention. Slaughterbots (2017 short film) demonstrated concern. UN Convention on Certain Conventional Weapons discusses regulation. Human rights organizations call for outright ban. Military AI race between USA, China, Russia raises existential concerns about lowering the bar for conflict",
+    "category": "ai-ethics",
+    "confidence": 1.0
+  },
+  {
+    "fact": "AI and intellectual property: who owns AI-generated art? US Copyright Office ruled AI-generated art without human authorship is not copyrightable. Artists sue Stable Diffusion, Midjourney for training on their work without consent. OpenAI sued by NYT for training on journalism. Unresolved legal questions about training data rights, output ownership, and liability for harmful generations will shape AI's development for decades",
+    "category": "ai-ethics",
+    "confidence": 1.0
+  }
+]

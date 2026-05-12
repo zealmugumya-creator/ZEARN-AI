@@ -1,0 +1,82 @@
+[
+  {
+    "fact": "Ancient Egypt (3100-30 BCE): 3,000+ years of civilization on Nile flooding cycles. Pharaoh was a god-king. Hieroglyphic writing for religious texts, hieratic for everyday use. Built pyramids as tombs — Great Pyramid of Giza contains 2.3 million stones, took ~20 years, assembled by paid workers (not slaves per modern evidence). Declined through conquest: Assyrian, Persian, Macedonian (Alexander), then Roman",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Ancient Greece was not a unified nation but ~1,000 independent city-states (poleis). Athens developed democracy (507 BCE, Cleisthenes) — direct democracy, not representative, restricted to male citizens (~10-15% of population). Sparta was a military oligarchy. Persian Wars (490-479 BCE) united them briefly. Peloponnesian War (431-404 BCE) between Athens and Sparta exhausted both — enabling Macedonian conquest under Philip II and then Alexander the Great",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Alexander the Great (356-323 BCE): conquered an empire from Greece to India in 13 years, never losing a battle. Spread Greek culture (Hellenism), established Alexandria (Egypt) as a global intellectual center. The Library of Alexandria held 500,000+ scrolls — much of the ancient world's knowledge. His death at 32 without a named heir caused the empire to immediately fracture among his generals",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Roman Republic (509-27 BCE) became the Roman Empire under Augustus. Pax Romana (27 BCE - 180 CE) — 200 years of relative peace. Rome's innovations: concrete (opus caementicium), arches and aqueducts, codified law (Twelve Tables, later Justinian Code), professional army (legions), road networks, sewage systems. Christianity spread under Roman infrastructure and became the official religion under Constantine (313 CE)",
+    "category": "ancient-history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Crusades (1095-1291): series of religious wars initiated by Catholic Europe to recapture the Holy Land from Islamic rule. Pope Urban II launched First Crusade 1095 — Jerusalem captured 1099 with massacres of Muslims and Jews. Saladin (Salah ad-Din) retook Jerusalem 1187. Legacy: centuries of religious hatred, introduced Europeans to eastern goods and knowledge, sparked later Renaissance, complicated Christian-Muslim-Jewish relations persist to today",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Reformation (1517): Martin Luther's 95 Theses challenged the Catholic Church's sale of indulgences and papal authority. Printing press enabled rapid spread. John Calvin developed predestination doctrine. Henry VIII broke from Rome for political reasons (divorce). Led to religious wars (Thirty Years War 1618-1648, killed 8 million). Established principle of religious pluralism, personal Bible reading, and challenged monolithic religious authority",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The French Revolution (1789-1799): causes — financial crisis, Enlightenment ideas, resentment of aristocratic privilege, food shortages. Storming of the Bastille, Declaration of the Rights of Man, execution of Louis XVI and Marie Antoinette. Reign of Terror (40,000 executed). Napoleon Bonaparte rose from the chaos. Legacy: nationalism, republicanism, secularism, and 'Liberty, Equality, Fraternity' as political ideals spread across Europe and the world",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Russian Revolution (1917): World War I's catastrophic failures exhausted Tsar Nicholas II's support. February Revolution created a provisional government. Vladimir Lenin's Bolsheviks (October Revolution) promised 'Peace, Land, Bread' and seized power. Civil War (1917-1922) between Red Army and White Army. Soviet Union established 1922. Stalin's purges killed millions. The USSR was the 20th century's great alternative to capitalism",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Decolonization (1945-1975): after WWII, European empires rapidly collapsed. Indian independence 1947 (partition created Pakistan, one million died in violence). Vietnam defeated France 1954, then USA 1975. Ghana 1957 (first sub-Saharan African independence, Nkrumah). Most African nations independent by 1965. Mozambique, Angola, Zimbabwe in the 1970s after liberation wars. Nelson Mandela and ANC ended apartheid in South Africa 1994",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Holocaust's mechanisms: Wannsee Conference (1942) coordinated the 'Final Solution'. Einsatzgruppen mobile killing units killed 1.5 million by shooting. Concentration camps (Auschwitz-Birkenau, Treblinka, Sobibor, Belzec, Chelmno, Majdanek) used industrialized gas chambers. Victims transported across occupied Europe via railway. German bureaucracy, corporations (IG Farben), and collaborating countries participated. Enabled by decades of institutionalized antisemitism",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Cold War's proxy conflicts: Korean War (1950-1953, 36,000 Americans + 3 million Koreans/Chinese killed, still no peace treaty). Vietnam War (1955-1975, 58,000 Americans + 2 million Vietnamese killed, demonstrated limits of superpower military power against guerrilla warfare). Angolan Civil War (1975-2002, sustained by US and USSR). Soviet-Afghan War (1979-1989, US armed mujahideen, blowback became Al-Qaeda)",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The end of the Cold War: Mikhail Gorbachev introduced glasnost (openness) and perestroika (restructuring). Berlin Wall fell November 9, 1989. German reunification October 3, 1990. Soviet republics declared independence. Soviet Union formally dissolved December 25, 1991. Francis Fukuyama declared 'End of History' — liberal democracy had triumphed. Samuel Huntington's 'Clash of Civilizations' predicted conflict would continue along cultural lines",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "9/11 and its aftermath: September 11, 2001, Al-Qaeda operatives hijacked four planes, killing 2,977 people. Led to: USA PATRIOT Act (mass surveillance), Afghanistan War (2001-2021, longest US war), Iraq War (2003, false WMD pretext, destabilized region, created conditions for ISIS), Guantanamo Bay detentions, drone warfare expansion, rise of Islamophobia globally, massive expansion of security state",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The 2008 Financial Crisis: US housing bubble burst when subprime mortgages defaulted. Banks had packaged these into mortgage-backed securities sold globally. Lehman Brothers collapsed September 2008. Credit froze worldwide. Governments bailed out banks with taxpayer money — bankers kept bonuses. Led to the Great Recession, Occupy Wall Street, Tea Party, political polarization, and ultimate election of anti-establishment candidates globally",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The COVID-19 pandemic: SARS-CoV-2 emerged Wuhan, China late 2019. Declared pandemic March 2020. Over 7 million confirmed deaths (actual excess deaths likely 15-20 million). mRNA vaccine development achieved in under a year — unprecedented. Caused massive economic disruption, accelerated remote work adoption, exposed health system fragility, increased inequality, and caused significant mental health crisis globally",
+    "category": "history",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Arab Spring (2010-2012): wave of pro-democracy protests across Middle East and North Africa triggered by Mohamed Bouazizi's self-immolation in Tunisia. Led to: Tunisian democratic transition (modest success), Egyptian revolution (Mubarak fell but military took power), Libya civil war, Syrian civil war (500,000 dead, 13 million displaced), Bahrain and Yemen unrest. Social media played a major coordination role but proved insufficient for sustained political change",
+    "category": "history",
+    "confidence": 1.0
+  }
+]
