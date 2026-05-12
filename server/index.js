@@ -890,6 +890,18 @@ function startAutonomousLearning() {
   console.log('🔄 Autonomous learning: first cycle in 60s, then every 2 hours');
 }
 
+
+// ── Keep-alive ping (prevents Render free tier from sleeping) ──
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
+setInterval(async () => {
+  try {
+    const http = await import('node:https');
+    http.get(SELF_URL + '/health', (res) => {
+      console.log('[Keep-alive] pinged /health —', res.statusCode);
+    }).on('error', () => {});
+  } catch {}
+}, 14 * 60 * 1000); // every 14 minutes
+
 // ── Server startup ────────────────────────────────────────────
 async function start() {
   try {
