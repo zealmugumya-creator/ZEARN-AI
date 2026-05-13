@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // All communication with the backend goes through here
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 const ADMIN_TOKEN = import.meta.env.VITE_ADMIN_TOKEN || '';

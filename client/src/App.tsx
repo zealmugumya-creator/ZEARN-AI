@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -152,10 +153,10 @@ export default function App() {
   // ── Send message ─────────────────────────────────────────────────────────
   const handleSend = useCallback(async () => {
     if ((!input.trim() && !pendingImage) || isLoading) return;
-    let convId = currentId;
+    let convId: string = currentId as string;
     if (!convId) {
       const conv = await createConversation();
-      convId = conv.id;
+      convId = conv.id as string;
     }
     let userContent = input.trim();
     let imageUrl: string | undefined;
@@ -217,7 +218,7 @@ export default function App() {
           );
         }
         if (chunk.title) {
-          setConversations(prev => prev.map(c => c.id === convId ? { ...c, title: chunk.title! } : c));
+          setConversations(prev => prev.map(c => c.id === convId ? { ...c, title: chunk.title as string } : c));
         }
       }
       // Reload full conversation to get real IDs from DB
