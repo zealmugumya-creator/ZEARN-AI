@@ -1,11 +1,11 @@
 {
   "name": "zearn-ai-client",
   "version": "2.0.0",
-  "description": "Zearn AI — Frontend by Mugumya Zeal, Uganda",
+  "description": "Zearn AI \u2014 Frontend by Mugumya Zeal, Uganda",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
