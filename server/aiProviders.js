@@ -1,5 +1,5 @@
 // ============================================================
-//  ZEARN AI — AI Provider Engine v2 (FIXED)
+//  ZEARN AI — AI Provider Engine
 //  Creator: Mugumya Zeal, Kampala Uganda 🇺🇬
 //  Priority: Groq (primary) → Gemini → Mistral → Together
 //            → OpenAI → Cohere → OpenRouter
