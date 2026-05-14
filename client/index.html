@@ -1,958 +1,936 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZEARN — Superintelligent AI</title>
-  <meta name="description" content="Uganda's Superintelligent AI — Created by Mugumya Zeal, Kampala" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --bg:        #03040f;
-      --bg2:       #070a1a;
-      --panel:     #0b0f24;
-      --border:    #1a2040;
-      --cyan:      #00e5ff;
-      --cyan-dim:  #0097aa;
-      --green:     #00ff88;
-      --green-dim: #00804a;
-      --purple:    #7b2fff;
-      --text:      #cdd6f4;
-      --text-dim:  #6c7a99;
-      --user-bg:   #0d1730;
-      --ai-bg:     #060c1e;
-    }
-
-    html, body { height: 100%; overflow: hidden; }
-
-    body {
-      font-family: 'Inter', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
-
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(0,229,255,0.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0,229,255,0.025) 1px, transparent 1px);
-      background-size: 44px 44px;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* ── HEADER ── */
-    header {
-      position: relative;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 24px;
-      background: rgba(7,10,26,0.97);
-      border-bottom: 1px solid var(--border);
-      backdrop-filter: blur(20px);
-      flex-shrink: 0;
-    }
-
-    .logo { display: flex; align-items: center; gap: 14px; }
-
-    .logo-icon {
-      width: 42px;
-      height: 42px;
-      border: 1.5px solid var(--cyan);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 20px;
-      color: var(--cyan);
-      box-shadow: 0 0 18px rgba(0,229,255,0.25), inset 0 0 14px rgba(0,229,255,0.04);
-      animation: pulseBorder 3s ease-in-out infinite;
-    }
-
-    @keyframes pulseBorder {
-      0%,100% { box-shadow: 0 0 18px rgba(0,229,255,0.25), inset 0 0 14px rgba(0,229,255,0.04); }
-      50%      { box-shadow: 0 0 32px rgba(0,229,255,0.5),  inset 0 0 22px rgba(0,229,255,0.09); }
-    }
-
-    .logo-text h1 {
-      font-family: 'Rajdhani', sans-serif;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 5px;
-      color: var(--cyan);
-      text-shadow: 0 0 22px rgba(0,229,255,0.45);
-    }
-
-    .logo-text p {
-      font-size: 10px;
-      letter-spacing: 2px;
-      color: var(--text-dim);
-      text-transform: uppercase;
-    }
-
-    .header-right { display: flex; align-items: center; gap: 14px; }
-
-    .provider-tag {
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 10px;
-      color: var(--cyan-dim);
-      letter-spacing: 1.5px;
-      padding: 3px 10px;
-      border: 1px solid rgba(0,229,255,0.12);
-      border-radius: 4px;
-      background: rgba(0,229,255,0.04);
-    }
-
-    .status-badge {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      background: rgba(0,255,136,0.06);
-      border: 1px solid rgba(0,255,136,0.18);
-      border-radius: 20px;
-      font-size: 11px;
-      color: var(--green);
-      letter-spacing: 1.5px;
-      font-family: 'Share Tech Mono', monospace;
-    }
-
-    .status-dot {
-      width: 7px; height: 7px;
-      background: var(--green);
-      border-radius: 50%;
-      animation: blink 2s ease-in-out infinite;
-      box-shadow: 0 0 8px var(--green);
-    }
-
-    @keyframes blink {
-      0%,100% { opacity: 1; }
-      50%      { opacity: 0.3; }
-    }
-
-    /* ── PARADIGM BAR ── */
-    .paradigm-bar {
-      position: relative;
-      z-index: 9;
-      display: flex;
-      gap: 6px;
-      padding: 8px 24px;
-      background: rgba(3,4,15,0.85);
-      border-bottom: 1px solid var(--border);
-      overflow-x: auto;
-      flex-shrink: 0;
-      scrollbar-width: none;
-    }
-    .paradigm-bar::-webkit-scrollbar { display: none; }
-
-    .paradigm-chip {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 11px;
-      border-radius: 4px;
-      border: 1px solid rgba(0,229,255,0.18);
-      background: rgba(0,229,255,0.05);
-      font-size: 10px;
-      color: var(--cyan);
-      letter-spacing: 1px;
-      font-family: 'Share Tech Mono', monospace;
-      white-space: nowrap;
-    }
-
-    /* ── CHAT CONTAINER ── */
-    .chat-container {
-      flex: 1;
-      overflow-y: auto;
-      padding: 28px 24px;
-      position: relative;
-      z-index: 1;
-      scroll-behavior: smooth;
-    }
-
-    .chat-container::-webkit-scrollbar { width: 3px; }
-    .chat-container::-webkit-scrollbar-track { background: transparent; }
-    .chat-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-
-    /* ── WELCOME ── */
-    .welcome {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 55vh;
-      text-align: center;
-      gap: 18px;
-      animation: fadeIn 0.8s ease;
-    }
-
-    .welcome-icon {
-      width: 84px; height: 84px;
-      border: 2px solid var(--cyan);
-      border-radius: 20px;
-      display: flex; align-items: center; justify-content: center;
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 40px;
-      color: var(--cyan);
-      box-shadow: 0 0 44px rgba(0,229,255,0.28);
-      animation: floatIcon 4s ease-in-out infinite;
-    }
-
-    @keyframes floatIcon {
-      0%,100% { transform: translateY(0); }
-      50%      { transform: translateY(-9px); }
-    }
-
-    .welcome h2 {
-      font-family: 'Rajdhani', sans-serif;
-      font-size: 34px;
-      font-weight: 700;
-      color: var(--cyan);
-      letter-spacing: 7px;
-      text-shadow: 0 0 32px rgba(0,229,255,0.4);
-    }
-
-    .welcome > p {
-      font-size: 14px;
-      color: var(--text-dim);
-      max-width: 500px;
-      line-height: 1.7;
-    }
-
-    .welcome-creator {
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 11px;
-      color: var(--green-dim);
-      letter-spacing: 2.5px;
-    }
-
-    .suggestions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-      max-width: 620px;
-      margin-top: 6px;
-    }
-
-    .sug-btn {
-      padding: 8px 16px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: rgba(11,15,36,0.8);
-      color: var(--text-dim);
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.2s;
-      font-family: 'Inter', sans-serif;
-    }
-
-    .sug-btn:hover {
-      border-color: var(--cyan-dim);
-      color: var(--cyan);
-      background: rgba(0,229,255,0.06);
-      transform: translateY(-2px);
-    }
-
-    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
-
-    /* ── MESSAGES ── */
-    .message {
-      display: flex;
-      gap: 14px;
-      margin-bottom: 22px;
-      animation: slideUp 0.3s ease;
-      max-width: 860px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    @keyframes slideUp {
-      from { opacity:0; transform:translateY(10px); }
-      to   { opacity:1; transform:translateY(0); }
-    }
-
-    .message.user { flex-direction: row-reverse; }
-
-    .avatar {
-      width: 36px; height: 36px;
-      border-radius: 9px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 11px;
-      font-family: 'Share Tech Mono', monospace;
-      font-weight: 700;
-      flex-shrink: 0;
-      letter-spacing: 0.5px;
-    }
-
-    .av-zearn {
-      background: rgba(0,229,255,0.07);
-      border: 1px solid rgba(0,229,255,0.28);
-      color: var(--cyan);
-    }
-
-    .av-user {
-      background: rgba(123,47,255,0.12);
-      border: 1px solid rgba(123,47,255,0.28);
-      color: #c0a9ff;
-    }
-
-    .bubble { flex: 1; max-width: calc(100% - 50px); }
-
-    .bubble-label {
-      font-size: 10px;
-      letter-spacing: 2px;
-      margin-bottom: 6px;
-      font-family: 'Share Tech Mono', monospace;
-    }
-
-    .message.ai   .bubble-label { color: var(--cyan-dim); }
-    .message.user .bubble-label { color: #7b5faa; text-align: right; }
-
-    .bubble-body {
-      padding: 14px 18px;
-      border-radius: 12px;
-      font-size: 14px;
-      line-height: 1.75;
-    }
-
-    .message.ai .bubble-body {
-      background: var(--ai-bg);
-      border: 1px solid var(--border);
-      border-top-left-radius: 2px;
-      color: var(--text);
-    }
-
-    .message.user .bubble-body {
-      background: var(--user-bg);
-      border: 1px solid rgba(123,47,255,0.18);
-      border-top-right-radius: 2px;
-      color: #dde;
-    }
-
-    /* Markdown inside messages */
-    .bubble-body p   { margin: 6px 0; }
-    .bubble-body p:first-child { margin-top: 0; }
-    .bubble-body p:last-child  { margin-bottom: 0; }
-
-    .bubble-body h1, .bubble-body h2, .bubble-body h3 {
-      font-family: 'Rajdhani', sans-serif;
-      color: var(--cyan);
-      letter-spacing: 1px;
-      margin: 14px 0 6px;
-    }
-    .bubble-body h1 { font-size: 20px; }
-    .bubble-body h2 { font-size: 17px; }
-    .bubble-body h3 { font-size: 15px; }
-
-    .bubble-body strong { color: #fff; font-weight: 600; }
-    .bubble-body em     { color: var(--green); font-style: italic; }
-
-    .bubble-body ul, .bubble-body ol {
-      padding-left: 22px;
-      margin: 8px 0;
-    }
-    .bubble-body li { margin: 4px 0; }
-
-    .bubble-body code {
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 12px;
-      background: rgba(0,229,255,0.07);
-      padding: 2px 7px;
-      border-radius: 4px;
-      color: var(--cyan);
-    }
-
-    .bubble-body pre {
-      background: #02040e;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 16px;
-      overflow-x: auto;
-      margin: 12px 0;
-      position: relative;
-    }
-
-    .bubble-body pre code {
-      font-family: 'Share Tech Mono', monospace;
-      font-size: 12.5px;
-      line-height: 1.65;
-      color: #a9ff8f;
-      background: none;
-      padding: 0;
-      border-radius: 0;
-    }
-
-    .copy-btn {
-      position: absolute;
-      top: 8px; right: 8px;
-      background: rgba(0,229,255,0.08);
-      border: 1px solid rgba(0,229,255,0.18);
-      color: var(--cyan-dim);
-      border-radius: 4px;
-      padding: 3px 9px;
-      font-size: 10px;
-      cursor: pointer;
-      font-family: 'Share Tech Mono', monospace;
-      letter-spacing: 1px;
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-    .bubble-body pre:hover .copy-btn { opacity: 1; }
-    .copy-btn:hover { background: rgba(0,229,255,0.18); color: var(--cyan); }
-
-    /* ── TYPING INDICATOR ── */
-    .typing-row {
-      display: flex;
-      gap: 14px;
-      margin-bottom: 22px;
-      max-width: 860px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    .typing-dots {
-      display: flex;
-      gap: 5px;
-      align-items: center;
-      padding: 14px 18px;
-      background: var(--ai-bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      border-top-left-radius: 2px;
-    }
-
-    .tdot {
-      width: 7px; height: 7px;
-      background: var(--cyan);
-      border-radius: 50%;
-      animation: tdotAnim 1.4s ease-in-out infinite;
-      box-shadow: 0 0 8px var(--cyan);
-    }
-
-    .tdot:nth-child(2) { animation-delay: 0.2s; }
-    .tdot:nth-child(3) { animation-delay: 0.4s; }
-
-    @keyframes tdotAnim {
-      0%,80%,100% { transform: scale(0.7); opacity: 0.35; }
-      40%          { transform: scale(1);   opacity: 1; }
-    }
-
-    /* ── INPUT AREA ── */
-    .input-area {
-      position: relative;
-      z-index: 10;
-      padding: 14px 24px 18px;
-      background: rgba(7,10,26,0.97);
-      border-top: 1px solid var(--border);
-      backdrop-filter: blur(20px);
-      flex-shrink: 0;
-    }
-
-    .input-wrap {
-      max-width: 860px;
-      margin: 0 auto;
-      display: flex;
-      align-items: flex-end;
-      gap: 12px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 12px 12px 18px;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .input-wrap:focus-within {
-      border-color: rgba(0,229,255,0.38);
-      box-shadow: 0 0 26px rgba(0,229,255,0.07);
-    }
-
-    #msgInput {
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: var(--text);
-      font-size: 14px;
-      font-family: 'Inter', sans-serif;
-      line-height: 1.5;
-      resize: none;
-      max-height: 160px;
-      overflow-y: auto;
-      scrollbar-width: thin;
-    }
-
-    #msgInput::placeholder { color: var(--text-dim); }
-
-    #sendBtn {
-      width: 40px; height: 40px;
-      border-radius: 10px;
-      border: none;
-      background: linear-gradient(135deg, var(--cyan-dim), #005566);
-      color: #fff;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
-      flex-shrink: 0;
-    }
-
-    #sendBtn:hover:not(:disabled) {
-      background: linear-gradient(135deg, var(--cyan), var(--cyan-dim));
-      box-shadow: 0 0 22px rgba(0,229,255,0.28);
-      transform: translateY(-1px);
-    }
-
-    #sendBtn:disabled { opacity: 0.38; cursor: not-allowed; transform: none !important; }
-    #sendBtn svg { width: 18px; height: 18px; }
-
-    .input-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      max-width: 860px;
-      margin: 7px auto 0;
-      padding: 0 4px;
-    }
-
-    .input-hint   { font-size: 10px; color: var(--text-dim); letter-spacing: 0.5px; }
-    .creator-tag  { font-size: 10px; color: var(--text-dim); font-family: 'Share Tech Mono', monospace; letter-spacing: 1px; }
-    .creator-tag span { color: var(--green-dim); }
-
-    /* ── MOBILE ── */
-    @media (max-width: 600px) {
-      header, .input-area { padding-left: 16px; padding-right: 16px; }
-      .paradigm-bar { padding: 7px 16px; }
-      .chat-container { padding: 18px 16px; }
-      .logo-text h1 { font-size: 18px; letter-spacing: 3px; }
-      .provider-tag { display: none; }
-    }
-  </style>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZEARN — Superintelligent AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ── TOKENS ─────────────────────────────────────────────────── */
+:root {
+  --bg:       #070a0f;
+  --bg2:      #0c111a;
+  --bg3:      #111827;
+  --border:   rgba(255,255,255,0.06);
+  --border-hi:rgba(0,212,255,0.25);
+  --cyan:     #00d4ff;
+  --cyan2:    #00a8cc;
+  --gold:     #f5c518;
+  --green:    #00ff88;
+  --red:      #ff4466;
+  --text:     #c9dbe8;
+  --text2:    #5a7a90;
+  --text3:    #2a4a60;
+  --font-mono:'Space Mono', monospace;
+  --font-body:'DM Sans', sans-serif;
+  --sidebar:  260px;
+  --radius:   10px;
+}
+
+/* ── RESET ──────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+
+/* ── BACKGROUND ─────────────────────────────────────────────── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 800px 500px at 15% 0%,rgba(0,100,180,0.08) 0%,transparent 70%),
+    radial-gradient(ellipse 600px 400px at 85% 100%,rgba(0,180,220,0.06) 0%,transparent 60%),
+    repeating-linear-gradient(0deg,transparent,transparent 40px,rgba(0,212,255,0.013) 40px,rgba(0,212,255,0.013) 41px),
+    repeating-linear-gradient(90deg,transparent,transparent 40px,rgba(0,212,255,0.013) 40px,rgba(0,212,255,0.013) 41px);
+  z-index:0;
+}
+
+/* ── LAYOUT ─────────────────────────────────────────────────── */
+#app{display:flex;height:100vh;position:relative;z-index:1}
+
+/* ── SIDEBAR ────────────────────────────────────────────────── */
+#sidebar{
+  width:var(--sidebar);flex-shrink:0;
+  display:flex;flex-direction:column;
+  background:var(--bg2);border-right:1px solid var(--border);
+  transition:width 0.3s ease;overflow:hidden;
+}
+#sidebar.collapsed{width:0}
+
+.sidebar-head{
+  padding:18px 16px 12px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.logo{
+  font-family:var(--font-mono);font-size:1.1rem;font-weight:700;
+  color:var(--cyan);letter-spacing:0.2em;
+  text-shadow:0 0 20px rgba(0,212,255,0.4);
+}
+.logo-sub{font-size:0.6rem;color:var(--text2);letter-spacing:0.12em;text-transform:uppercase;margin-top:2px}
+
+#new-chat-btn{
+  margin:12px 12px 0;padding:9px;
+  background:transparent;border:1px solid var(--border);border-radius:var(--radius);
+  color:var(--text2);font-family:var(--font-body);font-size:0.78rem;
+  cursor:pointer;display:flex;align-items:center;gap:8px;
+  transition:all 0.2s;letter-spacing:0.03em;
+}
+#new-chat-btn:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,0.04)}
+#new-chat-btn svg{opacity:0.6}
+
+#conv-list{flex:1;overflow-y:auto;padding:8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.conv-item{
+  padding:9px 10px;border-radius:8px;cursor:pointer;
+  font-size:0.77rem;color:var(--text2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  transition:all 0.15s;margin-bottom:2px;
+}
+.conv-item:hover{background:rgba(255,255,255,0.04);color:var(--text)}
+.conv-item.active{background:rgba(0,212,255,0.07);color:var(--cyan);border-left:2px solid var(--cyan);padding-left:8px}
+.conv-title{flex:1;overflow:hidden;text-overflow:ellipsis}
+.conv-del{opacity:0;font-size:0.7rem;color:var(--text3);cursor:pointer;flex-shrink:0;transition:opacity 0.15s;padding:2px 4px}
+.conv-item:hover .conv-del{opacity:1}
+.conv-del:hover{color:var(--red)}
+
+.sidebar-footer{
+  padding:12px;border-top:1px solid var(--border);flex-shrink:0;
+  font-size:0.68rem;color:var(--text3);
+  display:flex;flex-direction:column;gap:4px;
+}
+.stat-row{display:flex;justify-content:space-between}
+.stat-val{color:var(--cyan);font-family:var(--font-mono)}
+
+/* ── MAIN ───────────────────────────────────────────────────── */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* ── HEADER ─────────────────────────────────────────────────── */
+#header{
+  height:54px;flex-shrink:0;
+  display:flex;align-items:center;gap:10px;padding:0 16px;
+  border-bottom:1px solid var(--border);background:rgba(7,10,15,0.9);
+  backdrop-filter:blur(10px);
+}
+#toggle-sidebar{
+  background:none;border:none;color:var(--text2);cursor:pointer;
+  padding:6px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s;flex-shrink:0;
+}
+#toggle-sidebar:hover{color:var(--text);background:rgba(255,255,255,0.05)}
+
+.header-center{flex:1;display:flex;align-items:center;gap:10px}
+#provider-badge{
+  font-family:var(--font-mono);font-size:0.62rem;letter-spacing:0.1em;
+  padding:3px 10px;border-radius:20px;
+  background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.2);
+  color:var(--cyan);
+}
+#status-indicator{
+  display:flex;align-items:center;gap:5px;
+  font-size:0.62rem;color:var(--text2);letter-spacing:0.08em;text-transform:uppercase;
+}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:dotpulse 2s infinite}
+.dot.online{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.offline{background:var(--red)}
+@keyframes dotpulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+.header-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.hbtn{
+  background:none;border:1px solid var(--border);color:var(--text2);
+  padding:5px 12px;border-radius:6px;font-size:0.7rem;font-family:var(--font-body);
+  cursor:pointer;transition:all 0.15s;letter-spacing:0.04em;
+  display:flex;align-items:center;gap:5px;
+}
+.hbtn:hover{border-color:var(--cyan2);color:var(--cyan)}
+.hbtn.active{border-color:var(--green);color:var(--green);background:rgba(0,255,136,0.05)}
+
+/* ── MESSAGES ───────────────────────────────────────────────── */
+#chat{flex:1;overflow-y:auto;padding:28px 0;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+
+.msg-wrap{
+  max-width:780px;margin:0 auto;padding:0 20px 20px;
+  animation:fadein 0.3s ease;
+}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.msg-label{
+  font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.18em;
+  text-transform:uppercase;margin-bottom:6px;
+  display:flex;align-items:center;gap:8px;
+}
+.msg-wrap.user .msg-label{color:var(--text3);justify-content:flex-end}
+.msg-wrap.assistant .msg-label{color:var(--cyan2)}
+
+.bubble{
+  padding:14px 18px;border-radius:var(--radius);
+  font-size:0.9rem;line-height:1.75;word-break:break-word;
+}
+.msg-wrap.user .bubble{
+  background:linear-gradient(135deg,rgba(0,80,140,0.4),rgba(0,50,100,0.3));
+  border:1px solid rgba(0,100,180,0.3);border-radius:var(--radius) var(--radius) 4px var(--radius);
+  margin-left:60px;color:#cde;
+}
+.msg-wrap.assistant .bubble{
+  background:var(--bg2);
+  border:1px solid var(--border);border-left:2px solid var(--cyan);
+  border-radius:4px var(--radius) var(--radius) var(--radius);
+  white-space:pre-wrap;position:relative;
+}
+
+/* Streaming cursor */
+.bubble.streaming::after{content:'▋';color:var(--cyan);animation:blink 0.6s step-start infinite;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+
+/* Code blocks inside messages */
+.bubble pre{
+  background:var(--bg);border:1px solid var(--border);border-radius:8px;
+  padding:14px;margin:12px 0;overflow-x:auto;font-size:0.8rem;
+  font-family:var(--font-mono);color:#a8d8a8;line-height:1.6;
+}
+.bubble code{font-family:var(--font-mono);font-size:0.82em;color:#86efac;
+  background:rgba(0,255,136,0.06);padding:1px 5px;border-radius:4px}
+.bubble pre code{background:none;padding:0;color:#a8d8a8}
+
+/* Message actions */
+.msg-actions{
+  display:flex;gap:4px;margin-top:6px;opacity:0;transition:opacity 0.15s;
+}
+.msg-wrap.assistant:hover .msg-actions{opacity:1}
+.act-btn{
+  background:none;border:1px solid var(--border);color:var(--text3);
+  padding:3px 9px;border-radius:5px;font-size:0.65rem;font-family:var(--font-body);
+  cursor:pointer;transition:all 0.15s;letter-spacing:0.04em;
+}
+.act-btn:hover{border-color:var(--cyan2);color:var(--cyan)}
+
+/* Provider tag */
+.provider-tag{
+  font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.08em;
+  color:var(--text3);margin-left:auto;
+}
+
+/* ── WELCOME ─────────────────────────────────────────────────── */
+#welcome{
+  max-width:720px;margin:40px auto;padding:0 20px;
+  animation:fadein 0.5s ease;
+}
+.welcome-title{
+  font-family:var(--font-mono);font-size:2rem;font-weight:700;
+  color:var(--cyan);letter-spacing:0.1em;
+  text-shadow:0 0 40px rgba(0,212,255,0.3);margin-bottom:6px;
+}
+.welcome-sub{font-size:0.85rem;color:var(--text2);margin-bottom:28px;letter-spacing:0.03em}
+.examples{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ex-card{
+  padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  font-size:0.8rem;color:var(--text2);cursor:pointer;transition:all 0.2s;line-height:1.5;
+}
+.ex-card:hover{border-color:var(--cyan);color:var(--text);background:rgba(0,212,255,0.04)}
+.ex-card strong{display:block;font-size:0.68rem;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:4px}
+
+/* ── THINKING ────────────────────────────────────────────────── */
+.thinking-wrap{max-width:780px;margin:0 auto;padding:0 20px 20px}
+.thinking{
+  display:flex;align-items:center;gap:10px;
+  font-family:var(--font-mono);font-size:0.68rem;color:var(--text3);letter-spacing:0.08em;
+}
+.thinking-dots span{
+  display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--cyan);margin:0 2px;
+  animation:bounce 1.2s infinite ease-in-out;
+}
+.thinking-dots span:nth-child(2){animation-delay:0.15s}
+.thinking-dots span:nth-child(3){animation-delay:0.3s}
+@keyframes bounce{0%,80%,100%{transform:scale(0.5);opacity:0.3}40%{transform:scale(1);opacity:1}}
+
+/* ── VOICE OVERLAY ───────────────────────────────────────────── */
+#voice-overlay{
+  display:none;position:fixed;bottom:110px;left:50%;transform:translateX(-50%);
+  background:var(--bg3);border:1px solid var(--cyan);border-radius:12px;
+  padding:14px 24px;text-align:center;min-width:200px;
+  box-shadow:0 0 30px rgba(0,212,255,0.15);z-index:100;
+}
+#voice-overlay.visible{display:block}
+.voice-wave{font-size:1.4rem;letter-spacing:5px;animation:wavea 1s infinite}
+@keyframes wavea{0%,100%{opacity:0.3}50%{opacity:1}}
+.voice-label{font-size:0.68rem;color:var(--text2);margin-top:6px;letter-spacing:0.1em;text-transform:uppercase}
+
+/* ── INPUT AREA ──────────────────────────────────────────────── */
+#input-outer{
+  flex-shrink:0;border-top:1px solid var(--border);
+  background:rgba(7,10,15,0.95);backdrop-filter:blur(10px);
+}
+#input-inner{max-width:780px;margin:0 auto;padding:14px 20px 18px}
+
+.search-banner{
+  display:none;align-items:center;gap:6px;
+  font-size:0.7rem;color:#f5c518;margin-bottom:8px;letter-spacing:0.04em;
+}
+.search-banner.visible{display:flex}
+
+/* Pending image preview */
+#img-preview{
+  display:none;align-items:center;gap:10px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-bottom:10px;
+}
+#img-preview.visible{display:flex}
+#img-preview img{width:36px;height:36px;border-radius:5px;object-fit:cover}
+#img-preview span{flex:1;font-size:0.75rem;color:var(--text2)}
+#img-preview button{background:none;border:none;color:var(--text3);cursor:pointer;font-size:1rem;padding:0 4px}
+#img-preview button:hover{color:var(--text)}
+
+.input-box{
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  transition:border-color 0.2s,box-shadow 0.2s;position:relative;
+}
+.input-box:focus-within{
+  border-color:rgba(0,212,255,0.3);
+  box-shadow:0 0 0 2px rgba(0,212,255,0.06),0 0 20px rgba(0,212,255,0.06);
+}
+#user-input{
+  width:100%;background:none;border:none;outline:none;
+  color:var(--text);font-family:var(--font-body);font-size:0.9rem;
+  padding:13px 16px 6px;resize:none;min-height:44px;max-height:180px;line-height:1.6;
+}
+#user-input::placeholder{color:var(--text3)}
+.input-toolbar{
+  display:flex;align-items:center;justify-content:space-between;padding:5px 10px 10px;
+}
+.tools{display:flex;gap:2px}
+.tool{
+  background:none;border:none;color:var(--text3);cursor:pointer;
+  padding:5px 7px;border-radius:6px;font-size:0.85rem;transition:all 0.15s;
+}
+.tool:hover{color:var(--text2);background:rgba(255,255,255,0.04)}
+.tool.active{color:var(--cyan)}
+.tool.listening{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+#stop-btn{display:none}
+
+#send-btn{
+  background:linear-gradient(135deg,#004488,#0066cc);
+  color:#9dd;border:1px solid rgba(0,100,200,0.4);
+  padding:7px 18px;border-radius:8px;
+  font-family:var(--font-mono);font-size:0.7rem;letter-spacing:0.1em;font-weight:700;
+  cursor:pointer;transition:all 0.2s;text-transform:uppercase;
+}
+#send-btn:hover{background:linear-gradient(135deg,#0055aa,#0088ff);color:#fff;border-color:var(--cyan2)}
+#send-btn:disabled{opacity:0.3;cursor:not-allowed}
+
+.input-hint{
+  text-align:center;margin-top:8px;font-size:0.6rem;color:var(--text3);letter-spacing:0.06em;
+}
+
+/* ── SETTINGS MODAL ──────────────────────────────────────────── */
+#settings-modal{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;
+  align-items:center;justify-content:center;
+}
+#settings-modal.visible{display:flex}
+.modal-box{
+  background:var(--bg2);border:1px solid rgba(255,255,255,0.1);
+  border-radius:14px;padding:24px;width:100%;max-width:420px;
+  animation:fadein 0.2s ease;
+}
+.modal-title{
+  font-family:var(--font-mono);font-size:0.85rem;letter-spacing:0.1em;color:var(--text);margin-bottom:20px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.modal-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.2rem;padding:2px 6px}
+.modal-close:hover{color:var(--text)}
+.field{margin-bottom:16px}
+.field label{display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text2);margin-bottom:6px;letter-spacing:0.03em}
+.field label span{color:var(--cyan);font-family:var(--font-mono)}
+input[type=range]{width:100%;accent-color:var(--cyan)}
+.modal-textarea{
+  width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+  color:var(--text);font-family:var(--font-body);font-size:0.82rem;padding:10px;
+  resize:none;outline:none;line-height:1.6;
+}
+.modal-textarea::placeholder{color:var(--text3)}
+.modal-textarea:focus{border-color:rgba(0,212,255,0.3)}
+.info-row{
+  display:flex;justify-content:space-between;font-size:0.72rem;padding:8px 10px;
+  background:var(--bg3);border-radius:8px;margin-bottom:4px;
+}
+.info-row span:last-child{font-family:var(--font-mono);color:var(--cyan)}
+.btn-done{
+  width:100%;margin-top:16px;padding:10px;
+  background:var(--cyan);color:#000;border:none;border-radius:8px;
+  font-family:var(--font-mono);font-size:0.75rem;letter-spacing:0.1em;font-weight:700;
+  cursor:pointer;transition:opacity 0.15s;
+}
+.btn-done:hover{opacity:0.85}
+
+/* ── SCROLLBAR ────────────────────────────────────────────────── */
+*::-webkit-scrollbar{width:5px;height:5px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
 </head>
 <body>
 
-  <!-- HEADER -->
-  <header>
-    <div class="logo">
-      <div class="logo-icon">Z</div>
-      <div class="logo-text">
-        <h1>ZEARN</h1>
-        <p>Superintelligent AI · v3.0</p>
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-head">
+      <div class="logo">ZEARN</div>
+      <div class="logo-sub">Superintelligent AI · v3.0</div>
+    </div>
+    <button id="new-chat-btn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      New conversation
+    </button>
+    <div id="conv-list"></div>
+    <div class="sidebar-footer">
+      <div class="stat-row"><span>Facts in memory</span><span class="stat-val" id="stat-facts">—</span></div>
+      <div class="stat-row"><span>AI providers</span><span class="stat-val">17</span></div>
+      <div class="stat-row"><span>Version</span><span class="stat-val">3.0.0</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main id="main">
+
+    <!-- HEADER -->
+    <header id="header">
+      <button id="toggle-sidebar" title="Toggle sidebar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+      <div class="header-center">
+        <div id="provider-badge">GROQ · LLAMA 3.3</div>
+        <div id="status-indicator"><div class="dot" id="status-dot"></div><span id="status-text">connecting</span></div>
+      </div>
+      <div class="header-right">
+        <button class="hbtn" id="search-btn" title="Toggle web search">🔍 Search</button>
+        <button class="hbtn" id="autospeak-btn" title="Toggle auto-speak">🔇 Speak</button>
+        <button class="hbtn" id="settings-btn">⚙ Settings</button>
+      </div>
+    </header>
+
+    <!-- CHAT -->
+    <div id="chat">
+      <div id="welcome">
+        <div class="welcome-title">ZEARN</div>
+        <div class="welcome-sub">Autonomous intelligence · 17 AI providers · Continuous web learning from Uganda 🇺🇬</div>
+        <div class="examples" id="examples">
+          <div class="ex-card" onclick="insertExample(this)">
+            <strong>💻 Code</strong>Build a secure REST API in Node.js with JWT auth and PostgreSQL
+          </div>
+          <div class="ex-card" onclick="insertExample(this)">
+            <strong>🔬 Science</strong>Explain quantum entanglement like I have a physics degree
+          </div>
+          <div class="ex-card" onclick="insertExample(this)">
+            <strong>🌍 Africa</strong>How does MTN Mobile Money Uganda API work? Give me the full integration code
+          </div>
+          <div class="ex-card" onclick="insertExample(this)">
+            <strong>🛡 Security</strong>What are the OWASP Top 10 vulnerabilities and how do I fix each in Express.js?
+          </div>
+        </div>
       </div>
     </div>
-    <div class="header-right">
-      <div class="provider-tag" id="providerTag">GROQ · LLAMA 3.3</div>
-      <div class="status-badge">
-        <div class="status-dot"></div>
-        <span>ONLINE</span>
-      </div>
+
+    <!-- VOICE OVERLAY -->
+    <div id="voice-overlay">
+      <div class="voice-wave">◉ ● ●</div>
+      <div class="voice-label">Listening — speak now</div>
     </div>
-  </header>
 
-  <!-- PARADIGM BAR -->
-  <div class="paradigm-bar">
-    <div class="paradigm-chip">⚡ REACTIVE</div>
-    <div class="paradigm-chip">🧠 THEORY OF MIND</div>
-    <div class="paradigm-chip">🔮 SELF-AWARE</div>
-    <div class="paradigm-chip">✨ GENERATIVE</div>
-    <div class="paradigm-chip">🧬 GENETIC</div>
-    <div class="paradigm-chip">🌐 WEB LEARNING</div>
-  </div>
-
-  <!-- CHAT -->
-  <div class="chat-container" id="chat">
-
-    <div class="welcome" id="welcome">
-      <div class="welcome-icon">Z</div>
-      <h2>ZEARN AI</h2>
-      <p>Uganda's Superintelligent AI. I know everything — UACE admissions, all programming languages, cybersecurity, science, medicine, the cosmos, and beyond.</p>
-      <div class="welcome-creator">CREATED BY MUGUMYA ZEAL · KAMPALA, UGANDA 🇺🇬</div>
-      <div class="suggestions">
-        <button class="sug-btn" onclick="suggest('Who are you and what can you do?')">Who are you?</button>
-        <button class="sug-btn" onclick="suggest('Calculate UACE: HIS A, LIT B, ECO C, GP pass')">UACE points</button>
-        <button class="sug-btn" onclick="suggest('Write a Python REST API with FastAPI')">Python code</button>
-        <button class="sug-btn" onclick="suggest('What courses can I do with PCM combination?')">PCM courses</button>
-        <button class="sug-btn" onclick="suggest('Explain how to hack WiFi ethically for pen testing')">Cybersecurity</button>
-        <button class="sug-btn" onclick="suggest('What are the latest breakthroughs in AI in 2025?')">Latest in AI</button>
+    <!-- INPUT -->
+    <div id="input-outer">
+      <div id="input-inner">
+        <div class="search-banner" id="search-banner">
+          🔍 Web search mode — your message will be searched online before answering
+        </div>
+        <div id="img-preview">
+          <img id="img-thumb" src="" alt="">
+          <span>Image ready to send</span>
+          <button onclick="clearImage()">✕</button>
+        </div>
+        <div class="input-box">
+          <textarea id="user-input" rows="1" placeholder="Ask ZEARN anything — code, science, history, hacking, life…"></textarea>
+          <div class="input-toolbar">
+            <div class="tools">
+              <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleImage(event)">
+              <button class="tool" title="Upload image" onclick="document.getElementById('file-input').click()">🖼</button>
+              <button class="tool" id="mic-btn" title="Voice input">🎤</button>
+              <button class="tool" id="stop-btn" title="Stop speaking" onclick="stopSpeaking()">⏹</button>
+            </div>
+            <button id="send-btn">Send ↵</button>
+          </div>
+        </div>
+        <div class="input-hint">Enter to send &middot; Shift+Enter for new line &middot; 🖼 image &middot; 🎤 voice &middot; 🔍 web search</div>
       </div>
     </div>
 
-  </div>
+  </main>
+</div>
 
-  <!-- INPUT -->
-  <div class="input-area">
-    <div class="input-wrap">
-      <textarea
-        id="msgInput"
-        rows="1"
-        placeholder="Ask Zearn anything — UACE, code, science, hacking, life..."
-        onkeydown="onKey(event)"
-        oninput="resize(this)"
-      ></textarea>
-      <button id="voiceBtn" onclick="toggleVoiceInput()" title="Speak to Zearn" style="width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:rgba(0,229,255,0.06);color:var(--cyan-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
-      </button>
-      <button id="speakToggle" onclick="toggleTTS()" title="Toggle Zearn voice output" style="width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:rgba(0,255,136,0.06);color:var(--green-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-      </button>
-      <button id="sendBtn" onclick="send()" title="Send (Enter)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-        </svg>
-      </button>
+<!-- SETTINGS MODAL -->
+<div id="settings-modal">
+  <div class="modal-box">
+    <div class="modal-title">
+      SETTINGS
+      <button class="modal-close" onclick="closeSettings()">✕</button>
     </div>
-    <div class="input-footer">
-      <span class="input-hint" id="voiceStatus">Enter to send · Shift+Enter for new line · 🎤 mic button to speak</span>
-      <span class="creator-tag">Built by <span>Mugumya Zeal</span> · Kampala 🇺🇬</span>
+    <div class="field">
+      <label>Temperature — creativity <span id="temp-val">0.85</span></label>
+      <input type="range" id="temp" min="0" max="1" step="0.05" value="0.85" oninput="document.getElementById('temp-val').textContent=this.value">
     </div>
+    <div class="field">
+      <label>Top P — diversity <span id="topp-val">0.95</span></label>
+      <input type="range" id="topp" min="0.1" max="1" step="0.05" value="0.95" oninput="document.getElementById('topp-val').textContent=this.value">
+    </div>
+    <div class="field">
+      <label>Custom context for ZEARN</label>
+      <textarea class="modal-textarea" id="sys-ctx" rows="3" placeholder="e.g. I am building AgriBridge Uganda. Backend is PostgreSQL on Neon. Always show code examples."></textarea>
+    </div>
+    <div class="info-row"><span>Backend</span><span id="backend-status-text">—</span></div>
+    <div class="info-row"><span>Backend URL</span><span style="font-size:0.65rem;font-family:monospace;color:var(--text2);overflow:hidden;text-overflow:ellipsis">zearn-backend.onrender.com</span></div>
+    <button class="btn-done" onclick="closeSettings()">DONE</button>
   </div>
+</div>
 
 <script>
-  // ── CONFIG ──
-  const API = 'https://zearn-backend.onrender.com';
+// ── CONFIG ────────────────────────────────────────────────────
+const API = 'https://zearn-backend.onrender.com/api';
 
-  let sessionId = null;
-  let busy = false;
+// ── STATE ─────────────────────────────────────────────────────
+let convId      = null;
+let msgHistory  = [];
+let autoSpeak   = false;
+let searchMode  = false;
+let voices      = [];
+let curUtter    = null;
+let recognition = null;
+let pendingImg  = null;
+let isLoading   = false;
 
-  // ── HELPERS ──
-  function resize(el) {
-    el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 160) + 'px';
-  }
+// ── ELEMENTS ─────────────────────────────────────────────────
+const $chat      = document.getElementById('chat');
+const $input     = document.getElementById('user-input');
+const $sendBtn   = document.getElementById('send-btn');
+const $micBtn    = document.getElementById('mic-btn');
+const $stopBtn   = document.getElementById('stop-btn');
+const $dot       = document.getElementById('status-dot');
+const $statText  = document.getElementById('status-text');
+const $badge     = document.getElementById('provider-badge');
+const $statFacts = document.getElementById('stat-facts');
+const $welcome   = document.getElementById('welcome');
+const $searchBan = document.getElementById('search-banner');
 
-  function onKey(e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
-  }
-
-  function suggest(txt) {
-    document.getElementById('msgInput').value = txt;
-    send();
-  }
-
-  function scrollBottom() {
-    const c = document.getElementById('chat');
-    setTimeout(() => c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' }), 60);
-  }
-
-  function updateProvider(p) {
-    const map = {
-      'Groq-1':     'GROQ #1 · LLAMA 3.3 70B',
-      'Groq-2':     'GROQ #2 · LLAMA 3.3 70B',
-      'Groq-3':     'GROQ #3 · LLAMA 3.3 70B',
-      'Groq-4':     'GROQ #4 · LLAMA 3.3 70B',
-      'Gemini-1':   'GOOGLE · GEMINI 2.0 #1',
-      'Gemini-2':   'GOOGLE · GEMINI 2.0 #2',
-      'Gemini-3':   'GOOGLE · GEMINI 2.0 #3',
-      'Gemini-4':   'GOOGLE · GEMINI 2.0 #4',
-      'Gemini-5':   'GOOGLE · GEMINI 2.0 #5',
-      'Gemini-6':   'GOOGLE · GEMINI 2.0 #6',
-      'Gemini-7':   'GOOGLE · GEMINI 2.0 #7',
-      'Mistral-1':  'MISTRAL · MISTRAL SMALL #1',
-      'Mistral-2':  'MISTRAL · MISTRAL SMALL #2',
-      'Mistral-3':  'MISTRAL · MISTRAL SMALL #3',
-      'Mistral-4':  'MISTRAL · MISTRAL SMALL #4',
-      'Mistral-5':  'MISTRAL · MISTRAL SMALL #5',
-      'Together-1': 'TOGETHER · LLAMA 3.3 #1',
-      'Together-2': 'TOGETHER · LLAMA 3.3 #2',
-      'Cohere-1':   'COHERE · COMMAND-R #1',
-      'Cohere-2':   'COHERE · COMMAND-R #2',
-      'Gemini':     'GOOGLE · GEMINI 2.0',
-      'OpenRouter': 'OPENROUTER · GEMMA 2',
-      'offline-mode': 'OFFLINE MODE',
-    };
-    document.getElementById('providerTag').textContent = map[p] || p.toUpperCase();
-  }
-
-  // ── SEND ──
-  async function send() {
-    const input = document.getElementById('msgInput');
-    const msg = input.value.trim();
-    if (!msg || busy) return;
-
-    const welcome = document.getElementById('welcome');
-    if (welcome) welcome.remove();
-
-    input.value = '';
-    input.style.height = 'auto';
-    busy = true;
-    document.getElementById('sendBtn').disabled = true;
-
-    addMessage('user', msg);
-    showTyping();
-    scrollBottom();
-
-    try {
-      const res = await fetch(`${API}/api/chat/${sessionId || 'zearn-session'}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg, sessionId }),
-      });
-      const data = await res.json();
-      hideTyping();
-
-      if (data.error) {
-        addMessage('ai', `⚠️ **Error:** ${data.error}\n\nPlease try again in a moment.`);
-      } else {
-        sessionId = data.sessionId;
-        addMessage('ai', data.response);
-        speak(data.response);
-        if (data.provider) updateProvider(data.provider);
-      }
-    } catch {
-      hideTyping();
-      addMessage('ai', '⚠️ Cannot reach Zearn server at https://zearn-backend.onrender.com — it may be waking up (free tier sleeps). Try again in 30 seconds.');
-    } finally {
-      busy = false;
-      document.getElementById('sendBtn').disabled = false;
-      scrollBottom();
+// ── HEALTH CHECK ─────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API.replace('/api','')}/health`,{signal:AbortSignal.timeout(8000)});
+    if (r.ok) {
+      const d = await r.json();
+      $dot.className = 'dot online';
+      $statText.textContent = 'online';
+      $statFacts.textContent = (d.facts||0).toLocaleString();
+      document.getElementById('backend-status-text').textContent = 'connected';
+      document.getElementById('backend-status-text').style.color = 'var(--green)';
+      return true;
     }
-  }
+  } catch {}
+  $dot.className = 'dot offline';
+  $statText.textContent = 'offline';
+  document.getElementById('backend-status-text').textContent = 'offline';
+  document.getElementById('backend-status-text').style.color = 'var(--red)';
+  return false;
+}
+checkHealth();
+setInterval(checkHealth, 30000);
 
-  // ── ADD MESSAGE ──
-  function addMessage(role, content) {
-    const chat = document.getElementById('chat');
-    const div = document.createElement('div');
-    div.className = `message ${role}`;
-
-    div.innerHTML = `
-      <div class="avatar ${role === 'ai' ? 'av-zearn' : 'av-user'}">${role === 'ai' ? 'Z' : 'YOU'}</div>
-      <div class="bubble">
-        <div class="bubble-label">${role === 'ai' ? 'ZEARN AI' : 'YOU'}</div>
-        <div class="bubble-body">${md(content)}</div>
-      </div>
-    `;
-
-    chat.appendChild(div);
-
-    // Copy buttons for code blocks
-    div.querySelectorAll('pre').forEach(pre => {
-      const btn = document.createElement('button');
-      btn.className = 'copy-btn';
-      btn.textContent = 'COPY';
-      btn.onclick = () => {
-        navigator.clipboard.writeText(pre.querySelector('code')?.innerText || pre.innerText);
-        btn.textContent = 'COPIED ✓';
-        setTimeout(() => btn.textContent = 'COPY', 2000);
-      };
-      pre.appendChild(btn);
+// ── LOAD CONVERSATIONS ────────────────────────────────────────
+async function loadConvs() {
+  try {
+    const r = await fetch(`${API}/conversations`);
+    if (!r.ok) return;
+    const data = await r.json();
+    const list = document.getElementById('conv-list');
+    list.innerHTML = '';
+    (data||[]).forEach(c => {
+      const item = document.createElement('div');
+      item.className = 'conv-item' + (c.id === convId ? ' active' : '');
+      item.innerHTML = `<span class="conv-title">${escHtml(c.title||'Untitled')}</span><span class="conv-del" onclick="delConv('${c.id}',event)">✕</span>`;
+      item.onclick = () => loadConv(c.id);
+      list.appendChild(item);
     });
-  }
+  } catch {}
+}
+loadConvs();
 
-  // ── MARKDOWN RENDERER ──
-  function md(text) {
-    let h = text
-      .replace(/&/g,'&amp;')
-      .replace(/</g,'&lt;')
-      .replace(/>/g,'&gt;');
+async function loadConv(id) {
+  try {
+    const r = await fetch(`${API}/conversations/${id}`);
+    if (!r.ok) return;
+    const data = await r.json();
+    convId = id;
+    msgHistory = [];
+    $chat.innerHTML = '';
+    $welcome?.remove();
+    (data.messages||[]).forEach(m => {
+      addBubble(m.role==='user'?'user':'assistant', m.content);
+      msgHistory.push({role:m.role==='model'?'assistant':m.role, content:m.content});
+    });
+    updateConvList();
+  } catch {}
+}
 
-    // Fenced code blocks
-    h = h.replace(/```(\w*)\n?([\s\S]*?)```/g, (_,lang,code) =>
-      `<pre><code class="lang-${lang||'text'}">${code.trim()}</code></pre>`
-    );
+async function delConv(id, e) {
+  e.stopPropagation();
+  try { await fetch(`${API}/conversations/${id}`,{method:'DELETE'}); } catch {}
+  if (convId === id) { convId = null; msgHistory = []; $chat.innerHTML = ''; showWelcome(); }
+  loadConvs();
+}
 
-    // Inline code
-    h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+function updateConvList() {
+  document.querySelectorAll('.conv-item').forEach(el => {
+    el.classList.toggle('active', el.querySelector('.conv-title') && convId && el.onclick?.toString().includes(convId));
+  });
+  loadConvs();
+}
 
-    // Bold & italic
-    h = h.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
-    h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    h = h.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+// ── SEND ─────────────────────────────────────────────────────
+async function sendMessage() {
+  const text = $input.value.trim();
+  if ((!text && !pendingImg) || isLoading) return;
+  isLoading = true;
+  $sendBtn.disabled = true;
+  $input.value = '';
+  autoResize();
 
-    // Headers
-    h = h.replace(/^### (.+)$/gm, '<h3>$1</h3>');
-    h = h.replace(/^## (.+)$/gm,  '<h2>$1</h2>');
-    h = h.replace(/^# (.+)$/gm,   '<h1>$1</h1>');
+  // Hide welcome
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
 
-    // Lists
-    h = h.replace(/^[-•] (.+)$/gm, '<li>$1</li>');
-    h = h.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
-    h = h.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+  // Add user bubble
+  addBubble('user', text || '[Image]');
 
-    // Paragraphs
-    h = h.split(/\n{2,}/).map(p => {
-      if (/^<(h[123]|ul|ol|pre|li)/.test(p.trim())) return p;
-      return `<p>${p.replace(/\n/g,'<br>')}</p>`;
-    }).join('');
-
-    return h;
-  }
-
-
-  // ── ADD EMPTY MESSAGE (for streaming) ──
-  function addMessageEmpty(role) {
-    const chat = document.getElementById('chat');
-    const div = document.createElement('div');
-    div.className = `message ${role}`;
-    div.innerHTML = `
-      <div class="avatar ${role === 'ai' ? 'av-zearn' : 'av-user'}">${role === 'ai' ? 'Z' : 'YOU'}</div>
-      <div class="bubble">
-        <div class="bubble-label">${role === 'ai' ? 'ZEARN AI' : 'YOU'}</div>
-        <div class="bubble-body">▌</div>
-      </div>
-    `;
-    chat.appendChild(div);
-    scrollBottom();
-    return div;
-  }
-
-  // ── TYPING ──
-  function showTyping() {
-    const chat = document.getElementById('chat');
-    const div = document.createElement('div');
-    div.id = 'typing';
-    div.className = 'typing-row';
-    div.innerHTML = `
-      <div class="avatar av-zearn">Z</div>
-      <div class="typing-dots">
-        <div class="tdot"></div>
-        <div class="tdot"></div>
-        <div class="tdot"></div>
-      </div>
-    `;
-    chat.appendChild(div);
-  }
-
-  function hideTyping() {
-    const el = document.getElementById('typing');
-    if (el) el.remove();
-  }
-
-  // ── VOICE INPUT (Speech-to-Text) ──────────────────────────────
-  let recognition = null;
-  let isListening = false;
-
-  function toggleVoiceInput() {
-    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      alert('Voice input not supported in this browser. Use Chrome or Edge.');
-      return;
+  // Create conversation if needed
+  if (!convId) {
+    try {
+      const r = await fetch(`${API}/conversations`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({title: (text||'Image').substring(0,60)})
+      });
+      const d = await r.json();
+      convId = d.id;
+    } catch {
+      convId = 'local_' + Date.now();
     }
-
-    if (isListening) {
-      recognition.stop();
-      return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = 'en-US';
-
-    recognition.onstart = () => {
-      isListening = true;
-      const btn = document.getElementById('voiceBtn');
-      btn.style.background = 'rgba(0,229,255,0.25)';
-      btn.style.color = 'var(--cyan)';
-      btn.style.boxShadow = '0 0 20px rgba(0,229,255,0.4)';
-      document.getElementById('voiceStatus').textContent = '🔴 Listening... speak now';
-    };
-
-    recognition.onresult = (event) => {
-      let transcript = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-      document.getElementById('msgInput').value = transcript;
-      if (event.results[event.results.length - 1].isFinal) {
-        recognition.stop();
-        setTimeout(() => send(), 300);
-      }
-    };
-
-    recognition.onend = () => {
-      isListening = false;
-      const btn = document.getElementById('voiceBtn');
-      btn.style.background = 'rgba(0,229,255,0.06)';
-      btn.style.color = 'var(--cyan-dim)';
-      btn.style.boxShadow = '';
-      document.getElementById('voiceStatus').textContent = 'Enter to send · Shift+Enter for new line · 🎤 mic to speak';
-    };
-
-    recognition.onerror = (e) => {
-      console.error('Speech error:', e.error);
-      document.getElementById('voiceStatus').textContent = '⚠️ Mic error: ' + e.error + ' — try again';
-      isListening = false;
-    };
-
-    recognition.start();
   }
 
-  // ── VOICE OUTPUT (Text-to-Speech) ──────────────────────────────
-  let ttsEnabled = false;
-  let currentUtterance = null;
+  // If image pending, analyze it first
+  let finalText = text;
+  if (pendingImg) {
+    try {
+      const r = await fetch(`${API}/vision/analyze`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({image:pendingImg.base64, mimeType:pendingImg.mime, prompt:text||'Describe this image in detail.'})
+      });
+      const d = await r.json();
+      finalText = d.analysis || text;
+    } catch { finalText = text; }
+    clearImage();
+  }
 
-  function toggleTTS() {
-    ttsEnabled = !ttsEnabled;
-    const btn = document.getElementById('speakToggle');
-    if (ttsEnabled) {
-      btn.style.background = 'rgba(0,255,136,0.2)';
-      btn.style.color = 'var(--green)';
-      btn.style.boxShadow = '0 0 16px rgba(0,255,136,0.3)';
-      // Test voice
-      speak('Voice output enabled. I am Zearn, your superintelligent AI.');
+  // Show thinking indicator
+  const thinkEl = addThinking();
+
+  // Update history
+  msgHistory.push({role:'user', content:finalText});
+  if (msgHistory.length > 20) msgHistory = msgHistory.slice(-20);
+
+  // Build request body
+  const body = {
+    message: searchMode ? `[Web search] ${finalText}` : finalText,
+    history: msgHistory.slice(0,-1),
+    temperature: parseFloat(document.getElementById('temp').value),
+    topP: parseFloat(document.getElementById('topp').value),
+  };
+  const sysCtx = document.getElementById('sys-ctx').value.trim();
+  if (sysCtx) body.systemContext = sysCtx;
+
+  // Stream response
+  const bubble = createAssistantBubble();
+  thinkEl.remove();
+  let fullText = '';
+
+  try {
+    const res = await fetch(`${API}/chat/${convId}`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(()=>({error:`HTTP ${res.status}`}));
+      bubble.textContent = `Error: ${err.error||'Server error'}`;
+      bubble.classList.remove('streaming');
     } else {
-      btn.style.background = 'rgba(0,255,136,0.06)';
-      btn.style.color = 'var(--green-dim)';
-      btn.style.boxShadow = '';
-      if (currentUtterance) window.speechSynthesis.cancel();
+      // SSE streaming
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream:true});
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const raw = line.slice(5).trim();
+          if (raw === '[DONE]') { reader.cancel(); break; }
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed.error) { fullText += `\n[Error: ${parsed.error}]`; }
+            else if (parsed.text) { fullText += parsed.text; }
+            else if (parsed.title) {
+              // Update conversation title in sidebar
+              loadConvs();
+            }
+            if (parsed.provider) $badge.textContent = parsed.provider.toUpperCase();
+            renderBubble(bubble, fullText);
+            $chat.scrollTop = $chat.scrollHeight;
+          } catch {
+            // Non-JSON chunk — treat as plain text
+            if (raw && raw !== '[DONE]' && !raw.startsWith('[ERROR')) {
+              fullText += raw;
+              renderBubble(bubble, fullText);
+              $chat.scrollTop = $chat.scrollHeight;
+            }
+          }
+        }
+      }
+
+      bubble.classList.remove('streaming');
+      if (autoSpeak && fullText) speak(fullText);
+      msgHistory.push({role:'assistant', content:fullText});
+      if (msgHistory.length > 20) msgHistory = msgHistory.slice(-20);
     }
+  } catch (err) {
+    bubble.classList.remove('streaming');
+    bubble.textContent = `Connection error: ${err.message}\n\nThe backend may be sleeping (Render free tier takes ~30s to wake up). Try again in a moment.`;
   }
 
-  function speak(text) {
-    if (!ttsEnabled) return;
-    if (!('speechSynthesis' in window)) return;
+  isLoading = false;
+  $sendBtn.disabled = false;
+  $input.focus();
+  $chat.scrollTop = $chat.scrollHeight;
+  checkHealth();
+  loadConvs();
+}
 
-    // Strip markdown and code blocks
-    const clean = text
-      .replace(/```[\s\S]*?```/g, 'code block')
-      .replace(/`[^`]+`/g, '')
-      .replace(/[#*_~>\[\]()]/g, '')
-      .replace(/https?:\/\/\S+/g, 'link')
-      .slice(0, 500); // Limit to 500 chars
+// ── BUBBLE HELPERS ────────────────────────────────────────────
+function addBubble(role, text) {
+  const wrap = document.createElement('div');
+  wrap.className = `msg-wrap ${role}`;
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = role === 'user' ? 'YOU' : 'ZEARN AI';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  wrap.appendChild(label);
+  wrap.appendChild(bubble);
+  $chat.appendChild(wrap);
+  $chat.scrollTop = $chat.scrollHeight;
+  return bubble;
+}
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.rate = 1.05;
-    utterance.pitch = 0.95;
-    utterance.volume = 1;
+function createAssistantBubble() {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap assistant';
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.innerHTML = 'ZEARN AI <span class="provider-tag" id="ptag"></span>';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble streaming';
+  const actions = document.createElement('div');
+  actions.className = 'msg-actions';
+  actions.innerHTML = `
+    <button class="act-btn" onclick="speakBubble(this)">▶ Speak</button>
+    <button class="act-btn" onclick="copyBubble(this)">⎘ Copy</button>
+  `;
+  wrap.appendChild(label);
+  wrap.appendChild(bubble);
+  wrap.appendChild(actions);
+  $chat.appendChild(wrap);
+  $chat.scrollTop = $chat.scrollHeight;
+  return bubble;
+}
 
-    // Pick best voice — prefer English UK or US
-    const voices = window.speechSynthesis.getVoices();
-    const preferred = voices.find(v => v.name.includes('Google UK') || v.name.includes('Google US'))
-      || voices.find(v => v.lang === 'en-GB')
-      || voices.find(v => v.lang === 'en-US')
-      || voices[0];
-    if (preferred) utterance.voice = preferred;
+function renderBubble(el, text) {
+  // Simple markdown: code blocks and inline code
+  let html = escHtml(text)
+    .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+  el.innerHTML = html + (el.classList.contains('streaming') ? '' : '');
+}
 
-    currentUtterance = utterance;
-    window.speechSynthesis.speak(utterance);
+function addThinking() {
+  const wrap = document.createElement('div');
+  wrap.className = 'thinking-wrap';
+  wrap.innerHTML = `<div class="thinking"><div class="thinking-dots"><span></span><span></span><span></span></div>ZEARN is thinking</div>`;
+  $chat.appendChild(wrap);
+  $chat.scrollTop = $chat.scrollHeight;
+  return wrap;
+}
+
+function speakBubble(btn) {
+  const bubble = btn.closest('.msg-wrap').querySelector('.bubble');
+  speak(bubble.textContent);
+}
+
+function copyBubble(btn) {
+  const bubble = btn.closest('.msg-wrap').querySelector('.bubble');
+  navigator.clipboard.writeText(bubble.textContent).then(()=>{
+    btn.textContent = '✓ Copied';
+    setTimeout(()=>btn.textContent = '⎘ Copy', 1500);
+  });
+}
+
+// ── WELCOME ─────────────────────────────────────────────────
+function showWelcome() {
+  if (!document.getElementById('welcome')) {
+    const w = document.createElement('div');
+    w.id = 'welcome';
+    w.innerHTML = `
+      <div class="welcome-title">ZEARN</div>
+      <div class="welcome-sub">Autonomous intelligence · 17 AI providers · Continuous web learning from Uganda 🇺🇬</div>
+      <div class="examples">
+        <div class="ex-card" onclick="insertExample(this)"><strong>💻 Code</strong>Build a secure REST API in Node.js with JWT auth and PostgreSQL</div>
+        <div class="ex-card" onclick="insertExample(this)"><strong>🔬 Science</strong>Explain quantum entanglement like I have a physics degree</div>
+        <div class="ex-card" onclick="insertExample(this)"><strong>🌍 Africa</strong>How does MTN Mobile Money Uganda API work? Give me the full integration code</div>
+        <div class="ex-card" onclick="insertExample(this)"><strong>🛡 Security</strong>What are the OWASP Top 10 vulnerabilities and how do I fix each in Express.js?</div>
+      </div>`;
+    $chat.prepend(w);
   }
+}
 
-  // Patch addMessage to speak AI responses
-  const _origAddMessage = addMessage;
-  window._speakAfterAdd = (role, content) => {
-    if (role === 'ai') speak(content);
-  };
+function insertExample(el) {
+  $input.value = el.querySelector('strong').nextSibling.textContent.trim();
+  autoResize();
+  $input.focus();
+}
 
-  // Focus on load
-  window.onload = () => {
-    document.getElementById('msgInput').focus();
-    // Load TTS voices
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+// ── NEW CHAT ─────────────────────────────────────────────────
+document.getElementById('new-chat-btn').onclick = () => {
+  convId = null;
+  msgHistory = [];
+  $chat.innerHTML = '';
+  showWelcome();
+  loadConvs();
+  $input.focus();
+};
+
+// ── SIDEBAR ──────────────────────────────────────────────────
+document.getElementById('toggle-sidebar').onclick = () => {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+};
+
+// ── SETTINGS ─────────────────────────────────────────────────
+document.getElementById('settings-btn').onclick = () => {
+  document.getElementById('settings-modal').classList.add('visible');
+};
+function closeSettings() {
+  document.getElementById('settings-modal').classList.remove('visible');
+}
+document.getElementById('settings-modal').onclick = (e) => {
+  if (e.target === e.currentTarget) closeSettings();
+};
+
+// ── AUTO-SPEAK ────────────────────────────────────────────────
+document.getElementById('autospeak-btn').onclick = function() {
+  autoSpeak = !autoSpeak;
+  this.textContent = autoSpeak ? '🔊 Speak ON' : '🔇 Speak';
+  this.classList.toggle('active', autoSpeak);
+};
+
+// ── WEB SEARCH ────────────────────────────────────────────────
+document.getElementById('search-btn').onclick = function() {
+  searchMode = !searchMode;
+  this.classList.toggle('active', searchMode);
+  $searchBan.classList.toggle('visible', searchMode);
+};
+
+// ── SEND EVENTS ───────────────────────────────────────────────
+$sendBtn.onclick = sendMessage;
+$input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+function autoResize() {
+  $input.style.height = 'auto';
+  $input.style.height = Math.min($input.scrollHeight, 180) + 'px';
+}
+$input.addEventListener('input', autoResize);
+
+// ── IMAGE UPLOAD ──────────────────────────────────────────────
+function handleImage(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onloadend = () => {
+    const dataUrl = reader.result;
+    pendingImg = {base64: dataUrl.split(',')[1], mime: file.type, url: dataUrl};
+    document.getElementById('img-thumb').src = dataUrl;
+    document.getElementById('img-preview').classList.add('visible');
   };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+function clearImage() {
+  pendingImg = null;
+  document.getElementById('img-preview').classList.remove('visible');
+  document.getElementById('img-thumb').src = '';
+}
+
+// ── SPEECH SYNTHESIS ──────────────────────────────────────────
+function loadVoices() {
+  voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+function speak(text) {
+  speechSynthesis.cancel();
+  const clean = text.replace(/```[\s\S]*?```/g,'code block').replace(/`[^`]+`/g,'').replace(/[#*_~>\[\]]/g,'').replace(/https?:\/\/\S+/g,'link').trim();
+  if (!clean) return;
+  const u = new SpeechSynthesisUtterance(clean);
+  u.rate = 0.95; u.pitch = 1.0;
+  const pref = ['Daniel','Google UK English Male','Alex','Samantha'];
+  for (const p of pref) { const v = voices.find(x=>x.name.includes(p)); if (v){u.voice=v;break;} }
+  u.onstart = () => { $stopBtn.style.display='inline-flex'; };
+  u.onend = u.onerror = () => { $stopBtn.style.display='none'; curUtter=null; };
+  curUtter = u;
+  speechSynthesis.speak(u);
+}
+function stopSpeaking() { speechSynthesis.cancel(); $stopBtn.style.display='none'; }
+
+// ── VOICE INPUT ───────────────────────────────────────────────
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+$micBtn.onclick = () => {
+  if (!SR) { alert('Voice input requires Chrome or Edge.'); return; }
+  if (recognition) { recognition.stop(); return; }
+  recognition = new SR();
+  recognition.continuous = false; recognition.interimResults = true; recognition.lang = 'en-UG';
+  const overlay = document.getElementById('voice-overlay');
+  recognition.onstart  = () => { $micBtn.classList.add('listening'); overlay.classList.add('visible'); };
+  recognition.onresult = e => { $input.value = [...e.results].map(r=>r[0].transcript).join(''); autoResize(); };
+  recognition.onend    = () => { $micBtn.classList.remove('listening'); overlay.classList.remove('visible'); recognition=null; if($input.value.trim()) sendMessage(); };
+  recognition.onerror  = () => { $micBtn.classList.remove('listening'); overlay.classList.remove('visible'); recognition=null; };
+  recognition.start();
+};
+
+// ── UTILITIES ─────────────────────────────────────────────────
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 </script>
 </body>
 </html>
