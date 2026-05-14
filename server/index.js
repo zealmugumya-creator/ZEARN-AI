@@ -372,7 +372,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-pro',
+      model: 'gemini-2.0-flash',
       systemInstruction: systemPrompt,
       generationConfig: {
         temperature: temperature,
@@ -410,7 +410,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     // Auto-title on first message
     if (history.length === 0) {
       try {
-        const tm = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const tm = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
         const tr = await tm.generateContent(
           `Write a 4-6 word title for a conversation starting with: "${message.substring(0, 80)}". Return ONLY the title, nothing else.`
         );
@@ -424,7 +424,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     if (Math.random() < 0.25 && fullResponse.length > 300) {
       setImmediate(async () => {
         try {
-          const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+          const m = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
           const r = await m.generateContent(
             `You are Zearn AI by Mugumya Zeal. Extract ONE specific, valuable fact from this response that is worth remembering. Return ONLY the fact, one sentence:\n\nQ: ${message}\nA: ${fullResponse.substring(0, 500)}`
           );
@@ -485,7 +485,7 @@ ${context ? `PROJECT CONTEXT:\n${context}` : ''}`;
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-pro',
+      model: 'gemini-2.0-flash',
       systemInstruction: codePrompt,
       generationConfig: { temperature: 0.2, topP: 0.95, maxOutputTokens: 8192 },
     });
@@ -526,7 +526,7 @@ app.post('/api/generate/explain', chatLimiter, async (req, res) => {
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-pro',
+      model: 'gemini-2.0-flash',
       systemInstruction: `You are ZEARN, expert code ${mode}er by Mugumya Zeal, Uganda. Be precise, specific, actionable. Always show complete corrected code, never partial.`,
       generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
     });
@@ -544,7 +544,7 @@ app.post('/api/generate/explain', chatLimiter, async (req, res) => {
 app.post('/api/vision/analyze', chatLimiter, async (req, res) => {
   try {
     const { image, mimeType, prompt = 'Analyze this image in full detail. If code is visible, explain it completely.' } = req.body;
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-pro' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
     const result = await model.generateContent([prompt, { inlineData: { mimeType: mimeType || 'image/jpeg', data: image } }]);
     res.json({ description: result.response.text() });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -579,7 +579,7 @@ app.post('/api/search', chatLimiter, async (req, res) => {
       if (results.length > 0) {
         const combined = results.map(r => r.snippet || '').join(' ').substring(0, 2000);
         try {
-          const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+          const m = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
           const ex = await m.generateContent(`Extract 2-3 key facts from this text about "${req.body.query}". Return ONLY the facts, one per line starting with -:\n${combined}`);
           const facts = ex.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
           for (const fact of facts) {
@@ -687,7 +687,7 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
       const text = [wikiData.extract || '', ddgData.AbstractText || ''].join(' ').substring(0, 3000);
       if (text.length < 50) return;
 
-      const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      const m = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
       const r = await m.generateContent(
         `Extract 4-6 high-quality factual statements from this text about "${topic}". Each fact must be self-contained, specific, and informative. Return ONLY facts, one per line, starting with -:\n\n${text}`
       );
@@ -723,7 +723,7 @@ app.patch('/api/messages/:id/rate', async (req, res) => {
       setImmediate(async () => {
         try {
           const msgs = await pool.query('SELECT role, content FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 4', [req.body.conversationId]);
-          const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+          const m = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
           const r = await m.generateContent(`Zearn AI by Mugumya Zeal: user disliked this response. One specific improvement to remember (one sentence):\n${JSON.stringify(msgs.rows)}`);
           const insight = r.response.text().trim();
           if (insight.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)', [insight,'self-correction',0.9,'improvement']);
@@ -850,7 +850,7 @@ function startAutonomousLearning() {
         { headers: { 'User-Agent': 'ZearnAI/3.0' }, signal: AbortSignal.timeout(8000) });
       const data = await r.json();
       if (data.AbstractText) {
-        const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const m = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
         const ex = await m.generateContent(`Extract 3 key facts from: "${data.AbstractText}". Return ONLY facts, one per line starting with -:`);
         const facts = ex.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
         let count = 0;
@@ -875,7 +875,7 @@ function startAutonomousLearning() {
       if (!r.ok) return;
       const data = await r.json();
       if (data.AbstractText) {
-        const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const m = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
         const ex = await m.generateContent(`Extract 3 key facts. One per line starting with -:\n${data.AbstractText}`);
         const facts = ex.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
         for (const fact of facts) {
