@@ -1,0 +1,23 @@
+{
+  "name": "zearn-ai-server",
+  "version": "3.0.0",
+  "description": "ZEARN AI Backend — by Mugumya Zeal, Uganda",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "pg": "^8.12.0",
+    "uuid": "^10.0.0"
+  }
+}
