@@ -695,8 +695,7 @@
     scrollBottom();
 
     try {
-      const convKey = sessionId || 'default';
-      const res = await fetch(`${API}/api/chat/${convKey}`, {
+      const res = await fetch(`${API}/api/chat/${sessionId || 'zearn-session'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: msg, sessionId }),
@@ -789,6 +788,24 @@
     }).join('');
 
     return h;
+  }
+
+
+  // ── ADD EMPTY MESSAGE (for streaming) ──
+  function addMessageEmpty(role) {
+    const chat = document.getElementById('chat');
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+    div.innerHTML = `
+      <div class="avatar ${role === 'ai' ? 'av-zearn' : 'av-user'}">${role === 'ai' ? 'Z' : 'YOU'}</div>
+      <div class="bubble">
+        <div class="bubble-label">${role === 'ai' ? 'ZEARN AI' : 'YOU'}</div>
+        <div class="bubble-body">▌</div>
+      </div>
+    `;
+    chat.appendChild(div);
+    scrollBottom();
+    return div;
   }
 
   // ── TYPING ──
