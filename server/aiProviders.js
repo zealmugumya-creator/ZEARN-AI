@@ -1,387 +1,177 @@
-// ============================================================
-//  ZEARN AI — AI Provider Engine
-//  Creator: Mugumya Zeal, Kampala Uganda 🇺🇬
-//  Priority: Groq (primary) → Gemini → Mistral → Together
-//            → OpenAI → Cohere → OpenRouter
-// ============================================================
+/**
+ * ZEARN AI — AI Provider Engine
+ * Creator: Mugumya Zeal, Uganda 🇺🇬
+ * Uses ONLY Node.js built-in https — zero npm dependencies
+ *
+ * PRIORITY: Groq → Gemini → Together → Mistral → Cohere → OpenRouter → OpenAI
+ */
 
-import fetch from 'node-fetch';
+import https from 'https'; // built-in, no npm install needed
 
-// ── Cooldown tracker (20 min per provider on failure) ─────────
-const cooldowns = new Map(); // providerKey → timestamp when usable again
-const COOLDOWN_MS = 20 * 60 * 1000;
+const e = k => process.env[k];
+const SYS_MAX = 3200;
+const trim = p => !p || p.length <= SYS_MAX ? (p||'') : p.slice(0, SYS_MAX-150)+'\n[...]\n'+p.slice(-150);
 
-function isOnCooldown(key) {
-  const until = cooldowns.get(key);
-  return until && Date.now() < until;
+// ── COOLDOWNS ─────────────────────────────────────────────────
+const cd = {};
+const RATE_CD = 20 * 60 * 1000;
+const ERR_CD  =  5 * 60 * 1000;
+function ready(name) {
+  if (!cd[name]) return true;
+  if (Date.now() > cd[name]) { delete cd[name]; return true; }
+  return false;
 }
-function setCooldown(key) {
-  cooldowns.set(key, Date.now() + COOLDOWN_MS);
-  console.log(`[AIProviders] ⏸  ${key} on cooldown for 20 min`);
-}
-function clearCooldown(key) {
-  cooldowns.delete(key);
-}
-
-// ── Provider definitions ───────────────────────────────────────
-// Each provider is tried in order. If it fails / rate-limits,
-// it goes on cooldown and the next one is tried automatically.
-
-function buildProviders() {
-  const providers = [];
-
-  // ── 1. GROQ (primary — fastest, generous free tier) ──────────
-  // Supports multiple keys for higher combined quota
-  const groqKeys = [
-    process.env.GROQ_API_KEY,
-    process.env.GROQ_API_KEY_2,
-    process.env.GROQ_API_KEY_3,
-    process.env.GROQ_API_KEY_4,
-  ].filter(Boolean);
-
-  groqKeys.forEach((key, i) => {
-    providers.push({
-      name: `Groq-${i + 1}`,
-      key: `groq_${i}`,
-      call: async (messages, systemPrompt) => {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${key}`,
-          },
-          body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
-            messages: buildOpenAIMessages(messages, systemPrompt),
-            max_tokens: 2048,
-            temperature: 0.7,
-            stream: false,
-          }),
-        });
-        if (!res.ok) throw new Error(`Groq ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        return {
-          text: data.choices[0].message.content,
-          provider: `Groq (llama-3.3-70b)`,
-          tokens: data.usage?.total_tokens,
-        };
-      },
-    });
-  });
-
-  // ── 2. GEMINI (7 key slots for high daily quota) ─────────────
-  const geminiKeys = [
-    process.env.GEMINI_API_KEY,
-    process.env.GEMINI_API_KEY_2,
-    process.env.GEMINI_API_KEY_3,
-    process.env.GEMINI_API_KEY_4,
-    process.env.GEMINI_API_KEY_5,
-    process.env.GEMINI_API_KEY_6,
-    process.env.GEMINI_API_KEY_7,
-  ].filter(Boolean);
-
-  geminiKeys.forEach((key, i) => {
-    providers.push({
-      name: `Gemini-${i + 1}`,
-      key: `gemini_${i}`,
-      call: async (messages, systemPrompt) => {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`;
-        const contents = messages.map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }],
-        }));
-        const body = {
-          contents,
-          generationConfig: { maxOutputTokens: 2048, temperature: 0.7 },
-        };
-        if (systemPrompt) {
-          body.systemInstruction = { parts: [{ text: systemPrompt }] };
-        }
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) throw new Error('Gemini: empty response');
-        return { text, provider: 'Gemini (gemini-2.0-flash)' };
-      },
-    });
-  });
-
-  // ── 3. MISTRAL (5 key slots) ──────────────────────────────────
-  const mistralKeys = [
-    process.env.MISTRAL_API_KEY,
-    process.env.MISTRAL_API_KEY_2,
-    process.env.MISTRAL_API_KEY_3,
-    process.env.MISTRAL_API_KEY_4,
-    process.env.MISTRAL_API_KEY_5,
-  ].filter(Boolean);
-
-  mistralKeys.forEach((key, i) => {
-    providers.push({
-      name: `Mistral-${i + 1}`,
-      key: `mistral_${i}`,
-      call: async (messages, systemPrompt) => {
-        const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${key}`,
-          },
-          body: JSON.stringify({
-            model: 'mistral-small-latest',
-            messages: buildOpenAIMessages(messages, systemPrompt),
-            max_tokens: 2048,
-            temperature: 0.7,
-          }),
-        });
-        if (!res.ok) throw new Error(`Mistral ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        return {
-          text: data.choices[0].message.content,
-          provider: 'Mistral (mistral-small)',
-        };
-      },
-    });
-  });
-
-  // ── 4. TOGETHER AI ────────────────────────────────────────────
-  // NOTE: env var is TOGETHER_API_KEY (not TOGETHERAI_API_KEY)
-  if (process.env.TOGETHER_API_KEY) {
-    providers.push({
-      name: 'Together',
-      key: 'together_0',
-      call: async (messages, systemPrompt) => {
-        const res = await fetch('https://api.together.xyz/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${process.env.TOGETHER_API_KEY}`,
-          },
-          body: JSON.stringify({
-            model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free',
-            messages: buildOpenAIMessages(messages, systemPrompt),
-            max_tokens: 2048,
-            temperature: 0.7,
-          }),
-        });
-        if (!res.ok) throw new Error(`Together ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        return {
-          text: data.choices[0].message.content,
-          provider: 'Together (Llama-3.3-70B)',
-        };
-      },
-    });
-  }
-
-  // ── 5. OPENAI ─────────────────────────────────────────────────
-  // Uses gpt-4o-mini — cheap and capable
-  if (process.env.OPENAI_API_KEY) {
-    providers.push({
-      name: 'OpenAI',
-      key: 'openai_0',
-      call: async (messages, systemPrompt) => {
-        const res = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            messages: buildOpenAIMessages(messages, systemPrompt),
-            max_tokens: 2048,
-            temperature: 0.7,
-          }),
-        });
-        if (!res.ok) throw new Error(`OpenAI ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        return {
-          text: data.choices[0].message.content,
-          provider: 'OpenAI (gpt-4o-mini)',
-        };
-      },
-    });
-  }
-
-  // ── 6. COHERE ─────────────────────────────────────────────────
-  if (process.env.COHERE_API_KEY) {
-    providers.push({
-      name: 'Cohere',
-      key: 'cohere_0',
-      call: async (messages, systemPrompt) => {
-        // Cohere uses a different message format
-        const chatHistory = messages.slice(0, -1).map(m => ({
-          role: m.role === 'user' ? 'USER' : 'CHATBOT',
-          message: m.content,
-        }));
-        const lastMsg = messages[messages.length - 1]?.content || '';
-        const res = await fetch('https://api.cohere.ai/v1/chat', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${process.env.COHERE_API_KEY}`,
-          },
-          body: JSON.stringify({
-            model: 'command-r',
-            message: lastMsg,
-            chat_history: chatHistory,
-            preamble: systemPrompt || undefined,
-            max_tokens: 2048,
-            temperature: 0.7,
-          }),
-        });
-        if (!res.ok) throw new Error(`Cohere ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        return {
-          text: data.text,
-          provider: 'Cohere (command-r)',
-        };
-      },
-    });
-  }
-
-  // ── 7. OPENROUTER (many free models) ─────────────────────────
-  if (process.env.OPENROUTER_API_KEY) {
-    providers.push({
-      name: 'OpenRouter',
-      key: 'openrouter_0',
-      call: async (messages, systemPrompt) => {
-        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-            'HTTP-Referer': 'https://zearn-ai.zealmugumya.workers.dev',
-            'X-Title': 'ZEARN AI',
-          },
-          body: JSON.stringify({
-            model: 'meta-llama/llama-3.3-70b-instruct:free',
-            messages: buildOpenAIMessages(messages, systemPrompt),
-            max_tokens: 2048,
-            temperature: 0.7,
-          }),
-        });
-        if (!res.ok) throw new Error(`OpenRouter ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        return {
-          text: data.choices[0].message.content,
-          provider: 'OpenRouter (llama-3.3-70b)',
-        };
-      },
-    });
-  }
-
-  return providers;
+function cooldown(name, ms) {
+  cd[name] = Date.now() + ms;
+  console.log(`⏸  ${name} cooldown ${ms/60000}min`);
 }
 
-// ── Helper: build OpenAI-style messages array ─────────────────
-function buildOpenAIMessages(messages, systemPrompt) {
-  const result = [];
-  if (systemPrompt) {
-    result.push({ role: 'system', content: systemPrompt });
-  }
-  for (const m of messages) {
-    result.push({ role: m.role, content: m.content });
-  }
-  return result;
-}
+// ── PROVIDER TABLE ────────────────────────────────────────────
+const PROVIDERS = [
+  { name:'Groq',       on:()=>!!e('GROQ_API_KEY'),       fn:(s,u,h)=>groq(e('GROQ_API_KEY'),s,u,h) },
+  { name:'Gemini',     on:()=>!!e('GEMINI_API_KEY'),     fn:(s,u,h)=>gemini(e('GEMINI_API_KEY'),s,u,h) },
+  { name:'Together',   on:()=>!!e('TOGETHER_API_KEY'),   fn:(s,u,h)=>together(e('TOGETHER_API_KEY'),s,u,h) },
+  { name:'Mistral',    on:()=>!!e('MISTRAL_API_KEY'),    fn:(s,u,h)=>mistral(e('MISTRAL_API_KEY'),s,u,h) },
+  { name:'Cohere',     on:()=>!!e('COHERE_API_KEY'),     fn:(s,u,h)=>cohere(e('COHERE_API_KEY'),s,u,h) },
+  { name:'OpenRouter', on:()=>!!e('OPENROUTER_API_KEY'), fn:(s,u,h)=>openrouter(e('OPENROUTER_API_KEY'),s,u,h) },
+  { name:'OpenAI',     on:()=>!!e('OPENAI_API_KEY'),     fn:(s,u,h)=>openai(e('OPENAI_API_KEY'),s,u,h) },
+];
 
-// ── Main export: callAI ────────────────────────────────────────
-// Tries providers in order, skipping any on cooldown.
-// Returns { text, provider } or throws if all fail.
-export async function callAI(messages, systemPrompt = '') {
-  const providers = buildProviders();
-
-  if (!providers.length) {
-    throw new Error(
-      'No AI providers configured. Add at least GROQ_API_KEY to Render environment variables.'
-    );
-  }
-
+// ── MAIN EXPORT ───────────────────────────────────────────────
+export async function callAI(systemPrompt, userMessage, history=[]) {
+  const sys = trim(systemPrompt);
   const tried = [];
-
-  for (const provider of providers) {
-    if (isOnCooldown(provider.key)) {
-      console.log(`[AIProviders] ⏭  Skipping ${provider.name} (on cooldown)`);
-      continue;
-    }
-
+  for (const p of PROVIDERS) {
+    if (!p.on()) continue;
+    if (!ready(p.name)) { console.log(`⏭  Skip ${p.name}`); continue; }
     try {
-      console.log(`[AIProviders] 🤖 Trying ${provider.name}…`);
-      const result = await provider.call(messages, systemPrompt);
-      console.log(`[AIProviders] ✅ ${provider.name} responded`);
-      clearCooldown(provider.key); // success — clear any previous cooldown
-      return result;
-    } catch (err) {
-      tried.push(provider.name);
-      const msg = err.message || '';
-      const isRateLimit =
-        msg.includes('429') ||
-        msg.includes('quota') ||
-        msg.includes('rate') ||
-        msg.includes('limit') ||
-        msg.includes('exhausted');
-
-      if (isRateLimit) {
-        setCooldown(provider.key);
-        console.log(`[AIProviders] ⚠  ${provider.name} rate-limited → cooldown`);
-      } else {
-        console.error(`[AIProviders] ✗  ${provider.name} failed:`, msg);
-        // Non-rate-limit errors also get a shorter cooldown to avoid hammering
-        cooldowns.set(provider.key, Date.now() + 5 * 60 * 1000);
-      }
+      console.log(`🤖 Trying ${p.name}...`);
+      const text = await p.fn(sys, userMessage, history);
+      console.log(`✅ ${p.name} OK`);
+      return { response: text, provider: p.name };
+    } catch(err) {
+      tried.push(p.name);
+      const m = String(err.message||'');
+      const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded|limit.*0/i.test(m);
+      cooldown(p.name, isRate ? RATE_CD : ERR_CD);
+      console.error(`❌ ${p.name}: ${m.slice(0,100)}`);
     }
   }
-
-  throw new Error(
-    `All AI providers failed or on cooldown. Tried: ${tried.join(', ')}. ` +
-    'Check your API keys in Render environment variables.'
-  );
+  return {
+    response: `I'm resting for a moment (tried: ${tried.join(', ')||'none'}). All providers busy — please try again in 30 seconds!`,
+    provider: 'offline'
+  };
 }
 
-// ── Streaming wrapper ──────────────────────────────────────────
-// Wraps callAI result as SSE so the frontend's SSE reader works.
-// Call this from your Express route with res (the response object).
-export async function streamAI(messages, systemPrompt, res) {
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-
-  try {
-    const result = await callAI(messages, systemPrompt);
-
-    // Stream the text word-by-word for a nice typing effect
-    const words = result.text.split(' ');
-    for (let i = 0; i < words.length; i++) {
-      const chunk = words[i] + (i < words.length - 1 ? ' ' : '');
-      res.write(`data: ${JSON.stringify({ text: chunk, provider: result.provider })}\n\n`);
-      // Small delay for typing effect (remove if you want instant)
-      await new Promise(r => setTimeout(r, 8));
-    }
-
-    // Send done signal
-    res.write(`data: ${JSON.stringify({ done: true, provider: result.provider })}\n\n`);
-    res.write('data: [DONE]\n\n');
-  } catch (err) {
-    res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
-    res.write('data: [DONE]\n\n');
-  } finally {
-    res.end();
-  }
-}
-
-// ── Status helper (for /health and admin routes) ──────────────
 export function getProviderStatus() {
-  const providers = buildProviders();
-  return providers.map(p => ({
-    name: p.name,
-    status: isOnCooldown(p.key) ? 'cooldown' : 'ready',
-    cooldownUntil: cooldowns.get(p.key) || null,
+  return PROVIDERS.map((p,i) => ({
+    priority: i+1, name: p.name,
+    configured: p.on(),
+    status: !p.on() ? 'not configured' : !ready(p.name) ? 'cooldown' : 'ready',
   }));
+}
+
+// ── HELPERS ───────────────────────────────────────────────────
+function msgs(sys, user, hist, max) {
+  const r = [];
+  if (sys) r.push({role:'system', content:sys});
+  for (const h of hist.slice(-max)) r.push({role: h.role==='assistant'?'assistant':'user', content:h.content});
+  r.push({role:'user', content:user});
+  return r;
+}
+
+function post(host, path, headers, body) {
+  return new Promise((resolve, reject) => {
+    const b = JSON.stringify(body);
+    const req = https.request(
+      { hostname:host, path, method:'POST', headers:{...headers,'Content-Type':'application/json','Content-Length':Buffer.byteLength(b)} },
+      res => {
+        let d='';
+        res.on('data', c => d+=c);
+        res.on('end', () => {
+          if (res.statusCode >= 400) reject(new Error(`HTTP ${res.statusCode}: ${d.slice(0,400)}`));
+          else resolve(JSON.parse(d));
+        });
+      }
+    );
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('Timeout')));
+    req.write(b);
+    req.end();
+  });
+}
+
+// ── GROQ ──────────────────────────────────────────────────────
+async function groq(key, sys, user, hist) {
+  const j = await post('api.groq.com', '/openai/v1/chat/completions',
+    {Authorization:`Bearer ${key}`},
+    {model:'llama-3.3-70b-versatile', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
+  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.choices[0].message.content;
+}
+
+// ── GEMINI ────────────────────────────────────────────────────
+async function gemini(key, sys, user, hist) {
+  const contents = [
+    ...hist.slice(-10).map(h=>({role:h.role==='assistant'?'model':'user', parts:[{text:h.content}]})),
+    {role:'user', parts:[{text:user}]},
+  ];
+  const body = {contents, generationConfig:{temperature:0.85, maxOutputTokens:8192}};
+  if (sys) body.systemInstruction = {parts:[{text:sys}]};
+  const j = await post('generativelanguage.googleapis.com',
+    `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+    {}, body);
+  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+  const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('Gemini: empty');
+  return text;
+}
+
+// ── TOGETHER ──────────────────────────────────────────────────
+async function together(key, sys, user, hist) {
+  const j = await post('api.together.xyz', '/v1/chat/completions',
+    {Authorization:`Bearer ${key}`},
+    {model:'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', messages:msgs(sys,user,hist,6), temperature:0.85, max_tokens:4096});
+  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.choices[0].message.content;
+}
+
+// ── MISTRAL ───────────────────────────────────────────────────
+async function mistral(key, sys, user, hist) {
+  const j = await post('api.mistral.ai', '/v1/chat/completions',
+    {Authorization:`Bearer ${key}`},
+    {model:'mistral-small-latest', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
+  if (j.error||j.message) throw new Error(j.error?.message||j.message);
+  return j.choices[0].message.content;
+}
+
+// ── COHERE ────────────────────────────────────────────────────
+async function cohere(key, sys, user, hist) {
+  const j = await post('api.cohere.com', '/v1/chat',
+    {Authorization:`Bearer ${key}`},
+    {model:'command-r', message:user, preamble:sys||undefined,
+     chat_history:hist.slice(-6).map(h=>({role:h.role==='user'?'USER':'CHATBOT', message:h.content})),
+     temperature:0.85, max_tokens:4096});
+  if (!j.text) throw new Error(j.message||'Cohere: no text');
+  return j.text;
+}
+
+// ── OPENROUTER ────────────────────────────────────────────────
+async function openrouter(key, sys, user, hist) {
+  const j = await post('openrouter.ai', '/api/v1/chat/completions',
+    {Authorization:`Bearer ${key}`, 'HTTP-Referer':'https://zearn-frontend.pages.dev', 'X-Title':'ZEARN AI'},
+    {model:'meta-llama/llama-3.2-3b-instruct:free', messages:msgs(sys,user,hist,6), temperature:0.85, max_tokens:2048});
+  if (j.error) throw new Error(JSON.stringify(j.error));
+  const text = j.choices?.[0]?.message?.content;
+  if (!text) throw new Error('OpenRouter: empty');
+  return text;
+}
+
+// ── OPENAI ────────────────────────────────────────────────────
+async function openai(key, sys, user, hist) {
+  const j = await post('api.openai.com', '/v1/chat/completions',
+    {Authorization:`Bearer ${key}`},
+    {model:'gpt-4o-mini', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
+  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.choices[0].message.content;
 }
