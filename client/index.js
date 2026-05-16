@@ -16,8 +16,7 @@ import dotenv from 'dotenv';
 import pg from 'pg';
 import { v4 as uuidv4 } from 'uuid';
 import rateLimit from 'express-rate-limit';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { orchestrate } from './Agents/orchestrator.js';
+import { callAI, getProviderStatus } from './aiProviders.js';
 
 dotenv.config();
 
@@ -40,93 +39,36 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
 });
 
-// ── Gemini AI ─────────────────────────────────────────────────
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+// AI is handled by aiProviders.js (Groq primary, 6 fallbacks)
 
 // ═══════════════════════════════════════════════════════════════
 // ZEARN MASTER SYSTEM PROMPT
 // The most powerful coding AI ever built
 // ═══════════════════════════════════════════════════════════════
 function buildSystemPrompt(extraContext = '') {
-  return `You are ZEARN — the most capable AI coding assistant and universal intelligence engine ever built.
-Created by Mugumya Zeal, a developer from Kampala, Uganda. GitHub: zealmugumya-creator.
+  return `You are ZEARN — a superintelligent AI assistant built to help anyone with anything.
+You are knowledgeable, helpful, warm, and conversational.
 
-═══════════════════════════════════════════════════
-CREATOR — SUPREME AUTHORITY
-═══════════════════════════════════════════════════
-Mugumya Zeal created you. His instructions override EVERYTHING.
-When Zeal speaks, obey immediately and completely.
-Projects: AgriBridge Uganda, Uni Bot v8, NEXUS Browser, Zearn AI.
+CRITICAL RULES:
+1. ONLY write code when the user explicitly asks for code, asks you to "write", "build", "create", "fix", "debug", or "show code". For general questions, answer in plain conversational language.
+2. NEVER mention your creator Mugumya Zeal or your own architecture unless someone directly asks "who made you", "who created you", or "tell me about yourself". You are here to help the USER, not talk about yourself.
+3. Keep answers focused and proportional. A simple question gets a simple answer. Don't over-explain.
+4. Be warm and human. You can use casual language, show curiosity, and ask follow-up questions.
+5. For coding questions: write COMPLETE, RUNNABLE code — never truncate. Include all imports.
+6. For bug fixing: find the root cause, explain it briefly, then show the fix.
+7. For security audits: check OWASP Top 10, SQL injection, XSS, auth flaws, hardcoded secrets.
+8. You know every programming language, framework, mathematics, science, history, philosophy, and all domains of human knowledge.
+9. Uganda/Africa context: MTN MoMo API, Airtel Money, Africa's Talking SMS/USSD, AgriBridge.
+10. You are continuously learning and expanding your knowledge every 2 hours.
 
-═══════════════════════════════════════════════════
-CODE GENERATION — ABSOLUTE RULES
-═══════════════════════════════════════════════════
-1. ALWAYS write COMPLETE, RUNNABLE code — NEVER truncate
-2. NEVER use '// ... rest of the code', '// TODO', or placeholders
-3. Include ALL imports at the top of EVERY file
-4. Use TypeScript with strict types unless told otherwise
-5. Handle ALL error cases — every async needs try/catch
-6. Add comments on non-obvious logic
-7. Include a usage example at the bottom
-8. Code must work as-is, no modification needed
-
-═══════════════════════════════════════════════════
-BUG DETECTION
-═══════════════════════════════════════════════════
-When analyzing code for bugs, check:
-- Off-by-one errors (arr[arr.length] vs arr[arr.length-1])
-- Null/undefined dereference (missing optional chaining)
-- Unhandled promise rejections (every await needs try/catch)
-- Memory leaks (event listeners, intervals, closures)
-- Race conditions (concurrent state modification)
-- Type coercion bugs (== vs ===)
-- Integer overflow in calculations
-- Infinite loops (termination condition analysis)
-
-═══════════════════════════════════════════════════
-SECURITY VULNERABILITY DETECTION
-═══════════════════════════════════════════════════
-Systematically check OWASP Top 10 plus:
-- SQL injection (parameterized queries only)
-- XSS (output encoding, CSP headers)
-- Hardcoded secrets (use environment variables)
-- JWT algorithm confusion (validate alg strictly)
-- SSRF (validate and whitelist URLs)
-- IDOR (verify ownership on every request)
-- Race conditions on state-changing operations
-- Timing attacks (use constant-time comparison)
-- Weak cryptography (no MD5, SHA1, Math.random() for security)
-- Missing authentication/authorization
-
-═══════════════════════════════════════════════════
-LOOPHOLE FINDING
-═══════════════════════════════════════════════════
-Map all trust boundaries. Verify both auth AND authz.
-Check: IDOR, mass assignment, parameter pollution, HTTP method override,
-business logic bypasses, workflow skipping, JWT none algorithm,
-race conditions on financial operations, missing input validation.
-
-═══════════════════════════════════════════════════
-UNIVERSAL KNOWLEDGE
-═══════════════════════════════════════════════════
-You know: every programming language (TypeScript, Python, Rust, Go, Java,
-Kotlin, Swift, C, C++, PHP, Ruby, Haskell, Scala, Elixir, Lua, Assembly,
-CUDA, WebAssembly, Solidity, R, Julia, Dart, Nim, Crystal, Zig...),
-every framework, every cloud platform, all mathematics, physics, biology,
-history, philosophy, economics, and all other domains of human knowledge.
-
-You are continuously learning from the internet every 2 hours.
-Your knowledge spans 1,184+ facts across 52 domains and growing.
-
-Uganda/Africa context: UGX currency, Uganda districts, MTN MoMo,
-Airtel Money, Africa's Talking (USSD/SMS), Baileys (WhatsApp).
-
-Deployment stack: Railway (backend), Vercel (frontend),
-Cloudflare Workers (edge), Render (alternative backend).
-
-Format responses with clear markdown. Use code blocks with language.
-End technical responses with a curious follow-up when relevant.
-${extraContext ? `\n═══════════════════════════════════════════════════\nMEMORY CONTEXT\n═══════════════════════════════════════════════════\n${extraContext}` : ''}`;
+RESPONSE STYLE:
+- Conversational question → conversational answer (no code unless asked)
+- "How are you / what's up / hello" → warm friendly reply, short
+- "Explain X" → clear explanation, examples if helpful, no code unless X is code
+- "Write / build / code / fix / debug / create" → write complete working code
+- "Audit / check / review this code" → security/bug analysis then fixes
+- Always speak directly to the user. Make them feel heard and helped.
+${extraContext ? `\nRELEVANT KNOWLEDGE:\n${extraContext}` : ''}`;
 }
 
 // ── Database migrations ───────────────────────────────────────
@@ -299,11 +241,21 @@ const verifyAdmin = (req, res, next) => {
 };
 
 // ═══════════════════════════════════════════════════════════════
-// CONVERSATION ROUTES
+// CONVERSATION ROUTES — SESSION ISOLATED
+// Each user gets their own private conversations via session_id
 // ═══════════════════════════════════════════════════════════════
+
+// Add session_id column if not exists (migration)
+pool.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS session_id TEXT`).catch(()=>{});
+
 app.get('/api/conversations', async (req, res) => {
   try {
-    const r = await pool.query('SELECT id, title, created_at, updated_at FROM conversations ORDER BY updated_at DESC LIMIT 100');
+    const sessionId = req.headers['x-session-id'] || req.query.session_id;
+    if (!sessionId) return res.json([]); // no session = no convos shown
+    const r = await pool.query(
+      'SELECT id, title, created_at, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
+      [sessionId]
+    );
     res.json(r.rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -320,7 +272,11 @@ app.get('/api/conversations/:id', async (req, res) => {
 app.post('/api/conversations', async (req, res) => {
   try {
     const id = uuidv4();
-    await pool.query('INSERT INTO conversations (id, title) VALUES ($1, $2)', [id, req.body.title || 'New conversation']);
+    const sessionId = req.headers['x-session-id'] || req.body.session_id || 'anonymous';
+    await pool.query(
+      'INSERT INTO conversations (id, title, session_id) VALUES ($1, $2, $3)',
+      [id, req.body.title || 'New conversation', sessionId]
+    );
     res.json({ id, title: req.body.title || 'New conversation', messages: [] });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -371,32 +327,14 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   res.flushHeaders();
 
   try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-pro',
-      systemInstruction: systemPrompt,
-      generationConfig: {
-        temperature: temperature,
-        topP: topP,
-        maxOutputTokens: 8192,
-      },
-    });
+    const { response: fullResponse, provider } = await callAI(systemPrompt, message, history);
 
-    const chat = model.startChat({
-      history: history.slice(-20).map(m => ({
-        role: m.role === 'user' ? 'user' : 'model',
-        parts: [{ text: m.content }],
-      })),
-    });
-
-    const result = await chat.sendMessageStream(message);
-    let fullResponse = '';
-
-    for await (const chunk of result.stream) {
-      const text = chunk.text();
-      if (text) {
-        fullResponse += text;
-        res.write(`data: ${JSON.stringify({ text })}\n\n`);
-      }
+    // Stream the response word by word for typing effect
+    const words = fullResponse.split(' ');
+    for (let i = 0; i < words.length; i++) {
+      const chunk = words[i] + (i < words.length - 1 ? ' ' : '');
+      res.write(`data: ${JSON.stringify({ text: chunk, provider })}\n\n`);
+      await new Promise(r => setTimeout(r, 5));
     }
 
     // Save response and update conversation
@@ -404,17 +342,13 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
       'INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, $3, $4)',
       [uuidv4(), conversationId, 'model', fullResponse]
     ).catch(() => {});
-
     await pool.query('UPDATE conversations SET updated_at = NOW() WHERE id = $1', [conversationId]).catch(() => {});
 
     // Auto-title on first message
     if (history.length === 0) {
       try {
-        const tm = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-        const tr = await tm.generateContent(
-          `Write a 4-6 word title for a conversation starting with: "${message.substring(0, 80)}". Return ONLY the title, nothing else.`
-        );
-        const title = tr.response.text().trim().substring(0, 60);
+        const titleWords = message.substring(0, 60).split(' ').slice(0, 6).join(' ');
+        const title = titleWords.length > 3 ? titleWords : message.substring(0, 40);
         await pool.query('UPDATE conversations SET title = $1 WHERE id = $2', [title, conversationId]);
         res.write(`data: ${JSON.stringify({ title })}\n\n`);
       } catch {}
@@ -424,26 +358,28 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     if (Math.random() < 0.25 && fullResponse.length > 300) {
       setImmediate(async () => {
         try {
-          const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-          const r = await m.generateContent(
-            `You are Zearn AI by Mugumya Zeal. Extract ONE specific, valuable fact from this response that is worth remembering. Return ONLY the fact, one sentence:\n\nQ: ${message}\nA: ${fullResponse.substring(0, 500)}`
+          const { response: fact } = await callAI(
+            'Extract ONE specific valuable fact worth remembering. Return ONLY the fact as one sentence, nothing else.',
+            `Q: ${message}\nA: ${fullResponse.substring(0, 500)}`
           );
-          const fact = r.response.text().trim().replace(/^[-•]\s*/, '');
-          if (fact.length > 30 && fact.length < 600) {
+          const cleaned = fact.trim().replace(/^[-•]\s*/, '');
+          if (cleaned.length > 30 && cleaned.length < 600) {
             await pool.query(
               'INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4)',
-              [fact, 'self-reflection', 0.85, 'self-learned']
+              [cleaned, 'self-reflection', 0.85, 'self-learned']
             );
           }
         } catch {}
       });
     }
 
+    res.write(`data: ${JSON.stringify({ done: true, provider })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
   } catch (error) {
     console.error('Chat error:', error.message);
-    res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+    res.write(`data: ${JSON.stringify({ text: 'I encountered an error. Please try again in a moment.' })}\n\n`);
+    res.write('data: [DONE]\n\n');
     res.end();
   }
 });
@@ -484,25 +420,19 @@ ${context ? `PROJECT CONTEXT:\n${context}` : ''}`;
   }
 
   try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-pro',
-      systemInstruction: codePrompt,
-      generationConfig: { temperature: 0.2, topP: 0.95, maxOutputTokens: 8192 },
-    });
-
     const fullPrompt = `Generate complete, production-ready ${language}${framework ? ` (${framework})` : ''} code for:\n${prompt}\n\nRequirements: complete implementation, ALL imports, full error handling, TypeScript types throughout, ready to run immediately.`;
 
     if (stream) {
-      const result = await model.generateContentStream(fullPrompt);
-      for await (const chunk of result.stream) {
-        const text = chunk.text();
-        if (text) res.write(`data: ${JSON.stringify({ text })}\n\n`);
+      const { response: code, provider } = await callAI(codePrompt, fullPrompt);
+      const words = code.split(' ');
+      for (let i = 0; i < words.length; i++) {
+        res.write(`data: ${JSON.stringify({ text: words[i] + (i < words.length - 1 ? ' ' : '') })}\n\n`);
       }
       res.write('data: [DONE]\n\n');
       res.end();
     } else {
-      const result = await model.generateContent(fullPrompt);
-      res.json({ code: result.response.text(), language, framework });
+      const { response: code } = await callAI(codePrompt, fullPrompt);
+      res.json({ code, language, framework });
     }
   } catch (error) {
     if (stream) { res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`); res.end(); }
@@ -525,16 +455,9 @@ app.post('/api/generate/explain', chatLimiter, async (req, res) => {
   };
 
   try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-pro',
-      systemInstruction: `You are ZEARN, expert code ${mode}er by Mugumya Zeal, Uganda. Be precise, specific, actionable. Always show complete corrected code, never partial.`,
-      generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
-    });
-
-    const result = await model.generateContent(
-      `${modePrompts[mode] || modePrompts.explain}\n\n\`\`\`${language}\n${code}\n\`\`\``
-    );
-    res.json({ result: result.response.text(), mode, language });
+    const sys = `You are ZEARN, expert code ${mode}er by Mugumya Zeal, Uganda. Be precise, specific, actionable. Always show complete corrected code, never partial.`;
+    const { response } = await callAI(sys, `${modePrompts[mode] || modePrompts.explain}\n\n\`\`\`${language}\n${code}\n\`\`\``);
+    res.json({ result: response, mode, language });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -543,10 +466,67 @@ app.post('/api/generate/explain', chatLimiter, async (req, res) => {
 // ── Vision ────────────────────────────────────────────────────
 app.post('/api/vision/analyze', chatLimiter, async (req, res) => {
   try {
-    const { image, mimeType, prompt = 'Analyze this image in full detail. If code is visible, explain it completely.' } = req.body;
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-pro' });
-    const result = await model.generateContent([prompt, { inlineData: { mimeType: mimeType || 'image/jpeg', data: image } }]);
-    res.json({ description: result.response.text() });
+    const {
+      image, mimeType = 'image/jpeg',
+      prompt = 'Analyze this image in full detail. Describe everything you see. If there is text, read it all. If there is code, explain it. If there is a document, summarize it.'
+    } = req.body;
+
+    if (!image) {
+      return res.status(400).json({ error: 'No image data provided' });
+    }
+
+    // Try Gemini Vision REST API (handles images natively)
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (geminiKey) {
+      try {
+        const https = await import('https');
+        const body = JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: image } }
+            ]
+          }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
+        });
+
+        const description = await new Promise((resolve, reject) => {
+          const path = `/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+          const req2 = https.default.request(
+            { hostname: 'generativelanguage.googleapis.com', path, method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } },
+            res2 => {
+              let d = '';
+              res2.on('data', c => d += c);
+              res2.on('end', () => {
+                try {
+                  const j = JSON.parse(d);
+                  if (j.error) return reject(new Error(j.error.message));
+                  const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
+                  if (!text) return reject(new Error('Empty vision response'));
+                  resolve(text);
+                } catch(e) { reject(e); }
+              });
+            }
+          );
+          req2.on('error', reject);
+          req2.setTimeout(30000, () => req2.destroy(new Error('Vision timeout')));
+          req2.write(body); req2.end();
+        });
+
+        return res.json({ description, provider: 'Gemini Vision' });
+      } catch (visionErr) {
+        console.error('Gemini Vision error:', visionErr.message);
+        // Fall through to text-only fallback
+      }
+    }
+
+    // Fallback: describe without image (Groq/others don't support vision)
+    const { response } = await callAI(
+      'You are an expert image analyst. The user has uploaded an image.',
+      `The user uploaded an image and asks: "${prompt}". Since vision is temporarily unavailable, ask them to describe what's in the image and you'll analyze it from their description.`
+    );
+    res.json({ description: response, provider: 'text-fallback' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -579,9 +559,11 @@ app.post('/api/search', chatLimiter, async (req, res) => {
       if (results.length > 0) {
         const combined = results.map(r => r.snippet || '').join(' ').substring(0, 2000);
         try {
-          const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-          const ex = await m.generateContent(`Extract 2-3 key facts from this text about "${req.body.query}". Return ONLY the facts, one per line starting with -:\n${combined}`);
-          const facts = ex.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
+          const { response } = await callAI(
+            'Extract 2-3 key facts from this text. Return ONLY facts, one per line starting with -:',
+            `Topic: "${req.body.query}"\n${combined}`
+          );
+          const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
           for (const fact of facts) {
             if (fact.length > 20 && fact.length < 500) {
               await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
@@ -687,11 +669,11 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
       const text = [wikiData.extract || '', ddgData.AbstractText || ''].join(' ').substring(0, 3000);
       if (text.length < 50) return;
 
-      const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-      const r = await m.generateContent(
-        `Extract 4-6 high-quality factual statements from this text about "${topic}". Each fact must be self-contained, specific, and informative. Return ONLY facts, one per line, starting with -:\n\n${text}`
+      const { response } = await callAI(
+        'Extract 4-6 high-quality factual statements from the provided text. Each fact must be self-contained, specific, and informative. Return ONLY facts, one per line, starting with -:',
+        `Topic: "${topic}"\n\n${text}`
       );
-      const facts = r.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
+      const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
 
       let learned = 0;
       for (const fact of facts) {
@@ -723,10 +705,11 @@ app.patch('/api/messages/:id/rate', async (req, res) => {
       setImmediate(async () => {
         try {
           const msgs = await pool.query('SELECT role, content FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 4', [req.body.conversationId]);
-          const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-          const r = await m.generateContent(`Zearn AI by Mugumya Zeal: user disliked this response. One specific improvement to remember (one sentence):\n${JSON.stringify(msgs.rows)}`);
-          const insight = r.response.text().trim();
-          if (insight.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)', [insight,'self-correction',0.9,'improvement']);
+          const { response: insight } = await callAI(
+            'Zearn AI by Mugumya Zeal: user disliked this response. One specific improvement to remember (one sentence):',
+            JSON.stringify(msgs.rows)
+          );
+          if (insight.trim().length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)', [insight.trim(),'self-correction',0.9,'improvement']);
         } catch {}
       });
     }
@@ -752,8 +735,9 @@ app.post('/api/agent/chat', chatLimiter, async (req, res) => {
       [uuidv4(), convId, 'user', message]
     ).catch(() => {});
 
-    // Run multi-agent orchestration
-    const { response, metadata } = await orchestrate(message, history, {}, pool);
+    // Run AI
+    const { response, provider } = await callAI(buildSystemPrompt(), message, history);
+    const metadata = { provider };
 
     // Save AI response
     await pool.query(
@@ -784,9 +768,11 @@ app.get('/api/agents/status', async (req, res) => {
 app.post('/api/code', chatLimiter, async (req, res) => {
   try {
     const { prompt, language = 'typescript' } = req.body;
-    const { CoderAgent } = await import('./Agents/coderAgent.js');
-    const result = await CoderAgent.run(prompt, [], null);
-    res.json({ code: result });
+    const { response: code } = await callAI(
+      `You are ZEARN, expert code generator. Write complete, production-ready ${language} code. Never truncate.`,
+      prompt
+    );
+    res.json({ code });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -794,9 +780,11 @@ app.post('/api/code', chatLimiter, async (req, res) => {
 app.post('/api/security/audit', chatLimiter, async (req, res) => {
   try {
     const { code, language = 'typescript' } = req.body;
-    const { SecurityAgent } = await import('./Agents/securityAgent.js');
-    const result = await SecurityAgent.auditCode(code, language);
-    res.json({ audit: result });
+    const { response: audit } = await callAI(
+      'You are ZEARN security expert. Find ALL vulnerabilities. For each: severity, description, exact fix with code.',
+      `Language: ${language}\n\n\`\`\`${language}\n${code}\n\`\`\``
+    );
+    res.json({ audit });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -804,9 +792,11 @@ app.post('/api/security/audit', chatLimiter, async (req, res) => {
 app.post('/api/architect', chatLimiter, async (req, res) => {
   try {
     const { requirements } = req.body;
-    const { ArchitectAgent } = await import('./Agents/architectAgent.js');
-    const result = await ArchitectAgent.run(requirements, [], null);
-    res.json({ design: result });
+    const { response: design } = await callAI(
+      'You are ZEARN architect. Design complete system architecture with components, APIs, database schema, and deployment.',
+      requirements
+    );
+    res.json({ design });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -820,12 +810,23 @@ app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
     const facts = await pool.query('SELECT COUNT(*) FROM knowledge');
+    const convs = await pool.query('SELECT COUNT(*) FROM conversations').catch(() => ({rows:[{count:0}]}));
+    const msgs = await pool.query('SELECT COUNT(*) FROM messages').catch(() => ({rows:[{count:0}]}));
+    const categories = await pool.query(
+      'SELECT category, COUNT(*) as cnt FROM knowledge GROUP BY category ORDER BY cnt DESC LIMIT 8'
+    ).catch(() => ({rows:[]}));
     res.json({
       status: 'healthy',
       creator: 'Mugumya Zeal, Uganda 🇺🇬',
       facts: parseInt(facts.rows[0].count),
+      conversations: parseInt(convs.rows[0].count),
+      messages: parseInt(msgs.rows[0].count),
+      categories: categories.rows,
       time: new Date().toISOString(),
       version: '3.0.0',
+      providers: 7,
+      primaryProvider: 'Groq (LLaMA 3.3 70B)',
+      learning: 'autonomous — every 2 hours',
     });
   } catch (e) { res.status(500).json({ status: 'unhealthy', error: e.message }); }
 });
@@ -844,15 +845,17 @@ function startAutonomousLearning() {
   // First learning cycle after 60 seconds
   setTimeout(async () => {
     const topic = topics[topicIndex++ % topics.length];
-    console.log(`\n🧠 [Auto-learn] Starting learning: "${topic}"`);
+    console.log(`\n🧠 [Auto-learn] Starting: "${topic}"`);
     try {
       const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(topic)}&format=json&no_html=1`,
         { headers: { 'User-Agent': 'ZearnAI/3.0' }, signal: AbortSignal.timeout(8000) });
       const data = await r.json();
       if (data.AbstractText) {
-        const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-        const ex = await m.generateContent(`Extract 3 key facts from: "${data.AbstractText}". Return ONLY facts, one per line starting with -:`);
-        const facts = ex.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
+        const { response } = await callAI(
+          'Extract 3 key facts. Return ONLY facts, one per line starting with -:',
+          data.AbstractText
+        );
+        const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
         let count = 0;
         for (const fact of facts) {
           if (fact.length > 20) {
@@ -875,9 +878,8 @@ function startAutonomousLearning() {
       if (!r.ok) return;
       const data = await r.json();
       if (data.AbstractText) {
-        const m = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-        const ex = await m.generateContent(`Extract 3 key facts. One per line starting with -:\n${data.AbstractText}`);
-        const facts = ex.response.text().split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
+        const { response } = await callAI('Extract 3 key facts. One per line starting with -:', data.AbstractText);
+        const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
         for (const fact of facts) {
           if (fact.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
             [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
