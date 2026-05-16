@@ -17,6 +17,11 @@ import pg from 'pg';
 import { v4 as uuidv4 } from 'uuid';
 import rateLimit from 'express-rate-limit';
 import { callAI, getProviderStatus } from './aiProviders.js';
+import { routeMessage } from './agentRouter.js';
+import {
+  ensureKnowledgeTable, loadKnowledgeFiles, runLearningCycle,
+  retrieveRelevantKnowledge, getKnowledgeStats
+} from './knowledgeLoader.js';
 
 dotenv.config();
 
@@ -25,7 +30,7 @@ const app = express();
 app.use(cors({
   origin: (origin, cb) => cb(null, true),
   methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id'],
+  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token'],
 }));
 app.options('*', cors());
 app.use(express.json({ limit: '50mb' }));
@@ -327,6 +332,14 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   res.flushHeaders();
 
   try {
+    // ── Route to the right agent ──────────────────────────────
+    const { intent, systemPrompt: agentPrompt, preferredProvider } = await routeMessage(message);
+    console.log(`[Chat] Agent: ${intent} | Provider: ${preferredProvider}`);
+
+    // ── Build system prompt with RAG knowledge ────────────────
+    const knowledgeContext = await retrieveRelevantKnowledge(message, 5);
+    const systemPrompt = agentPrompt + knowledgeContext;
+
     const { response: fullResponse, provider } = await callAI(systemPrompt, message, history);
 
     // Stream the response word by word for typing effect
@@ -809,24 +822,22 @@ app.use('/api/*', (req, res) => {
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
-    const facts = await pool.query('SELECT COUNT(*) FROM knowledge');
+    const kStats = await getKnowledgeStats();
     const convs = await pool.query('SELECT COUNT(*) FROM conversations').catch(() => ({rows:[{count:0}]}));
     const msgs = await pool.query('SELECT COUNT(*) FROM messages').catch(() => ({rows:[{count:0}]}));
-    const categories = await pool.query(
-      'SELECT category, COUNT(*) as cnt FROM knowledge GROUP BY category ORDER BY cnt DESC LIMIT 8'
-    ).catch(() => ({rows:[]}));
     res.json({
       status: 'healthy',
       creator: 'Mugumya Zeal, Uganda 🇺🇬',
-      facts: parseInt(facts.rows[0].count),
+      facts: kStats.total,
+      categories: kStats.categories,
       conversations: parseInt(convs.rows[0].count),
       messages: parseInt(msgs.rows[0].count),
-      categories: categories.rows,
       time: new Date().toISOString(),
       version: '3.0.0',
       providers: 7,
       primaryProvider: 'Groq (LLaMA 3.3 70B)',
-      learning: 'autonomous — every 2 hours',
+      agents: ['coder','debugger','security','architect','researcher','writer','systems','analyst','uganda','general'],
+      learning: 'autonomous — every 2 hours + JSON files on startup',
     });
   } catch (e) { res.status(500).json({ status: 'unhealthy', error: e.message }); }
 });
@@ -893,22 +904,43 @@ function startAutonomousLearning() {
 }
 
 
-// ── Keep-alive ping (prevents Render free tier from sleeping) ──
+// ── Keep-alive ping ──────────────────────────────────────────
 const SELF_URL = process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
 setInterval(async () => {
   try {
     const http = await import('node:https');
-    http.get(SELF_URL + '/health', (res) => {
+    http.default.get(SELF_URL + '/health', (res) => {
       console.log('[Keep-alive] pinged /health —', res.statusCode);
     }).on('error', () => {});
   } catch {}
-}, 14 * 60 * 1000); // every 14 minutes
+}, 14 * 60 * 1000);
 
-// ── Server startup ────────────────────────────────────────────
+// ── Server startup ─────────────────────────────────────────────
 async function start() {
   try {
     await runMigrations();
+    await ensureKnowledgeTable();
+
+    // Load all knowledge JSON files from /knowledge folder
+    setImmediate(async () => {
+      const loaded = await loadKnowledgeFiles();
+      if (loaded > 0) console.log(`📚 Loaded ${loaded} facts from knowledge files`);
+    });
+
+    // Start autonomous learning with knowledgeLoader
     startAutonomousLearning();
+
+    // Override autonomous learning to use knowledgeLoader's runLearningCycle
+    setInterval(async () => {
+      try {
+        await runLearningCycle(callAI);
+      } catch (e) { console.error('[AutoLearn]', e.message); }
+    }, 2 * 60 * 60 * 1000); // every 2 hours
+
+    // First learning cycle after 90 seconds
+    setTimeout(async () => {
+      try { await runLearningCycle(callAI); } catch {}
+    }, 90000);
 
     const PORT = parseInt(process.env.PORT || '3001');
     app.listen(PORT, () => {
