@@ -25,7 +25,7 @@ const app = express();
 app.use(cors({
   origin: (origin, cb) => cb(null, true),
   methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token'],
+  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id'],
 }));
 app.options('*', cors());
 app.use(express.json({ limit: '50mb' }));
