@@ -36,30 +36,78 @@ export async function ensureKnowledgeTable() {
   `);
 }
 
-// ── Load all JSON files from knowledge/ folder ────────────────
+// ── Load all knowledge files (JSON + Python skill files) ─────
 export async function loadKnowledgeFiles() {
-  const knowledgeDir = path.join(process.cwd(), 'knowledge');
-  
-  let files;
-  try {
-    files = await fs.readdir(knowledgeDir);
-  } catch {
-    console.log('[KnowledgeLoader] No knowledge/ folder found — skipping JSON load');
+  // Search multiple locations
+  const searchPaths = [
+    path.join(process.cwd()),                        // current dir (server/)
+    path.join(process.cwd(), 'knowledge'),           // server/knowledge/
+    path.join(process.cwd(), '..', 'knowledge'),     // ZEARN-AI/knowledge/
+    '/opt/render/project/src/server',                // Render server path
+    '/opt/render/project/src/knowledge',             // Render knowledge path
+  ];
+
+  let allFiles = [];
+  let foundDir = '';
+
+  for (const searchDir of searchPaths) {
+    try {
+      const dirFiles = await fs.readdir(searchDir);
+      const skillFiles = dirFiles.filter(f =>
+        (f.endsWith('.json') || f.endsWith('.py')) &&
+        (f.startsWith('skill_') || f.startsWith('0') || f.includes('knowledge'))
+      );
+      if (skillFiles.length > 0) {
+        allFiles = skillFiles.map(f => ({ file: f, dir: searchDir }));
+        foundDir = searchDir;
+        console.log(`[KnowledgeLoader] Found ${skillFiles.length} skill files in: ${searchDir}`);
+        break;
+      }
+    } catch {}
+  }
+
+  if (!allFiles.length) {
+    console.log('[KnowledgeLoader] No skill files found — skipping');
     return 0;
   }
 
-  const jsonFiles = files.filter(f => f.endsWith('.json'));
   let totalLoaded = 0;
 
-  for (const file of jsonFiles) {
+  for (const { file, dir } of allFiles) {
     try {
-      const filePath = path.join(knowledgeDir, file);
-      const content = await fs.readFile(filePath, 'utf8');
-      const data = JSON.parse(content);
+      const filePath = path.join(dir, file);
+      const raw = await fs.readFile(filePath, 'utf8');
+      let facts = [];
+      const category = file.replace(/\.(json|py)$/, '').replace(/^\d+_/, '').replace(/^skill_/, '');
 
-      // Handle different JSON structures
-      const facts = extractFacts(data, file);
-      const category = file.replace('.json', '').replace(/^\d+_/, '');
+      if (file.endsWith('.json')) {
+        try {
+          const data = JSON.parse(raw);
+          facts = extractFacts(data, file);
+        } catch { continue; }
+      } else if (file.endsWith('.py')) {
+        // Extract facts from Python skill files
+        // Look for string literals, docstrings, and fact arrays
+        const lines = raw.split('\n');
+        for (const line of lines) {
+          const trimmed = line.trim();
+          // Extract quoted strings that look like facts (40-500 chars)
+          const matches = trimmed.match(/["']([A-Z][^"']{38,498})["']/g);
+          if (matches) {
+            for (const m of matches) {
+              const fact = m.slice(1, -1).trim();
+              if (fact.length > 40 && fact.length < 500 && !fact.includes('{') && !fact.includes('import ')) {
+                facts.push(fact);
+              }
+            }
+          }
+          // Extract # comments that are facts
+          if (trimmed.startsWith('#') && trimmed.length > 50) {
+            const comment = trimmed.replace(/^#+\s*/, '');
+            if (comment.length > 40 && /[A-Z]/.test(comment[0])) facts.push(comment);
+          }
+        }
+      }
 
       for (const fact of facts) {
         if (!fact || fact.length < 15 || fact.length > 1000) continue;
@@ -70,12 +118,12 @@ export async function loadKnowledgeFiles() {
              ON CONFLICT (fact) DO UPDATE SET
                confidence = GREATEST(knowledge.confidence, $3),
                source = $2`,
-            [fact.trim(), `knowledge/${file}`, 0.85, category]
+            [fact.trim(), `skill/${file}`, 0.85, category]
           );
           totalLoaded++;
         } catch {}
       }
-      console.log(`[KnowledgeLoader] ✅ ${file}: ${facts.length} facts`);
+      if (facts.length > 0) console.log(`[KnowledgeLoader] ✅ ${file}: ${facts.length} facts extracted`);
     } catch (err) {
       console.error(`[KnowledgeLoader] ✗ ${file}: ${err.message}`);
     }
