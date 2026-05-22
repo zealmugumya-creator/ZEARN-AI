@@ -23,24 +23,22 @@ import {
   retrieveRelevantKnowledge, getKnowledgeStats
 } from './knowledgeLoader.js';
 import {
-  setupAuthTables, registerUser, loginUser, getMe, requireAuth, optionalAuth, verifyToken
+  setupAuthTables, registerUser, loginUser, getMe, requireAuth, optionalAuth
 } from './auth.js';
 
 dotenv.config();
 
 const app = express();
 // FIX: Allow file:// origin (null) so zearn-simple.html works
-app.use(cors({
+const corsOptions = {
   origin: (origin, cb) => cb(null, true),
   methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','x-user-id'],
+  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','X-Session-Id'],
+  exposedHeaders: ['x-session-id'],
   credentials: true,
-}));
-app.options('*', cors({
-  origin: (origin, cb) => cb(null, true),
-  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','x-user-id'],
-  credentials: true,
-}));
+};
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '50mb' }));
 
 // ── Database ──────────────────────────────────────────────────
@@ -327,7 +325,16 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // Fix: disable Nginx buffering on Render
   res.flushHeaders();
+
+  // Keep-alive heartbeat every 15s so Render/proxies don't kill the stream
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(': heartbeat\n\n');
+  }, 15000);
+
+  // Clean up heartbeat if client disconnects early
+  req.on('close', () => clearInterval(heartbeat));
 
   try {
     // Save user message (non-blocking)
@@ -415,9 +422,11 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
 
     res.write(`data: ${JSON.stringify({ done: true, provider })}\n\n`);
     res.write('data: [DONE]\n\n');
+    clearInterval(heartbeat);
     res.end();
   } catch (error) {
     console.error('Chat error:', error.message);
+    clearInterval(heartbeat);
     res.write(`data: ${JSON.stringify({ text: 'I encountered an error. Please try again in a moment.' })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
@@ -840,15 +849,15 @@ app.post('/api/architect', chatLimiter, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// 404 handler for unknown API routes
-app.use('/api/*', (req, res) => {
-  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
-});
-
 // ── Auth routes ───────────────────────────────────────────────
 app.post('/api/auth/register', registerUser);
 app.post('/api/auth/login', loginUser);
 app.get('/api/me', requireAuth, getMe);
+
+// 404 handler MUST be last — after all routes
+app.use('/api/*', (req, res) => {
+  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
+});
 
 // ── Admin stats (creator only) ────────────────────────────────
 app.get('/api/admin/stats', requireAuth, async (req, res) => {
@@ -970,7 +979,7 @@ async function start() {
   try {
     await runMigrations();
     await ensureKnowledgeTable();
-    try { await setupAuthTables(); } catch (e) { console.error('[Auth] Table setup error (non-fatal):', e.message); }
+    await setupAuthTables();
 
     // Start autonomous learning (original)
     startAutonomousLearning();
