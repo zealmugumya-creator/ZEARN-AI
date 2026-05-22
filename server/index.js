@@ -23,7 +23,7 @@ import {
   retrieveRelevantKnowledge, getKnowledgeStats
 } from './knowledgeLoader.js';
 import {
-  setupAuthTables, registerUser, loginUser, getMe, requireAuth, optionalAuth
+  setupAuthTables, registerUser, loginUser, getMe, requireAuth, optionalAuth, verifyToken
 } from './auth.js';
 
 dotenv.config();
@@ -33,9 +33,14 @@ const app = express();
 app.use(cors({
   origin: (origin, cb) => cb(null, true),
   methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token'],
+  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','x-user-id'],
+  credentials: true,
 }));
-app.options('*', cors());
+app.options('*', cors({
+  origin: (origin, cb) => cb(null, true),
+  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','x-user-id'],
+  credentials: true,
+}));
 app.use(express.json({ limit: '50mb' }));
 
 // ── Database ──────────────────────────────────────────────────
@@ -322,10 +327,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
-  const heartbeat=setInterval(()=>{if(!res.writableEnded)res.write(':hb\n\n');},15000);
-  req.on('close',()=>clearInterval(heartbeat));
 
   try {
     // Save user message (non-blocking)
@@ -968,7 +970,7 @@ async function start() {
   try {
     await runMigrations();
     await ensureKnowledgeTable();
-    await setupAuthTables();
+    try { await setupAuthTables(); } catch (e) { console.error('[Auth] Table setup error (non-fatal):', e.message); }
 
     // Start autonomous learning (original)
     startAutonomousLearning();
