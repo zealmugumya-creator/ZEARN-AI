@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZEARN AI — Voice</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;color:#e0f0ff;font-family:'Syne',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none}
+
+/* ── Background ── */
+#bg-canvas{position:fixed;inset:0;z-index:0}
+.content{position:relative;z-index:10;display:flex;flex-direction:column;align-items:center;gap:0;width:100%;max-width:500px;padding:20px}
+
+/* ── Avatar ── */
+.avatar-ring{position:relative;width:220px;height:220px;margin-bottom:20px}
+.avatar-ring canvas{position:absolute;inset:0}
+#face-canvas{border-radius:50%}
+
+/* ── Status ── */
+.status-area{text-align:center;margin-bottom:24px;min-height:60px}
+.status-name{font-family:'Orbitron',monospace;font-size:22px;font-weight:900;letter-spacing:3px;background:linear-gradient(135deg,#7b61ff,#00ffc3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 12px rgba(0,255,195,0.4))}
+.status-label{font-size:11px;color:#4a6a8a;font-family:'Orbitron',monospace;letter-spacing:.15em;margin-top:4px;transition:all .3s}
+.status-label.listening{color:#00ffc3;filter:drop-shadow(0 0 6px #00ffc3)}
+.status-label.thinking{color:#7b61ff;filter:drop-shadow(0 0 6px #7b61ff)}
+.status-label.speaking{color:#ff6b35;filter:drop-shadow(0 0 6px #ff6b35)}
+
+/* ── Transcript ── */
+.transcript-box{width:100%;background:rgba(0,255,195,0.04);border:1px solid rgba(0,255,195,0.1);border-radius:16px;padding:16px 20px;min-height:80px;max-height:160px;overflow-y:auto;margin-bottom:20px;font-size:13px;line-height:1.6;transition:all .3s}
+.transcript-box .you{color:#a0c0e0;margin-bottom:8px}
+.transcript-box .you span{color:#ffffff;font-weight:600}
+.transcript-box .zearn{color:#6a9ab0;margin-bottom:4px}
+.transcript-box .zearn span{color:#00ffc3;font-weight:500}
+.interim{color:#4a6a8a;font-style:italic;font-size:12px}
+
+/* ── Controls ── */
+.controls{display:flex;gap:14px;align-items:center;margin-bottom:20px}
+.btn-speak{width:80px;height:80px;border-radius:50%;border:2px solid rgba(0,255,195,0.4);background:rgba(0,255,195,0.08);color:#00ffc3;font-size:28px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0}
+.btn-speak:hover{background:rgba(0,255,195,0.15);border-color:rgba(0,255,195,0.7);transform:scale(1.05)}
+.btn-speak.listening{background:rgba(0,255,195,0.2);border-color:#00ffc3;box-shadow:0 0 30px rgba(0,255,195,0.4),0 0 60px rgba(0,255,195,0.15);animation:pulse-listen 1s ease-in-out infinite}
+.btn-speak.thinking{background:rgba(123,97,255,0.2);border-color:#7b61ff;box-shadow:0 0 30px rgba(123,97,255,0.4);animation:pulse-think .6s ease-in-out infinite}
+.btn-speak.speaking{background:rgba(255,107,53,0.2);border-color:#ff6b35;box-shadow:0 0 30px rgba(255,107,53,0.4);animation:pulse-speak .4s ease-in-out infinite}
+@keyframes pulse-listen{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes pulse-think{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.05);opacity:.7}}
+@keyframes pulse-speak{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+
+.btn-mute,.btn-close{width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#6a8a9a;font-size:18px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center}
+.btn-mute:hover{background:rgba(255,170,0,0.1);border-color:rgba(255,170,0,0.4);color:#ffaa00}
+.btn-close:hover{background:rgba(255,51,102,0.1);border-color:rgba(255,51,102,0.4);color:#ff3366}
+.btn-mute.muted{background:rgba(255,170,0,0.15);border-color:#ffaa00;color:#ffaa00}
+
+/* ── Voice selector ── */
+.voice-row{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.voice-row label{font-size:10px;color:#4a6a8a;font-family:'Orbitron',monospace;letter-spacing:.1em;text-transform:uppercase}
+.voice-row select{background:rgba(0,0,0,0.6);border:1px solid rgba(0,255,195,0.2);border-radius:8px;color:#a0d0e0;padding:5px 10px;font-size:11px;font-family:'Syne',sans-serif;outline:none;cursor:pointer}
+.voice-row select:focus{border-color:rgba(0,255,195,0.5)}
+
+/* ── Hint ── */
+.hint{font-size:10px;color:#2a4a5a;text-align:center;font-family:'Orbitron',monospace;letter-spacing:.08em}
+.hint span{color:#3a6a5a}
+
+/* ── Conversation mode toggle ── */
+.mode-row{display:flex;gap:8px;margin-bottom:16px}
+.mode-btn{padding:5px 14px;border-radius:20px;border:1px solid rgba(0,255,195,0.15);background:transparent;color:#4a6a8a;font-size:10px;font-family:'Orbitron',monospace;letter-spacing:.08em;cursor:pointer;transition:all .2s}
+.mode-btn.on{background:rgba(0,255,195,0.12);border-color:rgba(0,255,195,0.4);color:#00ffc3}
+
+/* ── Wave bars ── */
+.wave-bars{display:flex;gap:3px;align-items:center;height:24px;margin-top:6px}
+.wave-bar{width:3px;background:#00ffc3;border-radius:3px;height:4px;transition:height .1s;opacity:0}
+.wave-bars.active .wave-bar{opacity:1}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="content">
+  <!-- Avatar -->
+  <div class="avatar-ring">
+    <canvas id="ring-canvas" width="220" height="220"></canvas>
+    <canvas id="face-canvas" width="220" height="220" style="position:absolute;inset:0"></canvas>
+  </div>
+
+  <!-- Status -->
+  <div class="status-area">
+    <div class="status-name">ZEARN AI</div>
+    <div class="status-label" id="status-label">Ready to listen</div>
+    <div class="wave-bars" id="wave-bars">
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+      <div class="wave-bar"></div><div class="wave-bar"></div>
+    </div>
+  </div>
+
+  <!-- Voice selector -->
+  <div class="voice-row">
+    <label>Voice</label>
+    <select id="voice-sel">
+      <option>Loading voices…</option>
+    </select>
+  </div>
+
+  <!-- Mode -->
+  <div class="mode-row">
+    <button class="mode-btn on" id="mode-conv" onclick="setMode('conv')">🔄 Continuous</button>
+    <button class="mode-btn" id="mode-push" onclick="setMode('push')">👆 Push to Talk</button>
+  </div>
+
+  <!-- Transcript -->
+  <div class="transcript-box" id="transcript">
+    <div class="zearn"><span>Hello! I am ZEARN. Press the microphone and speak to me — I'm listening.</span></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn-mute" id="btn-mute" onclick="toggleMute()" title="Mute/Unmute">🔊</button>
+    <button class="btn-speak" id="btn-speak" onclick="toggleListen()" title="Speak to ZEARN">🎤</button>
+    <button class="btn-close" onclick="closeVoice()" title="Close">✕</button>
+  </div>
+
+  <div class="hint">Press <span>🎤</span> to speak • ZEARN listens and talks back</div>
+</div>
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+let convId = null;
+let mode = 'conv'; // 'conv' = continuous, 'push' = push to talk
+let recognition = null;
+let synth = window.speechSynthesis;
+let voices = [];
+let selectedVoice = null;
+let listening = false;
+let speaking = false;
+let muted = false;
+let autoRestart = true;
+let history = [];
+let animFrame = null;
+let waveInterval = null;
+
+// ── Canvas setup ──────────────────────────────────────────────
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+const ringCanvas = document.getElementById('ring-canvas');
+const ringCtx = ringCanvas.getContext('2d');
+const faceCanvas = document.getElementById('face-canvas');
+const faceCtx = faceCanvas.getContext('2d');
+
+let avatarState = 'idle'; // idle, listening, thinking, speaking
+let ringAngle = 0;
+let eyeBlink = 0;
+let mouthOpen = 0;
+let mouthTarget = 0;
+let particles = [];
+
+// Background particles
+function initBg() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+  for(let i=0;i<80;i++) particles.push({
+    x:Math.random()*bgCanvas.width, y:Math.random()*bgCanvas.height,
+    vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.3,
+    r:Math.random()*1.5+.5, o:Math.random()*.4+.05,
+    c: Math.random() > .5 ? '#00ffc3' : '#7b61ff'
+  });
+}
+
+function drawBg() {
+  bgCtx.fillStyle='rgba(0,0,5,0.85)';
+  bgCtx.fillRect(0,0,bgCanvas.width,bgCanvas.height);
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0)p.x=bgCanvas.width; if(p.x>bgCanvas.width)p.x=0;
+    if(p.y<0)p.y=bgCanvas.height; if(p.y>bgCanvas.height)p.y=0;
+    bgCtx.beginPath(); bgCtx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    bgCtx.fillStyle=p.c.replace(')',`,${p.o})`).replace('rgb','rgba').replace('#00ffc3',`rgba(0,255,195,${p.o})`).replace('#7b61ff',`rgba(123,97,255,${p.o})`);
+    bgCtx.fill();
+  });
+  // Grid lines
+  bgCtx.strokeStyle='rgba(0,255,195,0.02)';
+  bgCtx.lineWidth=1;
+  for(let x=0;x<bgCanvas.width;x+=60){bgCtx.beginPath();bgCtx.moveTo(x,0);bgCtx.lineTo(x,bgCanvas.height);bgCtx.stroke()}
+  for(let y=0;y<bgCanvas.height;y+=60){bgCtx.beginPath();bgCtx.moveTo(0,y);bgCtx.lineTo(bgCanvas.width,y);bgCtx.stroke()}
+}
+
+function drawRing() {
+  const cx=110,cy=110,r=100;
+  ringCtx.clearRect(0,0,220,220);
+
+  // Outer glow ring
+  const colors = avatarState==='listening'?['#00ffc3','#00aa88']:
+                 avatarState==='thinking'?['#7b61ff','#4a3a99']:
+                 avatarState==='speaking'?['#ff6b35','#aa3a10']:
+                 ['#1a3a5a','#0a1a2a'];
+
+  const grad = ringCtx.createRadialGradient(cx,cy,80,cx,cy,110);
+  grad.addColorStop(0,'transparent');
+  grad.addColorStop(0.7,colors[0]+'22');
+  grad.addColorStop(1,'transparent');
+  ringCtx.fillStyle=grad;
+  ringCtx.beginPath();ringCtx.arc(cx,cy,110,0,Math.PI*2);ringCtx.fill();
+
+  // Rotating arcs
+  const n = avatarState==='thinking'?8:4;
+  for(let i=0;i<n;i++){
+    const a=ringAngle+i*(Math.PI*2/n);
+    const len = avatarState==='thinking'?Math.PI/3:Math.PI/6;
+    ringCtx.beginPath();
+    ringCtx.arc(cx,cy,r,a,a+len);
+    ringCtx.strokeStyle=colors[0]+(avatarState==='idle'?'44':'aa');
+    ringCtx.lineWidth=avatarState==='thinking'?2:3;
+    ringCtx.stroke();
+  }
+
+  // Main circle border
+  ringCtx.beginPath();ringCtx.arc(cx,cy,88,0,Math.PI*2);
+  ringCtx.strokeStyle=colors[0]+'66';
+  ringCtx.lineWidth=1.5;
+  ringCtx.stroke();
+
+  // Data dots on ring
+  for(let i=0;i<24;i++){
+    const a=i*(Math.PI*2/24)+ringAngle*.5;
+    const x2=cx+Math.cos(a)*r, y2=cy+Math.sin(a)*r;
+    const active=Math.sin(ringAngle*3+i)>.3;
+    ringCtx.beginPath();ringCtx.arc(x2,y2,active?2:1,0,Math.PI*2);
+    ringCtx.fillStyle=active?colors[0]:colors[0]+'44';
+    ringCtx.fill();
+  }
+}
+
+function drawFace() {
+  const cx=110,cy=110;
+  faceCtx.clearRect(0,0,220,220);
+
+  // Face background
+  const faceGrad=faceCtx.createRadialGradient(cx,cy-10,20,cx,cy,88);
+  faceGrad.addColorStop(0,'#0d1f35');
+  faceGrad.addColorStop(1,'#020810');
+  faceCtx.beginPath();faceCtx.arc(cx,cy,88,0,Math.PI*2);
+  faceCtx.fillStyle=faceGrad;faceCtx.fill();
+
+  // Head shape
+  faceCtx.beginPath();
+  faceCtx.ellipse(cx,cy-8,42,52,0,0,Math.PI*2);
+  faceCtx.fillStyle='rgba(0,40,80,0.6)';faceCtx.fill();
+  faceCtx.strokeStyle='rgba(0,255,195,0.15)';faceCtx.lineWidth=1;faceCtx.stroke();
+
+  // Neck
+  faceCtx.beginPath();
+  faceCtx.moveTo(cx-12,cy+42);faceCtx.lineTo(cx-14,cy+65);
+  faceCtx.lineTo(cx+14,cy+65);faceCtx.lineTo(cx+12,cy+42);
+  faceCtx.fillStyle='rgba(0,40,80,0.5)';faceCtx.fill();
+
+  // Shoulders
+  faceCtx.beginPath();
+  faceCtx.ellipse(cx,cy+80,55,20,0,0,Math.PI);
+  faceCtx.fillStyle='rgba(0,30,60,0.6)';faceCtx.fill();
+  faceCtx.strokeStyle='rgba(0,255,195,0.1)';faceCtx.lineWidth=1;faceCtx.stroke();
+
+  // Eyes
+  const eyeColor = avatarState==='thinking'?'#7b61ff':
+                   avatarState==='listening'?'#00ffc3':
+                   avatarState==='speaking'?'#ff6b35':'#00aaff';
+  eyeBlink = Math.max(0,eyeBlink-.05);
+  const eyeH = eyeBlink>0?2*(1-eyeBlink):10;
+
+  [-16,16].forEach(ex=>{
+    // Eye glow
+    const eg=faceCtx.createRadialGradient(cx+ex,cy-10,0,cx+ex,cy-10,12);
+    eg.addColorStop(0,eyeColor+'88');eg.addColorStop(1,'transparent');
+    faceCtx.beginPath();faceCtx.arc(cx+ex,cy-10,12,0,Math.PI*2);
+    faceCtx.fillStyle=eg;faceCtx.fill();
+    // Eye
+    faceCtx.beginPath();
+    faceCtx.ellipse(cx+ex,cy-10,7,eyeH,0,0,Math.PI*2);
+    faceCtx.fillStyle=eyeColor;faceCtx.fill();
+    // Pupil
+    faceCtx.beginPath();faceCtx.arc(cx+ex,cy-10,3,0,Math.PI*2);
+    faceCtx.fillStyle='#001020';faceCtx.fill();
+    // Highlight
+    faceCtx.beginPath();faceCtx.arc(cx+ex+2,cy-13,1.5,0,Math.PI*2);
+    faceCtx.fillStyle='rgba(255,255,255,0.8)';faceCtx.fill();
+  });
+
+  // Nose
+  faceCtx.beginPath();
+  faceCtx.moveTo(cx,cy-2);faceCtx.lineTo(cx-5,cy+10);faceCtx.lineTo(cx+5,cy+10);
+  faceCtx.strokeStyle='rgba(0,180,220,0.3)';faceCtx.lineWidth=1.5;faceCtx.stroke();
+
+  // Mouth
+  mouthOpen += (mouthTarget - mouthOpen) * 0.2;
+  const mw=22, mh=Math.max(2,mouthOpen*14);
+  const mg=faceCtx.createLinearGradient(cx-mw,cy+20,cx+mw,cy+20);
+  mg.addColorStop(0,'transparent');mg.addColorStop(0.5,eyeColor+'bb');mg.addColorStop(1,'transparent');
+
+  faceCtx.beginPath();
+  faceCtx.ellipse(cx,cy+22,mw,mh,0,0,Math.PI*2);
+  faceCtx.fillStyle=mouthOpen>2?'#001a2a':'transparent';
+  faceCtx.fill();
+  faceCtx.strokeStyle=mg;faceCtx.lineWidth=2;faceCtx.stroke();
+
+  // Tech lines on forehead
+  const lc='rgba(0,255,195,0.15)';
+  [[cx-20,cy-55,cx+20,cy-55],[cx-15,cy-50,cx+15,cy-50]].forEach(([x1,y1,x2,y2])=>{
+    faceCtx.beginPath();faceCtx.moveTo(x1,y1);faceCtx.lineTo(x2,y2);
+    faceCtx.strokeStyle=lc;faceCtx.lineWidth=1;faceCtx.stroke();
+  });
+
+  // Circuit dots
+  [[cx-30,cy-20],[cx+30,cy-20],[cx-35,cy+10],[cx+35,cy+10]].forEach(([dx,dy])=>{
+    faceCtx.beginPath();faceCtx.arc(dx,dy,2,0,Math.PI*2);
+    faceCtx.fillStyle='rgba(0,255,195,0.3)';faceCtx.fill();
+  });
+}
+
+function animate() {
+  drawBg();
+  ringAngle += avatarState==='thinking'?.04:avatarState==='speaking'?.025:.008;
+  if(Math.random()<.01) eyeBlink=1;
+  mouthTarget = avatarState==='speaking'?Math.abs(Math.sin(Date.now()*.015))*8:
+                avatarState==='listening'?1:0;
+  drawRing(); drawFace();
+  animFrame=requestAnimationFrame(animate);
+}
+
+function setAvatarState(s) {
+  avatarState=s;
+  const lbl=document.getElementById('status-label');
+  const btn=document.getElementById('btn-speak');
+  const bars=document.getElementById('wave-bars');
+  lbl.className='status-label '+s;
+  btn.className='btn-speak '+(s==='idle'?'':s);
+  bars.className='wave-bars '+(s==='listening'?'active':'');
+
+  const labels={idle:'Ready to listen',listening:'Listening…',thinking:'Thinking…',speaking:'Speaking…'};
+  lbl.textContent=labels[s]||'Ready';
+
+  // Wave bars animation
+  if(s==='listening') startWave(); else stopWave();
+}
+
+function startWave() {
+  const bars=document.querySelectorAll('.wave-bar');
+  waveInterval=setInterval(()=>{
+    bars.forEach(b=>{b.style.height=Math.random()*16+4+'px'});
+  },100);
+}
+function stopWave() {
+  clearInterval(waveInterval);
+  document.querySelectorAll('.wave-bar').forEach(b=>b.style.height='4px');
+}
+
+// ── Voice setup ───────────────────────────────────────────────
+function loadVoices() {
+  function pop() {
+    const all=synth.getVoices().filter(v=>v.lang.startsWith('en'));
+    const sel=document.getElementById('voice-sel');
+    sel.innerHTML='';
+    all.forEach((v,i)=>{
+      const o=document.createElement('option');
+      o.value=i; o.textContent=v.name.replace('Microsoft ','').replace('Google ','').slice(0,22);
+      sel.appendChild(o);
+      if(v.name.includes('Male')||v.name.includes('David')||v.name.includes('Guy'))sel.value=i;
+    });
+    selectedVoice=all[sel.value]||all[0]||null;
+    sel.onchange=()=>{selectedVoice=all[sel.value]||null};
+    voices=all;
+  }
+  if(synth.getVoices().length)pop();
+  synth.addEventListener('voiceschanged',pop);
+}
+
+function speak(text) {
+  if(muted||!text.trim())return;
+  synth.cancel();
+  setAvatarState('speaking');
+  const clean=text.replace(/[#*`_\[\]()>←→]/g,'').replace(/<[^>]*>/g,'').slice(0,600);
+  const u=new SpeechSynthesisUtterance(clean);
+  if(selectedVoice)u.voice=selectedVoice;
+  u.rate=.95; u.pitch=1.05; u.volume=1;
+  u.onend=()=>{
+    setAvatarState('idle');
+    speaking=false;
+    // Auto-restart listening in continuous mode
+    if(mode==='conv'&&autoRestart){
+      setTimeout(()=>startListening(),600);
+    }
+  };
+  u.onerror=()=>{setAvatarState('idle');speaking=false};
+  speaking=true;
+  synth.speak(u);
+}
+
+// ── Speech Recognition ────────────────────────────────────────
+function initRecognition() {
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){addTranscript('zearn','⚠ Voice not supported in this browser. Try Chrome or Edge.');return null}
+  const r=new SR();
+  r.continuous=true;
+  r.interimResults=true;
+  r.lang='en-UG';
+  r.maxAlternatives=1;
+
+  r.onstart=()=>{listening=true;setAvatarState('listening')};
+  r.onend=()=>{
+    listening=false;
+    if(avatarState==='listening')setAvatarState('idle');
+  };
+  r.onerror=(e)=>{
+    listening=false;setAvatarState('idle');
+    if(e.error!=='no-speech'&&e.error!=='aborted')
+      addTranscript('zearn','⚠ Microphone error: '+e.error);
+  };
+
+  let interimEl=null;
+  r.onresult=(e)=>{
+    let interim='', final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)final+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    // Show interim
+    if(interim){
+      if(!interimEl){interimEl=document.createElement('div');interimEl.className='interim';document.getElementById('transcript').appendChild(interimEl)}
+      interimEl.textContent=interim+'…';
+    }
+    // Process final
+    if(final.trim()){
+      if(interimEl){interimEl.remove();interimEl=null}
+      addTranscript('you',final.trim());
+      stopListening();
+      processMessage(final.trim());
+    }
+  };
+  return r;
+}
+
+function startListening() {
+  if(listening||speaking)return;
+  if(!recognition)recognition=initRecognition();
+  if(!recognition)return;
+  try{recognition.start()}catch(e){listening=false}
+}
+
+function stopListening() {
+  if(!listening)return;
+  try{recognition.stop()}catch(e){}
+  listening=false;
+}
+
+function toggleListen() {
+  if(speaking){synth.cancel();speaking=false;setAvatarState('idle');return}
+  if(listening)stopListening();
+  else startListening();
+}
+
+// ── API call ──────────────────────────────────────────────────
+async function processMessage(text) {
+  setAvatarState('thinking');
+  try {
+    // Create conv if needed
+    if(!convId){
+      try{const r=await fetch(API+'/api/conversations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:text.slice(0,50)})});const d=await r.json();convId=d.id}catch{convId='voice-'+Date.now()}
+    }
+
+    const res=await fetch(API+'/api/chat/'+convId,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:text,history:history.slice(-6)})
+    });
+    if(!res.ok)throw new Error('Server '+res.status);
+
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    let buf='',full='';
+    while(true){
+      const{value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n\n');buf=lines.pop()||'';
+      for(const line of lines){
+        if(line.startsWith(':'))continue;
+        if(!line.startsWith('data:'))continue;
+        const raw=line.slice(5).trim();if(raw==='[DONE]')break;
+        try{const p=JSON.parse(raw);if(p.text)full+=p.text}catch{}
+      }
+    }
+
+    if(full){
+      history.push({role:'user',content:text},{role:'model',content:full});
+      if(history.length>12)history=history.slice(-12);
+      addTranscript('zearn',full);
+      speak(full);
+    } else {
+      setAvatarState('idle');
+      if(mode==='conv')setTimeout(()=>startListening(),800);
+    }
+  } catch(e) {
+    setAvatarState('idle');
+    addTranscript('zearn','⚠ Connection error. Check your internet.');
+    if(mode==='conv')setTimeout(()=>startListening(),2000);
+  }
+}
+
+// ── UI helpers ────────────────────────────────────────────────
+function addTranscript(who,text) {
+  const box=document.getElementById('transcript');
+  const el=document.createElement('div');
+  el.className=who;
+  const clean=text.replace(/<[^>]*>/g,'').slice(0,300)+(text.length>300?'…':'');
+  el.innerHTML=who==='you'?`<span>You:</span> ${clean}`:`<span>ZEARN:</span> ${clean}`;
+  box.appendChild(el);
+  box.scrollTop=box.scrollHeight;
+  // Keep max 8 messages
+  while(box.children.length>8)box.removeChild(box.firstChild);
+}
+
+function toggleMute() {
+  muted=!muted;
+  const btn=document.getElementById('btn-mute');
+  btn.textContent=muted?'🔇':'🔊';
+  btn.classList.toggle('muted',muted);
+  if(muted&&speaking)synth.cancel();
+}
+
+function setMode(m) {
+  mode=m;
+  document.getElementById('mode-conv').classList.toggle('on',m==='conv');
+  document.getElementById('mode-push').classList.toggle('on',m==='push');
+  if(m==='push'){autoRestart=false;stopListening()}
+  else{autoRestart=true}
+}
+
+function closeVoice() {
+  synth.cancel();stopListening();autoRestart=false;
+  if(window.opener)window.opener.focus();
+  window.close();
+}
+
+window.addEventListener('resize',()=>{
+  bgCanvas.width=window.innerWidth;bgCanvas.height=window.innerHeight;
+});
+
+// ── Init ──────────────────────────────────────────────────────
+initBg();loadVoices();
+animate();
+
+// Auto-start listening after 1 second
+setTimeout(()=>{
+  if(mode==='conv'){
+    startListening();
+    speak('Hello! I am ZEARN, your autonomous AI assistant. I am ready to talk. Just speak, and I will listen and respond.');
+  }
+},1000);
+</script>
+</body>
+</html>
