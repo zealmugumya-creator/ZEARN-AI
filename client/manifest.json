@@ -3,13 +3,31 @@
   "short_name": "ZEARN",
   "description": "Superintelligent AI by Mugumya Zeal, Kampala Uganda",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#03030a",
-  "theme_color": "#00ffc3",
+  "background_color": "#020408",
+  "theme_color": "#00d4ff",
   "orientation": "portrait-primary",
+  "lang": "en",
+  "categories": ["productivity", "utilities", "education"],
   "icons": [
-    { "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2303030a'/><text y='.9em' font-size='80' x='10'>⚡</text></svg>", "sizes": "192x192", "type": "image/svg+xml" },
-    { "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2303030a'/><text y='.9em' font-size='80' x='10'>⚡</text></svg>", "sizes": "512x512", "type": "image/svg+xml" }
+    { "src": "/icons/icon-72.png", "sizes": "72x72", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-96.png", "sizes": "96x96", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-144.png", "sizes": "144x144", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-152.png", "sizes": "152x152", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
-  "categories": ["productivity", "utilities", "education"]
+  "screenshots": [
+    { "src": "/icons/screenshot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide" },
+    { "src": "/icons/screenshot-narrow.png", "sizes": "390x844", "type": "image/png", "form_factor": "narrow" }
+  ],
+  "shortcuts": [
+    { "name": "New Chat", "short_name": "Chat", "description": "Start a new conversation", "url": "/?action=new", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96" }] },
+    { "name": "Code Mode", "short_name": "Code", "description": "Write and debug code", "url": "/?mode=code", "icons": [{ "src": "/icons/icon-96.png", "sizes": "96x96" }] }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
 }

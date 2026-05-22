@@ -443,6 +443,7 @@ header{position:relative;z-index:10;padding:10px 20px;display:flex;align-items:c
     <button class="hbtn" id="auto-speak-btn" onclick="toggleAutoSpeak()">🔇 Auto-speak</button>
     <button class="hbtn" id="stop-btn" style="display:none" onclick="window.speechSynthesis.cancel();document.getElementById('stop-btn').style.display='none'">⏹ Stop</button>
     <button class="hbtn" onclick="openAvatar()">🤖 TALK</button>
+    <button class="hbtn" id="install-btn" onclick="installApp()" style="display:none;background:rgba(0,255,195,0.12);color:var(--accent);border:1px solid rgba(0,255,195,0.3);border-radius:7px;padding:5px 10px;font-size:11px">📲 Install</button>
     <button class="hbtn" onclick="openMonitorLock()">⚙️</button>
     <div class="hbtn hbtn-user" id="user-btn" style="display:none">
       <div class="user-av" id="user-av">Z</div>
@@ -665,7 +666,7 @@ function enterApp(){
 // ── STATE ─────────────────────────────────────────────────────
 let convId=null,convs=[],busy=false,sidebarOpen=false;
 let imgData=null,imgMime=null,recognition=null,listening=false;
-let activeMode='chat',backendReady=false,wakingUp=false,pendingMsg=null;
+let activeMode='chat',backendReady=true,wakingUp=false,pendingMsg=null; // FIX: start ready
 let autoSpeak=false,voices=[],selectedVoice=null,currentUtter=null;
 let avatarListening=false,avRecognition=null,avatarAnim=null;
 
@@ -722,7 +723,7 @@ function setEnabled(on){document.getElementById('send-btn').disabled=!on;documen
 async function ping(){try{const r=await fetch(API+'/health',{signal:AbortSignal.timeout(8000)});return r.ok}catch{return false}}
 async function startWakeUp(){
   if(wakingUp||backendReady)return;
-  wakingUp=true;setWake('⏳ Connecting to ZEARN…','warn');setEnabled(false);
+  wakingUp=true;setWake('⏳ Connecting to ZEARN…','warn'); // FIX: no disable
   let att=0;const iv=setInterval(async()=>{att++;
     if(await ping()){clearInterval(iv);backendReady=true;wakingUp=false;
       try{const r=await fetch(API+'/health');const d=await r.json();
@@ -796,7 +797,7 @@ async function sendMsg(){
   let text=inp.value.trim();
   if(!text&&!imgData)return;
   if(!text)text='Analyze this image in full detail.';
-  if(!backendReady){pendingMsg=text;inp.value='';if(!wakingUp)startWakeUp();return}
+  if(!backendReady&&!wakingUp){startWakeUp();} // FIX: don't block
   inp.value='';autoResize();await sendText(text);
 }
 async function sendText(text){
@@ -857,6 +858,7 @@ async function sendText(text){
       while(true){const{value,done}=await reader.read();if(done)break;
         buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';
         for(const block of blocks){
+          if(block.startsWith(':'))continue; // skip SSE heartbeat
           if(!block.startsWith('data:'))continue;
           const raw=block.slice(5).trim();if(raw==='[DONE]')break;
           try{const p=JSON.parse(raw);
@@ -1019,6 +1021,35 @@ document.getElementById('user-input').addEventListener('input',autoResize);
 // ── STATS ─────────────────────────────────────────────────────
 async function loadStats(){try{const r=await fetch(API+'/health');const d=await r.json();const f=d.facts?.toLocaleString()||'?';document.getElementById('fact-count')&&(document.getElementById('fact-count').textContent=f);document.getElementById('status-facts')&&(document.getElementById('status-facts').textContent=f+' facts in memory');}catch{}}
 loadStats();
+</script>
+<script>
+// ── PWA Service Worker ────────────────────────────────────────
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('/sw.js')
+      .then(r=>console.log('ZEARN SW ready'))
+      .catch(e=>console.log('SW:',e.message));
+  });
+}
+
+// ── PWA Install Prompt ────────────────────────────────────────
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;
+  const btn=document.getElementById('install-btn');
+  if(btn)btn.style.display='flex';
+});
+function installApp(){
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(c=>{
+    if(c.outcome==='accepted')toast('✅ ZEARN AI installed!','ok');
+    deferredPrompt=null;
+    const btn=document.getElementById('install-btn');
+    if(btn)btn.style.display='none';
+  });
+}
+window.addEventListener('appinstalled',()=>toast('✅ ZEARN installed on device','ok'));
 </script>
 </body>
 </html>
