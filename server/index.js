@@ -877,6 +877,18 @@ app.get('/api/admin/stats', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+
+// ── Trigger learning manually ─────────────────────────────────
+app.post('/api/admin/trigger-learning', adminLimiter, verifyAdmin, async (req, res) => {
+  res.json({ started: true, message: 'Learning cycle triggered' });
+  setImmediate(async () => {
+    try {
+      await runLearningCycle(callAI);
+      console.log('✅ Manual learning cycle complete');
+    } catch (e) { console.error('[Manual Learn]', e.message); }
+  });
+});
+
 // ── Health check ──────────────────────────────────────────────
 app.get('/health', async (req, res) => {
   try {
@@ -908,6 +920,15 @@ function startAutonomousLearning() {
     'machine learning transformers', 'TypeScript 5 features', 'React 19 new features',
     'East Africa fintech', 'climate change solutions', 'space exploration 2025',
     'CRISPR gene therapy', 'Rust programming language', 'WebAssembly applications',
+    'artificial intelligence 2025', 'Python programming best practices', 'Node.js performance',
+    'PostgreSQL database optimization', 'Docker containerization', 'Kubernetes orchestration',
+    'MTN Uganda mobile money', 'Airtel Africa fintech', 'Uganda digital economy',
+    'cryptocurrency blockchain 2025', 'solar energy Africa', 'machine learning Africa',
+    'JavaScript frameworks 2025', 'API design best practices', 'microservices architecture',
+    'data science Uganda', 'software engineering Uganda', 'tech startups Kampala',
+    'React hooks patterns', 'Node.js Express framework', 'MongoDB database',
+    'cloud computing AWS', 'DevOps CI/CD pipelines', 'web security OWASP',
+    'entrepreneurship Africa', 'startup funding East Africa', 'digital marketing Uganda',
   ];
 
   let topicIndex = 0;
@@ -929,7 +950,7 @@ function startAutonomousLearning() {
         let count = 0;
         for (const fact of facts) {
           if (fact.length > 20) {
-            await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+            await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
               [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
             count++;
           }
@@ -951,13 +972,13 @@ function startAutonomousLearning() {
         const { response } = await callAI('Extract 3 key facts. One per line starting with -:', data.AbstractText);
         const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
         for (const fact of facts) {
-          if (fact.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+          if (fact.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
             [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
         }
         console.log(`📚 [Auto] learned: ${topic}`);
       }
     } catch {}
-  }, 2 * 60 * 60 * 1000);
+  }, 30 * 60 * 1000); // Learn every 30 minutes
 
   console.log('🔄 Autonomous learning: first cycle in 60s, then every 2 hours');
 }

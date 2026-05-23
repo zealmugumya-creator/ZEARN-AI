@@ -8,6 +8,10 @@
 <meta name="apple-mobile-web-app-title" content="ZEARN AI"/>
 <link rel="manifest" href="/manifest.json"/>
 <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta http-equiv="Expires" content="0"/>
+<!-- v202605230411 -->
 <title>ZEARN AI</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
 <style>
@@ -335,7 +339,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <textarea id="inp" rows="1" placeholder="Ask ZEARN anything…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
         <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
       </div>
-      <div class="input-hint" id="input-hint">online · <span id="fact-count">–</span> facts in memory</div>
+      <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00d4ff;margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
       <input type="file" id="img-file" accept="image/*" style="display:none" onchange="onImgFile(event)"/>
     </div>
   </div>
