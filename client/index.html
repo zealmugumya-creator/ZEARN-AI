@@ -230,6 +230,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 #img-preview{display:none;position:relative;margin-bottom:6px;max-width:760px;margin-left:auto;margin-right:auto}
 #img-preview img{max-height:80px;border-radius:8px;border:1px solid var(--border)}
 #img-preview button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:none;background:#ff4444;color:#fff;font-size:10px;cursor:pointer}
+
+/* Binary rain */
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+
+/* Monitor security - blur when window not focused */
+#monitor.blurred .mon-body{filter:blur(8px);pointer-events:none}
+
 </style>
 </head>
 <body>
@@ -371,42 +378,54 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 
 <!-- MONITOR -->
 <div id="monitor">
+  <canvas id="mon-rain" style="position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.18"></canvas>
+  <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%">
   <div class="mon-bar">
-    <div class="mon-title">⚙ ZEARN CONTROL CENTER</div>
-    <button class="mon-close" onclick="document.getElementById('monitor').classList.remove('show')">✕ Close</button>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:10px;height:10px;border-radius:50%;background:#00ffc3;box-shadow:0 0 8px #00ffc3;animation:pulse-dot 1.5s ease-in-out infinite"></div>
+      <div class="mon-title">⚡ ZEARN CONTROL CENTER</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span style="font-family:monospace;font-size:10px;color:var(--text3)" id="mon-clock"></span>
+      <button class="mon-close" onclick="stopMonRain();document.getElementById('monitor').classList.remove('show')">✕ Close</button>
+    </div>
   </div>
   <div class="mon-body">
-    <div class="mon-card">
-      <h4>System Status</h4>
+    <div class="mon-card" style="border-color:rgba(0,255,195,.15)">
+      <h4>🖥 System Status</h4>
       <div class="mon-stat"><span>Status</span><span id="m-status">–</span></div>
-      <div class="mon-stat"><span>Facts</span><span id="m-facts">–</span></div>
+      <div class="mon-stat"><span>Facts in Brain</span><span id="m-facts" style="color:#00ffc3">–</span></div>
       <div class="mon-stat"><span>Conversations</span><span id="m-convs">–</span></div>
       <div class="mon-stat"><span>Messages</span><span id="m-msgs">–</span></div>
-      <div class="mon-stat"><span>Version</span><span>v3.0</span></div>
+      <div class="mon-stat"><span>Agents Active</span><span style="color:#7b61ff">10</span></div>
+      <div class="mon-stat"><span>Version</span><span>v3.0 🇺🇬</span></div>
     </div>
     <div class="mon-card">
-      <h4>Actions</h4>
+      <h4>⚡ Quick Actions</h4>
       <div class="mon-btns">
         <button class="mon-btn" onclick="monRefresh()">🔄 Refresh Stats</button>
+        <button class="mon-btn" onclick="monTriggerLearn()">🧠 Trigger Learning</button>
         <button class="mon-btn" onclick="window.open('https://zearn-backend.onrender.com/health','_blank')">📡 Health Check</button>
         <button class="mon-btn" onclick="window.open('https://dash.cloudflare.com','_blank')">☁ Cloudflare</button>
         <button class="mon-btn" onclick="window.open('https://dashboard.render.com','_blank')">🖥 Render</button>
+        <button class="mon-btn" onclick="window.open('https://supabase.com/dashboard','_blank')">🗄 Supabase</button>
       </div>
     </div>
     <div class="mon-card">
-      <h4>Activity Log</h4>
-      <div class="mon-log" id="mon-log">Connecting…</div>
+      <h4>📋 Activity Log</h4>
+      <div class="mon-log" id="mon-log">Initializing ZEARN systems…</div>
     </div>
-    <div class="mon-card">
-      <h4>Personal Interface</h4>
+    <div class="mon-card" style="border-color:rgba(123,97,255,.2)">
+      <h4>🔮 Private Interface — Creator Only</h4>
       <div class="mon-chat">
-        <div class="mon-resp" id="mon-resp">Private channel to ZEARN</div>
+        <div class="mon-resp" id="mon-resp">Private channel to ZEARN brain</div>
         <div class="mon-chat-row">
           <input id="mon-inp" placeholder="Talk to ZEARN privately…" onkeydown="if(event.key==='Enter')monChat()"/>
           <button class="mon-send" onclick="monChat()">SEND</button>
         </div>
       </div>
     </div>
+  </div>
   </div>
 </div>
 
@@ -694,15 +713,35 @@ function onImgFile(e){
 
 // ── Avatar ────────────────────────────────────────────────────
 let avFrame=null,avAngle=0,avMouth=0,avMouthT=0,avState='idle';
+// Lip sync - real phoneme-driven mouth movement
+let avPhoneme=0,avSyllableTimer=null,avCurrentText='',avCharIdx=0;
+function avStartLipSync(text){
+  avCurrentText=text;avCharIdx=0;
+  // Map characters to mouth openness
+  const vowels='aeiouAEIOU';
+  const stops='bpdtgkBPDTGK';
+  clearInterval(avSyllableTimer);
+  // Estimate speech speed ~120wpm = ~10chars/sec
+  const charsPerMs=text.length>0?Math.min(15,text.length)/1000:0.01;
+  avSyllableTimer=setInterval(()=>{
+    if(avCharIdx>=avCurrentText.length){clearInterval(avSyllableTimer);avMouthT=0;return}
+    const ch=avCurrentText[avCharIdx];
+    if(vowels.includes(ch)) avMouthT=8+Math.random()*5;
+    else if(stops.includes(ch)) avMouthT=0;
+    else if(ch===' ') avMouthT=1;
+    else avMouthT=3+Math.random()*3;
+    avCharIdx++;
+  },80);
+}
+function avStopLipSync(){clearInterval(avSyllableTimer);avMouthT=0;avMouth=0}
 function openAvatar(){document.getElementById('avatar-panel').classList.add('show');startAvAnim();startAvConv()}
-function closeAvatar(){document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel()}
+function closeAvatar(){document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync()}
 function startAvAnim(){
   const c=document.getElementById('av-canvas'),ctx=c.getContext('2d');
   function frame(){
     avAngle+=avState==='thinking'?.04:avState==='speaking'?.025:.008;
-    avMouth+=(avMouthT-avMouth)*.2;
-    if(avState==='speaking')avMouthT=Math.abs(Math.sin(Date.now()*.012))*12;
-    else avMouthT=0;
+    avMouth+=(avMouthT-avMouth)*.25; // faster response
+    if(avState!=='speaking')avMouthT=0;
     ctx.clearRect(0,0,160,160);
     // Glow
     const g=ctx.createRadialGradient(80,80,30,80,80,80);
@@ -777,10 +816,23 @@ async function avSendMsg(text){
     document.getElementById('av-transcript').textContent='ZEARN: '+full.slice(0,120)+(full.length>120?'…':'');
     if(!avMuted){
       setAvState('speaking');
-      const u=new SpeechSynthesisUtterance(full.replace(/[#*`_]/g,'').slice(0,400));
+      const cleanText=full.replace(/[#*`_\[\]]/g,'').replace(/<[^>]*>/g,'').slice(0,400);
+      const u=new SpeechSynthesisUtterance(cleanText);
       const idx=document.getElementById('voice-sel')?.value||0;if(voices[idx])u.voice=voices[idx];
       u.rate=.95;u.pitch=1.05;
-      u.onend=()=>{setAvState('idle');setTimeout(()=>{if(!avMuted)avToggleMic()},600)};
+      u.onstart=()=>{avStartLipSync(cleanText)};
+      u.onboundary=(e)=>{
+        if(e.name==='word'){
+          // Real word boundary - drive mouth from actual speech position
+          const word=cleanText.slice(e.charIndex,e.charIndex+e.charLength||5);
+          const vowels='aeiouAEIOU';
+          const hasVowel=[...word].some(c=>vowels.includes(c));
+          avMouthT=hasVowel?7+Math.random()*6:3+Math.random()*3;
+          avCharIdx=e.charIndex;
+        }
+      };
+      u.onend=()=>{setAvState('idle');avStopLipSync();setTimeout(()=>{if(!avMuted)avToggleMic()},600)};
+      u.onerror=()=>{setAvState('idle');avStopLipSync()};
       speechSynthesis.speak(u);
     }else setAvState('idle');
     addMsg('user',text);addMsg('assistant',full);
@@ -794,9 +846,58 @@ function checkPw(){
   if(document.getElementById('lock-pw').value===MONITOR_PW){
     document.getElementById('mon-lock').classList.remove('show');
     document.getElementById('monitor').classList.add('show');
+    startMonRain();
     monRefresh();
   }else{document.getElementById('lock-pw').value='';document.getElementById('lock-pw').placeholder='Wrong password';}
 }
+
+// ── Binary Rain for Monitor ───────────────────────────────────
+let monRainFrame=null;
+function startMonRain(){
+  const c=document.getElementById('mon-rain');
+  if(!c)return;
+  c.width=window.innerWidth;c.height=window.innerHeight;
+  const ctx=c.getContext('2d');
+  const cols=Math.floor(c.width/14);
+  const drops=Array(cols).fill(1);
+  const chars='01アイウエオZEARN01アカサタナハ01010101';
+  function rain(){
+    ctx.fillStyle='rgba(0,9,20,0.06)';ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle='#00ffc3';ctx.font='12px monospace';
+    drops.forEach((y,i)=>{
+      const ch=chars[Math.floor(Math.random()*chars.length)];
+      const x=i*14;
+      ctx.fillStyle=Math.random()>.95?'#ffffff':Math.random()>.7?'#00ffc3':'#004433';
+      ctx.fillText(ch,x,y*14);
+      if(y*14>c.height&&Math.random()>.975)drops[i]=0;
+      drops[i]++;
+    });
+    monRainFrame=requestAnimationFrame(rain);
+  }
+  rain();
+  // Clock
+  setInterval(()=>{const el=document.getElementById('mon-clock');if(el)el.textContent=new Date().toLocaleTimeString()},1000);
+  // Security: blur when tab loses focus
+  document.addEventListener('visibilitychange',()=>{
+    const mon=document.getElementById('monitor');
+    if(mon&&mon.classList.contains('show'))mon.classList.toggle('blurred',document.hidden);
+  });
+}
+function stopMonRain(){
+  cancelAnimationFrame(monRainFrame);
+  const c=document.getElementById('mon-rain');
+  if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height)}
+}
+async function monTriggerLearn(){
+  const log=document.getElementById('mon-log');
+  log.innerHTML='['+new Date().toLocaleTimeString()+'] 🧠 Triggering learning cycle…\n'+log.innerHTML;
+  try{
+    const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':prompt('Admin token:')||''}});
+    const d=await r.json();
+    log.innerHTML='['+new Date().toLocaleTimeString()+'] ✅ '+d.message+'\n'+log.innerHTML;
+  }catch(e){log.innerHTML='[ERR] '+e.message+'\n'+log.innerHTML}
+}
+
 async function monRefresh(){
   const log=document.getElementById('mon-log');
   log.innerHTML='Connecting…';
@@ -806,8 +907,12 @@ async function monRefresh(){
     document.getElementById('m-facts').textContent=(d.facts||0).toLocaleString();
     document.getElementById('m-convs').textContent=d.conversations||0;
     document.getElementById('m-msgs').textContent=d.messages||0;
-    document.getElementById('fact-count').textContent=(d.facts||0).toLocaleString();
-    log.innerHTML='['+new Date().toLocaleTimeString()+'] Connected · '+(d.facts||0)+' facts\n'+(log.innerHTML||'');
+    const ts='['+new Date().toLocaleTimeString()+']';
+    log.innerHTML=ts+' ✅ Connected — '+(d.facts||0)+' facts in brain\n'+
+      ts+' 🌐 Primary: Groq LLaMA 3.3 70B\n'+
+      ts+' 🔄 Next learning in ~30min\n'+
+      ts+' 🛡 '+d.agents?.length+' agents active\n'+
+      (log.innerHTML||'');
   }catch(e){log.innerHTML='[ERR] '+e.message}
 }
 async function monChat(){
