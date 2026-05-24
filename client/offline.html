@@ -1,25 +1,33 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>ZEARN AI — Offline</title>
-  <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    body{background:#020408;color:#c8e0f0;font-family:'Syne',sans-serif;height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}
-    .icon{font-size:80px;margin-bottom:24px}
-    h1{color:#00d4ff;font-size:28px;margin-bottom:12px}
-    p{color:#4a7090;margin-bottom:32px;max-width:300px;line-height:1.6}
-    button{background:#00d4ff;color:#000;border:none;padding:14px 32px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer}
-    button:hover{background:#00b8dd}
-  </style>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZEARN AI — Offline</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#020408;color:#c8e0f0;font-family:'Segoe UI',sans-serif;
+  display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:20px}
+.orb{width:100px;height:100px;border-radius:50%;margin:0 auto 24px;
+  background:radial-gradient(circle,rgba(0,212,255,.3),transparent);
+  border:2px solid rgba(0,212,255,.3);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.08);opacity:1}}
+h1{font-size:28px;font-weight:700;color:#00d4ff;margin-bottom:8px;letter-spacing:2px}
+p{color:#4a7090;font-size:14px;margin-bottom:24px;line-height:1.6}
+button{padding:12px 28px;background:linear-gradient(135deg,#004488,#00d4ff);
+  color:#fff;border:none;border-radius:10px;font-size:14px;cursor:pointer;font-weight:600;
+  transition:opacity .15s}
+button:hover{opacity:.85}
+.facts{margin-top:20px;font-size:11px;color:#1a3a50;font-family:monospace}
+</style>
 </head>
 <body>
-  <div>
-    <div class="icon">⚡</div>
-    <h1>ZEARN AI</h1>
-    <p>You're offline. Connect to the internet to chat with ZEARN.</p>
-    <button onclick="location.reload()">Try Again</button>
-  </div>
+<div>
+  <div class="orb"></div>
+  <h1>ZEARN AI</h1>
+  <p>You're offline.<br/>ZEARN is waiting for your connection to return.</p>
+  <button onclick="location.reload()">🔄 Try Again</button>
+  <div class="facts">ZEARN AI · Kampala, Uganda 🇺🇬</div>
+</div>
 </body>
 </html>

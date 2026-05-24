@@ -1,16 +1,21 @@
-# Cloudflare Pages cache headers
-# This forces browsers to always check for new versions
+# Cloudflare Pages Cache Rules — ZEARN AI v8.0
+# Place this file in the client/ folder
 
 /index.html
   Cache-Control: no-cache, no-store, must-revalidate
   Pragma: no-cache
   Expires: 0
+  X-Frame-Options: SAMEORIGIN
 
 /sw.js
   Cache-Control: no-cache, no-store, must-revalidate
 
+/offline.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /manifest.json
-  Cache-Control: no-cache
+  Cache-Control: no-cache, must-revalidate
+  Content-Type: application/manifest+json
 
 /*.html
   Cache-Control: no-cache, no-store, must-revalidate
@@ -21,5 +26,13 @@
 /*.css
   Cache-Control: public, max-age=86400
 
-/icons/*
+/*.png
   Cache-Control: public, max-age=604800
+
+/*.jpg
+  Cache-Control: public, max-age=604800
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
