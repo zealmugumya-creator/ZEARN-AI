@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN Notebook</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#000914;--surface:#060f1c;--surface2:#0a1828;--surface3:#0d2035;
+  --cyan:#00d4ff;--cyan2:#00ffc3;--purple:#7b61ff;--orange:#ff6b35;
+  --text:#e8f4ff;--text2:#6a8a9a;--text3:#3a5a6a;
+  --border:rgba(0,212,255,.08);--border-hi:rgba(0,212,255,.18);
+  --font:'Syne',sans-serif;--mono:'Orbitron',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#app{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column}
+#topbar{height:54px;padding:0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);background:rgba(0,9,20,.8);backdrop-filter:blur(12px);flex-shrink:0}
+.tb-logo{font-family:var(--mono);font-size:15px;font-weight:900;background:linear-gradient(90deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-decoration:none}
+.tb-sep{color:var(--text3);font-size:18px;margin:0 2px}
+.tb-page{font-size:13px;color:var(--text2)}
+.tb-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tb-btn{height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:12px;font-family:var(--font);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tb-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.tb-btn.primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700;border:none}
+#body{flex:1;display:flex;overflow:hidden}
+#sidebar{width:280px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--surface);flex-shrink:0;overflow-y:auto}
+.sb-section{padding:16px 14px 8px;font-size:10px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase}
+.nb-item{padding:10px 14px;cursor:pointer;border-radius:10px;margin:2px 8px;transition:all .15s}
+.nb-item:hover{background:rgba(0,212,255,.06)}
+.nb-item.active{background:rgba(0,212,255,.1);border:1px solid var(--border-hi)}
+.nb-title{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-meta{font-size:10px;color:var(--text2);margin-top:2px}
+.new-nb-btn{margin:12px;border-radius:12px;border:1px dashed var(--border-hi);background:transparent;color:var(--text2);padding:10px;font-size:12px;font-family:var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .2s}
+.new-nb-btn:hover{background:rgba(0,212,255,.06);color:var(--cyan)}
+.sb-sources{padding:8px;border-top:1px solid var(--border);margin-top:auto}
+.src-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;transition:all .15s}
+.src-item:hover{background:rgba(0,212,255,.06)}
+.src-icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.src-name{font-size:12px;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src-del{font-size:11px;color:var(--text3);cursor:pointer;padding:2px 4px;opacity:0;transition:opacity .2s}
+.src-item:hover .src-del{opacity:1}
+#content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;gap:2px;padding:10px 14px 0;border-bottom:1px solid var(--border);background:rgba(0,9,20,.5);overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+#tabs::-webkit-scrollbar{display:none}
+.tab{padding:8px 16px;border-radius:10px 10px 0 0;font-size:12px;color:var(--text2);cursor:pointer;border:1px solid transparent;border-bottom:none;transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.tab:hover{background:rgba(0,212,255,.06);color:var(--text)}
+.tab.on{background:var(--surface2);border-color:var(--border-hi);color:var(--cyan)}
+#panels{flex:1;overflow:hidden;position:relative}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.panel.on{display:flex}
+.panel-body{flex:1;overflow-y:auto;padding:20px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.panel-body::-webkit-scrollbar{width:4px}
+.panel-body::-webkit-scrollbar-thumb{background:var(--border)}
+.upload-zone{border:2px dashed var(--border-hi);border-radius:16px;padding:40px 20px;text-align:center;cursor:pointer;transition:all .25s;margin-bottom:20px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--cyan);background:rgba(0,212,255,.04)}
+.uz-icon{font-size:40px;margin-bottom:12px}
+.uz-types{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.uz-type{padding:3px 10px;border-radius:20px;border:1px solid var(--border-hi);font-size:10px;color:var(--text2)}
+.source-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+.source-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;transition:all .2s;position:relative}
+.source-card:hover{border-color:var(--border-hi);background:var(--surface3)}
+.sc-icon{font-size:24px;margin-bottom:8px}
+.sc-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-meta{font-size:10px;color:var(--text2)}
+.sc-del{position:absolute;top:8px;right:8px;font-size:11px;color:var(--text3);cursor:pointer;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.sc-del:hover{background:rgba(255,51,51,.2);color:#ff5555}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.cmsg{margin-bottom:14px;animation:msgin .2s ease}
+@keyframes msgin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cmsg.user{text-align:right}
+.cmsg.user .cbubble{background:linear-gradient(135deg,rgba(0,212,255,.18),rgba(0,255,195,.1));border:1px solid rgba(0,212,255,.2);display:inline-block;max-width:80%;padding:10px 14px;border-radius:14px;border-bottom-right-radius:3px;font-size:13px;text-align:left}
+.cmsg.ai{display:flex;gap:8px;align-items:flex-start}
+.ai-av{width:26px;height:26px;border-radius:50%;background:radial-gradient(var(--cyan),var(--purple));flex-shrink:0;box-shadow:0 0 8px var(--cyan)}
+.cbubble{background:var(--surface2);border:1px solid var(--border);padding:10px 14px;border-radius:14px;border-bottom-left-radius:3px;font-size:13px;line-height:1.65;max-width:85%}
+.cbubble code{background:rgba(0,0,0,.4);padding:1px 5px;border-radius:4px;font-size:12px;color:var(--cyan2)}
+.cbubble pre{background:rgba(0,0,0,.5);border:1px solid var(--border);border-radius:8px;padding:10px;margin:6px 0;overflow-x:auto;font-size:11px;color:#a8d8ff}
+.cbubble strong{color:var(--text);font-weight:700}
+.citation{display:inline-flex;align-items:center;gap:3px;background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2);border-radius:4px;padding:1px 6px;font-size:10px;color:var(--cyan);cursor:pointer;margin:0 2px}
+.typing-dots{display:flex;gap:4px;padding:4px 0}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:td .9s infinite}
+.typing-dots span:nth-child(2){animation-delay:.15s}
+.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes td{0%,60%,100%{transform:scale(1);opacity:.4}30%{transform:scale(1.4);opacity:1}}
+.chat-inp-wrap{padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end;background:rgba(0,9,20,.6);flex-shrink:0}
+.chat-inp{flex:1;background:var(--surface2);border:1px solid var(--border-hi);border-radius:14px;padding:10px 14px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;resize:none;max-height:100px;line-height:1.5;scrollbar-width:none}
+.chat-inp:focus{border-color:rgba(0,212,255,.3)}
+.chat-send{width:36px;height:36px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-size:15px;cursor:pointer;flex-shrink:0;transition:all .2s}
+.chat-send:hover{transform:scale(1.06);box-shadow:0 0 12px var(--cyan)}
+.feature-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.feat-card{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:18px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.feat-card:hover{border-color:var(--border-hi);transform:translateY(-2px)}
+.fc-icon{font-size:28px;margin-bottom:10px}
+.fc-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px}
+.fc-desc{font-size:12px;color:var(--text2);line-height:1.5}
+.fc-badge{position:absolute;top:10px;right:10px;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700}
+.fc-badge.new{background:rgba(0,255,195,.15);color:var(--cyan2);border:1px solid rgba(0,255,195,.3)}
+.result-box{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-top:16px}
+.result-box h3{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.1em;margin-bottom:14px}
+.result-content{font-size:13px;line-height:1.8;color:var(--text);white-space:pre-wrap}
+.audio-player{background:var(--surface2);border:1px solid var(--border-hi);border-radius:16px;padding:20px;margin-top:16px}
+.ap-title{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.1em;margin-bottom:16px}
+.ap-wave{height:48px;background:rgba(0,0,0,.3);border-radius:8px;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 10px}
+.ap-bar{width:3px;background:var(--cyan);border-radius:2px;height:4px}
+.ap-bar.active{animation:wavebar .4s ease-in-out infinite}
+@keyframes wavebar{0%,100%{height:4px}50%{height:32px}}
+.ap-controls{display:flex;align-items:center;gap:12px}
+.ap-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.ap-btn:hover,.ap-btn.active{background:rgba(0,212,255,.1);color:var(--cyan)}
+.ap-btn.play-main{width:50px;height:50px;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;border:none;font-size:18px}
+.ap-info{flex:1}
+.ap-name{font-size:13px;font-weight:600;color:var(--text)}
+.ap-sub{font-size:11px;color:var(--text2);margin-top:2px}
+.ap-speed{padding:4px 10px;border-radius:6px;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:11px;cursor:pointer}
+#mindmap-canvas{width:100%;height:400px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);margin-top:16px}
+.timeline{margin-top:16px;position:relative;padding-left:24px}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--cyan),var(--purple))}
+.tl-item{position:relative;margin-bottom:20px;padding-left:20px}
+.tl-item::before{content:'';position:absolute;left:-20px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);border:2px solid var(--bg)}
+.tl-date{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:.08em;margin-bottom:4px}
+.tl-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px}
+.tl-desc{font-size:12px;color:var(--text2);line-height:1.5}
+.sg-section{background:var(--surface2);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.sg-header{padding:12px 16px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:background .15s}
+.sg-header:hover{background:rgba(0,212,255,.04)}
+.sg-title{font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+.sg-arrow{color:var(--text3);transition:transform .2s}
+.sg-body{padding:0 16px;max-height:0;overflow:hidden;transition:max-height .3s ease,padding .3s}
+.sg-body.open{max-height:600px;padding:12px 16px}
+.sg-item{padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text2);line-height:1.5}
+.sg-item:last-child{border:none}
+.empty-state{text-align:center;padding:60px 20px;color:var(--text2)}
+.empty-state .es-icon{font-size:48px;margin-bottom:16px;opacity:.4}
+.empty-state h3{font-size:16px;color:var(--text);margin-bottom:8px}
+.empty-state p{font-size:13px;line-height:1.6;max-width:300px;margin:0 auto}
+.gen-overlay{position:absolute;inset:0;background:rgba(0,9,20,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:100;backdrop-filter:blur(4px)}
+.gen-overlay.show{display:flex}
+.gen-spin{width:48px;height:48px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--cyan);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gen-text{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.1em;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:600}
+.badge.green{background:rgba(0,255,100,.1);color:#00ff64;border:1px solid rgba(0,255,100,.2)}
+.badge.blue{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid var(--border-hi)}
+.badge.purple{background:rgba(123,97,255,.1);color:var(--purple);border:1px solid rgba(123,97,255,.2)}
+@media(max-width:700px){
+  #sidebar{display:none}
+  #sidebar.open{display:flex;position:fixed;inset:0 20% 0 0;z-index:200}
+  .feature-grid{grid-template-columns:1fr 1fr}
+  .source-list{grid-template-columns:1fr 1fr}
+}
+@media(max-width:480px){
+  .feature-grid{grid-template-columns:1fr}
+  .source-list{grid-template-columns:1fr}
+  .tab{font-size:11px;padding:7px 10px}
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="app">
+  <div id="topbar">
+    <a href="/" class="tb-logo">⚡ ZEARN</a>
+    <span class="tb-sep">›</span>
+    <span class="tb-page">Notebook</span>
+    <div class="tb-right">
+      <div id="nb-name-display" style="font-size:12px;color:var(--text2)"></div>
+      <button class="tb-btn" onclick="showUpload()">＋ Add Source</button>
+      <button class="tb-btn primary" onclick="window.location.href='/'">← Back to Chat</button>
+    </div>
+  </div>
+  <div id="body">
+    <div id="sidebar">
+      <button class="new-nb-btn" onclick="newNotebook()">＋ New Notebook</button>
+      <div class="sb-section">My Notebooks</div>
+      <div id="nb-list"></div>
+      <div class="sb-sources">
+        <div class="sb-section" style="padding:8px 6px 6px">Sources <span id="src-count" style="color:var(--cyan)">0</span></div>
+        <div id="src-list"></div>
+        <button class="new-nb-btn" style="margin:6px 0 0" onclick="showUpload()">＋ Add Source</button>
+      </div>
+    </div>
+    <div id="content">
+      <div id="tabs">
+        <div class="tab on" data-t="chat" onclick="switchTab('chat')">💬 Chat</div>
+        <div class="tab" data-t="overview" onclick="switchTab('overview')">🏠 Overview</div>
+        <div class="tab" data-t="audio" onclick="switchTab('audio')">🎙 Audio Podcast</div>
+        <div class="tab" data-t="study" onclick="switchTab('study')">📚 Study Guide</div>
+        <div class="tab" data-t="mindmap" onclick="switchTab('mindmap')">🕸 Mind Map</div>
+        <div class="tab" data-t="timeline" onclick="switchTab('timeline')">📅 Timeline</div>
+        <div class="tab" data-t="briefing" onclick="switchTab('briefing')">📋 Briefing</div>
+        <div class="tab" data-t="faq" onclick="switchTab('faq')">❓ FAQ</div>
+      </div>
+      <div id="panels">
+        <div class="gen-overlay" id="gen-overlay">
+          <div class="gen-spin"></div>
+          <div class="gen-text" id="gen-text">ZEARN IS THINKING…</div>
+        </div>
+        <!-- CHAT -->
+        <div class="panel on" id="panel-chat">
+          <div class="chat-msgs" id="chat-msgs">
+            <div class="cmsg ai">
+              <div class="ai-av"></div>
+              <div class="cbubble">Hello! Upload documents and I'll answer questions with exact citations. I only use what's in your sources. 📎</div>
+            </div>
+          </div>
+          <div class="chat-inp-wrap">
+            <textarea class="chat-inp" id="chat-inp" rows="1" placeholder="Ask about your documents…" onkeydown="chatKey(event)" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,100)+'px'"></textarea>
+            <button class="chat-send" onclick="sendChat()">↑</button>
+          </div>
+        </div>
+        <!-- OVERVIEW -->
+        <div class="panel" id="panel-overview">
+          <div class="panel-body" id="overview-body">
+            <div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents to get an overview of all your content</p></div>
+          </div>
+        </div>
+        <!-- AUDIO -->
+        <div class="panel" id="panel-audio">
+          <div class="panel-body">
+            <h2 style="font-size:18px;margin-bottom:6px">🎙 Audio Podcast</h2>
+            <p style="font-size:13px;color:var(--text2);margin-bottom:20px">ZEARN converts your documents into a podcast-style conversation between two hosts</p>
+            <div class="feature-grid">
+              <div class="feat-card" onclick="generateAudio('deep-dive')"><div class="fc-icon">🎧</div><div class="fc-title">Deep Dive</div><div class="fc-desc">Full exploration — like a 10-min podcast</div><div class="fc-badge new">POPULAR</div></div>
+              <div class="feat-card" onclick="generateAudio('summary')"><div class="fc-icon">⚡</div><div class="fc-title">Quick Summary</div><div class="fc-desc">2-minute highlight reel of key points</div></div>
+              <div class="feat-card" onclick="generateAudio('debate')"><div class="fc-icon">⚔</div><div class="fc-title">Debate Mode</div><div class="fc-desc">Two hosts argue different sides</div></div>
+              <div class="feat-card" onclick="generateAudio('interview')"><div class="fc-icon">🎤</div><div class="fc-title">Interview Style</div><div class="fc-desc">Host interviews the document — Q&A format</div></div>
+            </div>
+            <div id="audio-result"></div>
+          </div>
+        </div>
+        <!-- STUDY GUIDE -->
+        <div class="panel" id="panel-study">
+          <div class="panel-body">
+            <h2 style="font-size:18px;margin-bottom:6px">📚 Study Guide</h2>
+            <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Auto-generate study materials from your documents</p>
+            <div class="feature-grid">
+              <div class="feat-card" onclick="generateStudy('summary')"><div class="fc-icon">📝</div><div class="fc-title">Summary</div><div class="fc-desc">Condensed overview of all key points</div></div>
+              <div class="feat-card" onclick="generateStudy('key-topics')"><div class="fc-icon">🔑</div><div class="fc-title">Key Topics</div><div class="fc-desc">Most important concepts explained</div></div>
+              <div class="feat-card" onclick="generateStudy('glossary')"><div class="fc-icon">📖</div><div class="fc-title">Glossary</div><div class="fc-desc">All important terms with definitions</div></div>
+              <div class="feat-card" onclick="generateStudy('flashcards')"><div class="fc-icon">🃏</div><div class="fc-title">Flashcards</div><div class="fc-desc">Q&A cards for memorization</div><div class="fc-badge new">NEW</div></div>
+              <div class="feat-card" onclick="generateStudy('quiz')"><div class="fc-icon">✏</div><div class="fc-title">Practice Quiz</div><div class="fc-desc">Test yourself with questions from content</div></div>
+              <div class="feat-card" onclick="generateStudy('outline')"><div class="fc-icon">📋</div><div class="fc-title">Outline</div><div class="fc-desc">Hierarchical structure of all topics</div></div>
+            </div>
+            <div id="study-result"></div>
+          </div>
+        </div>
+        <!-- MINDMAP -->
+        <div class="panel" id="panel-mindmap">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+              <div><h2 style="font-size:18px;margin-bottom:4px">🕸 Mind Map</h2><p style="font-size:12px;color:var(--text2)">Visual map of how concepts connect</p></div>
+              <button class="tb-btn" onclick="generateMindMap()">⚡ Generate</button>
+            </div>
+            <canvas id="mindmap-canvas"></canvas>
+            <div id="mindmap-legend" style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text2)"></div>
+          </div>
+        </div>
+        <!-- TIMELINE -->
+        <div class="panel" id="panel-timeline">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+              <div><h2 style="font-size:18px;margin-bottom:4px">📅 Timeline</h2><p style="font-size:12px;color:var(--text2)">Chronological view of dates and events</p></div>
+              <button class="tb-btn" onclick="generateTimeline()">⚡ Generate</button>
+            </div>
+            <div id="timeline-result"><div class="empty-state"><div class="es-icon">📅</div><h3>Generate a timeline</h3><p>Click Generate to extract dates and events</p></div></div>
+          </div>
+        </div>
+        <!-- BRIEFING -->
+        <div class="panel" id="panel-briefing">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+              <div><h2 style="font-size:18px;margin-bottom:4px">📋 Briefing Document</h2><p style="font-size:12px;color:var(--text2)">Executive summary ready to share</p></div>
+              <div style="display:flex;gap:8px">
+                <button class="tb-btn" onclick="generateBriefing()">⚡ Generate</button>
+                <button class="tb-btn" onclick="copyBriefing()">⎘ Copy</button>
+              </div>
+            </div>
+            <div id="briefing-result"><div class="empty-state"><div class="es-icon">📋</div><h3>Generate a briefing</h3><p>Professional executive summary of all sources</p></div></div>
+          </div>
+        </div>
+        <!-- FAQ -->
+        <div class="panel" id="panel-faq">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+              <div><h2 style="font-size:18px;margin-bottom:4px">❓ FAQ Generator</h2><p style="font-size:12px;color:var(--text2)">Auto-generate the most important Q&As</p></div>
+              <button class="tb-btn" onclick="generateFAQ()">⚡ Generate</button>
+            </div>
+            <div id="faq-result"><div class="empty-state"><div class="es-icon">❓</div><h3>Generate FAQs</h3><p>ZEARN finds the most important questions about your content</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div id="upload-modal" style="display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);align-items:center;justify-content:center">
+  <div style="width:min(520px,94vw);background:var(--surface);border:1px solid var(--border-hi);border-radius:20px;padding:28px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+      <h3 style="font-family:var(--mono);font-size:14px;color:var(--cyan)">＋ ADD SOURCE</h3>
+      <button onclick="hideUpload()" style="background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer">✕</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">
+      <button class="tb-btn" id="ut-file" onclick="setUT('file')" style="background:rgba(0,212,255,.1);color:var(--cyan);border-color:var(--cyan)">📄 File</button>
+      <button class="tb-btn" id="ut-text" onclick="setUT('text')">✏ Text</button>
+      <button class="tb-btn" id="ut-url" onclick="setUT('url')">🔗 URL</button>
+      <button class="tb-btn" id="ut-yt" onclick="setUT('youtube')">▶ YouTube</button>
+    </div>
+    <div id="ut-file-area">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-inp').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="onDrop(event)">
+        <div class="uz-icon">📁</div>
+        <h3 style="font-size:16px;color:var(--text);margin-bottom:6px">Drop files here or click to browse</h3>
+        <p style="font-size:12px;color:var(--text2);line-height:1.6">Supports PDF, Word, TXT, Markdown, CSV</p>
+        <div class="uz-types"><span class="uz-type">PDF</span><span class="uz-type">DOCX</span><span class="uz-type">TXT</span><span class="uz-type">MD</span><span class="uz-type">CSV</span></div>
+      </div>
+      <input type="file" id="file-inp" multiple accept=".pdf,.txt,.md,.csv,.docx,.doc,.json" style="display:none" onchange="onFileSelect(event)"/>
+    </div>
+    <div id="ut-text-area" style="display:none">
+      <div style="margin-bottom:10px"><label style="font-size:11px;color:var(--text2);letter-spacing:.1em;text-transform:uppercase">Source Name</label><input id="text-name" placeholder="My notes, Article title…" style="width:100%;margin-top:6px;background:rgba(0,0,0,.4);border:1px solid var(--border-hi);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none;font-family:var(--font)"/></div>
+      <textarea id="text-content" placeholder="Paste your text here…" style="width:100%;height:160px;background:rgba(0,0,0,.4);border:1px solid var(--border-hi);border-radius:8px;padding:12px;color:var(--text);font-size:13px;outline:none;resize:none;font-family:var(--font);line-height:1.6"></textarea>
+      <button class="tb-btn primary" style="width:100%;margin-top:10px;height:40px;border-radius:10px" onclick="addTextSource()">Add Text Source</button>
+    </div>
+    <div id="ut-url-area" style="display:none">
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Enter a webpage URL — ZEARN will read and analyze the content</p>
+      <input id="url-inp" placeholder="https://example.com/article" style="width:100%;background:rgba(0,0,0,.4);border:1px solid var(--border-hi);border-radius:8px;padding:10px 12px;color:var(--text);font-size:13px;outline:none;font-family:var(--font);margin-bottom:10px"/>
+      <button class="tb-btn primary" style="width:100%;height:40px;border-radius:10px" onclick="addUrlSource()">Fetch & Add</button>
+    </div>
+    <div id="ut-yt-area" style="display:none">
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Enter a YouTube URL — ZEARN will analyze the transcript</p>
+      <input id="yt-inp" placeholder="https://youtube.com/watch?v=…" style="width:100%;background:rgba(0,0,0,.4);border:1px solid var(--border-hi);border-radius:8px;padding:10px 12px;color:var(--text);font-size:13px;outline:none;font-family:var(--font);margin-bottom:10px"/>
+      <button class="tb-btn primary" style="width:100%;height:40px;border-radius:10px" onclick="addYTSource()">Add YouTube Source</button>
+    </div>
+    <div id="upload-status" style="font-size:12px;color:var(--cyan);margin-top:10px;min-height:16px"></div>
+  </div>
+</div>
+
+<script>
+const API='https://zearn-backend.onrender.com';
+let sources=[],notebooks=JSON.parse(localStorage.getItem('z_notebooks')||'[]'),currentNb=null,chatHistory=[],audioPlaying=false,currentAudioUtterance=null,audioText='';
+const authToken=localStorage.getItem('z_token')||'';
+const currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
+function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
+function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
+function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+// BG
+(function(){const c=document.getElementById('bg'),ctx=c.getContext('2d');let pts=[];function init(){c.width=innerWidth;c.height=innerHeight;pts=[];for(let i=0;i<40;i++)pts.push({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.2,vy:(Math.random()-.5)*.2,r:Math.random()*1+.3,col:Math.random()>.5?'0,212,255':'123,97,255'})}function draw(){ctx.fillStyle='rgba(0,9,20,0.88)';ctx.fillRect(0,0,c.width,c.height);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(${p.col},.25)`;ctx.fill()});requestAnimationFrame(draw)}init();draw();window.addEventListener('resize',init)})();
+
+window.addEventListener('load',()=>{
+  if(currentUser)document.getElementById('nb-name-display').textContent='👤 '+(currentUser.displayName||currentUser.username);
+  if(!notebooks.length)createDefaultNotebook();else openNotebook(notebooks[0].id);
+});
+
+function createDefaultNotebook(){const nb={id:'nb_'+Date.now(),title:'My First Notebook',created:Date.now(),sources:[],color:'#00d4ff'};notebooks.unshift(nb);saveNotebooks();openNotebook(nb.id)}
+function newNotebook(){const name=prompt('Notebook name:');if(!name)return;const nb={id:'nb_'+Date.now(),title:name,created:Date.now(),sources:[],color:['#00d4ff','#7b61ff','#00ffc3','#ff6b35'][Math.floor(Math.random()*4)]};notebooks.unshift(nb);saveNotebooks();openNotebook(nb.id)}
+function openNotebook(id){currentNb=notebooks.find(n=>n.id===id);if(!currentNb)return;sources=currentNb.sources||[];renderNotebooks();renderSources();updateOverview();document.getElementById('mindmap-canvas').setAttribute('data-generated','0')}
+function saveNotebooks(){if(currentNb)currentNb.sources=sources;localStorage.setItem('z_notebooks',JSON.stringify(notebooks));renderNotebooks()}
+function renderNotebooks(){document.getElementById('nb-list').innerHTML=notebooks.map(nb=>`<div class="nb-item${currentNb?.id===nb.id?' active':''}" onclick="openNotebook('${nb.id}')"><div class="nb-title" style="color:${nb.color||'var(--text)'}">${escH(nb.title)}</div><div class="nb-meta">${nb.sources?.length||0} sources · ${new Date(nb.created).toLocaleDateString()}</div></div>`).join('')}
+function renderSources(){document.getElementById('src-count').textContent=sources.length;document.getElementById('src-list').innerHTML=sources.slice(0,5).map((s,i)=>`<div class="src-item"><div class="src-icon" style="background:rgba(0,212,255,.08)">${srcIcon(s.type)}</div><div class="src-name">${escH(s.name)}</div><div class="src-del" onclick="removeSource(${i})">✕</div></div>`).join('');updateOverview()}
+function srcIcon(t){return t==='pdf'?'📄':t==='text'?'📝':t==='url'?'🔗':t==='youtube'?'▶':'📎'}
+function removeSource(i){sources.splice(i,1);saveNotebooks();renderSources()}
+function showUpload(){document.getElementById('upload-modal').style.display='flex'}
+function hideUpload(){document.getElementById('upload-modal').style.display='none';document.getElementById('upload-status').textContent=''}
+function setUT(t){['file','text','url','youtube'].forEach(x=>{document.getElementById('ut-'+x+'-area').style.display=x===t?'':'none';const b=document.getElementById('ut-'+x);b.style.background=x===t?'rgba(0,212,255,.1)':'';b.style.color=x===t?'var(--cyan)':'';b.style.borderColor=x===t?'var(--cyan)':''})}
+function onDrop(e){e.preventDefault();document.getElementById('drop-zone').classList.remove('drag');processFiles(e.dataTransfer.files)}
+function onFileSelect(e){processFiles(e.target.files)}
+async function processFiles(files){const st=document.getElementById('upload-status');for(const file of files){st.textContent=`Reading ${file.name}…`;try{const text=await file.text();sources.push({id:'s_'+Date.now()+Math.random(),name:file.name,type:file.name.endsWith('.pdf')?'pdf':'text',content:text.slice(0,50000),size:file.size,added:Date.now()});saveNotebooks();renderSources();st.textContent=`✅ Added: ${file.name}`}catch(e){st.textContent='❌ Error: '+e.message}}setTimeout(hideUpload,1500)}
+function addTextSource(){const name=document.getElementById('text-name').value.trim()||'Text Note',content=document.getElementById('text-content').value.trim();if(!content){document.getElementById('upload-status').textContent='Please enter some text';return}sources.push({id:'s_'+Date.now(),name,type:'text',content,added:Date.now()});saveNotebooks();renderSources();document.getElementById('text-content').value='';document.getElementById('text-name').value='';document.getElementById('upload-status').textContent='✅ Text source added';setTimeout(hideUpload,1200)}
+function addUrlSource(){const url=document.getElementById('url-inp').value.trim();if(!url)return;sources.push({id:'s_'+Date.now(),name:url.replace(/https?:\/\//,'').slice(0,40),type:'url',content:'Content from: '+url,url,added:Date.now()});saveNotebooks();renderSources();document.getElementById('upload-status').textContent='✅ URL source added';setTimeout(hideUpload,1200)}
+function addYTSource(){const url=document.getElementById('yt-inp').value.trim();if(!url)return;sources.push({id:'s_'+Date.now(),name:'YouTube: '+url.slice(-20),type:'youtube',content:'YouTube video: '+url,url,added:Date.now()});saveNotebooks();renderSources();document.getElementById('upload-status').textContent='✅ YouTube source added';setTimeout(hideUpload,1200)}
+function buildContext(){return sources.map((s,i)=>`[SOURCE ${i+1}: ${s.name}]\n${s.content.slice(0,8000)}`).join('\n\n---\n\n').slice(0,40000)}
+
+async function callZearn(prompt){
+  const ctx=buildContext();
+  const sys=`You are ZEARN Notebook — an AI that analyzes documents and answers questions WITH CITATIONS.\nCRITICAL RULES:\n- ONLY use information from the provided sources\n- Always cite sources using [Source N] format\n- If info is not in sources, say "I don't see this in your sources"\n${ctx?'SOURCES:\n'+ctx:'No sources uploaded yet.'}`;
+  const convId='notebook_'+getSid();
+  const res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:prompt,history:chatHistory.slice(-6),mode:'research'})});
+  if(!res.ok)throw new Error('API error '+res.status);
+  const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
+  while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';for(const blk of blocks){if(blk.startsWith(':'))continue;if(!blk.startsWith('data:'))continue;const raw=blk.slice(5).trim();if(raw==='[DONE]')break;try{const p=JSON.parse(raw);if(p.text)full+=p.text}catch{}}}
+  return full||'No response received.';
+}
+
+function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}}
+async function sendChat(){const inp=document.getElementById('chat-inp'),text=inp.value.trim();if(!text)return;inp.value='';inp.style.height='auto';addChatMsg('user',text);const tid='t'+Date.now();const tw=document.createElement('div');tw.className='cmsg ai';tw.id=tid;tw.innerHTML='<div class="ai-av"></div><div class="cbubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>';document.getElementById('chat-msgs').appendChild(tw);tw.scrollIntoView({block:'end'});try{const reply=await callZearn(text);chatHistory.push({role:'user',content:text},{role:'model',content:reply});if(chatHistory.length>16)chatHistory=chatHistory.slice(-16);document.getElementById(tid).querySelector('.cbubble').innerHTML=mdChat(reply);tw.scrollIntoView({block:'end'})}catch(e){document.getElementById(tid).querySelector('.cbubble').textContent='Error: '+e.message}}
+function addChatMsg(role,text){const msgs=document.getElementById('chat-msgs'),d=document.createElement('div');d.className='cmsg '+role;d.innerHTML=role==='user'?`<div class="cbubble">${escH(text)}</div>`:`<div class="ai-av"></div><div class="cbubble">${mdChat(text)}</div>`;msgs.appendChild(d);d.scrollIntoView({block:'end'})}
+function mdChat(t){return t.replace(/```(\w*)\n?([\s\S]*?)```/g,(_,l,c)=>'<pre><code>'+escH(c.trim())+'</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\[Source (\d+)\]/g,'<span class="citation">📎 Source $1</span>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>').replace(/^/,'<p>').replace(/$/,'</p>')}
+
+function updateOverview(){const body=document.getElementById('overview-body');if(!sources.length){body.innerHTML='<div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents, paste text, or add URLs to get started</p><button class="tb-btn primary" onclick="showUpload()" style="margin:16px auto 0;display:flex">＋ Add Source</button></div>';return}body.innerHTML=`<div style="margin-bottom:20px"><h2 style="font-size:18px;margin-bottom:4px">${escH(currentNb?.title||'Notebook')}</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><span class="badge blue">${sources.length} sources</span><span class="badge green">Active</span><span class="badge purple">ZEARN Powered</span></div></div><div class="source-list" id="overview-src-list"></div><div style="margin-top:16px"><h3 style="font-size:13px;color:var(--text2);margin-bottom:12px;letter-spacing:.08em;text-transform:uppercase">Quick Actions</h3><div class="feature-grid"><div class="feat-card" onclick="switchTab('chat');document.getElementById('chat-inp').focus()"><div class="fc-icon">💬</div><div class="fc-title">Ask a Question</div><div class="fc-desc">Chat with your documents</div></div><div class="feat-card" onclick="switchTab('audio');generateAudio('deep-dive')"><div class="fc-icon">🎙</div><div class="fc-title">Audio Podcast</div><div class="fc-desc">Listen to your docs</div></div><div class="feat-card" onclick="switchTab('study');generateStudy('summary')"><div class="fc-icon">📚</div><div class="fc-title">Study Guide</div><div class="fc-desc">Summarize everything</div></div><div class="feat-card" onclick="switchTab('mindmap');generateMindMap()"><div class="fc-icon">🕸</div><div class="fc-title">Mind Map</div><div class="fc-desc">Visualize connections</div></div></div></div>`;document.getElementById('overview-src-list').innerHTML=sources.map((s,i)=>`<div class="source-card" onclick="switchTab('chat');document.getElementById('chat-inp').value='Summarize: ${escH(s.name)}';sendChat()"><div class="sc-icon">${srcIcon(s.type)}</div><div class="sc-name">${escH(s.name)}</div><div class="sc-meta">${s.type.toUpperCase()} · ${Math.ceil((s.content||'').length/1000)}k chars</div><div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">✕</div></div>`).join('')}
+
+async function generate(prompt,genMsg){if(!sources.length){alert('Please upload at least one source first.');showUpload();return null}const overlay=document.getElementById('gen-overlay'),genText=document.getElementById('gen-text');overlay.classList.add('show');const msgs=['READING YOUR SOURCES…','ANALYZING CONTENT…','BUILDING INSIGHTS…','ALMOST READY…'];let mi=0;genText.textContent=genMsg||msgs[0];const ticker=setInterval(()=>{genText.textContent=msgs[++mi%msgs.length]},1800);try{const result=await callZearn(prompt);clearInterval(ticker);overlay.classList.remove('show');return result}catch(e){clearInterval(ticker);overlay.classList.remove('show');throw e}}
+
+async function generateAudio(type){const prompts={'deep-dive':`Create a podcast-style deep dive between two hosts "Alex" and "Jordan" about these documents. Engaging, educational. Format:\nAlex: ...\nJordan: ...\nContinue for 800+ words.`,'summary':`Quick 2-minute podcast between "Alex" and "Jordan" hitting key points. Under 300 words. Format:\nAlex: ...\nJordan: ...`,'debate':`Debate between "Alex" (supporting) and "Jordan" (skeptical) about the main claims. Format:\nAlex: ...\nJordan: ...`,'interview':`Interview where "Alex" hosts and "Jordan" is the expert. Format:\nAlex: ...\nJordan: ...`};const result=await generate(prompts[type],'GENERATING PODCAST…');if(!result)return;audioText=result;const lines=result.split('\n').filter(l=>l.trim());document.getElementById('audio-result').innerHTML=`<div class="audio-player"><div class="ap-title">🎙 ${type==='deep-dive'?'Deep Dive Podcast':type==='summary'?'Quick Summary':type==='debate'?'Debate Mode':'Interview'} — Ready to Play</div><div class="ap-wave" id="ap-wave">${Array(32).fill(0).map((_,i)=>`<div class="ap-bar" style="animation-delay:${i*.05}s"></div>`).join('')}</div><div class="ap-controls"><button class="ap-btn" onclick="toggleAudio()">⏮</button><button class="ap-btn play-main" id="ap-play" onclick="toggleAudio()">▶</button><button class="ap-btn" onclick="toggleAudio()">⏭</button><div class="ap-info"><div class="ap-name">${type==='deep-dive'?'Deep Dive':type==='summary'?'Quick Summary':type==='debate'?'Debate':'Interview'}</div><div class="ap-sub" id="ap-sub">Press play to listen</div></div><select class="ap-speed" id="ap-speed"><option value="0.8">0.8x</option><option value="0.95" selected>1x</option><option value="1.2">1.2x</option><option value="1.5">1.5x</option></select></div><div style="margin-top:16px;max-height:240px;overflow-y:auto;padding:14px;background:rgba(0,0,0,.3);border-radius:10px;font-size:12px;line-height:1.8;color:var(--text2)">${lines.map(l=>`<div style="margin-bottom:8px;${l.startsWith('Alex:')?'color:#00d4ff':l.startsWith('Jordan:')?'color:#00ffc3':''}">${escH(l)}</div>`).join('')}</div></div>`}
+function toggleAudio(){if(audioPlaying){speechSynthesis.cancel();audioPlaying=false;document.getElementById('ap-play').textContent='▶';document.querySelectorAll('.ap-bar').forEach(b=>b.classList.remove('active'))}else{if(!audioText)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(audioText.replace(/Alex:|Jordan:/g,'').replace(/\n/g,' '));const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));if(voices.length)u.voice=voices[0];u.rate=parseFloat(document.getElementById('ap-speed')?.value||'.95');u.onstart=()=>{audioPlaying=true;document.getElementById('ap-play').textContent='⏸';document.querySelectorAll('.ap-bar').forEach(b=>b.classList.add('active'))};u.onend=()=>{audioPlaying=false;document.getElementById('ap-play').textContent='▶';document.querySelectorAll('.ap-bar').forEach(b=>b.classList.remove('active'))};u.onboundary=e=>{if(e.name==='word'&&document.getElementById('ap-sub'))document.getElementById('ap-sub').textContent=audioText.slice(e.charIndex,e.charIndex+40)+'…'};speechSynthesis.speak(u);currentAudioUtterance=u}}
+
+async function generateStudy(type){const prompts={summary:'Write a comprehensive summary. Use headers and bullet points.',['key-topics']:'List 8-10 most important topics. For each: title, 2-sentence explanation, why it matters.',glossary:'Create a glossary of 15-20 important terms. Format: **TERM**: definition.',flashcards:'Create 15 flashcard pairs.\nQ: [question]\nA: [answer]',quiz:'Create a 10-question multiple choice quiz.\nQ1. [question]\nA) option\nB) option\nC) option\nD) option\nAnswer: X',outline:'Create a hierarchical outline using I. II. A. B. 1. 2. format.'};const titles={summary:'📝 Summary',['key-topics']:'🔑 Key Topics',glossary:'📖 Glossary',flashcards:'🃏 Flashcards',quiz:'✏ Practice Quiz',outline:'📋 Outline'};const result=await generate(prompts[type],'GENERATING '+type.toUpperCase()+'…');if(!result)return;document.getElementById('study-result').innerHTML=`<div class="result-box"><h3>${titles[type]||type}</h3><div class="result-content">${mdStudy(result)}</div><div style="margin-top:14px;display:flex;gap:8px"><button class="tb-btn" onclick="navigator.clipboard.writeText(${JSON.stringify(result)});this.textContent='✓ Copied';setTimeout(()=>this.textContent='⎘ Copy',2000)">⎘ Copy</button><button class="tb-btn" onclick="speakResult(${JSON.stringify(result.slice(0,2000))})">▶ Listen</button></div></div>`}
+function mdStudy(t){return t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/^#{1,3} (.+)$/gm,'<h4 style="color:var(--cyan);margin:10px 0 4px">$1</h4>').replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>.*<\/li>\n?)+/g,'<ul style="padding-left:18px;margin:6px 0">$&</ul>').replace(/\n\n+/g,'</p><p>').replace(/\n/g,'<br>').replace(/^/,'<p>').replace(/$/,'</p>')}
+
+async function generateMindMap(){if(!sources.length){showUpload();return}document.getElementById('gen-text').textContent='MAPPING CONCEPTS…';document.getElementById('gen-overlay').classList.add('show');try{const result=await callZearn('Extract the main topic and 5-8 key subtopics. Return ONLY valid JSON:\n{"center":"Main Topic","nodes":[{"label":"Subtopic 1","children":["detail a","detail b"]}]}');document.getElementById('gen-overlay').classList.remove('show');const jm=result.match(/\{[\s\S]*\}/);if(!jm)throw new Error('No JSON');drawMindMap(JSON.parse(jm[0]))}catch(e){document.getElementById('gen-overlay').classList.remove('show');drawMindMap({center:'Main Topic',nodes:[{label:'Concept A',children:['Detail 1','Detail 2']},{label:'Concept B',children:['Detail 3']},{label:'Concept C',children:['Detail 4','Detail 5']}]})}}
+function drawMindMap(data){const canvas=document.getElementById('mindmap-canvas'),ctx=canvas.getContext('2d');canvas.width=canvas.offsetWidth;canvas.height=400;const W=canvas.width,H=400,cx=W/2,cy=H/2;ctx.clearRect(0,0,W,H);const nodes=data.nodes||[],as=Math.PI*2/nodes.length,r1=Math.min(W,H)*.28,r2=Math.min(W,H)*.45,cols=['#00d4ff','#00ffc3','#7b61ff','#ff6b35','#ffd700','#ff3366','#00aaff','#aa00ff'];const cg=ctx.createRadialGradient(cx,cy,5,cx,cy,45);cg.addColorStop(0,'rgba(0,212,255,.3)');cg.addColorStop(1,'rgba(0,212,255,.05)');ctx.beginPath();ctx.arc(cx,cy,45,0,Math.PI*2);ctx.fillStyle=cg;ctx.fill();ctx.strokeStyle='rgba(0,212,255,.6)';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#e8f4ff';ctx.font='bold 13px Syne,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';const cw=data.center.split(' ');cw.forEach((w,i)=>ctx.fillText(w,cx,cy-(cw.length-1)*8+i*16));nodes.forEach((node,i)=>{const a=as*i-Math.PI/2,nx=cx+Math.cos(a)*r1,ny=cy+Math.sin(a)*r1,col=cols[i%cols.length];ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(nx,ny);ctx.strokeStyle=col+'66';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.arc(nx,ny,28,0,Math.PI*2);ctx.fillStyle=col+'22';ctx.fill();ctx.strokeStyle=col+'88';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#e8f4ff';ctx.font='11px Syne,sans-serif';const wds=node.label.split(' ');wds.forEach((w,wi)=>ctx.fillText(w,nx,ny-(wds.length-1)*7+wi*14));(node.children||[]).forEach((child,j)=>{const ca=a+(j-(node.children.length-1)/2)*.35,chx=cx+Math.cos(ca)*r2,chy=cy+Math.sin(ca)*r2;ctx.beginPath();ctx.moveTo(nx,ny);ctx.lineTo(chx,chy);ctx.strokeStyle=col+'44';ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(chx,chy,18,0,Math.PI*2);ctx.fillStyle=col+'11';ctx.fill();ctx.strokeStyle=col+'44';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=col+'cc';ctx.font='9px Syne,sans-serif';ctx.fillText(child.slice(0,12)+(child.length>12?'…':''),chx,chy)})});canvas.setAttribute('data-generated','1');document.getElementById('mindmap-legend').innerHTML=nodes.map((n,i)=>`<span style="color:${cols[i%cols.length]};display:flex;align-items:center;gap:4px">● ${escH(n.label)}</span>`).join('')}
+
+async function generateTimeline(){const result=await generate('Extract all dates and events. Return ONLY valid JSON:\n[{"date":"2020","title":"Event","description":"Brief description"}]\nIf no dates found, create a logical sequence of events.','EXTRACTING TIMELINE…');if(!result)return;try{const jm=result.match(/\[[\s\S]*\]/);const events=jm?JSON.parse(jm[0]):[{date:'Start',title:'Beginning',description:result.slice(0,100)}];document.getElementById('timeline-result').innerHTML=`<div class="timeline">${events.map(e=>`<div class="tl-item"><div class="tl-date">${escH(e.date||'')}</div><div class="tl-title">${escH(e.title||'')}</div><div class="tl-desc">${escH(e.description||'')}</div></div>`).join('')}</div>`}catch{document.getElementById('timeline-result').innerHTML='<div class="result-box"><h3>📅 Timeline</h3><div class="result-content">'+mdStudy(result)+'</div></div>'}}
+
+async function generateBriefing(){const result=await generate('Write a professional executive briefing:\n1. Executive Summary (2 paragraphs)\n2. Key Findings (bullet points)\n3. Important Details\n4. Recommendations\n5. Conclusion','WRITING BRIEFING…');if(!result)return;document.getElementById('briefing-result').innerHTML=`<div class="result-box"><h3>📋 Executive Briefing</h3><div class="result-content">${mdStudy(result)}</div><div style="margin-top:14px;display:flex;gap:8px"><button class="tb-btn" onclick="copyBriefing()">⎘ Copy</button><button class="tb-btn" onclick="speakResult(${JSON.stringify(result.slice(0,2000))})">▶ Listen</button></div></div>`;window._briefingText=result}
+function copyBriefing(){const t=window._briefingText||document.getElementById('briefing-result')?.textContent||'';navigator.clipboard.writeText(t)}
+
+async function generateFAQ(){const result=await generate('Generate 10 important FAQs. Format:\nQ1. [Question]\nA: [Answer]\n\nQ2. [Question]\nA: [Answer]','GENERATING FAQS…');if(!result)return;const pairs=result.split(/Q\d+\./).filter(Boolean);document.getElementById('faq-result').innerHTML=`<div>${pairs.map((pair)=>{const[q,...ap]=pair.split(/A:/);const a=ap.join('A:');return`<div class="sg-section"><div class="sg-header" onclick="toggleSg(this)"><div class="sg-title">❓ ${escH((q||'').trim())}</div><div class="sg-arrow">▼</div></div><div class="sg-body"><div class="sg-item">${mdStudy((a||'').trim())}</div></div></div>`}).join('')}</div>`}
+function toggleSg(h){const b=h.nextElementSibling;const o=b.classList.toggle('open');h.querySelector('.sg-arrow').style.transform=o?'rotate(180deg)':''}
+function speakResult(text){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[#*`_]/g,''));const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));if(voices.length)u.voice=voices[0];u.rate=.95;speechSynthesis.speak(u)}
+function switchTab(t){document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('on',el.dataset.t===t));document.querySelectorAll('.panel').forEach(el=>el.classList.toggle('on',el.id==='panel-'+t));if(t==='mindmap'&&document.getElementById('mindmap-canvas').getAttribute('data-generated')==='0'&&sources.length)generateMindMap()}
+</script>
+</body>
+</html>

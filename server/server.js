@@ -1301,10 +1301,13 @@ app.get('/commands', (req, res) => {
 // BOOT
 // ═══════════════════════════════════════════════════════════════
 // 404 handler — MUST be last, after all routes
+
+
+
+// 404 — must be after all routes
 app.use((req, res) => {
   res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
 });
-
 async function boot() {
   console.log('\n╔═══════════════════════════════════════════════╗');
   console.log('║   ZEARN AI v8.0 — Booting                     ║');
