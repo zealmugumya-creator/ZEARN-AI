@@ -1,4 +1,4 @@
-// server.js — ZEARN AI v8.0 — Complete Full-Stack Server
+// server.js — ZEARN AI v9.1 — Project Genesis Intelligence System
 // Built by Mugumya Zeal, Kampala, Uganda 🇺🇬
 // Wires: DB + Auth + Chat + Office + Docs + Builder + Scheduler + Integrations + Smart Forms + File Reader + Plugins + Commands
 
@@ -1192,22 +1192,7 @@ app.post('/api/admin/learn', async (req, res) => {
   }
   try {
     let learned = 0;
-    const topics = [
-      'Node.js best practices','React hooks','PostgreSQL optimization',
-      'Machine learning algorithms','MTN Mobile Money Uganda API',
-      'Cybersecurity OWASP Top 10','Uganda technology startups',
-      'AI swarm intelligence','Quantum computing','Neuromorphic computing',
-      'CrewAI multi-agent systems','LangChain AI framework',
-      'DNA computing','Kampala Uganda economy','East Africa fintech',
-      'Python programming','TypeScript best practices','Docker containers',
-      'Kubernetes orchestration','GraphQL API design',
-      'Blockchain technology','Web3 development','Solar energy Uganda',
-      'Agricultural technology Africa','Mobile money payments Africa',
-      'Artificial intelligence ethics','Prompt engineering techniques',
-      'Vector databases','Large language models','Retrieval augmented generation',
-      'Computer vision deep learning','Natural language processing',
-      'Reinforcement learning','Federated learning','Edge AI computing',
-    ];
+    const topics = GENESIS_RESEARCH_TOPICS;
     for (const topic of topics) {
       try {
         // Wikipedia first (richer content)
@@ -1304,13 +1289,356 @@ app.get('/commands', (req, res) => {
 
 
 
+
+// ═══════════════════════════════════════════════════════════════
+// PROJECT GENESIS — ZEARN GLOBAL INTELLIGENCE SYSTEM
+// Creator: Mugumya Zeal, Kampala, Uganda 🇺🇬
+// "Not an AI that replaces people. A system that helps humanity think better."
+// ═══════════════════════════════════════════════════════════════
+
+// ── 14 KNOWLEDGE DOMAINS (from ZearnKnowledge architecture) ────
+const KNOWLEDGE_DOMAINS = {
+  poverty: {
+    description: 'Understanding, measuring, and reducing poverty',
+    key_concepts: ['absolute poverty','relative poverty','multidimensional poverty index','income inequality','poverty traps','social mobility','cash transfers','microfinance','human development index'],
+    root_causes: ['lack of education','limited access to capital','infrastructure gaps','governance failures','geographic isolation','health crises','conflict and instability','climate shocks'],
+    proven_interventions: ['conditional cash transfers','microfinance institutions','vocational training','land rights formalization','mobile money platforms','community savings groups','social protection floors'],
+    connected_domains: ['education','health','agriculture','infrastructure','governance'],
+    key_metrics: ['poverty headcount ratio','poverty gap','human development index','gini coefficient'],
+  },
+  education: {
+    description: 'Learning systems, access, quality, and outcomes',
+    key_concepts: ['literacy rate','enrollment ratio','learning outcomes','STEM education','vocational training','adult education','early childhood development','teacher quality','EdTech','blended learning'],
+    proven_interventions: ['school feeding programs','conditional cash transfers for attendance','community schools','mobile learning platforms','teacher training programs','open educational resources'],
+    connected_domains: ['poverty','health','technology','economics','governance'],
+    key_metrics: ['literacy rate','years of schooling','completion rates'],
+  },
+  health: {
+    description: 'Public health, disease, healthcare systems, and wellbeing',
+    key_concepts: ['universal health coverage','primary healthcare','disease burden','maternal mortality','child mortality','malnutrition','epidemic preparedness','mental health','telemedicine'],
+    major_diseases: ['malaria','HIV/AIDS','tuberculosis','cholera','typhoid','diabetes','hypertension','malnutrition'],
+    proven_interventions: ['vaccination programs','community health workers','insecticide-treated nets','oral rehydration therapy','antiretroviral therapy','safe water and sanitation'],
+    connected_domains: ['poverty','education','agriculture','water','infrastructure'],
+    key_metrics: ['life expectancy','infant mortality rate','health expenditure per capita'],
+  },
+  agriculture: {
+    description: 'Food production, farming systems, and rural livelihoods',
+    key_concepts: ['smallholder farming','crop yield','soil health','irrigation','agroforestry','precision agriculture','seed varieties','fertilizers','post-harvest losses','value chains','climate-smart agriculture'],
+    major_challenges: ['climate variability','soil degradation','water scarcity','pest and disease','market access','credit access','post-harvest losses','land tenure insecurity'],
+    proven_interventions: ['improved seed varieties','fertilizer subsidies','irrigation infrastructure','farmer cooperatives','warehouse receipt systems','agricultural extension services','crop insurance'],
+    connected_domains: ['water','climate','economics','infrastructure','health'],
+    key_metrics: ['crop yield tons per hectare','agricultural GDP share','food security index'],
+  },
+  climate: {
+    description: 'Climate change, resilience, and environmental sustainability',
+    key_concepts: ['greenhouse gases','carbon emissions','global warming','sea level rise','extreme weather events','climate adaptation','climate mitigation','renewable energy','carbon markets','biodiversity loss','deforestation'],
+    impact_areas: ['agriculture and food security','water availability','coastal flooding','human displacement','disease patterns','infrastructure damage','economic disruption'],
+    proven_interventions: ['renewable energy transition','reforestation programs','climate-smart agriculture','early warning systems','climate-resilient infrastructure','carbon pricing'],
+    connected_domains: ['agriculture','water','energy','economics','infrastructure'],
+    key_metrics: ['CO2 ppm','global mean temperature','renewable energy share','forest coverage'],
+  },
+  water: {
+    description: 'Water security, sanitation, and resource management',
+    key_concepts: ['water scarcity','WASH','groundwater','watershed management','irrigation efficiency','water quality','sanitation coverage','open defecation','water governance'],
+    proven_interventions: ['borehole construction','rainwater harvesting','water treatment systems','community-led sanitation','handwashing campaigns','drip irrigation','watershed restoration'],
+    connected_domains: ['health','agriculture','climate','infrastructure','economics'],
+    key_metrics: ['access to safe water percent','sanitation coverage percent','water stress index'],
+  },
+  economics: {
+    description: 'Economic systems, growth, markets, and financial inclusion',
+    key_concepts: ['GDP growth','inflation','unemployment','fiscal policy','monetary policy','trade','foreign direct investment','financial inclusion','mobile money','SME development','economic diversification','remittances'],
+    growth_drivers: ['human capital','physical capital','technology adoption','institutions and governance','trade openness','financial development','infrastructure','political stability'],
+    connected_domains: ['education','infrastructure','governance','technology','agriculture'],
+    key_metrics: ['GDP per capita','inflation rate','unemployment rate','Gini coefficient'],
+  },
+  technology: {
+    description: 'Technology, innovation, digital transformation, and AI',
+    key_concepts: ['artificial intelligence','machine learning','blockchain','internet of things','mobile technology','cloud computing','cybersecurity','digital identity','open source','technology transfer','innovation ecosystems'],
+    emerging_technologies: ['large language models','generative AI','edge computing','satellite internet','drone delivery','precision agriculture tech','health diagnostics AI','climate modeling AI','fintech'],
+    proven_interventions: ['mobile money platforms','digital land registries','e-government services','agricultural information systems','telemedicine platforms','open data initiatives','technology hubs'],
+    connected_domains: ['economics','education','health','agriculture','governance'],
+    key_metrics: ['internet penetration percent','mobile subscription rate','innovation index'],
+  },
+  infrastructure: {
+    description: 'Physical and digital infrastructure enabling development',
+    key_concepts: ['roads and transport','energy access','telecommunications','water infrastructure','housing','ports and logistics','urban planning','rural connectivity','grid infrastructure'],
+    connected_domains: ['economics','agriculture','health','education','energy'],
+    key_metrics: ['electrification rate percent','road density','logistics performance index'],
+  },
+  energy: {
+    description: 'Energy access, production, and transition to clean energy',
+    key_concepts: ['energy access','solar power','wind energy','hydropower','biomass energy','energy storage','mini-grids','off-grid solutions','energy poverty','just energy transition','energy efficiency'],
+    proven_interventions: ['solar home systems','mini-grid deployment','rural electrification programs','clean cooking solutions','pay-as-you-go energy financing','energy efficiency standards'],
+    connected_domains: ['climate','economics','infrastructure','agriculture','health'],
+    key_metrics: ['electrification rate percent','renewable energy share percent','energy intensity'],
+  },
+  governance: {
+    description: 'Institutions, rule of law, accountability, and public administration',
+    key_concepts: ['rule of law','corruption','transparency','accountability','democratic institutions','civil society','public administration','decentralization','public financial management'],
+    proven_interventions: ['e-government systems','open budget initiatives','independent anti-corruption agencies','civil society strengthening','decentralization reforms','whistleblower protection'],
+    connected_domains: ['economics','education','health','infrastructure','poverty'],
+    key_metrics: ['corruption perception index','rule of law index','government effectiveness'],
+  },
+  gender_and_inclusion: {
+    description: 'Gender equality, social inclusion, and rights',
+    key_concepts: ['gender gap','womens economic empowerment','gender-based violence','womens land rights','maternal health','girls education','disability inclusion','social exclusion','youth empowerment'],
+    proven_interventions: ['girls education programs','womens savings groups','gender-responsive budgeting','land rights for women','GBV response systems','inclusive education systems'],
+    connected_domains: ['education','health','economics','governance','poverty'],
+    key_metrics: ['gender development index','women parliamentary representation percent','gender pay gap'],
+  },
+  conflict_and_peace: {
+    description: 'Conflict prevention, peacebuilding, and humanitarian response',
+    key_concepts: ['conflict drivers','peacebuilding','displacement','humanitarian response','transitional justice','conflict-sensitive development','social cohesion','early warning systems','mediation'],
+    connected_domains: ['governance','poverty','education','economics'],
+    key_metrics: ['global peace index','displacement figures','conflict fatalities'],
+  },
+  urbanization: {
+    description: 'Cities, urban development, and rural-urban dynamics',
+    key_concepts: ['urban growth','informal settlements','slums','urban planning','smart cities','public transport','affordable housing','urban agriculture','waste management','urban governance'],
+    connected_domains: ['infrastructure','economics','health','environment','governance'],
+    key_metrics: ['urbanization rate percent','slum population percent','urban air quality index'],
+  },
+};
+
+// ── 8 REASONING MODES (from ZearnReasoner) ─────────────────────
+const REASONING_MODES = {
+  root_cause: {
+    trigger_keywords: ['why','cause','reason','failing','problem'],
+    prompt_addition: '\n\n[REASONING: ROOT CAUSE] Before answering, perform root cause analysis: 1) What is the surface problem? 2) Ask why 5 times to find the fundamental cause. 3) What is the leverage point for highest-impact intervention? Then answer.'
+  },
+  systems_thinking: {
+    trigger_keywords: ['system','cycle','loop','connected','relationship','how does'],
+    prompt_addition: '\n\n[REASONING: SYSTEMS THINKING] Map: key components → how they affect each other → feedback loops → leverage points → delays between cause and effect → unintended consequences. Then answer.'
+  },
+  first_principles: {
+    trigger_keywords: ['build','create','design','how to','different','novel'],
+    prompt_addition: '\n\n[REASONING: FIRST PRINCIPLES] Break down all assumptions. Question each one. Rebuild from what is definitely true. What does this reveal that convention misses? Then answer.'
+  },
+  multi_perspective: {
+    trigger_keywords: ['perspective','stakeholder','who','opinion','think about'],
+    prompt_addition: '\n\n[REASONING: MULTI-PERSPECTIVE] Analyze from: the person affected, the domain expert, the skeptic, the long-term view, the resource-constrained view. Synthesize what all perspectives reveal. Then answer.'
+  },
+  consequence_mapping: {
+    trigger_keywords: ['impact','effect','result','happen if','what if','outcome'],
+    prompt_addition: '\n\n[REASONING: CONSEQUENCE MAPPING] Map: immediate effects (0-6 months) → short-term (6mo-2yr) → medium-term (2-5yr) → long-term (5-20yr). Positive consequences, negative consequences, unintended consequences, second-order effects. Verdict. Then answer.'
+  },
+  cross_domain: {
+    trigger_keywords: ['similar','analogy','elsewhere','another field','like','compared'],
+    prompt_addition: '\n\n[REASONING: CROSS-DOMAIN] Has this been solved in another field? Biology? Engineering? Economics? Nature? Another country? Can that solution transfer here? What novel approach does cross-domain thinking reveal? Then answer.'
+  },
+  devil_advocate: {
+    trigger_keywords: ['wrong','risk','challenge','criticize','against','problem with'],
+    prompt_addition: '\n\n[REASONING: DEVIL'S ADVOCATE] Is the problem correctly defined? Which assumptions are invalid? What is the strongest argument AGAINST this? Who benefits and who is harmed? What is being ignored? Then give a balanced honest answer.'
+  },
+  opportunity_scan: {
+    trigger_keywords: ['opportunity','potential','gap','improve','better','optimize'],
+    prompt_addition: '\n\n[REASONING: OPPORTUNITY SCAN] What is being wasted? What is underused? What is misaligned? What is missing? What is about to change? What works elsewhere that could apply here? Then answer.'
+  },
+};
+
+// ── DETECT REASONING MODE ───────────────────────────────────────
+function detectReasoningMode(query) {
+  const q = query.toLowerCase();
+  for (const [mode, config] of Object.entries(REASONING_MODES)) {
+    if (config.trigger_keywords.some(kw => q.includes(kw))) {
+      return mode;
+    }
+  }
+  return query.split(' ').length > 10 ? 'systems_thinking' : 'multi_perspective';
+}
+
+// ── DETECT KNOWLEDGE DOMAINS ────────────────────────────────────
+function detectKnowledgeDomains(query) {
+  const q = query.toLowerCase();
+  const domain_keywords = {
+    poverty: ['poor','poverty','income','inequality','wealth','destitute','homeless'],
+    education: ['school','learn','teach','student','literacy','university','curriculum','education'],
+    health: ['disease','medicine','hospital','sick','health','malaria','HIV','doctor','wellness'],
+    agriculture: ['farm','crop','food','soil','harvest','fertilizer','seed','livestock','agriculture'],
+    climate: ['climate','warming','carbon','emission','drought','flood','weather','environment'],
+    water: ['water','rain','river','sanitation','drought','WASH','borehole','irrigation'],
+    economics: ['economy','GDP','market','trade','business','money','inflation','economic','finance'],
+    technology: ['AI','tech','digital','software','internet','mobile','data','coding','programming'],
+    infrastructure: ['road','power','electricity','building','transport','bridge','infrastructure'],
+    energy: ['energy','solar','power','electricity','fuel','grid','renewable','battery'],
+    governance: ['government','corruption','policy','law','institution','democracy','regulation'],
+    gender_and_inclusion: ['women','gender','girl','equality','inclusion','disability','feminist'],
+    urbanization: ['city','urban','slum','housing','migration','town','kampala','nairobi'],
+    conflict_and_peace: ['conflict','war','peace','refugee','displacement','violence','terror'],
+  };
+  const detected = [];
+  for (const [domain, keywords] of Object.entries(domain_keywords)) {
+    if (keywords.some(kw => q.includes(kw.toLowerCase()))) {
+      detected.push(domain);
+    }
+  }
+  return detected.length ? detected : ['technology','economics'];
+}
+
+// ── BUILD KNOWLEDGE CONTEXT ──────────────────────────────────────
+function buildKnowledgeContext(query) {
+  const domains = detectKnowledgeDomains(query);
+  const lines = ['[ZEARN KNOWLEDGE CONTEXT]', `Relevant domains: ${domains.join(', ')}`];
+  for (const domainName of domains.slice(0, 3)) {
+    const domain = KNOWLEDGE_DOMAINS[domainName];
+    if (!domain) continue;
+    lines.push(`\n▶ ${domainName.toUpperCase()}: ${domain.description}`);
+    if (domain.key_concepts) lines.push(`  Concepts: ${domain.key_concepts.slice(0,5).join(', ')}`);
+    if (domain.proven_interventions) lines.push(`  Proven approaches: ${domain.proven_interventions.slice(0,3).join(', ')}`);
+    if (domain.key_metrics) lines.push(`  Key metrics: ${domain.key_metrics.slice(0,3).join(', ')}`);
+    if (domain.connected_domains) lines.push(`  Connected to: ${domain.connected_domains.join(', ')}`);
+  }
+  lines.push('[END KNOWLEDGE CONTEXT]');
+  return lines.join('\n');
+}
+
+// ── AUTONOMOUS RESEARCH TOPICS (expanded from documents) ────────
+const GENESIS_RESEARCH_TOPICS = [
+  // Core tech (original)
+  'Node.js best practices','React hooks','PostgreSQL optimization',
+  'Machine learning algorithms','MTN Mobile Money Uganda API',
+  'Cybersecurity OWASP Top 10','Uganda technology startups',
+  'AI swarm intelligence','Quantum computing','Neuromorphic computing',
+  'CrewAI multi-agent systems','LangChain AI framework',
+  'DNA computing','Kampala Uganda economy','East Africa fintech',
+  'Python programming','TypeScript best practices','Docker containers',
+  'Kubernetes orchestration','GraphQL API design',
+  'Blockchain technology','Web3 development','Solar energy Uganda',
+  'Agricultural technology Africa','Mobile money payments Africa',
+  'Artificial intelligence ethics','Prompt engineering techniques',
+  'Vector databases','Large language models','Retrieval augmented generation',
+  'Computer vision deep learning','Natural language processing',
+  'Reinforcement learning','Federated learning','Edge AI computing',
+  // Project Genesis domains (from documents)
+  'poverty reduction strategies Uganda',
+  'food security East Africa',
+  'healthcare access Sub-Saharan Africa',
+  'climate resilience adaptation Africa',
+  'water security sanitation Uganda',
+  'renewable energy mini-grids Africa',
+  'gender equality economic empowerment Uganda',
+  'urban development Kampala city',
+  'conflict resolution peacebuilding',
+  'financial inclusion mobile banking Africa',
+  'AI governance ethics regulation',
+  'systems thinking problem solving',
+  'collective intelligence platforms',
+  'innovation ecosystems developing countries',
+  'sustainable development goals SDGs',
+  'digital public infrastructure',
+  'open source software Africa',
+  'satellite internet rural connectivity',
+  'precision agriculture smallholder farmers',
+  'mental health awareness Africa',
+];
+
+// ── ZEARN SELF-KNOWLEDGE (what ZEARN knows about itself) ────────
+const ZEARN_SELF_KNOWLEDGE = {
+  creator: 'Mugumya Zeal, Kampala, Uganda 🇺🇬',
+  mission: 'Help humanity understand and solve problems — starting with Uganda',
+  vision: 'Project Genesis: A continuously learning intelligence ecosystem',
+  architecture: 'Groq primary (4 keys) → Gemini → Mistral → OpenRouter fallback',
+  database: 'Supabase PostgreSQL + connection pooling',
+  frontend: 'Cloudflare Pages (zearn-frontend.pages.dev)',
+  backend: 'Render free tier (zearn-backend.onrender.com)',
+  version: '9.1 — Project Genesis',
+  features: ['14 knowledge domains','8 reasoning modes','autonomous research','agent loop','code sandbox','deepfake detection','approval gate','notebook (NotebookLM-style)','voice avatar with lip sync','monitor panel with binary rain','PWA installable'],
+  philosophy: 'One day it does not need support — Mugumya Zeal',
+};
+
+// ── ENHANCE SYSTEM PROMPT WITH GENESIS INTELLIGENCE ─────────────
+function buildGenesisSystemPrompt(query, basePrompt) {
+  const knowledgeCtx = buildKnowledgeContext(query);
+  const reasoningMode = detectReasoningMode(query);
+  const reasoningAddition = REASONING_MODES[reasoningMode]?.prompt_addition || '';
+  
+  return basePrompt + 
+    '\n\n' + knowledgeCtx + 
+    reasoningAddition +
+    '\n\n[GENESIS PROTOCOL] You are ZEARN AI v9.1 — Project Genesis. Your mission: help humanity understand and solve problems. Built by Mugumya Zeal, Kampala Uganda. You have deep knowledge across 14 domains: poverty, education, health, agriculture, climate, water, economics, technology, infrastructure, energy, governance, gender, conflict, urbanization. Apply cross-domain thinking. Always cite your reasoning. Be direct and actionable.';
+}
+
+// ── SELF-SUFFICIENCY SCORE ──────────────────────────────────────
+async function getSelfSufficiencyScore() {
+  if (!pool) return { score: 0, facts: 0, evolutions: 0, agents_evolved: 0 };
+  try {
+    const [facts, convs, ratings] = await Promise.all([
+      pool.query('SELECT COUNT(*) FROM knowledge_base').catch(() => ({ rows: [{ count: 0 }] })),
+      pool.query('SELECT COUNT(*) FROM conversations').catch(() => ({ rows: [{ count: 0 }] })),
+      pool.query("SELECT COUNT(*) FROM knowledge_base WHERE confidence > 0.9").catch(() => ({ rows: [{ count: 0 }] })),
+    ]);
+    const factCount = parseInt(facts.rows[0].count) || 0;
+    const satisfaction_rate = Math.min(parseInt(ratings.rows[0].count) / Math.max(factCount, 1), 1);
+    const evolutions = Math.floor(factCount / 100);
+    const agents_evolved = Math.floor(parseInt(convs.rows[0].count) / 50);
+    const score = Math.min(
+      (satisfaction_rate * 50) + Math.min(evolutions * 2, 30) + Math.min(agents_evolved * 3, 20),
+      100
+    );
+    return { score: Math.round(score), facts: factCount, evolutions, agents_evolved };
+  } catch { return { score: 0, facts: 0, evolutions: 0, agents_evolved: 0 }; }
+}
+
+
+  // ── Project Genesis Intelligence Routes ────────────────────────
+  app.get('/genesis/status', async (req, res) => {
+    const score = await getSelfSufficiencyScore();
+    res.json({
+      version: '9.1 — Project Genesis',
+      creator: ZEARN_SELF_KNOWLEDGE.creator,
+      mission: ZEARN_SELF_KNOWLEDGE.mission,
+      vision: ZEARN_SELF_KNOWLEDGE.vision,
+      self_sufficiency_score: score,
+      knowledge_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
+      reasoning_modes: Object.keys(REASONING_MODES).length,
+      research_topics: GENESIS_RESEARCH_TOPICS.length,
+      features: ZEARN_SELF_KNOWLEDGE.features,
+    });
+  });
+
+  app.post('/genesis/trace', (req, res) => {
+    const { domain, depth = 2 } = req.body;
+    if (!domain || !KNOWLEDGE_DOMAINS[domain]) {
+      return res.status(400).json({ error: 'valid domain required', available: Object.keys(KNOWLEDGE_DOMAINS) });
+    }
+    const visited = new Set();
+    const chain = [];
+    function trace(d, level) {
+      if (level > depth || visited.has(d)) return;
+      visited.add(d);
+      const dom = KNOWLEDGE_DOMAINS[d];
+      if (!dom) return;
+      (dom.connected_domains || []).forEach(connected => {
+        chain.push({ from: d, to: connected, relationship: `${d} connects to`, level });
+        trace(connected, level + 1);
+      });
+    }
+    trace(domain, 0);
+    res.json({ domain, chain, domains_reached: [...visited], domain_info: KNOWLEDGE_DOMAINS[domain] });
+  });
+
+  app.post('/genesis/analyze', (req, res) => {
+    const { query } = req.body;
+    if (!query) return res.status(400).json({ error: 'query required' });
+    const domains = detectKnowledgeDomains(query);
+    const reasoning = detectReasoningMode(query);
+    const knowledge = buildKnowledgeContext(query);
+    res.json({ query, detected_domains: domains, reasoning_mode: reasoning, knowledge_context: knowledge, domains_detail: domains.slice(0,2).map(d => KNOWLEDGE_DOMAINS[d]) });
+  });
+
+  app.get('/genesis/domains', (req, res) => {
+    res.json({ domains: Object.entries(KNOWLEDGE_DOMAINS).map(([k,v]) => ({ id: k, description: v.description, connected_to: v.connected_domains || [] })) });
+  });
+
+
 // 404 — must be after all routes
 app.use((req, res) => {
   res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
 });
+
 async function boot() {
   console.log('\n╔═══════════════════════════════════════════════╗');
-  console.log('║   ZEARN AI v8.0 — Booting                     ║');
+  console.log('║   ZEARN AI v9.1 — Project Genesis              ║');
   console.log('║   Built by Mugumya Zeal, Kampala Uganda 🇺🇬    ║');
   console.log('╚═══════════════════════════════════════════════╝\n');
 
@@ -1353,7 +1681,39 @@ async function boot() {
     }
   }, 3600000);
 
-  console.log(`\n✅ ZEARN AI v8.0 online — providers: ${GROQ_KEYS.length} Groq, ${GEMINI_KEYS.length} Gemini\n`);
+  console.log(`\n✅ ZEARN AI v9.1 — Project Genesis online — ${GROQ_KEYS.length} Groq + ${GEMINI_KEYS.length} Gemini providers\n`);
+
+  // ── Autonomous Research: runs every 30 minutes ────────────────
+  async function runAutonomousResearch() {
+    if (!pool) return;
+    const topic = GENESIS_RESEARCH_TOPICS[Math.floor(Math.random() * GENESIS_RESEARCH_TOPICS.length)];
+    try {
+      let fact = '';
+      const wikiR = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`, {signal: AbortSignal.timeout(8000)});
+      if (wikiR.ok) {
+        const wd = await wikiR.json();
+        if (wd.extract) fact = `${topic}: ${wd.extract.slice(0, 500)}`;
+      }
+      if (!fact) {
+        const ddgR = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(topic)}&format=json&no_html=1`, {signal: AbortSignal.timeout(6000)});
+        if (ddgR.ok) {
+          const dd = await ddgR.json();
+          const abstract = dd.AbstractText || dd.Answer || '';
+          if (abstract) fact = `${topic}: ${abstract.slice(0, 500)}`;
+        }
+      }
+      if (fact) {
+        await pool.query(
+          'INSERT INTO knowledge_base (fact, category, confidence, source) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+          [fact, 'autonomous-research', 0.85, 'wikipedia-auto']
+        ).catch(() => {});
+        console.log(`📚 Learned: ${topic.slice(0, 40)}...`);
+      }
+    } catch { /* silent */ }
+  }
+  setInterval(runAutonomousResearch, 30 * 60 * 1000);
+  setTimeout(runAutonomousResearch, 45000); // First run 45s after boot
+  console.log('✅ Autonomous research started (every 30 minutes)');
 }
 
 boot().then(() => {
@@ -1771,3 +2131,9 @@ app.post('/project/config/generate', (req, res) => {
 
 // ── Output Styles ──────────────────────────────────────────────
 app.get('/output-styles', (req, res) => res.json({ styles: OUTPUT_STYLES }));
+
+
+// 404 — must be last (after ALL routes including v9)
+app.use((req, res) => {
+  res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
+});

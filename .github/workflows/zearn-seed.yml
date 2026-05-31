@@ -1,0 +1,71 @@
+# ═══════════════════════════════════════════════════════════════
+# ZEARN AI — Knowledge Seeder
+# Auto-seeds JSON files from /knowledge/ folder into ZEARN brain
+# Runs when you push new knowledge files to GitHub
+# ═══════════════════════════════════════════════════════════════
+name: ZEARN Knowledge Seeder
+on:
+  push:
+    paths:
+      - 'knowledge/*.json'
+  workflow_dispatch:
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    name: Seed knowledge into ZEARN brain
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wake backend
+        run: |
+          curl -s --max-time 60 https://zearn-backend.onrender.com/health || true
+          sleep 20
+
+      - name: Seed knowledge files
+        run: |
+          SEEDED=0
+          for file in knowledge/*.json; do
+            if [ -f "$file" ]; then
+              echo "📚 Seeding: $file"
+              # Parse and send facts via admin/learn batch
+              python3 << PYEOF
+import json, sys, urllib.request, urllib.error
+
+with open("$file") as f:
+    data = json.load(f)
+
+facts = []
+if isinstance(data, list):
+    for item in data:
+        if isinstance(item, dict):
+            fact = item.get('fact') or item.get('content') or item.get('text') or str(item)
+            cat = item.get('category', 'knowledge')
+            facts.append({'fact': str(fact)[:500], 'category': cat, 'confidence': float(item.get('confidence', 0.9)), 'source': 'github-knowledge'})
+        elif isinstance(item, str):
+            facts.append({'fact': item[:500], 'category': 'general', 'confidence': 0.9, 'source': 'github-knowledge'})
+
+if not facts:
+    print(f"No facts found in $file")
+    sys.exit(0)
+
+print(f"Sending {len(facts)} facts from $file")
+payload = json.dumps({'facts': facts[:100]}).encode()
+req = urllib.request.Request(
+    'https://zearn-backend.onrender.com/api/admin/knowledge/batch',
+    data=payload,
+    headers={
+        'Content-Type': 'application/json',
+        'x-admin-key': '${{ secrets.ADMIN_TOKEN }}'
+    },
+    method='POST'
+)
+try:
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        print(f"✅ Seeded: {resp.read()[:100]}")
+except Exception as e:
+    print(f"Error: {e}")
+PYEOF
+              SEEDED=$((SEEDED + 1))
+            fi
+          done
+          echo "🎉 Seeded $SEEDED knowledge files"

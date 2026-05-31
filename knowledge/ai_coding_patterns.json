@@ -1,0 +1,102 @@
+[
+  {
+    "fact": "Server-Sent Events SSE require Content-Type: text/event-stream and Cache-Control: no-cache to work correctly in Express",
+    "category": "code-patterns",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Express.js route-specific 404 handlers must be placed AFTER all route definitions or they intercept valid routes",
+    "category": "code-patterns",
+    "confidence": 0.98
+  },
+  {
+    "fact": "PostgreSQL connection pooling with pg.Pool should use max:10 and idleTimeoutMillis:30000 for typical Node.js apps",
+    "category": "code-patterns",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Supabase free tier requires the pooler URL (port 6543) not the direct db URL for external Node.js connections",
+    "category": "code-patterns",
+    "confidence": 0.97
+  },
+  {
+    "fact": "Special characters in PostgreSQL URLs must be percent-encoded: @ becomes %40, # becomes %23, : becomes %3A",
+    "category": "code-patterns",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Cloudflare Pages _headers file controls cache: HTML files should use Cache-Control: no-store to prevent stale versions",
+    "category": "devops",
+    "confidence": 0.95
+  },
+  {
+    "fact": "GitHub Actions cron syntax uses UTC: 0 */2 * * * runs every 2 hours, */14 * * * * runs every 14 minutes",
+    "category": "devops",
+    "confidence": 0.96
+  },
+  {
+    "fact": "Web Speech API onboundary event fires on word boundaries during synthesis enabling real-time lip-sync animation",
+    "category": "code-patterns",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Groq LLaMA 3.3 70B processes requests at 275 tokens/second making it ideal for real-time streaming responses",
+    "category": "ai",
+    "confidence": 0.9
+  },
+  {
+    "fact": "RAG (Retrieval Augmented Generation) combines vector similarity search with LLMs to ground responses in specific documents",
+    "category": "ai",
+    "confidence": 0.97
+  },
+  {
+    "fact": "Multi-agent AI systems use an orchestrator to route requests to specialized agents: coder, researcher, writer, analyst",
+    "category": "ai",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Token-based JWT authentication should use short expiry (15 min access + 7 day refresh) with refresh token rotation",
+    "category": "security",
+    "confidence": 0.95
+  },
+  {
+    "fact": "React useEffect cleanup functions return a function that runs on unmount preventing memory leaks in async operations",
+    "category": "code-patterns",
+    "confidence": 0.97
+  },
+  {
+    "fact": "Vector embeddings convert text to high-dimensional numerical arrays capturing semantic meaning for similarity search",
+    "category": "ai",
+    "confidence": 0.96
+  },
+  {
+    "fact": "Electron apps can open multiple BrowserWindow instances - use a main window and smaller utility windows for tools",
+    "category": "code-patterns",
+    "confidence": 0.93
+  },
+  {
+    "fact": "Progressive Web Apps PWA require manifest.json with icons, a service worker with cache strategy, and HTTPS",
+    "category": "code-patterns",
+    "confidence": 0.96
+  },
+  {
+    "fact": "Base64 encoding expands data by ~33% making it safe for embedding binary data in JSON or URL parameters",
+    "category": "code-patterns",
+    "confidence": 0.98
+  },
+  {
+    "fact": "The actor model for concurrency treats computation as message passing between isolated actors avoiding shared state bugs",
+    "category": "code-patterns",
+    "confidence": 0.94
+  },
+  {
+    "fact": "SOLID principles: Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion",
+    "category": "code-patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Feature flags allow deploying code to production while keeping features disabled until ready for gradual rollout",
+    "category": "devops",
+    "confidence": 0.96
+  }
+]

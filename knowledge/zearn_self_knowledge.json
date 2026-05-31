@@ -1,0 +1,52 @@
+[
+  {
+    "fact": "ZEARN AI was built by Mugumya Zeal from Kampala, Uganda \u2014 a vision to build Project Genesis planetary intelligence",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN uses 4 Groq API keys for load balancing, with Gemini, Mistral, and OpenRouter as fallback providers",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN backend is hosted on Render free tier with a 14-minute GitHub Actions ping to prevent cold starts",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN frontend is hosted on Cloudflare Pages with no-store cache headers ensuring users always get the latest version",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN Notebook provides NotebookLM-style features: chat with documents, audio podcast, study guide, mind map, timeline, briefing, FAQ",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN monitor panel is password protected (ZeaL@Uganda#3.0) with Matrix binary rain and auto-blur on tab switch",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN v9.1 Project Genesis has 14 knowledge domains, 8 reasoning modes, and autonomous 30-minute learning cycles",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN self-sufficiency formula: score = (satisfaction_rate \u00d7 50) + min(evolutions \u00d7 2, 30) + min(agents_evolved \u00d7 3, 20)",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Mugumya Zeal's vision: One day ZEARN does not need support \u2014 it becomes self-sufficient through continuous learning",
+    "category": "zearn-self",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN supports agent loop with approval gate oversight, code sandbox execution, deepfake detection, and output style control",
+    "category": "zearn-self",
+    "confidence": 1.0
+  }
+]

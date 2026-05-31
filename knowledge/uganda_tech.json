@@ -1,0 +1,77 @@
+[
+  {
+    "fact": "MTN Uganda MoMo API uses OAuth 2.0 with sandbox URL api.mtn.com/collection for testing mobile money integrations",
+    "category": "uganda-tech",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Airtel Money Uganda API requires merchant registration at airtel.africa/developer and supports push and pull payments",
+    "category": "uganda-tech",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Africa's Talking SMS API covers Uganda, Kenya, Nigeria, Ethiopia and 30+ African countries with USSD support",
+    "category": "uganda-tech",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Kampala Uganda has over 200 active tech startups in 2026 including fintech, agritech and healthtech companies",
+    "category": "uganda-tech",
+    "confidence": 0.9
+  },
+  {
+    "fact": "NITA-U (National Information Technology Authority Uganda) regulates ICT development and e-government services",
+    "category": "uganda-tech",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Uganda's internet penetration reached 52% in 2025 with mobile internet being the primary access method",
+    "category": "uganda-tech",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Makerere University School of Computing and IT produces over 500 software engineering graduates annually",
+    "category": "uganda-tech",
+    "confidence": 0.9
+  },
+  {
+    "fact": "USSD protocol (*XXX#) is widely used in Uganda for banking, mobile money, and government services without internet",
+    "category": "uganda-tech",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Uganda's National Development Plan III targets 80% internet access by 2025 through rural broadband expansion",
+    "category": "uganda-tech",
+    "confidence": 0.88
+  },
+  {
+    "fact": "SafeBoda Uganda is a motorcycle ride-hailing app that expanded to mobile payments and deliveries in East Africa",
+    "category": "uganda-tech",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Stanbic Uganda Bank offers open banking APIs allowing fintech developers to build payment and account services",
+    "category": "uganda-tech",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Jumia Uganda operates e-commerce logistics connecting urban and rural consumers across Uganda",
+    "category": "uganda-tech",
+    "confidence": 0.9
+  },
+  {
+    "fact": "East Africa has one of the world's highest mobile money adoption rates with over 300 million registered accounts",
+    "category": "uganda-tech",
+    "confidence": 0.93
+  },
+  {
+    "fact": "The Ugandan government launched e-passport and digital ID systems to modernize citizen services",
+    "category": "uganda-tech",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Solar energy adoption in Uganda accelerated with pay-as-you-go systems from companies like SunKing and Fenix",
+    "category": "uganda-tech",
+    "confidence": 0.91
+  }
+]

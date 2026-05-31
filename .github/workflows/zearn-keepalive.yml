@@ -1,0 +1,21 @@
+# ═══════════════════════════════════════════════════════════════
+# ZEARN AI — Keep-Alive (prevents Render free tier sleep)
+# Pings every 14 minutes — Render sleeps after 15 min inactivity
+# ═══════════════════════════════════════════════════════════════
+name: ZEARN Keep-Alive
+on:
+  schedule:
+    - cron: '*/14 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    name: Ping ZEARN backend
+    steps:
+      - name: Ping health endpoint
+        run: |
+          RESPONSE=$(curl -s --max-time 30 https://zearn-backend.onrender.com/health)
+          FACTS=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('facts',0))" 2>/dev/null || echo "?")
+          STATUS=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','?'))" 2>/dev/null || echo "offline")
+          echo "⚡ ZEARN status: $STATUS — $FACTS facts in brain"
+          echo "🕐 $(date -u)"

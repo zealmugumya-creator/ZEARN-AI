@@ -1,0 +1,52 @@
+[
+  {
+    "fact": "Project Genesis is a vision for a continuously learning intelligence ecosystem to help humanity solve problems",
+    "category": "zearn-genesis",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The 5-layer Genesis architecture: Global Knowledge Layer, Simulation Layer, Distributed Intelligence, Innovation Layer, Action Layer",
+    "category": "zearn-genesis",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Global Knowledge Network (GKN) connects science, technology, economics, agriculture, health, education, environment and infrastructure",
+    "category": "zearn-genesis",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The Genesis learning loop: Observe \u2192 Understand \u2192 Predict \u2192 Propose \u2192 Test \u2192 Learn \u2192 Improve \u2192 repeat indefinitely",
+    "category": "zearn-genesis",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Collective intelligence combines AI analysis, expert domain knowledge, community local realities, researcher discoveries, and government implementation",
+    "category": "zearn-genesis",
+    "confidence": 1.0
+  },
+  {
+    "fact": "The most powerful AI systems have both depth and breadth - specialized expertise across domains AND the ability to find cross-domain connections",
+    "category": "zearn-genesis",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Systems that transform the world start by solving one concrete problem extremely well, then grow from there",
+    "category": "zearn-genesis",
+    "confidence": 0.95
+  },
+  {
+    "fact": "Poverty, food security, healthcare access, education quality, climate resilience, energy access, water security, housing, transportation, disaster response are humanity's core challenges",
+    "category": "zearn-genesis",
+    "confidence": 0.97
+  },
+  {
+    "fact": "Many global problems are interconnected - poverty affects education, education affects innovation, innovation affects economic growth, economic growth affects infrastructure",
+    "category": "zearn-genesis",
+    "confidence": 0.97
+  },
+  {
+    "fact": "A digital twin of aspects of the real world can simulate what happens if fertilizer subsidies increase, if a city invests in public transport, or if a new energy source becomes cheaper",
+    "category": "zearn-genesis",
+    "confidence": 0.9
+  }
+]
