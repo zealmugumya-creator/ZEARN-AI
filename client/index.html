@@ -566,7 +566,7 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
 <div class="grid-lines"></div>
 
 <!-- ── AUTH SCREEN ─────────────────────────────────────── -->
-<div id="auth-screen">
+<div id="auth" class="auth-screen">
   <div class="auth-box">
     <div class="auth-logo">ZEARN AI</div>
     <div class="auth-sub">SUPERINTELLIGENT v3.0 · KAMPALA 🇺🇬</div>
@@ -816,7 +816,7 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
 
 <!-- MONITOR -->
 <div id="monitor">
-  <canvas id="bcanvas"></canvas>
+  <canvas id="bcanvas" data-role="mon-rain"></canvas>
   <div class="mon-hd">
     <div class="mon-title">⚡ ZEARN CONTROL CENTER</div>
     <button class="mon-x" onclick="closeMonitor()">✕</button>
@@ -831,6 +831,9 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
         <div class="sr"><span class="sk">Messages</span><span class="sv" id="m-msgs">—</span></div>
         <div class="sr"><span class="sk">Agents</span><span class="sv">10 active</span></div>
         <div class="sr"><span class="sk">Creator</span><span class="sv">Mugumya Zeal 🇺🇬</span></div>
+        <div class="sr"><span class="sk">Uptime</span><span class="sv" id="m-uptime">–</span></div>
+        <div class="sr"><span class="sk">Memory</span><span class="sv" id="m-memory">–</span></div>
+        <div class="sr"><span class="sk">Web Roaming</span><span class="sv" style="color:#00ffc3">ACTIVE</span></div>
       </div>
       <div class="mc">
         <div class="mc-head">AI Provider Chain</div>
@@ -903,6 +906,7 @@ async function doRegister(){
     saveAuth(d.token,d.user);showIntro();
   }catch{showAuthErr('Connection failed');}
 }
+function triggerImg(){document.getElementById('fimg').click()}
 function guestMode(){authToken='';currentUser=null;showIntro()}
 function saveAuth(t,u){authToken=t;currentUser=u;localStorage.setItem('z_token',t);localStorage.setItem('z_user',JSON.stringify(u))}
 function showAuthErr(m){const el=document.getElementById('auth-err');el.textContent=m;el.style.display='block';setTimeout(()=>el.style.display='none',4000)}
@@ -1282,7 +1286,10 @@ function openMonitorLock(){document.getElementById('mon-lock').classList.add('sh
 function closeMonitorLock(){document.getElementById('mon-lock').classList.remove('show')}
 function checkLock(){if(document.getElementById('lock-pw').value===MON_PW){closeMonitorLock();document.getElementById('monitor').classList.add('open');binaryRain();refreshMonitor();}else{document.getElementById('lock-err').style.display='block';document.getElementById('lock-pw').value='';setTimeout(()=>document.getElementById('lock-err').style.display='none',2000);}}
 function closeMonitor(){document.getElementById('monitor').classList.remove('open')}
-async function refreshMonitor(){try{const r=await fetch(API+'/health');const d=await r.json();document.getElementById('m-status').textContent='🟢 ONLINE';document.getElementById('m-facts').textContent=d.facts??'—';document.getElementById('m-convs').textContent=d.conversations??'—';document.getElementById('m-msgs').textContent=d.messages??'—';mlog('Stats refreshed','ok');}catch{document.getElementById('m-status').textContent='🔴 OFFLINE';mlog('Refresh failed','err');}}
+async function refreshMonitor(){try{const r=await fetch(API+'/health');const d=await r.json();document.getElementById('m-status').textContent='🟢 ONLINE';document.getElementById('m-facts').textContent=d.facts??'—';document.getElementById('m-convs').textContent=d.conversations??'—';document.getElementById('m-msgs').textContent=d.messages??'—';mlog('Stats refreshed','ok');
+    // Watcher: uptime + memory + web roaming status
+    try{const wr=await fetch(API+'/api/system/watcher');if(wr.ok){const wd=await wr.json();const up=document.getElementById('m-uptime');const me=document.getElementById('m-memory');if(up)up.textContent=Math.floor((wd.uptime_seconds||0)/60)+'m';if(me)me.textContent=(wd.memory_mb||0)+'MB';if(wd.alerts?.length){mlog('[ALERT] '+wd.alerts[0].msg,'warn');}if(wd.curiosity?.last_topic){mlog('[🌐 ROAM] '+wd.curiosity.last_topic.slice(0,55),'ok');}}}catch{}
+  }catch{document.getElementById('m-status').textContent='🔴 OFFLINE';mlog('Refresh failed','err');}}
 async function triggerLearn(){const btn=document.getElementById('lbtn');btn.disabled=true;btn.textContent='🔄 LEARNING…';try{const r=await fetch(API+'/api/admin/learn',{method:'POST',headers:H(),body:JSON.stringify({key:'zealmugumya'})});const d=await r.json();mlog('Learned '+(d.learned||0)+' new facts','ok');toast('Learning complete!','ok');refreshMonitor();}catch{mlog('Learning failed','err');}btn.disabled=false;btn.textContent='🧠 TRIGGER LEARNING CYCLE'}
 async function monSend(){const inp=document.getElementById('minput');const text=inp.value.trim();if(!text)return;inp.value='';const chat=document.getElementById('mchat');chat.innerHTML+='<div class="mon-msg me">You: '+escH(text)+'</div>';const rid='mr'+Date.now();chat.innerHTML+='<div id="'+rid+'" class="mon-msg ai">ZEARN: …</div>';chat.scrollTop=chat.scrollHeight;
   try{if(!convId){const cr=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:'Monitor'})});convId=(await cr.json()).id;}
@@ -1294,7 +1301,7 @@ async function monSend(){const inp=document.getElementById('minput');const text=
     }else{const d=await res.json();if(el)el.textContent='ZEARN: '+(d.response||d.text||'');}
   }catch(e){const el=document.getElementById(rid);if(el)el.textContent='ZEARN: Error — '+e.message;}}
 function mlog(msg,type=''){const el=document.getElementById('alog');if(!el)return;const t=new Date().toLocaleTimeString('en-UG',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const item=document.createElement('div');item.className='ali';item.innerHTML='<span class="ali-t">'+t+'</span><span class="ali-m '+type+'">'+escH(msg)+'</span>';el.insertBefore(item,el.firstChild);if(el.children.length>30)el.removeChild(el.lastChild)}
-function binaryRain(){
+function binaryRain(){document.getElementById("bcanvas")?.setAttribute("id2","mon-rain");
   const c=document.getElementById('bcanvas');if(!c)return;
   const ctx=c.getContext('2d');
   c.width=window.innerWidth;c.height=window.innerHeight;
@@ -1344,6 +1351,7 @@ function escH(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function toast(msg,type=''){const el=document.getElementById('toast');el.textContent=msg;el.className=type;el.style.display='block';clearTimeout(window._t);window._t=setTimeout(()=>el.style.display='none',3500)}
 
 // ── MARKDOWN RENDERER ────────────────────────────────────────
+function md(t){return renderMD(t)}
 function renderMD(s_arg){return _renderMD(s_arg);}
 function _renderMD(s){
   if(!s)return'';s=String(s);

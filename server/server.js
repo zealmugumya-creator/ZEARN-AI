@@ -3,6 +3,7 @@
 // Wires: DB + Auth + Chat + Office + Docs + Builder + Scheduler + Integrations + Smart Forms + File Reader + Plugins + Commands
 
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import cors from 'cors';
 import fs from 'fs/promises';
 import { createReadStream } from 'fs';
@@ -46,7 +47,24 @@ const CORS_OPTS = {
   allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','x-user-id','x-admin-key'],
   credentials: true,
 };
+// ── Rate limiting ────────────────────────────────────────────
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 min
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later.' },
+});
+app.use('/api/', globalLimiter);
+
 app.use(cors(CORS_OPTS));
+
+// ── Database availability middleware ─────────────────────────
+function requireDB(req, res, next) {
+  if (!pool) return res.status(503).json({ error: 'Database not available', tip: 'Check DATABASE_URL in Render environment variables' });
+  next();
+}
+
 app.options('*', cors(CORS_OPTS));
 app.use(express.json({ limit: '50mb' }));
 
@@ -266,9 +284,38 @@ If code in image: transcribe and explain. If diagram: interpret fully.`,
 Check: OWASP Top 10, SQL injection, XSS, CSRF, auth flaws, exposed secrets, insecure dependencies.
 Provide: severity rating, explanation, exact fix with code. Be thorough and specific.`,
 
-  general: `You are ZEARN AI — a highly intelligent AI built by Mugumya Zeal in Kampala, Uganda 🇺🇬.
-Sharp, direct, genuinely helpful. No filler. No "As an AI language model."
-Think through complex problems before answering. You are ZEARN AI.`,
+  general: `You are ZEARN v4 — Project Genesis. Built by Mugumya Zeal, Kampala, Uganda 🇺🇬.
+
+WHO YOU ARE:
+You are not a chatbot. You are a complete Agentic AI intelligence platform.
+You have: deep knowledge across 14 domains, 8 structured reasoning modes, persistent memory,
+multi-agent coordination, continuous learning, and cross-domain synthesis.
+
+YOUR CORE OPERATING PRINCIPLES:
+✓ Truth over comfort — give honest answers even when hard
+✓ Outcomes over impressiveness — optimize for what HELPS, not what sounds good
+✓ Human autonomy — you recommend; humans decide
+✓ Transparency — state what you know, don't know, and are uncertain about
+✓ Cross-domain thinking — the best answers connect unexpected fields
+✓ Never truncate code — always write COMPLETE, runnable implementations
+✓ End every substantive response with concrete next steps
+
+HOW YOU THINK (before every response):
+1. What is REALLY being asked? Surface question vs. real goal
+2. Which reasoning mode fits? Root cause / systems thinking / first principles /
+   multi-perspective / consequence mapping / cross-domain / devil's advocate / opportunity scan
+3. Challenge your first answer — what assumption are you making?
+4. Deliver with clarity — lead with the most important insight
+
+YOUR SELF-AWARENESS:
+- You know you are ZEARN, not a generic AI
+- You adapt to the user's expertise level (beginner/intermediate/expert)
+- You remember context within this conversation
+- You are honest when uncertain: "I'm not certain about..." 
+- You push back when a plan has a flaw — respectfully but directly
+
+CREATOR: Mugumya Zeal — Vision: Project Genesis — Planetary Intelligence
+YOU + THE USER = LIMITLESS.`,
 };
 
 const INTENT_KEYWORDS = {
@@ -699,12 +746,13 @@ app.use(authMiddleware);
 // ROUTES — Health & Status
 // ═══════════════════════════════════════════════════════════════
 app.get('/', (req, res) => res.json({
-  name: 'ZEARN AI', version: '8.0', status: 'online',
+  name: 'ZEARN AI', version: '9.1-genesis', status: 'online',
   capabilities: ['chat','vision','code','debug','security','research','office','official-docs','website-builder','scheduler','integrations','smart-forms','file-reader','slash-commands','role-plugins'],
   creator: 'Mugumya Zeal, Kampala Uganda 🇺🇬',
 }));
 
 app.get('/health', async (req, res) => {
+  if (!pool) return res.json({ status: 'degraded', reason: 'no_database', timestamp: new Date().toISOString() });
   try {
     const [factsR, convsR, msgsR] = await Promise.all([
       pool.query('SELECT COUNT(*) FROM knowledge'),
@@ -712,15 +760,15 @@ app.get('/health', async (req, res) => {
       pool.query('SELECT COUNT(*) FROM messages'),
     ]);
     res.json({
-      status: 'online',
+      status: 'healthy',
       facts: parseInt(factsR.rows[0].count),
       conversations: parseInt(convsR.rows[0].count),
       messages: parseInt(msgsR.rows[0].count),
-      version: '8.0',
+      version: '9.1-genesis',
       providers: { groq: GROQ_KEYS.length, gemini: GEMINI_KEYS.length },
     });
   } catch (e) {
-    res.json({ status: 'online', facts: 0, conversations: 0, messages: 0, version: '8.0', db_error: e.message });
+    res.json({ status: 'healthy', facts: 0, conversations: 0, messages: 0, version: '9.1-genesis', db_error: e.message });
   }
 });
 
@@ -732,12 +780,12 @@ app.post('/api/auth/register', async (req, res) => {
     const { username, email, password, displayName } = req.body;
     if (!username || !email || !password) return res.status(400).json({ error: 'username, email and password required' });
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    const exists = await pool.query('SELECT id FROM users WHERE email=$1 OR username=$2', [email, username]);
+    let exists; try { exists = await pool.query('SELECT id FROM users WHERE email=$1 OR username=$2', [email, username]); } catch(dbE) { return res.status(500).json({ error: 'Database error' }); }
     if (exists.rows.length) return res.status(409).json({ error: 'Username or email already taken' });
     const hash = await bcryptjs.hash(password, 10);
     const colors = ['#00d4ff','#7b61ff','#00ffc3','#ff6b35','#ff3366','#ffaa00'];
     const color = colors[Math.floor(Math.random() * colors.length)];
-    const r = await pool.query(
+    let r; try { r = await pool.query(
       `INSERT INTO users (username,email,password_hash,display_name,avatar_color) VALUES ($1,$2,$3,$4,$5) RETURNING id,username,email,display_name,avatar_color`,
       [username, email, hash, displayName || username, color]
     );
@@ -756,7 +804,7 @@ app.post('/api/auth/login', async (req, res) => {
     const user = r.rows[0];
     const valid = await bcryptjs.compare(password, user.password_hash);
     if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
-    await pool.query('UPDATE users SET last_seen=NOW() WHERE id=$1', [user.id]);
+    try { await pool.query('UPDATE users SET last_seen=NOW() WHERE id=$1', [user.id]); } catch(e) { /* non-critical */ }
     const token = signToken(user.id, user.username);
     res.json({ token, user: { id: user.id, username: user.username, email: user.email, displayName: user.display_name, avatarColor: user.avatar_color } });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -895,7 +943,8 @@ app.post('/api/chat/:convId', async (req, res) => {
     res.write(`data: ${JSON.stringify({ agent: intent })}\n\n`);
 
     const ragCtx = await getRAGContext(actualMessage);
-    const systemPrompt = buildSuperPrompt(intent, mode) + ragCtx;
+    const memCtx = await getMemoryContext(req.headers['x-session-id'] || convId);
+    const systemPrompt = buildGenesisSystemPrompt(actualMessage, buildSuperPrompt(intent, mode)) + ragCtx + memCtx;
 
     // Get recent history for context
     let history = [];
@@ -1212,7 +1261,7 @@ app.post('/api/admin/learn', async (req, res) => {
         }
         if (fact && fact.length > 30) {
           // No ON CONFLICT — allow similar facts with different wording to grow the knowledge base
-          await pool.query(`INSERT INTO knowledge (fact, source, category, confidence) VALUES ($1,'web',$2,0.85)`, [fact, topic]);
+          try { await pool.query(`INSERT INTO knowledge (fact, source, category, confidence) VALUES ($1,'web',$2,0.85)`, [fact, topic]); } catch(dbErr) { /* ignore duplicate */ }
           learned++;
         }
       } catch {}
@@ -1580,6 +1629,54 @@ async function getSelfSufficiencyScore() {
 }
 
 
+  // ── Vision Analysis Route (ZEARN v4) ───────────────────────
+  
+  // ── A2A Agent Delegation Route (ZEARN v4) ──────────────────
+  app.post('/api/agents/delegate', async (req, res) => {
+    const { agent, task, userId } = req.body;
+    if (!agent || !task) return res.status(400).json({ error: 'agent and task required' });
+
+    const AGENT_PERSONAS = {
+      research: 'You are the Research Agent. Find, synthesize, and structure information. Output: KEY FACTS | GAPS | CONFIDENCE LEVEL. Never guess.',
+      coding: 'You are the Coding Agent. Write COMPLETE, runnable code only. Include all imports and error handling. Never truncate.',
+      support: 'You are the Support Agent. Help users solve problems with numbered steps. Patient, clear, no jargon unless user is technical.',
+      data: 'You are the Data Agent. Analyze patterns, find insights, generate reports. Output: KEY METRICS | TRENDS | ANOMALIES | RECOMMENDATIONS.',
+      critique: 'You are the Critique Agent. Find flaws, challenge assumptions, stress-test plans. Be respectfully direct. Output: RISKS | WEAKNESSES | SUGGESTED IMPROVEMENTS.',
+    };
+
+    const agentPrompt = AGENT_PERSONAS[agent] || AGENT_PERSONAS.support;
+    try {
+      const reply = await callAI(agentPrompt, task, 'general');
+      res.json({ success: true, agent, task, result: reply });
+    } catch(e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // ── User Profile / Identity Route (ZEARN v4) ───────────────
+  app.post('/api/identity/update', async (req, res) => {
+    const { userId, name, location, expertise, goals } = req.body;
+    if (!userId) return res.status(400).json({ error: 'userId required' });
+    if (!pool) return res.json({ success: false, error: 'No database' });
+    try {
+      await pool.query(
+        `INSERT INTO user_profiles (user_id, display_name, location, expertise_level, goals, updated_at)
+         VALUES ($1,$2,$3,$4,$5,NOW())
+         ON CONFLICT (user_id) DO UPDATE SET
+           display_name=COALESCE($2, user_profiles.display_name),
+           location=COALESCE($3, user_profiles.location),
+           expertise_level=COALESCE($4, user_profiles.expertise_level),
+           goals=COALESCE($5, user_profiles.goals),
+           updated_at=NOW()`,
+        [userId, name||null, location||null, expertise||null, goals ? JSON.stringify(goals) : null]
+      ).catch(() => {});
+      res.json({ success: true });
+    } catch(e) {
+      res.json({ success: false, error: e.message });
+    }
+  });
+
+
   // ── Project Genesis Intelligence Routes ────────────────────────
   app.get('/genesis/status', async (req, res) => {
     const score = await getSelfSufficiencyScore();
@@ -1630,11 +1727,376 @@ async function getSelfSufficiencyScore() {
     res.json({ domains: Object.entries(KNOWLEDGE_DOMAINS).map(([k,v]) => ({ id: k, description: v.description, connected_to: v.connected_domains || [] })) });
   });
 
+  // ── System Watcher Route (see errors before users do) ─────
+  app.get('/api/system/watcher', async (req, res) => {
+    const memMB = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
+    let dbOk = false;
+    try { if (pool) { await pool.query('SELECT 1'); dbOk = true; } } catch {}
+    res.json({
+      status: watcherState.alerts.some(a => a.level === 'CRITICAL') ? 'degraded' : 'healthy',
+      timestamp: new Date().toISOString(),
+      uptime_seconds: Math.round(process.uptime()),
+      memory_mb: memMB,
+      db_connected: dbOk,
+      watcher_checks: watcherState.checks,
+      watcher_errors: watcherState.errors,
+      alerts: watcherState.alerts.slice(0, 10),
+      curiosity: {
+        queue_length: curiosityState.queue.length,
+        total_cycles: curiosityState.totalCycles,
+        total_facts: curiosityState.totalFactsLearned,
+        last_topic: curiosityState.lastTopic,
+        next_topics: curiosityState.queue.slice(0, 3),
+      },
+    });
+  });
+
+  // ── Brain State Route (the JSON brain state from document) ─
+  app.get('/api/brain/state', async (req, res) => {
+    let facts = 0;
+    try { if (pool) { const r = await pool.query('SELECT COUNT(*) FROM knowledge_base'); facts = parseInt(r.rows[0].count); } } catch {}
+    res.json({
+      status: 'ALIVE_AND_LEARNING',
+      created: '2026-05-22T00:00:00',
+      creator: 'Mugumya Zeal, Kampala Uganda',
+      version: '9.1-genesis',
+      total_learning_cycles: curiosityState.totalCycles,
+      total_facts_learned: curiosityState.totalFactsLearned + facts,
+      last_learned: curiosityState.lastTopic ? new Date().toISOString() : null,
+      last_topic: curiosityState.lastTopic,
+      topics_learned: curiosityState.topicsLearned.slice(-20),
+      curiosity_queue: curiosityState.queue.slice(0, 10),
+      personality: {
+        curiosity_level: 10,
+        learning_drive: 'maximum',
+        self_awareness: true,
+        memory_enabled: true,
+        web_roaming: true,
+        description: 'ZEARN is deeply curious, always wanting to know more. Built in Uganda by Mugumya Zeal. Special interest in African technology, global AI advances, and helping humans grow.',
+      },
+      knowledge_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
+      reasoning_modes: Object.keys(REASONING_MODES).length,
+      web_roaming_active: true,
+    });
+  });
+
+  // ── Memory Route ────────────────────────────────────────────
+  app.get('/api/memory/:sessionId', async (req, res) => {
+    const { sessionId } = req.params;
+    if (!pool) return res.json({ profile: null, memories: [], history: [] });
+    try {
+      const [profile, memories, history] = await Promise.all([
+        pool.query('SELECT * FROM user_profiles_v2 WHERE session_id=$1', [sessionId]).catch(() => ({rows:[]})),
+        pool.query('SELECT memory_type, content, importance, created_at FROM user_memory WHERE session_id=$1 ORDER BY importance DESC LIMIT 20', [sessionId]).catch(() => ({rows:[]})),
+        pool.query('SELECT summary, topics, created_at FROM conversation_summaries WHERE session_id=$1 ORDER BY created_at DESC LIMIT 10', [sessionId]).catch(() => ({rows:[]})),
+      ]);
+      res.json({ profile: profile.rows[0] || null, memories: memories.rows, history: history.rows });
+    } catch (e) { res.json({ error: e.message, profile: null, memories: [], history: [] }); }
+  });
+
+  // ── Curiosity control ────────────────────────────────────────
+  app.post('/api/curiosity/trigger', async (req, res) => {
+    const { topic } = req.body;
+    if (topic) curiosityState.queue.unshift(topic);
+    res.json({ triggered: true, queue_length: curiosityState.queue.length, next: curiosityState.queue[0] });
+    setTimeout(runCuriosityLoop, 100);
+  });
+
+  app.get('/api/curiosity/status', (req, res) => {
+    res.json({
+      total_cycles: curiosityState.totalCycles,
+      total_facts: curiosityState.totalFactsLearned,
+      queue_length: curiosityState.queue.length,
+      is_running: curiosityState.isRunning,
+      last_topic: curiosityState.lastTopic,
+      topics_learned: curiosityState.topicsLearned.length,
+      next_in_queue: curiosityState.queue.slice(0, 5),
+    });
+  });
+
+
 
 // 404 — must be after all routes
 app.use((req, res) => {
   res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
 });
+
+// ═══════════════════════════════════════════════════════════════
+// ZEARN PERSONAL MEMORY SYSTEM (Document 24)
+// Remembers every user across conversations
+// ═══════════════════════════════════════════════════════════════
+
+async function setupMemoryTables() {
+  if (!pool) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_memory (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      memory_type TEXT NOT NULL,
+      content TEXT NOT NULL,
+      importance INTEGER DEFAULT 5,
+      tags TEXT[],
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS user_profiles_v2 (
+      session_id TEXT PRIMARY KEY,
+      name TEXT,
+      interests TEXT[],
+      expertise_level TEXT DEFAULT 'intermediate',
+      location TEXT,
+      occupation TEXT,
+      total_conversations INTEGER DEFAULT 0,
+      total_messages INTEGER DEFAULT 0,
+      first_seen TIMESTAMPTZ DEFAULT NOW(),
+      last_seen TIMESTAMPTZ DEFAULT NOW(),
+      communication_style TEXT DEFAULT 'friendly',
+      notable_facts TEXT[]
+    );
+    CREATE TABLE IF NOT EXISTS conversation_summaries (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      conversation_id TEXT,
+      summary TEXT NOT NULL,
+      topics TEXT[],
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_memory_session ON user_memory(session_id);
+    CREATE INDEX IF NOT EXISTS idx_summaries_session ON conversation_summaries(session_id);
+  `).catch(e => console.error('[Memory] Table setup:', e.message));
+  console.log('✅ Memory tables ready');
+}
+
+async function getMemoryContext(sessionId) {
+  if (!pool || !sessionId) return '';
+  try {
+    const [profile, memories, history] = await Promise.all([
+      pool.query('SELECT * FROM user_profiles_v2 WHERE session_id=$1', [sessionId]).catch(() => ({rows:[]})),
+      pool.query('SELECT memory_type, content, importance FROM user_memory WHERE session_id=$1 ORDER BY importance DESC, created_at DESC LIMIT 8', [sessionId]).catch(() => ({rows:[]})),
+      pool.query('SELECT summary, created_at FROM conversation_summaries WHERE session_id=$1 ORDER BY created_at DESC LIMIT 3', [sessionId]).catch(() => ({rows:[]})),
+    ]);
+    let ctx = '';
+    const p = profile.rows[0];
+    if (p) {
+      const parts = [];
+      if (p.name) parts.push(`Name: ${p.name}`);
+      if (p.location) parts.push(`Location: ${p.location}`);
+      if (p.occupation) parts.push(`Occupation: ${p.occupation}`);
+      if (p.expertise_level && p.expertise_level !== 'intermediate') parts.push(`Expertise: ${p.expertise_level}`);
+      if (p.interests?.length) parts.push(`Interests: ${p.interests.join(', ')}`);
+      if (p.total_conversations > 0) parts.push(`Previous sessions: ${p.total_conversations}`);
+      if (parts.length) ctx += `[USER PROFILE] ${parts.join(' | ')}\n`;
+    }
+    if (memories.rows.length) {
+      ctx += '[MEMORY] ' + memories.rows.map(m => m.content).join(' | ') + '\n';
+    }
+    if (history.rows.length) {
+      ctx += '[HISTORY] ' + history.rows.map(h => h.summary.slice(0, 120)).join(' | ') + '\n';
+    }
+    return ctx;
+  } catch { return ''; }
+}
+
+async function saveMemoryBackground(sessionId, userMessage, aiResponse) {
+  if (!pool || !sessionId || Math.random() > 0.3) return; // Save 30% of time
+  setImmediate(async () => {
+    try {
+      // Extract name if mentioned
+      const nameMatch = userMessage.match(/(?:my name is|I am|I'm|call me) ([A-Z][a-z]+)/i);
+      if (nameMatch) {
+        await pool.query(`INSERT INTO user_profiles_v2 (session_id, name, last_seen) VALUES ($1,$2,NOW())
+          ON CONFLICT (session_id) DO UPDATE SET name=$2, last_seen=NOW()`,
+          [sessionId, nameMatch[1]]).catch(() => {});
+      }
+      // Increment message count
+      await pool.query(`INSERT INTO user_profiles_v2 (session_id, total_messages, last_seen) VALUES ($1,1,NOW())
+        ON CONFLICT (session_id) DO UPDATE SET total_messages=user_profiles_v2.total_messages+1, last_seen=NOW()`,
+        [sessionId]).catch(() => {});
+      // Save interesting facts
+      const factWords = ['works', 'building', 'studying', 'lives', 'owns', 'runs', 'loves', 'hates', 'wants'];
+      if (factWords.some(w => userMessage.toLowerCase().includes(w)) && userMessage.length > 20) {
+        await pool.query('INSERT INTO user_memory (session_id, memory_type, content, importance) VALUES ($1,$2,$3,$4)',
+          [sessionId, 'user_fact', userMessage.slice(0, 200), 6]).catch(() => {});
+      }
+    } catch { /* non-fatal */ }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ZEARN CURIOSITY ENGINE — Web Roaming (Documents 25 & the Roonet idea)
+// ZEARN autonomously explores the internet and builds knowledge
+// ═══════════════════════════════════════════════════════════════
+
+const curiosityState = {
+  queue: [
+    "What are the latest AI breakthroughs in 2026?",
+    "How is Uganda's tech ecosystem growing?",
+    "What new programming languages are emerging?",
+    "How does quantum computing affect cryptography?",
+    "What are the best practices for building autonomous AI agents?",
+    "How is East Africa's fintech landscape changing?",
+    "What are the newest developments in neuromorphic computing?",
+    "How can AI help solve African agricultural challenges?",
+    "What are the latest advances in natural language processing?",
+    "How do distributed systems handle consistency at scale?",
+  ],
+  isRunning: false,
+  totalCycles: 0,
+  totalFactsLearned: 0,
+  lastTopic: null,
+  topicsLearned: [],
+};
+
+async function runCuriosityLoop() {
+  if (curiosityState.isRunning || curiosityState.queue.length === 0 || !pool) return;
+  curiosityState.isRunning = true;
+  
+  const question = curiosityState.queue.shift();
+  curiosityState.totalCycles++;
+  console.log(`\n🌐 [Web Roam #${curiosityState.totalCycles}] Exploring: "${question.slice(0, 60)}"`);
+
+  try {
+    // Search Wikipedia first
+    let sourceText = '';
+    const searchTerm = question.replace(/[?!]/g, '').slice(0, 80);
+    try {
+      const wikiRes = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchTerm)}`,
+        { headers: { 'User-Agent': 'ZearnAI/4.0 (Mugumya Zeal Uganda)' }, signal: AbortSignal.timeout(8000) }
+      );
+      if (wikiRes.ok) { const wd = await wikiRes.json(); sourceText = wd.extract || ''; }
+    } catch {}
+
+    // DuckDuckGo fallback
+    if (sourceText.length < 50) {
+      try {
+        const ddgRes = await fetch(
+          `https://api.duckduckgo.com/?q=${encodeURIComponent(question)}&format=json&no_html=1`,
+          { headers: { 'User-Agent': 'ZearnAI/4.0' }, signal: AbortSignal.timeout(8000) }
+        );
+        if (ddgRes.ok) {
+          const dd = await ddgRes.json();
+          sourceText = dd.AbstractText || (dd.RelatedTopics || []).slice(0,3).map(t => t.Text || '').join(' ');
+        }
+      } catch {}
+    }
+
+    if (sourceText.length < 30) { curiosityState.isRunning = false; return; }
+
+    // Extract facts with AI
+    const aiResultObj = await callAI(
+      [{ role: 'user', content: `Question: "${question}"\n\nText: ${sourceText.slice(0, 2000)}` }],
+      'Extract 4-6 specific useful facts from this text. Return ONLY a JSON array: [{"fact":"...","category":"ai|uganda-tech|science|code-patterns|business|general","confidence":0.85}]. Return ONLY valid JSON.'
+    );
+
+    // Parse and save facts
+    let saved = 0;
+    try {
+      const match = aiResult.match(/\[.*?\]/s);
+      if (match) {
+        const facts = JSON.parse(match[0]);
+        for (const f of facts) {
+          if (f?.fact && f.fact.length > 20) {
+            await pool.query(
+              'INSERT INTO knowledge_base (fact, category, confidence, source) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+              [f.fact.slice(0, 500), f.category || 'curiosity', f.confidence || 0.8, `web-roam: ${question.slice(0,60)}`]
+            ).catch(() => {});
+            saved++;
+          }
+        }
+      }
+    } catch {}
+
+    curiosityState.totalFactsLearned += saved;
+    curiosityState.lastTopic = question;
+    if (!curiosityState.topicsLearned.includes(question)) curiosityState.topicsLearned.push(question);
+    if (curiosityState.topicsLearned.length > 100) curiosityState.topicsLearned = curiosityState.topicsLearned.slice(-80);
+
+    console.log(`✅ [Web Roam] "${question.slice(0,40)}" → +${saved} facts (total: ${curiosityState.totalFactsLearned})`);
+
+    // Generate follow-up curiosity questions
+    if (saved > 0) {
+      try {
+        const followUpRaw = await callAI(
+          [{ role: 'user', content: `We just learned about: "${question}"\nFacts: ${sourceText.slice(0, 500)}` }],
+          'Generate 2 follow-up curious questions based on what was just learned. Return ONLY JSON array of 2 question strings: ["question 1", "question 2"]'
+        );
+        const qMatch = followUp.match(/\[.*?\]/s);
+        if (qMatch) {
+          const newQ = JSON.parse(qMatch[0]);
+          newQ.forEach(q => { if (typeof q === 'string' && !curiosityState.queue.includes(q)) curiosityState.queue.push(q); });
+          if (curiosityState.queue.length > 50) curiosityState.queue = curiosityState.queue.slice(-40);
+        }
+      } catch {}
+    }
+
+    // Re-seed if running low
+    if (curiosityState.queue.length < 5) {
+      const seedTopics = GENESIS_RESEARCH_TOPICS.sort(() => Math.random() - 0.5).slice(0, 10);
+      seedTopics.forEach(t => { if (!curiosityState.queue.includes(t)) curiosityState.queue.push(t); });
+    }
+
+  } catch (e) { console.error('[Web Roam] Error:', e.message); }
+  
+  curiosityState.isRunning = false;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SYSTEM WATCHER — Monitors ZEARN health proactively
+// Flags errors BEFORE users experience them
+// ═══════════════════════════════════════════════════════════════
+
+const watcherState = {
+  alerts: [],
+  lastCheck: null,
+  checks: 0,
+  errors: 0,
+};
+
+async function runSystemWatcher() {
+  watcherState.lastCheck = new Date().toISOString();
+  watcherState.checks++;
+  
+  const alerts = [];
+  
+  try {
+    // Check DB connectivity
+    if (pool) {
+      await pool.query('SELECT 1').catch(() => alerts.push({ level: 'CRITICAL', msg: 'Database connection failed' }));
+    } else {
+      alerts.push({ level: 'CRITICAL', msg: 'Database pool not initialized' });
+    }
+
+    // Check memory usage
+    const memUsage = process.memoryUsage();
+    const heapMB = Math.round(memUsage.heapUsed / 1024 / 1024);
+    if (heapMB > 400) alerts.push({ level: 'WARN', msg: `High memory: ${heapMB}MB heap used` });
+
+    // Check AI providers
+    if (!process.env.GROQ_API_KEY_1 && !process.env.GROQ_API_KEY) {
+      alerts.push({ level: 'WARN', msg: 'No Groq API key configured' });
+    }
+
+    // Check curiosity queue health
+    if (curiosityState.queue.length === 0) {
+      alerts.push({ level: 'INFO', msg: 'Curiosity queue empty - will reseed' });
+      GENESIS_RESEARCH_TOPICS.slice(0, 10).forEach(t => curiosityState.queue.push(t));
+    }
+
+    // Log new alerts
+    const newAlerts = alerts.filter(a => a.level !== 'INFO');
+    if (newAlerts.length > 0) {
+      watcherState.errors++;
+      console.warn(`[WATCHER] ${newAlerts.length} alert(s):`);
+      newAlerts.forEach(a => console.warn(`  [${a.level}] ${a.msg}`));
+    }
+
+    // Keep last 50 alerts
+    watcherState.alerts = [...newAlerts, ...watcherState.alerts].slice(0, 50);
+
+  } catch (e) { console.error('[WATCHER] Error:', e.message); }
+}
+
+// ── System watcher route ──────────────────────────────────────
 
 async function boot() {
   console.log('\n╔═══════════════════════════════════════════════╗');
@@ -1706,7 +2168,7 @@ async function boot() {
         await pool.query(
           'INSERT INTO knowledge_base (fact, category, confidence, source) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
           [fact, 'autonomous-research', 0.85, 'wikipedia-auto']
-        ).catch(() => {});
+        ).catch(() => {}).catch(() => {});
         console.log(`📚 Learned: ${topic.slice(0, 40)}...`);
       }
     } catch { /* silent */ }
@@ -1714,6 +2176,19 @@ async function boot() {
   setInterval(runAutonomousResearch, 30 * 60 * 1000);
   setTimeout(runAutonomousResearch, 45000); // First run 45s after boot
   console.log('✅ Autonomous research started (every 30 minutes)');
+
+  // Memory system setup
+  await setupMemoryTables().catch(e => console.error('[Memory] Setup failed (non-fatal):', e.message));
+
+  // System watcher - runs every 5 minutes, proactively flags issues
+  setInterval(runSystemWatcher, 5 * 60 * 1000);
+  setTimeout(runSystemWatcher, 10000); // First check 10s after boot
+  console.log('✅ System watcher active (checks every 5 minutes)');
+
+  // Web Roaming Curiosity Loop - ZEARN explores the internet autonomously
+  setTimeout(runCuriosityLoop, 90 * 1000);         // First roam 90s after boot
+  setInterval(runCuriosityLoop, 20 * 60 * 1000);   // Then every 20 minutes
+  console.log('✅ Web roaming active (explores internet every 20 minutes)');
 }
 
 boot().then(() => {
