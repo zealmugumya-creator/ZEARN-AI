@@ -780,13 +780,13 @@ app.post('/api/auth/register', async (req, res) => {
     const { username, email, password, displayName } = req.body;
     if (!username || !email || !password) return res.status(400).json({ error: 'username, email and password required' });
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    let exists; try { exists = await pool.query('SELECT id FROM users WHERE email=$1 OR username=$2', [email, username]); } catch(dbE) { return res.status(500).json({ error: 'Database error' }); }
+    const exists = await pool.query('SELECT id FROM users WHERE email=$1 OR username=$2', [email, username]);
     if (exists.rows.length) return res.status(409).json({ error: 'Username or email already taken' });
     const hash = await bcryptjs.hash(password, 10);
     const colors = ['#00d4ff','#7b61ff','#00ffc3','#ff6b35','#ff3366','#ffaa00'];
     const color = colors[Math.floor(Math.random() * colors.length)];
-    let r; try { r = await pool.query(
-      `INSERT INTO users (username,email,password_hash,display_name,avatar_color) VALUES ($1,$2,$3,$4,$5) RETURNING id,username,email,display_name,avatar_color`,
+    const r = await pool.query(
+      'INSERT INTO users (username,email,password_hash,display_name,avatar_color) VALUES ($1,$2,$3,$4,$5) RETURNING id,username,email,display_name,avatar_color',
       [username, email, hash, displayName || username, color]
     );
     const user = r.rows[0];
@@ -1482,7 +1482,7 @@ const REASONING_MODES = {
   },
   devil_advocate: {
     trigger_keywords: ['wrong','risk','challenge','criticize','against','problem with'],
-    prompt_addition: '\n\n[REASONING: DEVIL'S ADVOCATE] Is the problem correctly defined? Which assumptions are invalid? What is the strongest argument AGAINST this? Who benefits and who is harmed? What is being ignored? Then give a balanced honest answer.'
+    prompt_addition: '\n\n[REASONING: DEVIL\'S ADVOCATE] Is the problem correctly defined? Which assumptions are invalid? What is the strongest argument AGAINST this? Who benefits and who is harmed? What is being ignored? Then give a balanced honest answer.'
   },
   opportunity_scan: {
     trigger_keywords: ['opportunity','potential','gap','improve','better','optimize'],
@@ -2122,16 +2122,16 @@ const ORCHESTRATION_PATTERNS = [
 ];
 
 const AGENT_SYSTEM_PROMPTS = {
-  memory:     'You have deep knowledge of this user's history, context, and goals. Apply personal context throughout.',
-  research:   'Research all relevant facts, data, and best practices. Be comprehensive and specific.',
-  uganda:     'Apply Uganda/East Africa context: URA tax rules, MTN MoMo, Airtel Money, Kampala districts, local regulations.',
-  document:   'Structure the output as a professional document: headers, sections, actionable items, clear formatting.',
-  calculator: 'Include financial projections, cost breakdowns, ROI calculations, and concrete numbers.',
-  code:       'Write complete, production-ready code with all imports, error handling, and TypeScript types.',
-  security:   'Check for OWASP Top 10 vulnerabilities, SQL injection, XSS, auth flaws, and hardcoded secrets.',
-  planner:    'Create step-by-step action plans with timelines, milestones, and resource requirements.',
-  vision:     'Analyze images, camera feeds, or visual data with detail and precision.',
-  chat:       'Be conversational, warm, and direct. Answer in plain language.',
+  memory:     "You have deep knowledge of this user's history, context, and goals. Apply personal context throughout.",
+  research:   "Research all relevant facts, data, and best practices. Be comprehensive and specific.",
+  uganda:     "Apply Uganda/East Africa context: URA tax rules, MTN MoMo, Airtel Money, Kampala districts, local regulations.",
+  document:   "Structure the output as a professional document: headers, sections, actionable items, clear formatting.",
+  calculator: "Include financial projections, cost breakdowns, ROI calculations, and concrete numbers.",
+  code:       "Write complete, production-ready code with all imports, error handling, and TypeScript types.",
+  security:   "Check for OWASP Top 10 vulnerabilities, SQL injection, XSS, auth flaws, and hardcoded secrets.",
+  planner:    "Create step-by-step action plans with timelines, milestones, and resource requirements.",
+  vision:     "Analyze images, camera feeds, or visual data with detail and precision.",
+  chat:       "Be conversational, warm, and direct. Answer in plain language.",
 };
 
 function needsOrchestration(message) {
