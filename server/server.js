@@ -944,7 +944,12 @@ app.post('/api/chat/:convId', async (req, res) => {
 
     const ragCtx = await getRAGContext(actualMessage);
     const memCtx = await getMemoryContext(req.headers['x-session-id'] || convId);
-    const systemPrompt = buildGenesisSystemPrompt(actualMessage, buildSuperPrompt(intent, mode)) + ragCtx + memCtx;
+    // Multi-agent orchestration
+    const orchInfo = getOrchestrationInfo(actualMessage);
+    const systemPrompt = buildGenesisSystemPrompt(actualMessage, buildSuperPrompt(intent, mode)) + ragCtx + memCtx + orchInfo.systemAddition;
+    if (orchInfo.agentIds.length > 1) {
+      res.write(`data: ${JSON.stringify({ agents: orchInfo.agentIds, task: orchInfo.taskName })}\n\n`);
+    }
 
     // Get recent history for context
     let history = [];
@@ -2098,6 +2103,49 @@ async function runSystemWatcher() {
 
 // ── System watcher route ──────────────────────────────────────
 
+// ═══════════════════════════════════════════════════════════════
+// ORCHESTRATION ENGINE — multi-agent task routing
+// Decides which agents to combine for complex requests
+// ═══════════════════════════════════════════════════════════════
+
+const ORCHESTRATION_PATTERNS = [
+  { pattern: /business.{0,30}proposal|tender|contract|bid|rfp/i,          agents: ['memory','research','uganda','document'],      task: 'Business Proposal' },
+  { pattern: /security.{0,20}review|audit.{0,20}code|pentest|vulnerab/i,  agents: ['code','security'],                            task: 'Security Audit' },
+  { pattern: /start.{0,20}business|business.{0,20}plan|kampala.{0,20}business/i, agents: ['memory','research','uganda','calculator','document'], task: 'Business Planning' },
+  { pattern: /build.{0,30}app|create.{0,30}system|develop.{0,30}web/i,    agents: ['research','planner','code','security'],       task: 'Full-Stack Build' },
+  { pattern: /screenshot|look.{0,20}image|analyze.{0,20}camera|vision/i,  agents: ['vision','code','security'],                   task: 'Visual Analysis' },
+  { pattern: /learning.{0,20}plan|study.{0,20}plan|curriculum|roadmap/i,  agents: ['memory','research','planner','document'],     task: 'Learning Plan' },
+  { pattern: /help.{0,20}decide|compare|which.{0,20}better|should.{0,20}i/i, agents: ['memory','research','planner'],             task: 'Decision Support' },
+  { pattern: /debug|fix.{0,20}bug|error.{0,20}in.{0,20}my|not.{0,20}working/i, agents: ['code','security'],                     task: 'Debug & Fix' },
+  { pattern: /mtn.{0,20}momo|airtel.{0,20}money|mobile.{0,20}money|ussd/i, agents: ['uganda','calculator','research'],            task: 'Africa Fintech' },
+  { pattern: /research.{0,20}report|write.{0,20}report|comprehensive.{0,20}analysis/i, agents: ['research','document'],           task: 'Research Report' },
+];
+
+const AGENT_SYSTEM_PROMPTS = {
+  memory:     'You have deep knowledge of this user's history, context, and goals. Apply personal context throughout.',
+  research:   'Research all relevant facts, data, and best practices. Be comprehensive and specific.',
+  uganda:     'Apply Uganda/East Africa context: URA tax rules, MTN MoMo, Airtel Money, Kampala districts, local regulations.',
+  document:   'Structure the output as a professional document: headers, sections, actionable items, clear formatting.',
+  calculator: 'Include financial projections, cost breakdowns, ROI calculations, and concrete numbers.',
+  code:       'Write complete, production-ready code with all imports, error handling, and TypeScript types.',
+  security:   'Check for OWASP Top 10 vulnerabilities, SQL injection, XSS, auth flaws, and hardcoded secrets.',
+  planner:    'Create step-by-step action plans with timelines, milestones, and resource requirements.',
+  vision:     'Analyze images, camera feeds, or visual data with detail and precision.',
+  chat:       'Be conversational, warm, and direct. Answer in plain language.',
+};
+
+function needsOrchestration(message) {
+  return ORCHESTRATION_PATTERNS.some(p => p.pattern.test(message));
+}
+
+function getOrchestrationInfo(message) {
+  const match = ORCHESTRATION_PATTERNS.find(p => p.pattern.test(message));
+  if (!match) return { agentIds: ['chat'], taskName: 'General', systemAddition: '' };
+  const addition = match.agents.map(a => AGENT_SYSTEM_PROMPTS[a] || '').filter(Boolean).join('\n');
+  return { agentIds: match.agents, taskName: match.task, systemAddition: addition ? '\n\n[MULTI-AGENT TASK: ' + match.task + ']\n' + addition : '' };
+}
+
+
 async function boot() {
   console.log('\n╔═══════════════════════════════════════════════╗');
   console.log('║   ZEARN AI v9.1 — Project Genesis              ║');
@@ -2606,6 +2654,88 @@ app.post('/project/config/generate', (req, res) => {
 
 // ── Output Styles ──────────────────────────────────────────────
 app.get('/output-styles', (req, res) => res.json({ styles: OUTPUT_STYLES }));
+
+  // ── Vision Ask — answer a question about a live camera frame ──────────
+  app.post('/api/vision/ask', async (req, res) => {
+    try {
+      const { image, question, mode = 'general' } = req.body;
+      if (!image || !question) return res.status(400).json({ error: 'image and question required' });
+      const sid = req.headers['x-session-id'] || 'anonymous';
+      const geminiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_1;
+      if (!geminiKey) return res.status(500).json({ error: 'GEMINI_API_KEY not configured' });
+      const https = await import('https');
+      const bodyStr = JSON.stringify({
+        contents: [{ parts: [
+          { text: `You are ZEARN Vision AI. The user asks: "${question}". Analyze the image and answer directly, practically, and helpfully.` },
+          { inline_data: { mime_type: 'image/jpeg', data: image } }
+        ]}],
+        generationConfig: { temperature: 0.5, maxOutputTokens: 1024 }
+      });
+      const answer = await new Promise((resolve, reject) => {
+        const path = `/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+        const req2 = https.default.request(
+          { hostname: 'generativelanguage.googleapis.com', path, method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) } },
+          res2 => { let d=''; res2.on('data',c=>d+=c); res2.on('end',()=>{ try{const j=JSON.parse(d);resolve(j.candidates?.[0]?.content?.parts?.[0]?.text||'No answer')}catch(e){reject(e)} }); }
+        );
+        req2.on('error', reject);
+        req2.setTimeout(25000, () => req2.destroy(new Error('Vision timeout')));
+        req2.write(bodyStr); req2.end();
+      });
+      // Save as memory background
+      setImmediate(async () => {
+        try {
+          if (pool) {
+            await pool.query('INSERT INTO user_memory (session_id,memory_type,content,importance) VALUES ($1,$2,$3,$4)',
+              [sid,'vision_query',`Vision query: "${question}" → ${answer.slice(0,100)}`,5]).catch(()=>{});
+          }
+        } catch {}
+      });
+      res.json({ answer, question, mode });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+
+  // ── Notebook Teach — extract facts from uploaded document ─────────────
+  app.post('/api/notebook/teach', async (req, res) => {
+    try {
+      const { content, sourceName = 'Document', sourceType = 'text' } = req.body;
+      if (!content) return res.status(400).json({ error: 'No content provided' });
+      const sid = req.headers['x-session-id'] || 'notebook';
+      const extractPrompt = `Extract 8-15 high-quality, specific, reusable facts from this document.
+Return ONLY valid JSON array: [{"fact":"specific fact","category":"science/tech/business/coding/uganda/general","confidence":0.9}]
+Document "${sourceName}": ${content.slice(0, 6000)}`;
+      const resultRaw = await callAI(
+        [{ role: 'user', content: extractPrompt }],
+        'Extract knowledge from documents. Return ONLY valid JSON array, no other text.'
+      );
+      let facts = [];
+      try {
+        const match = (typeof resultRaw === 'string' ? resultRaw : String(resultRaw)).match(/\[[\s\S]*\]/);
+        if (match) facts = JSON.parse(match[0]).filter(f => f?.fact && f.fact.length > 20);
+      } catch {}
+      if (!facts.length) {
+        facts = content.replace(/\n+/g,' ').split(/[.!?]+/).filter(s=>s.trim().length>40).slice(0,10)
+          .map(s=>({fact:s.trim(),category:'notebook-upload',confidence:0.75}));
+      }
+      let added = 0;
+      if (pool) {
+        for (const fact of facts) {
+          try {
+            await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
+              [fact.fact, `notebook: ${sourceName}`, fact.confidence||0.85, fact.category||'notebook-upload']);
+            added++;
+          } catch {}
+        }
+        // Save memory of upload
+        await pool.query('INSERT INTO user_memory (session_id,memory_type,content,importance) VALUES ($1,$2,$3,$4)',
+          [sid,'document_uploaded',`Uploaded: "${sourceName}" — ${added} facts extracted`,7]).catch(()=>{});
+      }
+      res.json({ success: true, factsAdded: added, totalExtracted: facts.length, sourceName,
+        preview: facts.slice(0,3).map(f=>f.fact.slice(0,80)) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
 
 
 // 404 — must be last (after ALL routes including v9)

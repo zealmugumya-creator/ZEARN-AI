@@ -560,6 +560,27 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
 .intro-orb{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--cyan-dim),var(--cyan),#7b61ff);animation:orbPulse 3s ease-in-out infinite;margin-bottom:32px;box-shadow:0 0 60px var(--cyan),0 0 120px rgba(0,212,255,.3)}
 @keyframes orbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* ── AGENT INDICATORS ── */
+.agent-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px;min-height:0;overflow:hidden;max-height:0;transition:max-height .3s ease,margin .3s}
+.agent-bar.show{max-height:40px;margin-bottom:8px}
+.agent-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.04em;border:1px solid;animation:agent-pop .3s ease}
+@keyframes agent-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.agent-pill.chat{background:rgba(0,212,255,.1);color:#00d4ff;border-color:rgba(0,212,255,.3)}
+.agent-pill.code{background:rgba(0,255,195,.1);color:#00ffc3;border-color:rgba(0,255,195,.3)}
+.agent-pill.security{background:rgba(255,51,102,.1);color:#ff3366;border-color:rgba(255,51,102,.3)}
+.agent-pill.research{background:rgba(123,97,255,.1);color:#7b61ff;border-color:rgba(123,97,255,.3)}
+.agent-pill.document{background:rgba(255,170,0,.1);color:#ffaa00;border-color:rgba(255,170,0,.3)}
+.agent-pill.memory{background:rgba(0,255,100,.1);color:#00ff64;border-color:rgba(0,255,100,.3)}
+.agent-pill.uganda{background:rgba(255,200,0,.1);color:#ffc800;border-color:rgba(255,200,0,.3)}
+.agent-pill.calculator{background:rgba(0,200,255,.1);color:#00c8ff;border-color:rgba(0,200,255,.3)}
+.agent-pill.planner{background:rgba(200,100,255,.1);color:#c864ff;border-color:rgba(200,100,255,.3)}
+.agent-pill.vision{background:rgba(255,150,0,.1);color:#ff9600;border-color:rgba(255,150,0,.3)}
+.task-label{font-size:10px;color:var(--text3);margin-left:2px;font-style:italic}
+.orch-thinking{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);padding:4px 10px;background:rgba(123,97,255,.08);border-radius:8px;border:1px solid rgba(123,97,255,.2)}
+.orch-dots span{width:4px;height:4px;border-radius:50%;background:var(--purple);display:inline-block;animation:td .9s infinite}
+.orch-dots span:nth-child(2){animation-delay:.15s}
+.orch-dots span:nth-child(3){animation-delay:.3s}
 </style>
 </head>
 <body>
@@ -569,7 +590,7 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
 <div id="auth" class="auth-screen">
   <div class="auth-box">
     <div class="auth-logo">ZEARN AI</div>
-    <div class="auth-sub">SUPERINTELLIGENT v3.0 · KAMPALA 🇺🇬</div>
+    <div class="auth-sub">SUPERINTELLIGENT v9.1 Genesis · KAMPALA 🇺🇬</div>
     <div class="auth-tabs">
       <div class="auth-tab on" onclick="showAuthTab('login',this)">Sign In</div>
       <div class="auth-tab" onclick="showAuthTab('register',this)">Create Account</div>
@@ -611,7 +632,8 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
     </div>
   </div>
   <div class="header-center">
-    <button class="mode-btn on" id="m-chat" onclick="setMode('chat',this)">💬 Chat</button>
+    <button class="mode-btn on" id="m-auto" onclick="setMode('auto',this)" style="background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));border-color:rgba(123,97,255,.3);color:#c864ff">&#9889; Auto</button>
+    <button class="mode-btn" id="m-chat" onclick="setMode('chat',this)">💬 Chat</button>
     <button class="mode-btn" id="m-code" onclick="setMode('code',this)">💻 Code</button>
     <button class="mode-btn" id="m-debug" onclick="setMode('debug',this)">🔍 Debug</button>
     <button class="mode-btn" id="m-security" onclick="setMode('security',this)">🔒 Security</button>
@@ -623,8 +645,9 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
     <select id="voice-select" title="Select voice"></select>
     <button class="hbtn" id="auto-speak-btn" onclick="toggleAutoSpeak()">🔇 Auto-speak</button>
     <button class="hbtn" id="stop-btn" style="display:none" onclick="window.speechSynthesis.cancel();document.getElementById('stop-btn').style.display='none'">⏹ Stop</button>
+    <button class="hbtn" onclick="openPage('/vision-panel.html')" style="color:#ff9600">👁 Vision</button>
     <button class="hbtn" onclick="openAvatar()">🤖 TALK</button>
-    <button class="hbtn" onclick="window.open('/notebook.html','_blank')" title="ZEARN Notebook">📓</button>
+    <button class="hbtn" onclick="openPage('/notebook.html')" title="ZEARN Notebook">📓</button>
     <button class="hbtn" onclick="openMonitorLock()">⚙️</button>
     <div class="hbtn hbtn-user" id="user-btn" style="display:none">
       <div class="user-av" id="user-av">Z</div>
@@ -753,13 +776,13 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
         <div id="w-name" style="font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:.15em;margin-bottom:4px">ZEARN AI</div>
         <div class="welcome-title" id="w-greeting">What can I help you with?</div>
         <div class="chips-grid">
-          <div class="chip" onclick="chip(this)"><div class="chip-icon">🔍</div><div class="chip-text">Debug my code</div><div class="chip-sub">Find and fix every bug</div></div>
-          <div class="chip" onclick="chip(this)"><div class="chip-icon">💻</div><div class="chip-text">Write code for me</div><div class="chip-sub">Any language, complete</div></div>
-          <div class="chip" onclick="chip(this)"><div class="chip-icon">🧠</div><div class="chip-text">Explain quantum computing</div><div class="chip-sub">Step by step</div></div>
-          <div class="chip" onclick="chip(this)"><div class="chip-icon">🇺🇬</div><div class="chip-text">MTN MoMo API setup</div><div class="chip-sub">Uganda integration</div></div>
-          <div class="chip" onclick="chip(this)"><div class="chip-icon">🔒</div><div class="chip-text">Security audit this code</div><div class="chip-sub">OWASP Top 10</div></div>
-          <div class="chip" onclick="chip(this)"><div class="chip-icon">⚛️</div><div class="chip-text">Build a CrewAI swarm</div><div class="chip-sub">Multi-agent systems</div></div>
-        </div>
+          <div class="chip" onclick="chip(this)"><div class="chip-icon">📝</div><div class="chip-text">Business Proposal</div><div class="chip-sub">Uganda tenders & contracts</div></div>
+          <div class="chip" onclick="chip(this)"><div class="chip-icon">🔒</div><div class="chip-text">Code + Security</div><div class="chip-sub">Review, audit, fix bugs</div></div>
+          <div class="chip" onclick="chip(this)"><div class="chip-icon">🇺🇬</div><div class="chip-text">Start a Business</div><div class="chip-sub">Kampala entrepreneur guide</div></div>
+          <div class="chip" onclick="chip(this)"><div class="chip-icon">💻</div><div class="chip-text">Build a Web App</div><div class="chip-sub">Full stack with auth</div></div>
+          <div class="chip" onclick="chip(this)"><div class="chip-icon">🗺</div><div class="chip-text">Learning Plan</div><div class="chip-sub">Become a dev step-by-step</div></div>
+          <div class="chip" onclick="chip(this)"><div class="chip-icon">🔍</div><div class="chip-text">Research Report</div><div class="chip-sub">East Africa fintech</div></div>
+        </div>/div>
       </div>
     </div>
   </div>
@@ -879,6 +902,8 @@ kbd{font-size:9px;background:var(--border);padding:1px 4px;border-radius:3px;fon
 <div id="toast"></div>
 
 <script>
+function openPage(url){const w=window.open(url,"_blank");if(!w||w.closed||typeof w.closed==="undefined"){window.location.href=url;}}
+
 const API = 'https://zearn-backend.onrender.com';
 const MON_PW = 'ZeaL@Uganda#3.0';
 
@@ -1161,7 +1186,15 @@ async function sendText(text){
           try{const p=JSON.parse(raw);
             if(p.error){fullText=(p.error.includes('quota')||p.error.includes('429'))?'Switching AI providers — please wait a moment.':p.error;break}
             const chunk=p.text??p.content??p.delta??p.choices?.[0]?.delta?.content??'';
-            if(chunk){fullText+=chunk;bubble.textContent=fullText;scrollBot()}
+            if(chunk){fullText+=chunk;bubble.innerHTML=renderMD(fullText);scrollBot()}
+            // Show agent pills from orchestration
+            if(p.agents&&p.agents.length>1&&!wrap.querySelector('.agent-bar')){
+              const bar=document.createElement('div');bar.className='agent-bar show';
+              bar.innerHTML=p.agents.map(a=>{const cfg=AGENT_CONFIG[a]||{icon:'⚡',label:a,class:'chat'};
+                return '<span class="agent-pill '+cfg.class+'">'+cfg.icon+' '+cfg.label+'</span>';}).join('')+
+                (p.task?'<span class="task-label">— '+p.task+'</span>':'');
+              wrap.querySelector('.msg-body')?.insertBefore(bar,wrap.querySelector('.msg'));
+            }
             if(p.done||p.finished)break;
           }catch{if(raw&&raw!=='[DONE]'){fullText+=raw;bubble.textContent=fullText;scrollBot()}}
         }
