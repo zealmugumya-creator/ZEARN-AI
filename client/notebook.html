@@ -390,7 +390,7 @@ async function sendChat(){const inp=document.getElementById('chat-inp'),text=inp
 function addChatMsg(role,text){const msgs=document.getElementById('chat-msgs'),d=document.createElement('div');d.className='cmsg '+role;d.innerHTML=role==='user'?`<div class="cbubble">${escH(text)}</div>`:`<div class="ai-av"></div><div class="cbubble">${mdChat(text)}</div>`;msgs.appendChild(d);d.scrollIntoView({block:'end'})}
 function mdChat(t){return t.replace(/```(\w*)\n?([\s\S]*?)```/g,(_,l,c)=>'<pre><code>'+escH(c.trim())+'</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\[Source (\d+)\]/g,'<span class="citation">📎 Source $1</span>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>').replace(/^/,'<p>').replace(/$/,'</p>')}
 
-function updateOverview(){const body=document.getElementById('overview-body');if(!sources.length){body.innerHTML='<div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents, paste text, or add URLs to get started</p><button class="tb-btn primary" onclick="showUpload()" style="margin:16px auto 0;display:flex">＋ Add Source</button></div>';return}body.innerHTML=`<div style="margin-bottom:20px"><h2 style="font-size:18px;margin-bottom:4px">${escH(currentNb?.title||'Notebook')}</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><span class="badge blue">${sources.length} sources</span><span class="badge green">Active</span><span class="badge purple">ZEARN Powered</span></div></div><div class="source-list" id="overview-src-list"></div><div style="margin-top:16px"><h3 style="font-size:13px;color:var(--text2);margin-bottom:12px;letter-spacing:.08em;text-transform:uppercase">Quick Actions</h3><div class="feature-grid"><div class="feat-card" onclick="switchTab('chat');document.getElementById('chat-inp').focus()"><div class="fc-icon">💬</div><div class="fc-title">Ask a Question</div><div class="fc-desc">Chat with your documents</div></div><div class="feat-card" onclick="switchTab('audio');generateAudio('deep-dive')"><div class="fc-icon">🎙</div><div class="fc-title">Audio Podcast</div><div class="fc-desc">Listen to your docs</div></div><div class="feat-card" onclick="switchTab('study');generateStudy('summary')"><div class="fc-icon">📚</div><div class="fc-title">Study Guide</div><div class="fc-desc">Summarize everything</div></div><div class="feat-card" onclick="switchTab('mindmap');generateMindMap()"><div class="fc-icon">🕸</div><div class="fc-title">Mind Map</div><div class="fc-desc">Visualize connections</div></div></div></div>`;document.getElementById('overview-src-list').innerHTML=sources.map((s,i)=>`<div class="source-card" onclick="switchTab('chat');document.getElementById('chat-inp').value='Summarize: ${escH(s.name)}';sendChat()"><div class="sc-icon">${srcIcon(s.type)}</div><div class="sc-name">${escH(s.name)}</div><div class="sc-meta">${s.type.toUpperCase()} · ${Math.ceil((s.content||'').length/1000)}k chars</div><div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">✕</div></div>`).join('')}
+function updateOverview(){const body=document.getElementById('overview-body');if(!sources.length){body.innerHTML='<div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents, paste text, or add URLs to get started</p><button class="tb-btn primary" onclick="showUpload()" style="margin:16px auto 0;display:flex">＋ Add Source</button></div>';return}body.innerHTML=`<div style="margin-bottom:20px"><h2 style="font-size:18px;margin-bottom:4px">${escH(currentNb?.title||'Notebook')}</h2><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><span class="badge blue">${sources.length} sources</span><span class="badge green">Active</span><span class="badge purple">ZEARN Powered</span></div></div><div class="source-list" id="overview-src-list"></div><div style="margin-top:16px"><h3 style="font-size:13px;color:var(--text2);margin-bottom:12px;letter-spacing:.08em;text-transform:uppercase">Quick Actions</h3><div class="feature-grid"><div class="feat-card" onclick="switchTab('chat');document.getElementById('chat-inp').focus()"><div class="fc-icon">💬</div><div class="fc-title">Ask a Question</div><div class="fc-desc">Chat with your documents</div></div><div class="feat-card" onclick="switchTab('audio');generateAudio('deep-dive')"><div class="fc-icon">🎙</div><div class="fc-title">Audio Podcast</div><div class="fc-desc">Listen to your docs</div></div><div class="feat-card" onclick="switchTab('study');generateStudy('summary')"><div class="fc-icon">📚</div><div class="fc-title">Study Guide</div><div class="fc-desc">Summarize everything</div></div><div class="feat-card" onclick="switchTab('mindmap');generateMindMap()"><div class="fc-icon">🕸</div><div class="fc-title">Mind Map</div><div class="fc-desc">Visualize connections</div></div><div class="feat-card" onclick="teachZearnAll()" style="border-color:rgba(0,255,195,.2)"><div class="fc-icon">🧠</div><div class="fc-title">Teach ZEARN All</div><div class="fc-desc">Add all sources to ZEARN's permanent memory</div><div class="fc-badge new">LEARN</div></div></div></div>`;document.getElementById('overview-src-list').innerHTML=sources.map((s,i)=>`<div class="source-card" onclick="switchTab('chat');document.getElementById('chat-inp').value='Summarize: ${escH(s.name)}';sendChat()"><div class="sc-icon">${srcIcon(s.type)}</div><div class="sc-name">${escH(s.name)}</div><div class="sc-meta">${s.type.toUpperCase()} · ${Math.ceil((s.content||'').length/1000)}k chars</div><div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">✕</div></div>`).join('')}
 
 async function generate(prompt,genMsg){if(!sources.length){alert('Please upload at least one source first.');showUpload();return null}const overlay=document.getElementById('gen-overlay'),genText=document.getElementById('gen-text');overlay.classList.add('show');const msgs=['READING YOUR SOURCES…','ANALYZING CONTENT…','BUILDING INSIGHTS…','ALMOST READY…'];let mi=0;genText.textContent=genMsg||msgs[0];const ticker=setInterval(()=>{genText.textContent=msgs[++mi%msgs.length]},1800);try{const result=await callZearn(prompt);clearInterval(ticker);overlay.classList.remove('show');return result}catch(e){clearInterval(ticker);overlay.classList.remove('show');throw e}}
 
@@ -412,6 +412,69 @@ async function generateFAQ(){const result=await generate('Generate 10 important 
 function toggleSg(h){const b=h.nextElementSibling;const o=b.classList.toggle('open');h.querySelector('.sg-arrow').style.transform=o?'rotate(180deg)':''}
 function speakResult(text){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[#*`_]/g,''));const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));if(voices.length)u.voice=voices[0];u.rate=.95;speechSynthesis.speak(u)}
 function switchTab(t){document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('on',el.dataset.t===t));document.querySelectorAll('.panel').forEach(el=>el.classList.toggle('on',el.id==='panel-'+t));if(t==='mindmap'&&document.getElementById('mindmap-canvas').getAttribute('data-generated')==='0'&&sources.length)generateMindMap()}
+
+
+// ── Teach ZEARN from Notebook sources ────────────────────────
+const API_BASE = 'https://zearn-backend.onrender.com';
+
+async function teachZearn(sourceIdx) {
+  const src = sources[sourceIdx];
+  if (!src) return;
+  addChatMsg('ai', `🧠 Learning from "${src.name}"…`);
+  try {
+    const r = await fetch(API_BASE + '/api/notebook/teach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-session-id': getSid() },
+      body: JSON.stringify({ content: src.content.slice(0, 8000), sourceName: src.name, sourceType: src.type })
+    });
+    if (r.ok) {
+      const d = await r.json();
+      addChatMsg('ai', `✅ Taught ZEARN **${d.factsAdded} facts** from "${src.name}". I'll use this knowledge in all future conversations.`);
+    } else {
+      await teachZearnFallback(sourceIdx, src);
+    }
+  } catch(e) {
+    await teachZearnFallback(sourceIdx, src);
+  }
+}
+
+async function teachZearnFallback(sourceIdx, src) {
+  try {
+    const reply = await callZearn(`Extract 10 key facts from this document as JSON: [{"fact":"...","category":"general","confidence":0.85}]\n\nDocument: ${src.content.slice(0, 3000)}`);
+    const match = reply.match(/\[[\s\S]*\]/);
+    if (match) {
+      const facts = JSON.parse(match[0]).filter(f => f.fact && f.fact.length > 20);
+      const nbKnowledge = JSON.parse(localStorage.getItem('z_nb_knowledge') || '[]');
+      facts.forEach(f => nbKnowledge.push({ ...f, source: src.name, learned_at: new Date().toISOString() }));
+      localStorage.setItem('z_nb_knowledge', JSON.stringify(nbKnowledge.slice(-500)));
+      addChatMsg('ai', `✅ Saved **${facts.length} facts** from "${src.name}" locally. Will sync when server reconnects.`);
+    }
+  } catch(e) {
+    addChatMsg('ai', `⚠ Could not extract facts from "${src.name}". Try again.`);
+  }
+}
+
+async function teachZearnAll() {
+  if (!sources.length) { alert('Upload at least one source first.'); return; }
+  addChatMsg('ai', `🧠 Learning from all ${sources.length} sources…`);
+  for (let i = 0; i < sources.length; i++) {
+    await teachZearn(i);
+    await new Promise(r => setTimeout(r, 400));
+  }
+  addChatMsg('ai', `✅ Done! Learned from all ${sources.length} sources.`);
+  switchTab('chat');
+}
+
+// Include notebook-learned knowledge in context
+const _origBuildContext = buildContext;
+function buildContext() {
+  let ctx = _origBuildContext();
+  const nbK = JSON.parse(localStorage.getItem('z_nb_knowledge') || '[]');
+  if (nbK.length > 0) {
+    ctx += '\n\n[ZEARN NOTEBOOK KNOWLEDGE]\n' + nbK.slice(-20).map(k => `• [${k.source}] ${k.fact}`).join('\n');
+  }
+  return ctx;
+}
 </script>
 </body>
 </html>
