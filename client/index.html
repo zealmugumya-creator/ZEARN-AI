@@ -1187,14 +1187,7 @@ async function sendText(text){
             if(p.error){fullText=(p.error.includes('quota')||p.error.includes('429'))?'Switching AI providers — please wait a moment.':p.error;break}
             const chunk=p.text??p.content??p.delta??p.choices?.[0]?.delta?.content??'';
             if(chunk){fullText+=chunk;bubble.innerHTML=renderMD(fullText);scrollBot()}
-            // Show agent pills from orchestration
-            if(p.agents&&p.agents.length>1&&!wrap.querySelector('.agent-bar')){
-              const bar=document.createElement('div');bar.className='agent-bar show';
-              bar.innerHTML=p.agents.map(a=>{const cfg=AGENT_CONFIG[a]||{icon:'⚡',label:a,class:'chat'};
-                return '<span class="agent-pill '+cfg.class+'">'+cfg.icon+' '+cfg.label+'</span>';}).join('')+
-                (p.task?'<span class="task-label">— '+p.task+'</span>':'');
-              wrap.querySelector('.msg-body')?.insertBefore(bar,wrap.querySelector('.msg'));
-            }
+            // Agents work silently in background
             if(p.done||p.finished)break;
           }catch{if(raw&&raw!=='[DONE]'){fullText+=raw;bubble.textContent=fullText;scrollBot()}}
         }
