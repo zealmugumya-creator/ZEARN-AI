@@ -1115,6 +1115,22 @@ function setMode(m,el){
 }
 
 // ── SEND ──────────────────────────────────────────────────────
+
+// ── Agent display config ──────────────────────────────────────
+const AGENT_CONFIG = {
+  chat:       { icon: '💬', label: 'Chat',       class: 'chat' },
+  code:       { icon: '💻', label: 'Code',       class: 'code' },
+  security:   { icon: '🔒', label: 'Security',   class: 'security' },
+  research:   { icon: '🔍', label: 'Research',   class: 'research' },
+  document:   { icon: '📝', label: 'Document',   class: 'document' },
+  memory:     { icon: '🧠', label: 'Memory',     class: 'memory' },
+  uganda:     { icon: '🇺🇬', label: 'Uganda',    class: 'uganda' },
+  calculator: { icon: '📊', label: 'Calculate',  class: 'calculator' },
+  planner:    { icon: '🗺', label: 'Planner',    class: 'planner' },
+  vision:     { icon: '👁', label: 'Vision',     class: 'vision' },
+  notebook:   { icon: '📓', label: 'Notebook',   class: 'notebook' },
+};
+
 async function sendMsg(){
   const inp=document.getElementById('user-input');
   let text=inp.value.trim();
@@ -1187,6 +1203,14 @@ async function sendText(text){
             if(p.error){fullText=(p.error.includes('quota')||p.error.includes('429'))?'Switching AI providers — please wait a moment.':p.error;break}
             const chunk=p.text??p.content??p.delta??p.choices?.[0]?.delta?.content??'';
             if(chunk){fullText+=chunk;bubble.innerHTML=renderMD(fullText);scrollBot()}
+          // Show agent pills from orchestration (silent mode - pills shown after response)
+          if(p.agents&&p.agents.length>1&&!wrap.querySelector('.agent-bar')){
+            const bar=document.createElement('div');bar.className='agent-bar show';
+            bar.innerHTML=p.agents.map(a=>{const cfg=AGENT_CONFIG[a]||{icon:'⚡',label:a,class:'chat'};
+              return '<span class="agent-pill '+cfg.class+'">'+cfg.icon+' '+cfg.label+'</span>';}).join('')+
+              (p.task?'<span class="task-label">— '+p.task+'</span>':'');
+            wrap.querySelector('.msg-body')?.insertBefore(bar,wrap.querySelector('.msg'));
+          }
             // Agents work silently in background
             if(p.done||p.finished)break;
           }catch{if(raw&&raw!=='[DONE]'){fullText+=raw;bubble.textContent=fullText;scrollBot()}}

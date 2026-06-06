@@ -25,6 +25,14 @@ import {
 
 dotenv.config();
 
+// ── callAI response helper ────────────────────────────────────
+async function ai(system, user, history = []) {
+  const result = await callAI(system, user, history);
+  return typeof result === 'string' ? result : (result?.response || result?.text || String(result || ''));
+}
+
+
+
 // ── Express setup ─────────────────────────────────────────────
 const app = express();
 const corsOptions = {
@@ -296,7 +304,7 @@ async function runCuriosityLoop() {
       } catch {}
     }
     if (sourceText.length < 30) { curiosityState.isRunning = false; return; }
-    const aiResult = await callAI(
+    const aiResult = await ai(
       'Extract 4-6 useful facts. Return ONLY JSON: [{"fact":"...","category":"ai|uganda-tech|science|code|business|general","confidence":0.85}]',
       `Question: "${question}"\nText: ${sourceText.slice(0,2000)}`,
       []
@@ -547,7 +555,8 @@ app.post('/api/chat/:convId', async (req, res) => {
 
     // Call AI with history
     const msgs = [...(Array.isArray(history) ? history : []).slice(-10), { role: 'user', content: actualMessage }];
-    const fullReply = await callAI(finalPrompt, actualMessage, msgs.slice(0,-1));
+    const aiResult = await callAI(finalPrompt, actualMessage, msgs.slice(0,-1));
+    const fullReply = typeof aiResult === 'string' ? aiResult : (aiResult?.response || aiResult?.text || String(aiResult));
 
     // Stream response word by word
     const words = fullReply.split(' ');
@@ -576,10 +585,11 @@ app.post('/api/chat/:convId', async (req, res) => {
     if (Math.random() < 0.25 && fullReply.length > 200) {
       setImmediate(async () => {
         try {
-          const fact = await callAI(
+          const factRaw = await callAI(
             'Extract ONE specific useful fact. Return ONLY the fact as one sentence.',
             `Q: ${actualMessage}\nA: ${fullReply.slice(0,400)}`
           );
+          const fact = typeof factRaw === 'string' ? factRaw : (factRaw?.response || String(factRaw));
           const cleaned = (typeof fact === 'string' ? fact : String(fact)).trim().replace(/^[-•]\s*/, '');
           if (cleaned.length > 30 && cleaned.length < 500) {
             query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
@@ -684,7 +694,7 @@ app.post('/api/notebook/teach', async (req, res) => {
     const { content, sourceName = 'Document', sourceType = 'text' } = req.body;
     if (!content) return res.status(400).json({ error: 'No content provided' });
     const sid = req.headers['x-session-id'] || 'notebook';
-    const aiResult = await callAI(
+    const aiResult = await ai(
       'Extract 8-15 high-quality facts. Return ONLY JSON: [{"fact":"...","category":"science/tech/business/coding/uganda/general","confidence":0.9}]',
       `Document "${sourceName}": ${content.slice(0, 6000)}`,
       []
@@ -845,7 +855,8 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
         { headers:{'User-Agent':'ZearnAI/4.0'}, signal: AbortSignal.timeout(8000) });
       const data = await r.json();
       if (data.AbstractText) {
-        const result = await callAI('Extract 3-5 key facts. Return ONLY facts, one per line starting with -:', data.AbstractText);
+        const resultRaw = await callAI('Extract 3-5 key facts. Return ONLY facts, one per line starting with -:', data.AbstractText);
+        const result = typeof resultRaw === 'string' ? resultRaw : (resultRaw?.response || String(resultRaw));
         const facts = (typeof result === 'string' ? result : String(result))
           .split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/,'').trim());
         let learned = 0;
@@ -886,7 +897,8 @@ app.post('/api/generate/code', async (req, res) => {
   try {
     const { prompt, language = 'typescript', framework = '' } = req.body;
     const sys = `You are ZEARN code generator by Mugumya Zeal, Uganda. Write COMPLETE, RUNNABLE ${language} code. Never truncate. Include all imports.`;
-    const code = await callAI(sys, prompt, []);
+    const codeResult = await callAI(sys, prompt, []);
+    const code = typeof codeResult === 'string' ? codeResult : (codeResult?.response || String(codeResult));
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.flushHeaders();
@@ -907,11 +919,12 @@ app.post('/api/generate/explain', async (req, res) => {
       debug:'Find ALL bugs with fixes.',security:'Find ALL security vulnerabilities.',
       optimize:'Rewrite to be faster and cleaner.',document:'Add comprehensive JSDoc comments.',
     };
-    const response = await callAI(
+    const rawResponse = await callAI(
       `You are ZEARN code expert. ${modes[mode]||modes.explain} Be specific. Show complete corrected code.`,
       `Language: ${language}\n\n\`\`\`${language}\n${code}\n\`\`\``,
       []
     );
+    const response = typeof rawResponse === 'string' ? rawResponse : (rawResponse?.response || String(rawResponse));
     res.json({ result: response, mode, language });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
