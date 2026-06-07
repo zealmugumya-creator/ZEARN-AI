@@ -54,9 +54,8 @@ export async function loadKnowledgeFiles() {
     try {
       const dirFiles = await fs.readdir(searchDir);
       const skillFiles = dirFiles.filter(f =>
-        (f.endsWith('.json') || f.endsWith('.py')) &&
-        (f.startsWith('skill_') || f.startsWith('0') || f.includes('knowledge'))
-      );
+        f.endsWith('.json') && f !== 'package.json' && f !== 'package-lock.json'
+      ).sort();
       if (skillFiles.length > 0) {
         allFiles = skillFiles.map(f => ({ file: f, dir: searchDir }));
         foundDir = searchDir;
@@ -73,7 +72,12 @@ export async function loadKnowledgeFiles() {
 
   let totalLoaded = 0;
 
+  let fileIdx = 0;
   for (const { file, dir } of allFiles) {
+    fileIdx++;
+    if (fileIdx % 50 === 0) {
+      console.log(`[KnowledgeLoader] Progress: ${fileIdx}/${allFiles.length} files, ${totalLoaded} facts loaded so far`);
+    }
     try {
       const filePath = path.join(dir, file);
       const raw = await fs.readFile(filePath, 'utf8');
