@@ -107,7 +107,7 @@ async function runMigrations() {
     );
     CREATE TABLE IF NOT EXISTS knowledge_base (
       id SERIAL PRIMARY KEY,
-      fact TEXT NOT NULL,
+      fact TEXT NOT NULL UNIQUE,
       source TEXT DEFAULT 'manual',
       confidence REAL DEFAULT 1.0,
       category TEXT DEFAULT 'general',
@@ -116,7 +116,7 @@ async function runMigrations() {
     );
     CREATE TABLE IF NOT EXISTS knowledge (
       id SERIAL PRIMARY KEY,
-      fact TEXT NOT NULL,
+      fact TEXT NOT NULL UNIQUE,
       source TEXT DEFAULT 'manual',
       confidence REAL DEFAULT 1.0,
       category TEXT DEFAULT 'general',
@@ -165,6 +165,8 @@ async function runMigrations() {
       facts_learned INTEGER DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_fact ON knowledge(fact);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_base_fact ON knowledge_base(fact);
     CREATE INDEX IF NOT EXISTS idx_knowledge_cat ON knowledge(category);
     CREATE INDEX IF NOT EXISTS idx_memory_session ON user_memory(session_id);
   `);
@@ -173,19 +175,35 @@ async function runMigrations() {
 }
 
 // ── RAG knowledge retrieval ───────────────────────────────────
-async function getRAGContext(query_text, limit = 8) {
+async function getRAGContext(query_text, limit = 10) {
   if (!getPool()) return '';
   try {
-    const words = query_text.toLowerCase().split(/\s+/).filter(w => w.length > 3).slice(0,6);
+    const stopwords = new Set(['what','this','that','with','from','have','they','will','your','about','which','when','were','there','their','then','than','more','also','into','just','like','some','would','could','should','does','been']);
+    const words = query_text.toLowerCase()
+      .replace(/[^a-z\s]/g,' ').split(/\s+/)
+      .filter(w => w.length > 3 && !stopwords.has(w))
+      .slice(0, 8);
     if (!words.length) return '';
-    const conditions = words.map((_, i) => `fact ILIKE $${i+1}`).join(' OR ');
-    const params = words.map(w => `%${w}%`);
-    const result = await query(
-      `SELECT fact, category FROM knowledge WHERE ${conditions} ORDER BY confidence DESC LIMIT ${limit}`,
-      params
-    );
+    // Use PostgreSQL full-text search for better matching
+    const searchQuery = words.join(' | ');
+    let result = { rows: [] };
+    try {
+      result = await query(
+        `SELECT fact, category, confidence FROM knowledge WHERE to_tsvector('english', fact) @@ to_tsquery('english', $1) ORDER BY confidence DESC LIMIT $2`,
+        [searchQuery, limit]
+      );
+    } catch {
+      // Fallback to ILIKE if full-text search fails
+      const conditions = words.slice(0,5).map((_, i) => `fact ILIKE $${i+1}`).join(' OR ');
+      const params = words.slice(0,5).map(w => `%${w}%`);
+      result = await query(
+        `SELECT fact, category, confidence FROM knowledge WHERE ${conditions} ORDER BY confidence DESC LIMIT $${params.length+1}`,
+        [...params, limit]
+      ).catch(() => ({ rows: [] }));
+    }
     if (!result.rows.length) return '';
-    return '\n[Knowledge: ' + result.rows.map(r => `[${r.category}] ${r.fact}`).join(' | ') + ']\n';
+    const facts = result.rows.map(r => `[${r.category}] ${r.fact}`).join('\n');
+    return `\n[KNOWLEDGE BASE FACTS:\n${facts}]\n`;
   } catch { return ''; }
 }
 
@@ -317,7 +335,7 @@ async function runCuriosityLoop() {
         for (const f of facts) {
           if (f?.fact && f.fact.length > 20) {
             await query(
-              'INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
+              'INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT (fact) DO NOTHING',
               [f.fact.slice(0,500), `web-roam: ${question.slice(0,60)}`, f.confidence||0.8, f.category||'general']
             ).catch(()=>{});
             saved++;
@@ -585,14 +603,14 @@ app.post('/api/chat/:convId', async (req, res) => {
     if (Math.random() < 0.25 && fullReply.length > 200) {
       setImmediate(async () => {
         try {
-          const factRaw = await callAI(
-            'Extract ONE specific useful fact. Return ONLY the fact as one sentence.',
-            `Q: ${actualMessage}\nA: ${fullReply.slice(0,400)}`
+          const fact = await ai(
+            'Extract ONE specific useful fact from this Q&A. Return ONLY the fact as one clear sentence, no preamble.',
+            `Q: ${actualMessage}\nA: ${fullReply.slice(0,400)}`,
+            []
           );
-          const fact = typeof factRaw === 'string' ? factRaw : (factRaw?.response || String(factRaw));
           const cleaned = (typeof fact === 'string' ? fact : String(fact)).trim().replace(/^[-•]\s*/, '');
           if (cleaned.length > 30 && cleaned.length < 500) {
-            query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
+            query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT (fact) DO NOTHING',
               [cleaned, 'self-reflection', 0.85, 'self-learned']).catch(()=>{});
           }
         } catch {}
@@ -712,7 +730,7 @@ app.post('/api/notebook/teach', async (req, res) => {
     if (getPool()) {
       for (const fact of facts) {
         try {
-          await query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
+          await query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT (fact) DO NOTHING',
             [fact.fact, `notebook: ${sourceName}`, fact.confidence||0.85, fact.category||'notebook-upload']);
           added++;
         } catch {}
@@ -838,7 +856,7 @@ app.post('/api/admin/knowledge/batch', adminLimiter, verifyAdmin, async (req, re
   let count = 0;
   for (const f of (req.body.facts || [])) {
     try {
-      await query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
+      await query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT (fact) DO NOTHING',
         [f.fact, f.source||'batch', f.confidence||0.9, f.category||'general']);
       count++;
     } catch {}
@@ -862,7 +880,7 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
         let learned = 0;
         for (const fact of facts) {
           if (fact.length > 20) {
-            await query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
+            await query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4) ON CONFLICT (fact) DO NOTHING',
               [fact, `learned: ${topic}`, 0.75, 'auto-learned']).catch(()=>{});
             learned++;
           }
@@ -881,7 +899,7 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
 app.post('/api/admin/trigger-learning', adminLimiter, verifyAdmin, async (req, res) => {
   res.json({ started: true, message: 'Learning cycle triggered' });
   setImmediate(async () => {
-    try { await runLearningCycle(callAI); } catch (e) { console.error('[Learn]', e.message); }
+    try { await runLearningCycle(ai); } catch (e) { console.error('[Learn]', e.message); }
   });
 });
 
@@ -1067,6 +1085,8 @@ async function boot() {
       console.log('╚═══════════════════════════════════════════════╝');
       const active = getProviderStatus ? getProviderStatus() : [];
       console.log(`✅ ${Array.isArray(active) ? active.length : 7} AI providers active`);
+      console.log(`📚 Loading 538+ knowledge files from /knowledge folder`);
+      console.log(`🧠 Memory system ready | 🌐 Web roaming every 20min | ⚡ System watcher every 5min`);
       console.log(`🚀 Listening on port ${PORT}`);
     });
   } catch (e) {

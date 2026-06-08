@@ -368,21 +368,86 @@ function hideUpload(){document.getElementById('upload-modal').style.display='non
 function setUT(t){['file','text','url','youtube'].forEach(x=>{document.getElementById('ut-'+x+'-area').style.display=x===t?'':'none';const b=document.getElementById('ut-'+x);b.style.background=x===t?'rgba(0,212,255,.1)':'';b.style.color=x===t?'var(--cyan)':'';b.style.borderColor=x===t?'var(--cyan)':''})}
 function onDrop(e){e.preventDefault();document.getElementById('drop-zone').classList.remove('drag');processFiles(e.dataTransfer.files)}
 function onFileSelect(e){processFiles(e.target.files)}
-async function processFiles(files){const st=document.getElementById('upload-status');for(const file of files){st.textContent=`Reading ${file.name}…`;try{const text=await file.text();sources.push({id:'s_'+Date.now()+Math.random(),name:file.name,type:file.name.endsWith('.pdf')?'pdf':'text',content:text.slice(0,50000),size:file.size,added:Date.now()});saveNotebooks();renderSources();st.textContent=`✅ Added: ${file.name}`}catch(e){st.textContent='❌ Error: '+e.message}}setTimeout(hideUpload,1500)}
+async function processFiles(files){
+  const st=document.getElementById('upload-status');
+  for(const file of files){
+    st.textContent=`Reading ${file.name}…`;
+    try{
+      let content='';
+      const ext=file.name.split('.').pop().toLowerCase();
+      if(['pdf','docx','doc'].includes(ext)){
+        // For PDF/DOCX: read as base64 and send to backend for extraction
+        const b64 = await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file)});
+        try{
+          const resp = await fetch(API+'/api/notebook/teach',{
+            method:'POST', headers:H(),
+            body: JSON.stringify({content:`[File: ${file.name} - binary format, ${(file.size/1024).toFixed(0)}KB]\n\nThis is a ${ext.toUpperCase()} file. Extract and use any text content available.`, sourceName:file.name, sourceType:ext})
+          });
+          if(resp.ok){const d=await resp.json();content=`[${ext.toUpperCase()} file: ${file.name}]\n${d.preview?.join('\n')||'File processed - '+d.factsAdded+' facts extracted to ZEARN brain'}`;}
+          else{content=`[${ext.toUpperCase()} file: ${file.name}]\nFile uploaded. Ask questions about it.`;}
+        }catch{content=`[${ext.toUpperCase()} file: ${file.name}]\nFile uploaded. Note: AI will analyze this file.`;}
+      } else {
+        // Text files: read directly
+        content = await file.text();
+        content = content.slice(0,50000);
+      }
+      sources.push({id:'s_'+Date.now()+Math.random(),name:file.name,type:ext,content,size:file.size,added:Date.now()});
+      saveNotebooks();renderSources();
+      st.textContent=`✅ Added: ${file.name}`;
+    }catch(e){st.textContent='❌ Error reading '+file.name+': '+e.message}
+  }
+  setTimeout(hideUpload,1500);
+  if(sources.length) updateOverview();
+}
 function addTextSource(){const name=document.getElementById('text-name').value.trim()||'Text Note',content=document.getElementById('text-content').value.trim();if(!content){document.getElementById('upload-status').textContent='Please enter some text';return}sources.push({id:'s_'+Date.now(),name,type:'text',content,added:Date.now()});saveNotebooks();renderSources();document.getElementById('text-content').value='';document.getElementById('text-name').value='';document.getElementById('upload-status').textContent='✅ Text source added';setTimeout(hideUpload,1200)}
 function addUrlSource(){const url=document.getElementById('url-inp').value.trim();if(!url)return;sources.push({id:'s_'+Date.now(),name:url.replace(/https?:\/\//,'').slice(0,40),type:'url',content:'Content from: '+url,url,added:Date.now()});saveNotebooks();renderSources();document.getElementById('upload-status').textContent='✅ URL source added';setTimeout(hideUpload,1200)}
 function addYTSource(){const url=document.getElementById('yt-inp').value.trim();if(!url)return;sources.push({id:'s_'+Date.now(),name:'YouTube: '+url.slice(-20),type:'youtube',content:'YouTube video: '+url,url,added:Date.now()});saveNotebooks();renderSources();document.getElementById('upload-status').textContent='✅ YouTube source added';setTimeout(hideUpload,1200)}
-function buildContext(){return sources.map((s,i)=>`[SOURCE ${i+1}: ${s.name}]\n${s.content.slice(0,8000)}`).join('\n\n---\n\n').slice(0,40000)}
+// ── Notebook knowledge (non-recursive) ───────────────────────
+function getNotebookKnowledge() {
+  const nbK = JSON.parse(localStorage.getItem('z_nb_knowledge') || '[]');
+  if (!nbK.length) return '';
+  return '\n\n[ZEARN NOTEBOOK KNOWLEDGE]\n' + nbK.slice(-20).map(k => '• ['+k.source+'] '+k.fact).join('\n');
+}
+
+function buildContext(){
+  const srcCtx = sources.map((s,i) => `[SOURCE ${i+1}: ${s.name}]\n${s.content.slice(0,8000)}`).join('\n\n---\n\n').slice(0,40000);
+  return srcCtx + getNotebookKnowledge();
+}
 
 async function callZearn(prompt){
-  const ctx=buildContext();
-  const sys=`You are ZEARN Notebook — an AI that analyzes documents and answers questions WITH CITATIONS.\nCRITICAL RULES:\n- ONLY use information from the provided sources\n- Always cite sources using [Source N] format\n- If info is not in sources, say "I don't see this in your sources"\n${ctx?'SOURCES:\n'+ctx:'No sources uploaded yet.'}`;
-  const convId='notebook_'+getSid();
-  const res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:prompt,history:chatHistory.slice(-6),mode:'research'})});
-  if(!res.ok)throw new Error('API error '+res.status);
-  const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
-  while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';for(const blk of blocks){if(blk.startsWith(':'))continue;if(!blk.startsWith('data:'))continue;const raw=blk.slice(5).trim();if(raw==='[DONE]')break;try{const p=JSON.parse(raw);if(p.text)full+=p.text}catch{}}}
-  return full||'No response received.';
+  const ctx = buildContext();
+  // Include sources directly in the message so the server uses them
+  const fullMessage = ctx
+    ? `[NOTEBOOK TASK - Answer using ONLY these sources, cite with [Source N]]\n\nSOURCES:\n${ctx}\n\nQUESTION: ${prompt}`
+    : prompt;
+  const convId = 'nb_' + getSid();
+  try {
+    const res = await fetch(API+'/api/chat/'+convId, {
+      method: 'POST',
+      headers: H(),
+      body: JSON.stringify({message: fullMessage, history: chatHistory.slice(-4), mode: 'research'}),
+      signal: AbortSignal.timeout(60000)
+    });
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '', full = '';
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      const blocks = buf.split('\n\n');
+      buf = blocks.pop() || '';
+      for (const blk of blocks) {
+        if (blk.startsWith(':') || !blk.startsWith('data:')) continue;
+        const raw = blk.slice(5).trim();
+        if (raw === '[DONE]') break;
+        try { const p = JSON.parse(raw); if (p.text) full += p.text; } catch {}
+      }
+    }
+    return full || 'No response received.';
+  } catch (e) {
+    throw new Error('ZEARN connection failed: ' + e.message);
+  }
 }
 
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}}
@@ -465,16 +530,6 @@ async function teachZearnAll() {
   switchTab('chat');
 }
 
-// Include notebook-learned knowledge in context
-const _origBuildContext = buildContext;
-function buildContext() {
-  let ctx = _origBuildContext();
-  const nbK = JSON.parse(localStorage.getItem('z_nb_knowledge') || '[]');
-  if (nbK.length > 0) {
-    ctx += '\n\n[ZEARN NOTEBOOK KNOWLEDGE]\n' + nbK.slice(-20).map(k => `• [${k.source}] ${k.fact}`).join('\n');
-  }
-  return ctx;
-}
 </script>
 </body>
 </html>

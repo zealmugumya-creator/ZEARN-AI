@@ -130,7 +130,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
     <div id="main">
       <div id="video-wrap" style="height:280px">
-        <div class="vid-placeholder" id="vid-placeholder"><div class="pi">👁</div><p>Connect a camera source to begin<br><span style="font-size:11px;color:var(--text3)">Webcam · Phone · Screen · IP Camera · Upload</span></p></div>
+        <div class="vid-placeholder" id="vid-placeholder">
+  <div class="pi">👁</div>
+  <p>Connect a camera source to begin<br>
+  <span style="font-size:11px;color:var(--text3)">Webcam · Phone · Screen · IP Camera · Upload</span></p>
+  <div style="margin-top:12px;padding:8px 14px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.2);border-radius:8px;font-size:11px;color:#3fb950;max-width:280px">
+    🔒 Your camera is private — frames are only sent to ZEARN when YOU press Snap or Auto Scan. No continuous streaming to any server.
+  </div>
+</div>
         <video id="live-video" autoplay muted playsinline style="display:none"></video>
         <canvas id="live-canvas"></canvas>
         <canvas id="capture-canvas" style="display:none"></canvas>
@@ -176,8 +183,38 @@ const modeIcons={security:'🔒',learning:'🎓',code:'💻',traffic:'🚦',inve
 const modeIntervals={security:15000,learning:30000,code:5000,traffic:10000,inventory:20000,analysis:0,gesture:1000};
 function setMode(m){currentMode=m;document.querySelectorAll('.mode-item').forEach(el=>el.classList.toggle('active',el.dataset.m===m));document.getElementById('mode-badge').textContent=`${modeIcons[m]||'👁'} ${m.toUpperCase()}`;document.getElementById('stat-mode').textContent=modeIcons[m]||'👁';if(isAutoScanning){stopAutoScan();startAutoScan();}}
 // ── Camera sources ──
-async function connectWebcam(){try{stream=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720},audio:false});showStream(stream,'Webcam');document.getElementById('src-webcam').classList.add('connected')}catch(e){alert('Camera denied: '+e.message)}}
-async function connectPhone(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'environment'}},audio:false});showStream(stream,'Phone');document.getElementById('src-phone').classList.add('connected')}catch{try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});showStream(stream,'Camera')}catch(e){alert('Camera not accessible: '+e.message)}}}
+async function connectWebcam(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});
+    showStream(stream,'Laptop Webcam');
+    document.getElementById('src-webcam').classList.add('connected');
+    document.getElementById('conn-status').style.color='var(--cyan2)';
+    document.getElementById('conn-status').textContent='● Laptop Webcam';
+  }catch(e){
+    if(e.name==='NotAllowedError'){alert('Camera permission denied. Please click the camera icon in your browser address bar and allow access.');}
+    else{alert('Webcam error: '+e.message);}
+  }
+}
+async function connectPhone(){
+  // Try rear camera first (mobile), fall back gracefully
+  const constraints = [
+    {video:{facingMode:{exact:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false},
+    {video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false},
+    {video:{facingMode:'user'},audio:false},
+    {video:true,audio:false}
+  ];
+  for(const c of constraints){
+    try{
+      stream=await navigator.mediaDevices.getUserMedia(c);
+      const label=c.video.facingMode==='environment'||c.video.facingMode?.exact==='environment'?'Rear Camera':'Front Camera';
+      showStream(stream,label);
+      document.getElementById('src-phone').classList.add('connected');
+      document.getElementById('conn-status').textContent='● '+label+' (Phone)';
+      return;
+    }catch{}
+  }
+  alert('No camera accessible. Please allow camera permission in your browser settings.');
+}
 async function connectScreen(){try{stream=await navigator.mediaDevices.getDisplayMedia({video:{cursor:'always'},audio:false});showStream(stream,'Screen');document.getElementById('src-screen').classList.add('connected')}catch(e){alert('Screen capture denied: '+e.message)}}
 function showIPModal(){document.getElementById('ip-modal').classList.add('show');updateRTSP()}
 function updateRTSP(){const t=document.getElementById('ip-type').value;const a=document.getElementById('ip-addr').value||'192.168.1.64';const u=document.getElementById('ip-user').value||'admin';const p=document.getElementById('ip-pass').value||'password';const ch=document.getElementById('ip-channel').value||'1';let url='';if(t==='hikvision')url=`rtsp://${u}:${p}@${a}:554/h264/ch${ch}/main/av_stream`;else if(t==='dahua')url=`rtsp://${u}:${p}@${a}:554/cam/realmonitor?channel=${ch}&subtype=0`;else url=`rtsp://${u}:${p}@${a}:554/stream`;document.getElementById('rtsp-preview').textContent=url}
