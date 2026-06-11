@@ -635,14 +635,25 @@ app.post('/api/chat/:convId', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 app.post('/api/vision/analyze', async (req, res) => {
   try {
-    const { image, mimeType = 'image/jpeg', prompt = 'Analyze this image in full detail.' } = req.body;
+    const { image, mimeType = 'image/jpeg', prompt, mode = 'analysis' } = req.body;
     if (!image) return res.status(400).json({ error: 'No image data' });
+    // Use the mode-specific prompt from request, or build one
+    const modePrompts = {
+      security: 'Analyze this image for security threats. Look for suspicious persons, unattended items, unauthorized access, safety hazards. Respond in JSON: {"threat_detected":bool,"threat_level":"none|low|medium|high|critical","threat_type":"...","scene_description":"...","recommended_action":"...","confidence":"high|medium|low"}',
+      learning: 'Learn from this image. Extract 3-5 specific useful facts. Respond in JSON: {"scene_summary":"...","facts_to_learn":[{"fact":"...","category":"..."}],"curiosity_question":"..."}',
+      code: 'Detect and read any code or text visible. Respond in JSON: {"code_detected":bool,"language":"...","code_transcription":"...","errors_found":[],"code_explanation":"...","suggested_fix":"..."}',
+      traffic: 'Count and analyze vehicles. Respond in JSON: {"vehicle_count":{"cars":0,"motorcycles":0,"trucks":0,"total":0},"pedestrian_count":0,"traffic_density":"low|medium|high","flow_direction":"...","violations":[]}',
+      inventory: 'Analyze stock and products. Respond in JSON: {"products_visible":[],"stock_level":"low|adequate|high","persons_count":0,"unauthorized_activity":false,"unauthorized_description":""}',
+      gesture: 'Detect hand gestures. Respond in JSON: {"gesture_detected":bool,"gesture_type":"thumbs_up|thumbs_down|wave|point|stop|peace|fist|open_palm|none","gesture_meaning":"...","confidence":"high|medium|low","recommended_action":"..."}',
+      analysis: 'Provide comprehensive analysis. Respond in JSON: {"full_description":"...","text_content":"...","notable_findings":[],"recommendations":[]}'
+    };
+    const activePrompt = prompt || modePrompts[mode] || modePrompts.analysis;
     const geminiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_1;
     if (!geminiKey) return res.json({ description: 'Vision temporarily unavailable — no Gemini key configured.', provider: 'text-fallback' });
     try {
       const { default: https } = await import('https');
       const bodyStr = JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: image } }] }],
+        contents: [{ parts: [{ text: activePrompt }, { inline_data: { mime_type: mimeType, data: image } }] }],
         generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
       });
       const description = await new Promise((resolve, reject) => {
@@ -1016,6 +1027,85 @@ app.get('/api/memory/:sessionId', async (req, res) => {
     ]);
     res.json({ profile: profile.rows[0]||null, memories: memories.rows });
   } catch (e) { res.json({ error: e.message, profile: null, memories: [] }); }
+});
+
+
+// ═══════════════════════════════════════════════════════════════
+// FILE GENERATION — ZEARN produces downloadable files
+// ═══════════════════════════════════════════════════════════════
+
+// Generate a text/code file for download
+app.post('/api/generate/file', async (req, res) => {
+  try {
+    const { prompt, filename = 'zearn-output.txt', language = 'text', type = 'code' } = req.body;
+    const systemPrompt = type === 'code'
+      ? `Generate complete, production-ready ${language} code. Include all imports. No truncation. Return ONLY the code, no explanations.`
+      : `Generate the requested content. Return ONLY the content with no extra commentary.`;
+    const content = await ai(systemPrompt, prompt, []);
+    // Return as downloadable file
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(content);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Read an uploaded file and extract content
+app.post('/api/files/read', async (req, res) => {
+  try {
+    const { content, filename = 'file', type = 'text' } = req.body;
+    if (!content) return res.status(400).json({ error: 'No file content provided' });
+    // For text files, content comes as string
+    // Extract key info using AI
+    const analysis = await ai(
+      'Analyze this file and provide: 1) A summary of what it contains, 2) Key information/data, 3) Any issues or suggestions. Be specific and detailed.',
+      `File: ${filename}\n\nContent:\n${content.slice(0, 8000)}`,
+      []
+    );
+    res.json({ filename, analysis, size: content.length, type });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Agent → produce a complete project
+app.post('/api/agent/build', async (req, res) => {
+  try {
+    const { task, language = 'typescript', framework = '' } = req.body;
+    const sid = req.headers['x-session-id'] || 'anon';
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    const hb = setInterval(() => { if (!res.writableEnded) res.write(': hb\n\n'); }, 15000);
+    req.on('close', () => clearInterval(hb));
+    try {
+      // Phase 1: Plan
+      res.write(`data: ${JSON.stringify({ phase: 'Planning', text: '📋 Planning the project...\n' })}\n\n`);
+      const plan = await ai(
+        'You are a senior software architect. Create a concise implementation plan.',
+        `Task: ${task}\nLanguage: ${language}\nFramework: ${framework}\n\nProvide: 1) File structure, 2) Key components, 3) Implementation approach`,
+        []
+      );
+      res.write(`data: ${JSON.stringify({ phase: 'Planning', text: plan + '\n\n' })}\n\n`);
+      // Phase 2: Build
+      res.write(`data: ${JSON.stringify({ phase: 'Building', text: '\n💻 Building complete implementation...\n\n' })}\n\n`);
+      const code = await ai(
+        `Write COMPLETE, PRODUCTION-READY ${language} code. Include ALL files, ALL imports, ALL error handling. Never truncate. Working code only.`,
+        `Task: ${task}\nPlan: ${plan.slice(0, 500)}\n\nWrite the complete implementation:`,
+        []
+      );
+      res.write(`data: ${JSON.stringify({ phase: 'Complete', text: code })}\n\n`);
+      // Save to memory
+      if (getPool()) {
+        query('INSERT INTO user_memory (session_id,memory_type,content,importance) VALUES ($1,$2,$3,$4)',
+          [sid, 'built_project', `Built: ${task.slice(0, 100)}`, 8]).catch(() => {});
+      }
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    } catch (e) {
+      res.write(`data: ${JSON.stringify({ error: e.message })}\n\n`);
+    }
+    clearInterval(hb);
+    res.end();
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 

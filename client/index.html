@@ -348,13 +348,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <div id="inputbar">
       <div id="img-preview"><img id="img-prev-img"/><button onclick="clearImg()">✕</button></div>
       <div class="input-row">
-        <button class="icon-btn" onclick="triggerImg()" title="Attach image">🖼</button>
+        <button class="icon-btn" onclick="triggerImg()" title="Attach file or image (images, code files, text)">📎</button>
         <button class="icon-btn" id="mic-btn" onclick="toggleVoice()" title="Voice input">🎤</button>
         <textarea id="inp" rows="1" placeholder="Ask anything — ZEARN picks the best approach automatically…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
         <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
       </div>
       <div class="input-hint"><span id="conn-dot"></span>ZEARN AI · Always Learning</div>
-      <input type="file" id="fimg" accept="image/*" style="display:none" onchange="onImgFile(event)"/>
+      <input type="file" id="fimg" accept="image/*,.txt,.md,.js,.ts,.py,.html,.css,.java,.json,.yaml,.yml,.sh,.sql,.xml,.csv,.rs,.go,.php,.rb,.c,.cpp,.h" style="display:none" onchange="onImgFile(event)"/>
     </div>
   </div>
 </div>
@@ -656,9 +656,38 @@ function addMsg(role,content){
 }
 function addActions(body,bubble,full){
   const acts=document.createElement('div');acts.className='msg-actions';
+  // Speak button
   const spk=document.createElement('button');spk.className='act-btn';spk.innerHTML='▶ Speak';spk.onclick=()=>speakText(full);
-  const cpy=document.createElement('button');cpy.className='act-btn';cpy.innerHTML='⎘ Copy';cpy.onclick=()=>{navigator.clipboard.writeText(full);cpy.innerHTML='✓ Copied';setTimeout(()=>cpy.innerHTML='⎘ Copy',2000)};
-  acts.appendChild(spk);acts.appendChild(cpy);body.appendChild(acts);
+  // Copy button
+  const cpy=document.createElement('button');cpy.className='act-btn';cpy.innerHTML='⎘ Copy';
+  cpy.onclick=()=>{navigator.clipboard.writeText(full);cpy.innerHTML='✓ Copied';setTimeout(()=>cpy.innerHTML='⎘ Copy',2000)};
+  acts.appendChild(spk);acts.appendChild(cpy);
+  // Download button — if response contains code blocks, offer download
+  const codeMatch=full.match(/```(\w+)?
+([\s\S]+?)```/);
+  if(codeMatch){
+    const lang=codeMatch[1]||'txt';
+    const code=codeMatch[2];
+    const ext={javascript:'js',typescript:'ts',python:'py',html:'html',css:'css',java:'java',rust:'rs',go:'go',sql:'sql',bash:'sh',shell:'sh',json:'json',yaml:'yml',markdown:'md'}[lang]||lang||'txt';
+    const dl=document.createElement('button');dl.className='act-btn';dl.innerHTML='⬇ Download '+ext.toUpperCase();
+    dl.onclick=()=>{
+      const blob=new Blob([code],{type:'text/plain'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download='zearn-'+(Date.now())+'.'+ ext;a.click();
+      dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download '+ext.toUpperCase(),2000);
+    };
+    acts.appendChild(dl);
+  }
+  // Download full response as .md
+  const dlFull=document.createElement('button');dlFull.className='act-btn';dlFull.innerHTML='📄 Save';
+  dlFull.onclick=()=>{
+    const blob=new Blob([full],{type:'text/markdown'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='zearn-response-'+(Date.now())+'.md';a.click();
+    dlFull.innerHTML='✓ Saved';setTimeout(()=>dlFull.innerHTML='📄 Save',2000);
+  };
+  acts.appendChild(dlFull);
+  body.appendChild(acts);
 }
 
 // ── Markdown ──────────────────────────────────────────────────
@@ -713,10 +742,30 @@ function toggleVoice(){
 function triggerImg(){document.getElementById('fimg').click()}
 function clearImg(){imgData=null;imgMime=null;document.getElementById('img-preview').style.display='none'}
 function onImgFile(e){
-  const f=e.target.files[0];if(!f)return;imgMime=f.type;
-  const r=new FileReader();
-  r.onload=ev=>{imgData=ev.target.result.split(',')[1];document.getElementById('img-prev-img').src=ev.target.result;document.getElementById('img-preview').style.display='block'};
-  r.readAsDataURL(f);
+  const f=e.target.files[0];if(!f)return;
+  const ext=(f.name.split('.').pop()||'').toLowerCase();
+  const textExts=['txt','md','js','ts','py','html','css','java','json','yaml','yml','sh','sql','xml','csv','rs','go','php','rb','c','cpp','h'];
+  if(textExts.includes(ext)||f.type.startsWith('text/')){
+    // Read as text — inject into input
+    const r=new FileReader();
+    r.onload=ev=>{
+      const content=ev.target.result;
+      const inp=document.getElementById('inp');
+      inp.value=(inp.value?inp.value+'\n\n':'')+`[File: ${f.name}]\n\`\`\`${ext}\n${content.slice(0,8000)}\n\`\`\``;
+      autoResize();
+      document.getElementById('input-hint').innerHTML='<span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00ffc3;margin-right:5px;vertical-align:middle"></span>📎 '+f.name+' attached — edit your message or press send';
+    };
+    r.readAsText(f);
+  } else if(f.type.startsWith('image/')){
+    // Read as image for vision
+    imgMime=f.type;
+    const r=new FileReader();
+    r.onload=ev=>{imgData=ev.target.result.split(',')[1];document.getElementById('img-prev-img').src=ev.target.result;document.getElementById('img-preview').style.display='block'};
+    r.readAsDataURL(f);
+  } else {
+    // Other files — notify
+    document.getElementById('input-hint').textContent='⚠ Only text/code files and images are supported. For PDFs use the Notebook.';
+  }
 }
 
 // ── Avatar ─────────────────────────────────────────────────────

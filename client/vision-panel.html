@@ -252,29 +252,101 @@ function getModePrompt(mode){
   return prompts[mode]||prompts.analysis;
 }
 function processResult(result){
-  if(!result||typeof result==='string'){addResult('info','👁 Analysis',result||'No result');return}
+  if(!result){addResult('info','👁 No result','No analysis returned. Try a different mode or image.');return}
+  // Parse JSON if result is a string containing JSON
+  if(typeof result==='string'){
+    result=result.trim();
+    const jsonMatch=result.match(/\{[\s\S]*\}/);
+    if(jsonMatch){try{result=JSON.parse(jsonMatch[0])}catch{}}
+    else{addResult('info',modeIcons[currentMode]+' Analysis',escH(result));return}
+  }
+  const d = typeof result==='string' ? (() => { try{return JSON.parse(result)}catch{return {full_description:result}} })() : result;
+
   switch(currentMode){
     case 'security':{
-      const d=typeof result==='string'?JSON.parse(result):result;
-      if(d.threat_detected&&d.threat_level!=='none'){
+      if(d.threat_detected && d.threat_level && d.threat_level!=='none'){
         alertCount++;document.getElementById('stat-alerts').textContent=alertCount;
         const icons={critical:'🚨',high:'⚠️',medium:'🔔',low:'ℹ️'};
         const el=document.createElement('div');el.className=`alert-card ${d.threat_level}`;
-        el.innerHTML=`<div class="ac-icon">${icons[d.threat_level]||'🔔'}</div><div><div class="ac-title">${d.threat_type||'THREAT'}</div><div class="ac-msg">${d.scene_description||''}</div><div class="ac-msg" style="color:var(--text)"><strong>Action:</strong> ${d.recommended_action||''}</div><div class="ac-time">${new Date().toLocaleTimeString()} · ${d.confidence||'?'}</div></div>`;
+        el.innerHTML=`<div class="ac-icon">${icons[d.threat_level]||'🔔'}</div><div>
+          <div class="ac-title">${escH(d.threat_type||'THREAT DETECTED')}</div>
+          <div class="ac-msg">${escH(d.scene_description||'')}</div>
+          <div class="ac-msg" style="color:var(--text)"><strong>Action:</strong> ${escH(d.recommended_action||'')}</div>
+          <div class="ac-time">${new Date().toLocaleTimeString()} · Confidence: ${d.confidence||'?'}</div>
+        </div>`;
         document.getElementById('scan-result').insertBefore(el,document.getElementById('scan-result').firstChild);
-      }else{addResult('safe','✅ Clear',`${d.scene_description||'No threats detected.'}`)}
+        if(d.threat_level==='critical'){document.title='🚨 CRITICAL ALERT — ZEARN Vision';setTimeout(()=>document.title='ZEARN Vision',10000);}
+      }else{
+        addResult('safe','✅ Scene Clear',escH(d.scene_description||'No threats detected. Scene appears normal.'));
+      }
       break;
     }
     case 'learning':{
-      const d=typeof result==='string'?JSON.parse(result):result;
-      (d.facts_to_learn||[]).forEach(f=>{factCount++;const el=document.createElement('div');el.className='fact-card';el.innerHTML=`<span style="color:var(--cyan2)">💡</span><span>${f.fact||f} <span style="color:var(--text3);font-size:10px">[${f.category||'general'}]</span></span>`;document.getElementById('scan-result').insertBefore(el,document.getElementById('scan-result').firstChild)});
+      (d.facts_to_learn||[]).forEach(f=>{
+        factCount++;
+        const el=document.createElement('div');el.className='fact-card';
+        el.innerHTML=`<span style="color:var(--cyan2);font-size:16px">💡</span><span>${escH(String(f.fact||f))} <span style="color:var(--text3);font-size:10px">[${escH(f.category||'general')}]</span></span>`;
+        document.getElementById('scan-result').insertBefore(el,document.getElementById('scan-result').firstChild);
+      });
       document.getElementById('stat-facts').textContent=factCount;
-      addResult('info','👁 Scene',d.scene_summary||d.curiosity_question||'Scene observed');
+      if(d.scene_summary)addResult('info','👁 Scene',escH(d.scene_summary));
+      if(d.curiosity_question)addResult('info','🤔 ZEARN wonders',escH(d.curiosity_question));
+      break;
+    }
+    case 'code':{
+      if(d.code_detected){
+        let html=`<strong>Language:</strong> ${escH(d.language||'Unknown')}<br><br>`;
+        if(d.code_transcription) html+=`<strong>Code:</strong><pre>${escH(d.code_transcription.slice(0,800))}</pre>`;
+        if(d.errors_found?.length) html+=`<strong style="color:var(--red)">Errors found:</strong><ul style="margin:4px 0 0 16px">${d.errors_found.map(e=>`<li style="color:#ff6b6b;font-size:12px">${escH(e)}</li>`).join('')}</ul>`;
+        if(d.code_explanation) html+=`<br><strong>Explanation:</strong> ${escH(d.code_explanation)}`;
+        if(d.suggested_fix) html+=`<br><br><strong style="color:var(--cyan2)">Suggested fix:</strong><pre>${escH(d.suggested_fix.slice(0,400))}</pre>`;
+        addResult('code','💻 Code Detected',html);
+      }else{
+        addResult('info','💻 No Code Visible','No code detected in this frame. Point camera at a screen with code.');
+      }
+      break;
+    }
+    case 'traffic':{
+      const v=d.vehicle_count||{};
+      const rows=Object.entries(v).filter(([k])=>k!=='total')
+        .map(([k,n])=>`<div style="background:rgba(0,0,0,.3);border-radius:6px;padding:8px;text-align:center"><div style="font-size:20px;font-weight:700;color:var(--cyan)">${n}</div><div style="font-size:10px;color:var(--text2)">${escH(k)}</div></div>`).join('');
+      const html=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">${rows}</div>
+        <strong>Total:</strong> ${v.total||0} vehicles &nbsp;|&nbsp;
+        <strong>Pedestrians:</strong> ${d.pedestrian_count||0}<br>
+        <strong>Density:</strong> ${escH(d.traffic_density||'Unknown')}<br>
+        <strong>Flow:</strong> ${escH(d.flow_direction||'Unknown')}
+        ${d.violations?.length?`<br><strong style="color:var(--red)">Violations:</strong> ${escH(d.violations.join(', '))}`:''}`; 
+      addResult('traffic','🚦 Traffic Analysis',html);
+      break;
+    }
+    case 'inventory':{
+      const prods=d.products_visible||[];
+      let html=`<strong>Stock Level:</strong> ${escH(d.stock_level||'Unknown')} &nbsp;|&nbsp; <strong>Persons:</strong> ${d.persons_count||0}<br><br>`;
+      if(prods.length) html+=`<strong>Products visible:</strong><ul style="margin:6px 0 0 16px">${prods.map(p=>`<li style="font-size:12px;margin:2px 0">${escH(p.name||String(p))} — ${escH(p.quantity_estimate||'?')} (${escH(p.condition||'?')})</li>`).join('')}</ul>`;
+      if(d.unauthorized_activity) html+=`<div style="margin-top:8px;padding:8px;background:rgba(248,81,73,.1);border-radius:6px;color:var(--red);font-size:12px">⚠️ UNAUTHORIZED: ${escH(d.unauthorized_description||'Suspicious activity detected')}</div>`;
+      addResult('inventory','📦 Inventory Scan',html);
+      break;
+    }
+    case 'gesture':{
+      if(d.gesture_detected && d.confidence!=='low'){
+        const gEmojis={thumbs_up:'👍',thumbs_down:'👎',wave:'👋',point:'👉',stop:'🤚',peace:'✌',fist:'✊',open_palm:'🖐'};
+        const el=document.createElement('div');el.className='gesture-card';
+        el.innerHTML=`<div class="gesture-big">${gEmojis[d.gesture_type]||'✋'}</div>
+          <div class="gesture-name">${escH((d.gesture_type||'').replace(/_/g,' ').toUpperCase())}</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:6px">${escH(d.gesture_meaning||'')} — ${escH(d.recommended_action||'')}</div>`;
+        document.getElementById('scan-result').insertBefore(el,document.getElementById('scan-result').firstChild);
+      }else{
+        addResult('info','🎛 No Gesture','No clear gesture detected. Try holding a hand gesture clearly in view.');
+      }
       break;
     }
     default:{
-      const text=typeof result==='object'?JSON.stringify(result,null,2):String(result);
-      addResult('info',`${modeIcons[currentMode]} Analysis`,`<pre style="font-size:11px;white-space:pre-wrap">${escH(text.slice(0,1000))}</pre>`);
+      // Deep analysis or any other mode
+      const text=d.full_description||d.scene_summary||d.analysis||JSON.stringify(d,null,2);
+      let html=escH(text.slice(0,1000));
+      if(d.text_content) html+=`<br><br><strong>Text visible:</strong><br><code style="font-size:11px">${escH(d.text_content.slice(0,300))}</code>`;
+      if(d.notable_findings?.length) html+=`<br><br><strong>Notable:</strong> ${escH(d.notable_findings.join(', '))}`;
+      addResult('analysis',modeIcons[currentMode]||'🔬 Analysis',html);
     }
   }
 }
