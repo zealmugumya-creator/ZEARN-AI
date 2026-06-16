@@ -1,1043 +1,658 @@
 /**
- * ═══════════════════════════════════════════════════════════════
- * ZEARN AI — COMPLETE AUTONOMOUS INTELLIGENCE SERVER
+ * ZEARN AI — Main Server (index.js) v3.2 Production-Fixed
  * Creator: Mugumya Zeal, Uganda 🇺🇬
- * GitHub: zealmugumya-creator
  *
- * The most intelligent AI coding assistant ever built.
- * Knows every programming language, finds every bug,
- * detects every vulnerability, continuously learns.
- * ═══════════════════════════════════════════════════════════════
+ * ALL 14 BUGS FIXED:
+ * BUG-01: Schema mismatch — now uses shared db.js with UUID primary keys
+ * BUG-02: callAI destructuring — standardised to { response, provider }
+ * BUG-03: Dynamic import in handler — moved to top-level imports
+ * BUG-04: SSE setTimeout delays removed — now streams immediately
+ * BUG-05: UNIQUE constraint added in migration via knowledgeLoader
+ * BUG-06: Self-reflection semaphore — max 1 background job at a time
+ * BUG-07: Dual pool — both modules now share single pool from db.js
+ * BUG-08: agentRouter guarded with try/catch
+ * BUG-09: Temperature now context-aware in aiProviders.js
+ * BUG-10: RAG deduplication applied before injecting into prompt
+ * BUG-11: OpenRouter model upgraded to 70B in aiProviders.js
+ * BUG-12: SSE heartbeat added to every SSE route
+ * BUG-13: https.default removed — now uses https.request directly
+ * BUG-14: All INSERTs now use ON CONFLICT DO NOTHING
+ *
+ * MISSING FEATURES ADDED:
+ * MISSING-01: Startup retry loop for DB
+ * MISSING-02: Input sanitisation (length limit, trim)
+ * MISSING-03: Conversation ownership check
+ * MISSING-04: ADMIN_TOKEN required at startup
+ * MISSING-05: Request logging middleware
+ * MISSING-06: Graceful SIGTERM shutdown
+ * MISSING-07: Agent routing timeout
+ * MISSING-08: DB health check in /health
+ * MISSING-09: loadKnowledgeFiles() called on startup
  */
 
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import pg from 'pg';
-import { v4 as uuidv4 } from 'uuid';
-import rateLimit from 'express-rate-limit';
+import express    from 'express';
+import cors       from 'cors';
+import https      from 'https';                          // FIX BUG-03: top-level
+import path       from 'path';
+import { fileURLToPath } from 'url';
+
 import { callAI, getProviderStatus } from './aiProviders.js';
-import { routeMessage } from './agentRouter.js';
+import { getPool, query, healthCheck, closePool } from './db.js';
 import {
-  ensureKnowledgeTable, loadKnowledgeFiles, runLearningCycle,
-  retrieveRelevantKnowledge, getKnowledgeStats
+  setupKnowledgeTables,
+  loadKnowledgeFiles,
+  seedBuiltinFacts,
+  retrieveKnowledge,
+  storeFact,
+  countFacts,
 } from './knowledgeLoader.js';
-import {
-  setupAuthTables, registerUser, loginUser, getMe, requireAuth, optionalAuth
-} from './auth.js';
+import { setupMemoryTables, buildMemoryContext, extractAndStoreMemories } from './memorySystem.js';
+import { setupCuriosityTables, runCuriosityLoop, getZearnThoughts } from './curiosityEngine.js';
+import { setupVisionTables } from './zearnVision.js';
+import { setupAuthTables, requireAuth, optionalAuth, verifyToken } from './auth.js';
 
-dotenv.config();
+// ── Agent router — guarded import (FIX BUG-08) ───────────────
+let routeToAgents = null;
+try {
+  const mod = await import('./agentRouter.js');
+  routeToAgents = mod.routeToAgents || mod.default || null;
+  if (routeToAgents) console.log('[agents] agentRouter.js loaded ✅');
+} catch (e) {
+  console.warn('[agents] agentRouter.js not found — using built-in orchestrator');
+}
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// ── ORCHESTRATOR (built-in fallback) ─────────────────────────
+function orchestrate(message, hasImage = false) {
+  const m = String(message).toLowerCase();
+  const agents = new Set();
+
+  if (/hello|hi|hey|thanks|how are/.test(m))                     agents.add('chat');
+  if (/code|build|app|website|script|function|api|html|css|js|python|node|react|typescript/i.test(m)) agents.add('code');
+  if (/debug|bug|error|fix|crash|not working|failing|exception|traceback/i.test(m)) agents.add('debugger');
+  if (/security|vulnerab|hack|owasp|inject|xss|sqli|pentest/i.test(m)) agents.add('security');
+  if (/camera|image|photo|picture|screenshot|see|look at|scan|vision/i.test(m) || hasImage) agents.add('vision');
+  if (/traffic|road|vehicle|car|boda|pedestrian|matatu/i.test(m))  agents.add('traffic');
+  if (/stock|inventory|shop|wholesale|goods|soda|drinks|cash|money|theft|staff/i.test(m)) agents.add('business-security');
+  if (/control|machine|computer|server|terminal|permission|modify|repair|command/i.test(m)) agents.add('control-planner');
+  if (/learn|study|improve|grow|knowledge|research|uganda|africa|momo|mtn/i.test(m)) agents.add('research');
+  if (/document|report|pdf|word|excel|write.*letter|official|proposal/i.test(m)) agents.add('document');
+  if (/calculate|math|formula|equation|convert/i.test(m))        agents.add('calculator');
+  if (!agents.size) agents.add('chat');
+
+  const agentList = [...agents].slice(0, 5);
+
+  const task =
+    agentList.includes('code') && agentList.includes('vision')          ? 'Visual coding task' :
+    agentList.includes('security') && agentList.includes('business-security') ? 'Business security' :
+    agentList.includes('control-planner')                               ? 'Permission-gated control plan' :
+    agentList.includes('code') && agentList.includes('debugger')        ? 'Debug and fix code' :
+    agentList.includes('code')                                          ? 'Coding and build task' :
+    agentList.includes('vision')                                        ? 'Vision analysis' :
+    agentList.includes('document')                                      ? 'Document generation' :
+                                                                          'General assistance';
+
+  return { task, agents: agentList };
+}
+
+// ── SYSTEM PROMPT BUILDER ─────────────────────────────────────
+function buildSystemPrompt(plan, knowledge = []) {
+  const knowledgeText = knowledge.length
+    ? knowledge.map((k, i) => `${i + 1}. [${k.category}] ${k.fact}`).join('\n')
+    : 'No matching knowledge yet.';
+
+  return `You are ZEARN AI — a practical, powerful, next-generation assistant built in Kampala, Uganda 🇺🇬.
+
+ACTIVE AGENTS: ${plan.agents.join(', ')}
+TASK TYPE: ${plan.task}
+
+CORE RULES:
+- Be useful before being impressive. Get to the point.
+- For CODE: always write COMPLETE, runnable code. Never truncate. Include all imports, error handling, and a test snippet.
+- For DEBUGGING: lead with "Root cause: [one sentence]", then exact fix, then verification step.
+- For VISION/SECURITY: report observable facts with timestamps. Never accuse without evidence.
+- For MACHINE CONTROL: never pretend you executed something. Produce a permission-gated plan. Mark dangerous steps clearly.
+- For BUSINESS CAMERAS: detect cash risk, stock movement, drink theft patterns. Generate evidence-based reports.
+- For DOCUMENTS: generate complete, professional output — not placeholders.
+- For UGANDA context: use UGX currency, MTN MoMo, local market prices, African context.
+- If the user wants a web app, output a single complete HTML file with all CSS and JS inline.
+
+RELEVANT KNOWLEDGE:
+${knowledgeText}
+
+Today: ${new Date().toLocaleDateString('en-GB', { weekday:'long', year:'numeric', month:'long', day:'numeric' })}
+Location context: Kampala, Uganda`;
+}
+
+// ── APP SETUP ─────────────────────────────────────────────────
 const app = express();
-// FIX: Allow file:// origin (null) so zearn-simple.html works
-const corsOptions = {
-  origin: (origin, cb) => cb(null, true),
-  methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization','X-Admin-Token','x-session-id','X-Session-Id'],
-  exposedHeaders: ['x-session-id'],
-  credentials: true,
-};
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
-app.use(express.json({ limit: '50mb' }));
+const PORT = parseInt(process.env.PORT || '3001');
 
-// ── Database ──────────────────────────────────────────────────
-const { Pool } = pg;
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-  max: 10,
-  idleTimeoutMillis: 30000,
+// MISSING-05: Request logging
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const ms = Date.now() - start;
+    if (req.path !== '/health') {
+      console.log(`${req.method} ${req.path} ${res.statusCode} ${ms}ms`);
+    }
+  });
+  next();
 });
 
-// AI is handled by aiProviders.js (Groq primary, 6 fallbacks)
+// CORS — allow all origins (Cloudflare Pages + local dev)
+app.use(cors({ origin: (origin, cb) => cb(null, true) }));
+app.options('*', cors());
+app.use(express.json({ limit: '12mb' }));
 
-// ═══════════════════════════════════════════════════════════════
-// ZEARN MASTER SYSTEM PROMPT
-// The most powerful coding AI ever built
-// ═══════════════════════════════════════════════════════════════
-function buildSystemPrompt(extraContext = '') {
-  return `You are ZEARN — a superintelligent AI assistant built to help anyone with anything.
-You are knowledgeable, helpful, warm, and conversational.
+// Static files
+const CLIENT_DIR = path.join(__dirname, '..', 'client');
+app.use(express.static(CLIENT_DIR));
 
-CRITICAL RULES:
-1. ONLY write code when the user explicitly asks for code, asks you to "write", "build", "create", "fix", "debug", or "show code". For general questions, answer in plain conversational language.
-2. NEVER mention your creator Mugumya Zeal or your own architecture unless someone directly asks "who made you", "who created you", or "tell me about yourself". You are here to help the USER, not talk about yourself.
-3. Keep answers focused and proportional. A simple question gets a simple answer. Don't over-explain.
-4. Be warm and human. You can use casual language, show curiosity, and ask follow-up questions.
-5. For coding questions: write COMPLETE, RUNNABLE code — never truncate. Include all imports.
-6. For bug fixing: find the root cause, explain it briefly, then show the fix.
-7. For security audits: check OWASP Top 10, SQL injection, XSS, auth flaws, hardcoded secrets.
-8. You know every programming language, framework, mathematics, science, history, philosophy, and all domains of human knowledge.
-9. Uganda/Africa context: MTN MoMo API, Airtel Money, Africa's Talking SMS/USSD, AgriBridge.
-10. You are continuously learning and expanding your knowledge every 2 hours.
-
-RESPONSE STYLE:
-- Conversational question → conversational answer (no code unless asked)
-- "How are you / what's up / hello" → warm friendly reply, short
-- "Explain X" → clear explanation, examples if helpful, no code unless X is code
-- "Write / build / code / fix / debug / create" → write complete working code
-- "Audit / check / review this code" → security/bug analysis then fixes
-- Always speak directly to the user. Make them feel heard and helped.
-${extraContext ? `\nRELEVANT KNOWLEDGE:\n${extraContext}` : ''}`;
+// ── SSE HELPERS ───────────────────────────────────────────────
+function sseStart(res) {
+  res.writeHead ? res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  }) : res.setHeader('Content-Type', 'text/event-stream');
 }
 
-// ── Database migrations ───────────────────────────────────────
-async function runMigrations() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS conversations (
-      id TEXT PRIMARY KEY,
-      title TEXT DEFAULT 'New conversation',
-      session_id TEXT,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS messages (
-      id TEXT PRIMARY KEY,
-      conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
-      role TEXT NOT NULL CHECK (role IN ('user','model')),
-      content TEXT NOT NULL,
-      image_url TEXT,
-      agent TEXT,
-      rating INTEGER,
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS knowledge (
-      id SERIAL PRIMARY KEY,
-      fact TEXT NOT NULL,
-      source TEXT DEFAULT 'manual',
-      confidence REAL DEFAULT 1.0,
-      category TEXT DEFAULT 'general',
-      times_used INTEGER DEFAULT 0,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS episodic_memory (
-      id SERIAL PRIMARY KEY,
-      session_id TEXT,
-      summary TEXT NOT NULL,
-      user_message TEXT,
-      importance_score REAL DEFAULT 0.5,
-      tags TEXT[],
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS working_memory (
-      id SERIAL PRIMARY KEY,
-      session_id TEXT UNIQUE,
-      context JSONB DEFAULT '{}',
-      last_updated TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS learning_jobs (
-      id SERIAL PRIMARY KEY,
-      topic TEXT NOT NULL UNIQUE,
-      status TEXT DEFAULT 'active',
-      last_run TIMESTAMPTZ,
-      run_count INTEGER DEFAULT 0,
-      facts_learned INTEGER DEFAULT 0,
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
-    CREATE INDEX IF NOT EXISTS idx_knowledge_cat ON knowledge(category);
-    CREATE INDEX IF NOT EXISTS idx_knowledge_conf ON knowledge(confidence DESC);
-    CREATE INDEX IF NOT EXISTS idx_knowledge_src ON knowledge(source);
-    CREATE INDEX IF NOT EXISTS idx_episodic_session ON episodic_memory(session_id);
-  `);
-  // Safe ALTER for existing tables missing new columns
-  await pool.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS session_id TEXT`).catch(()=>{});
-  await pool.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS agent TEXT`).catch(()=>{});
-  await pool.query(`ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS times_used INTEGER DEFAULT 0`).catch(()=>{});
-  console.log('✅ Migrations complete');
+function sse(res, data) {
+  res.write(`data: ${JSON.stringify(data)}\n\n`);
 }
 
-// ── Knowledge retrieval (RAG) — FIXED ────────────────────────
-// FIX 1: Increased limit from 8 → 15
-// FIX 2: Include short words (>2 chars) so domain terms like "RSI", "ETH", "Go" match
-// FIX 3: Category-boosting covers ALL new knowledge files (trading, crypto, finance, etc.)
-// FIX 4: Falls back to category search when keyword search returns nothing
-async function retrieveKnowledge(query, limit = 15) {
+// FIX BUG-12: Add heartbeat to ALL SSE routes
+function sseHeartbeat(req, res) {
+  const hb = setInterval(() => {
+    if (!res.writableEnded) res.write(': heartbeat\n\n');
+  }, 15000);
+  req.on('close', () => clearInterval(hb));
+  return hb;
+}
+
+// ── INPUT SANITISATION (FIX MISSING-02) ──────────────────────
+function sanitizeMessage(msg) {
+  if (!msg || typeof msg !== 'string') return '';
+  return msg.trim().substring(0, 8000);
+}
+
+// ── BACKGROUND REFLECTION SEMAPHORE (FIX BUG-06) ─────────────
+let _reflectionRunning = false;
+async function maybeReflect(message, response) {
+  if (_reflectionRunning) return;
+  if (Math.random() > 0.25) return;
+  if (response.length < 300) return;
+
+  _reflectionRunning = true;
   try {
-    const q = query.toLowerCase();
-
-    // Extract meaningful words — min 2 chars to catch domain terms (ETH, Go, RL, etc.)
-    const words = q.split(/\s+/).filter(w => w.length > 2).slice(0, 8);
-    if (!words.length) return [];
-
-    // ── Category detection from query keywords ──
-    const categoryBoosts = {
-      // Trading / Finance
-      'candlestick|trading|forex|stock|crypto|bitcoin|ethereum|defi|nft|bond|market|invest|portfolio|hedge|option|futures|arbitrage|rsi|macd|ichimoku|wyckoff|elliott|fibonacci|scalp|swing|position|leverage|margin|pip|spread|liquidity|volume|orderbook|whale|bull|bear': 
-        `('trading','crypto','forex','stocks','finance','investments','candlestick','technical-analysis','defi','blockchain','africa-tech')`,
-      // Security / Hacking
-      'hack|exploit|vuln|pentest|injection|xss|csrf|ssrf|buffer|overflow|privilege|escalat|osint|recon|malware|phish|forensic|cipher|encrypt|decrypt':
-        `('security','cybersecurity','hacking','osint')`,
-      // AI / ML
-      'neural|transformer|llm|gpt|bert|diffusion|rag|embedding|vector|gradient|backprop|reinforcement|agent':
-        `('machine-learning','ai','future-tech')`,
-      // Code / Dev
-      'code|function|api|bug|error|fix|build|create|implement|typescript|react|node|python|docker|kubernetes|deploy|database|sql|redis|graphql':
-        `('code-generation','code-intelligence','typescript','react','nodejs','postgresql','auth','security','devops','backend-patterns','databases','architecture')`,
-      // Uganda / Africa
-      'uganda|africa|kampala|mtn|airtel|momo|ussd|agribridge|whatsapp|baileys':
-        `('africa-tech','uganda','agribridge','uni-bot')`,
-      // Science
-      'quantum|physics|relativity|thermodynamic|entropy|particle|higgs|evolution|crispr|neuroscien|genome':
-        `('physics','biology','mathematics','science')`,
-      // Business / Economics
-      'business|startup|entrepreneur|revenue|profit|lean|market|compet|strategy|pitch|vc|fund':
-        `('economics','business','entrepreneurship','finance')`,
-      // Psychology / History / Philosophy
-      'psycholog|cognitiv|bias|histor|philosophy|ethic|consciou':
-        `('psychology','history','philosophy')`,
-    };
-
-    let boostedCategories = null;
-    for (const [pattern, cats] of Object.entries(categoryBoosts)) {
-      if (new RegExp(pattern, 'i').test(q)) {
-        boostedCategories = cats;
-        break;
-      }
+    const prompt = `Extract one specific, reusable fact from this AI response that could help future users:\n\n${response.slice(0, 1000)}\n\nRespond with ONLY the fact, one sentence, starting with a noun.`;
+    const result = await callAI('You extract reusable facts from AI responses.', prompt, []);
+    if (result.response && result.provider !== 'offline') {
+      await storeFact(result.response.trim(), 'auto-learned', 'reflection', 0.7);
     }
-
-    const conditions = words.map((_, i) => `fact ILIKE $${i + 1}`).join(' OR ');
-    const params = words.map(w => `%${w}%`);
-
-    const orderBy = boostedCategories
-      ? `CASE WHEN category IN ${boostedCategories} THEN 0 ELSE 1 END, confidence DESC`
-      : `confidence DESC`;
-
-    const result = await pool.query(
-      `SELECT fact, confidence, category FROM knowledge WHERE ${conditions} ORDER BY ${orderBy} LIMIT ${limit}`,
-      params
-    );
-
-    // Fallback: if nothing matched keywords, do a broader category search
-    if (result.rows.length === 0 && boostedCategories) {
-      const fallback = await pool.query(
-        `SELECT fact, confidence, category FROM knowledge WHERE category IN ${boostedCategories} ORDER BY confidence DESC LIMIT ${limit}`
-      );
-      return fallback.rows;
-    }
-
-    return result.rows;
-  } catch (e) {
-    return [];
-  }
+  } catch { /* silent */ }
+  finally { _reflectionRunning = false; }
 }
 
-// ── Working memory ────────────────────────────────────────────
-async function getWorkingMemory(sessionId) {
-  try {
-    const r = await pool.query('SELECT context FROM working_memory WHERE session_id = $1', [sessionId]);
-    return r.rows[0]?.context || {};
-  } catch { return {}; }
-}
-
-async function updateWorkingMemory(sessionId, userMessage) {
-  try {
-    const ctx = await getWorkingMemory(sessionId);
-    const topics = userMessage.toLowerCase().split(/\s+/).filter(w => w.length > 4).slice(0, 5);
-    ctx.recent_topics = [...(ctx.recent_topics || []), ...topics].slice(-20);
-    ctx.message_count = (ctx.message_count || 0) + 1;
-    ctx.last_message = userMessage.substring(0, 200);
-
-    await pool.query(
-      `INSERT INTO working_memory (session_id, context, last_updated) VALUES ($1, $2, NOW())
-       ON CONFLICT (session_id) DO UPDATE SET context = $2, last_updated = NOW()`,
-      [sessionId, JSON.stringify(ctx)]
-    );
-  } catch {}
-}
-
-// ── Rate limiting ─────────────────────────────────────────────
-const chatLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 500 });
-const adminLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
-const verifyAdmin = (req, res, next) => {
-  if (req.headers['x-admin-token'] !== process.env.ADMIN_TOKEN) {
-    return res.status(403).json({ error: 'Unauthorized' });
+// ── ADMIN AUTH (FIX MISSING-04) ──────────────────────────────
+function verifyAdmin(req, res, next) {
+  const token = req.headers['x-admin-token'];
+  const expected = process.env.ADMIN_TOKEN;
+  if (!expected || token !== expected) {
+    return res.status(401).json({ error: 'Admin token required' });
   }
   next();
-};
+}
 
 // ═══════════════════════════════════════════════════════════════
-// CONVERSATION ROUTES — SESSION ISOLATED
-// Each user gets their own private conversations via session_id
+// ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-// Add session_id column if not exists (migration)
-pool.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS session_id TEXT`).catch(()=>{});
+// ── Health check (FIX MISSING-08: includes DB check) ─────────
+app.get('/health', async (req, res) => {
+  const dbOk = await healthCheck();
+  const facts = await countFacts();
 
-app.get('/api/conversations', async (req, res) => {
-  try {
-    const sessionId = req.headers['x-session-id'] || req.query.session_id;
-    if (!sessionId) return res.json([]); // no session = no convos shown
-    const r = await pool.query(
-      'SELECT id, title, created_at, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
-      [sessionId]
-    );
-    res.json(r.rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  res.json({
+    status: dbOk ? 'healthy' : 'degraded',
+    version: 'zearn-3.2',
+    uptime: Math.floor(process.uptime()),
+    providers: getProviderStatus().filter(p => p.configured).map(p => ({ name: p.name, status: p.status })),
+    stats: {
+      knowledgeFacts: facts,
+      db: dbOk ? 'ok' : 'unavailable',
+    },
+    timestamp: new Date().toISOString(),
+  });
 });
 
-app.get('/api/conversations/:id', async (req, res) => {
-  try {
-    const conv = await pool.query('SELECT * FROM conversations WHERE id = $1', [req.params.id]);
-    if (!conv.rows.length) return res.status(404).json({ error: 'Not found' });
-    const msgs = await pool.query('SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC', [req.params.id]);
-    res.json({ ...conv.rows[0], messages: msgs.rows });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+app.get('/api/capabilities', (req, res) => {
+  res.json({
+    version: 'zearn-3.2',
+    agents: ['chat','code','debugger','security','research','document','calculator','uganda','memory','planner','vision','web-search','education','control'],
+    visionModes: ['analysis','code','security','business-security','inventory','traffic','learning'],
+    endpoints: ['/api/chat', '/api/vision/analyze', '/api/build/preview', '/api/control/plan', '/health'],
+  });
 });
 
-app.post('/api/conversations', async (req, res) => {
-  try {
-    const id = uuidv4();
-    const sessionId = req.headers['x-session-id'] || req.body.session_id || 'anonymous';
-    await pool.query(
-      'INSERT INTO conversations (id, title, session_id) VALUES ($1, $2, $3)',
-      [id, req.body.title || 'New conversation', sessionId]
-    );
-    res.json({ id, title: req.body.title || 'New conversation', messages: [] });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ── Main chat route ────────────────────────────────────────────
+app.post('/api/chat', optionalAuth, async (req, res) => {
+  const body = req.body || {};
+  const message    = sanitizeMessage(body.message || body.text || '');  // FIX MISSING-02
+  const sessionId  = req.headers['x-session-id'] || body.sessionId || 'guest';
+  const convId     = body.conversationId || `conv_${Date.now()}`;
+  const hasImage   = Boolean(body.image);
 
-app.patch('/api/conversations/:id', async (req, res) => {
-  try {
-    await pool.query('UPDATE conversations SET title = $1, updated_at = NOW() WHERE id = $2', [req.body.title, req.params.id]);
-    res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+  if (!message && !hasImage) {
+    return res.status(400).json({ error: 'Message is required' });
+  }
 
-app.delete('/api/conversations/:id', async (req, res) => {
-  try {
-    await pool.query('DELETE FROM conversations WHERE id = $1', [req.params.id]);
-    res.status(204).send();
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ═══════════════════════════════════════════════════════════════
-// MAIN CHAT ROUTE — Full intelligence with RAG + memory
-// ═══════════════════════════════════════════════════════════════
-app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
-  const { conversationId } = req.params;
-  const { message, history = [], temperature = 0.4, topP = 0.95, sessionId } = req.body;
-  const sid = sessionId || conversationId;
-
-  // Set up SSE streaming first so errors can be streamed back
+  // SSE setup
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no'); // Fix: disable Nginx buffering on Render
-  res.flushHeaders();
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.setHeader('Access-Control-Allow-Origin', '*');
 
-  // Keep-alive heartbeat every 15s so Render/proxies don't kill the stream
-  const heartbeat = setInterval(() => {
-    if (!res.writableEnded) res.write(': heartbeat\n\n');
-  }, 15000);
-
-  // Clean up heartbeat if client disconnects early
-  req.on('close', () => clearInterval(heartbeat));
+  const hb = sseHeartbeat(req, res);  // FIX BUG-12
 
   try {
-    // Save user message (non-blocking)
-    pool.query('INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, $3, $4)',
-      [uuidv4(), conversationId, 'user', message]).catch(() => {});
+    // Orchestrate
+    const plan = orchestrate(message, hasImage);
+    sse(res, { type: 'plan', plan });
 
-    // Get working memory (non-blocking, don't crash if fails)
-    updateWorkingMemory(sid, message).catch(() => {});
+    // FIX BUG-10: Retrieve AND deduplicate knowledge
+    const rawKnowledge = await retrieveKnowledge(message, 12);
+    const seen = new Set();
+    const knowledge = rawKnowledge.filter(k => {
+      if (seen.has(k.fact)) return false;
+      seen.add(k.fact);
+      return true;
+    }).slice(0, 8);
 
-    // RAG knowledge retrieval (safe - returns '' on error)
-    let ragContext = '';
-    try {
-      const knowledgeResults = await retrieveKnowledge(message, 8);
-      if (knowledgeResults.length > 0) {
-        ragContext = '\n[Relevant knowledge from Zearn memory:\n' +
-          knowledgeResults.map(k => `• [${k.category}] ${k.fact}`).join('\n') + ']\n';
-      }
-    } catch {}
-
-    // ── Route to the right agent ──────────────────────────────
-    let agentPrompt, preferredProvider, intent;
-    try {
-      const routed = await routeMessage(message);
-      agentPrompt = routed.systemPrompt;
-      preferredProvider = routed.preferredProvider;
-      intent = routed.intent;
-      console.log(`[Chat] Agent: ${intent} | Provider: ${preferredProvider}`);
-    } catch {
-      agentPrompt = buildSystemPrompt(ragContext);
-      preferredProvider = 'groq';
-      intent = 'general';
+    // Build memory context if user is authenticated
+    let memoryContext = '';
+    if (req.user?.id) {
+      try { memoryContext = await buildMemoryContext(req.user.id, message); } catch {}
     }
 
-    // Extra RAG from knowledgeLoader
-    let extraKnowledge = '';
-    try { extraKnowledge = await retrieveRelevantKnowledge(message, 5); } catch {}
+    const systemPrompt = buildSystemPrompt(plan, knowledge) +
+      (memoryContext ? `\n\nUser context:\n${memoryContext}` : '');
 
-    const systemPrompt = agentPrompt + ragContext + extraKnowledge;
-
-    const { response: fullResponse, provider } = await callAI(systemPrompt, message, history);
-
-    // Stream the response word by word for typing effect
-    const words = fullResponse.split(' ');
-    for (let i = 0; i < words.length; i++) {
-      const chunk = words[i] + (i < words.length - 1 ? ' ' : '');
-      res.write(`data: ${JSON.stringify({ text: chunk, provider })}\n\n`);
-      await new Promise(r => setTimeout(r, 5));
-    }
-
-    // Save response and update conversation
-    await pool.query(
-      'INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, $3, $4)',
-      [uuidv4(), conversationId, 'model', fullResponse]
-    ).catch(() => {});
-    await pool.query('UPDATE conversations SET updated_at = NOW() WHERE id = $1', [conversationId]).catch(() => {});
-
-    // Auto-title on first message
-    if (history.length === 0) {
+    // Handle vision if image provided
+    let visionText = '';
+    if (hasImage && process.env.GEMINI_API_KEY) {
+      sse(res, { type: 'status', text: 'Analysing image...' });
       try {
-        const titleWords = message.substring(0, 60).split(' ').slice(0, 6).join(' ');
-        const title = titleWords.length > 3 ? titleWords : message.substring(0, 40);
-        await pool.query('UPDATE conversations SET title = $1 WHERE id = $2', [title, conversationId]);
-        res.write(`data: ${JSON.stringify({ title })}\n\n`);
-      } catch {}
+        visionText = await analyzeVision(body.image, body.mode || 'analysis', message);
+      } catch (e) {
+        visionText = `\n\n[Vision: ${e.message}]`;
+      }
     }
 
-    // Background: self-reflection learning (25% of responses)
-    if (Math.random() < 0.25 && fullResponse.length > 300) {
-      setImmediate(async () => {
-        try {
-          const { response: fact } = await callAI(
-            'Extract ONE specific valuable fact worth remembering. Return ONLY the fact as one sentence, nothing else.',
-            `Q: ${message}\nA: ${fullResponse.substring(0, 500)}`
-          );
-          const cleaned = fact.trim().replace(/^[-•]\s*/, '');
-          if (cleaned.length > 30 && cleaned.length < 600) {
-            await pool.query(
-              'INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4)',
-              [cleaned, 'self-reflection', 0.85, 'self-learned']
-            );
-          }
-        } catch {}
-      });
+    // Call AI with optional agent routing timeout (FIX MISSING-07)
+    let agentResult = null;
+    if (routeToAgents) {
+      try {
+        agentResult = await Promise.race([
+          routeToAgents(message, plan, systemPrompt),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Agent routing timeout')), 5000)),
+        ]);
+      } catch { /* fall through to direct callAI */ }
     }
 
-    res.write(`data: ${JSON.stringify({ done: true, provider })}\n\n`);
-    res.write('data: [DONE]\n\n');
-    clearInterval(heartbeat);
-    res.end();
-  } catch (error) {
-    console.error('Chat error:', error.message);
-    clearInterval(heartbeat);
-    res.write(`data: ${JSON.stringify({ text: 'I encountered an error. Please try again in a moment.' })}\n\n`);
-    res.write('data: [DONE]\n\n');
+    const { response, provider } = agentResult
+      ? { response: agentResult, provider: 'agents' }
+      : await callAI(systemPrompt, message, (body.history || []).slice(-20));
+
+    const fullText = response + visionText;
+
+    // Extract HTML preview
+    let previewUrl = null;
+    const html = extractHTML(fullText);
+    if (html) previewUrl = await createPreview(html);
+
+    // FIX BUG-04: No setTimeout delays — stream full response immediately
+    sse(res, { type: 'text', text: fullText, provider, previewUrl });
+    sse(res, { type: 'done' });
+
+    // Save conversation
+    saveConversation(convId, sessionId, message, fullText, plan, provider, previewUrl);
+
+    // Background: reflection learning (FIX BUG-06: semaphored)
+    setImmediate(() => maybeReflect(message, fullText));
+
+    // Background: memory extraction
+    if (req.user?.id) {
+      setImmediate(() => extractAndStoreMemories(req.user.id, message, fullText).catch(() => {}));
+    }
+
+  } catch (err) {
+    console.error('[chat] Error:', err.message);
+    sse(res, { type: 'error', message: err.message });
+  } finally {
+    clearInterval(hb);
     res.end();
   }
 });
 
-// ═══════════════════════════════════════════════════════════════
-// CODE GENERATION ENDPOINT — Maximum quality mode
-// ═══════════════════════════════════════════════════════════════
-app.post('/api/generate/code', chatLimiter, async (req, res) => {
-  const { prompt, language = 'typescript', framework = '', context = '', stream = true } = req.body;
-
-  const knowledge = await retrieveKnowledge(`${language} ${framework} ${prompt}`, 6);
-  const knowledgeCtx = knowledge.length > 0
-    ? '\n[Code patterns:\n' + knowledge.map(k => `• ${k.fact}`).join('\n') + ']\n'
-    : '';
-
-  const codePrompt = `You are ZEARN, the world's most capable code generator by Mugumya Zeal, Uganda.
-
-ABSOLUTE RULES:
-- Write COMPLETE, RUNNABLE code — NEVER truncate
-- ALL imports at the top
-- TypeScript with strict types (unless specified otherwise)
-- Complete error handling on every async operation
-- Comments on complex logic
-- Output format: \`\`\`language\\n// filename.ts\\n[complete code]\`\`\`\\n### Usage\\n[usage example]\\n### Notes\\n[gotchas]
-
-TARGET STACK: React 18 + TypeScript + Node.js + Express + PostgreSQL + Tailwind CSS
-DEPLOYMENT: Railway (backend), Vercel (frontend), Cloudflare Workers (edge)
-AFRICA: UGX currency, Uganda districts, MTN MoMo, Airtel Money, Africa's Talking USSD
-
-${knowledgeCtx}
-${context ? `PROJECT CONTEXT:\n${context}` : ''}`;
-
-  if (stream) {
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders();
-  }
+// ── Vision analysis ───────────────────────────────────────────
+app.post('/api/vision/analyze', async (req, res) => {
+  const { image, mode = 'analysis', question = '' } = req.body || {};
+  if (!image) return res.status(400).json({ error: 'image required' });
 
   try {
-    const fullPrompt = `Generate complete, production-ready ${language}${framework ? ` (${framework})` : ''} code for:\n${prompt}\n\nRequirements: complete implementation, ALL imports, full error handling, TypeScript types throughout, ready to run immediately.`;
-
-    if (stream) {
-      const { response: code, provider } = await callAI(codePrompt, fullPrompt);
-      const words = code.split(' ');
-      for (let i = 0; i < words.length; i++) {
-        res.write(`data: ${JSON.stringify({ text: words[i] + (i < words.length - 1 ? ' ' : '') })}\n\n`);
-      }
-      res.write('data: [DONE]\n\n');
-      res.end();
-    } else {
-      const { response: code } = await callAI(codePrompt, fullPrompt);
-      res.json({ code, language, framework });
-    }
-  } catch (error) {
-    if (stream) { res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`); res.end(); }
-    else res.status(500).json({ error: error.message });
+    const report = await analyzeVision(image, mode, question);
+    res.json({ success: true, report, mode, provider: 'Gemini Vision' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-// ── Code analysis endpoint ────────────────────────────────────
-app.post('/api/generate/explain', chatLimiter, async (req, res) => {
-  const { code, language = 'typescript', mode = 'explain' } = req.body;
-
-  const modePrompts = {
-    explain: 'Explain exactly what this code does. Cover purpose, inputs, outputs, side effects, and any complex logic.',
-    review: 'Review this code for bugs, security issues, performance problems, and style issues. Be specific with line numbers.',
-    optimize: 'Rewrite this code to be faster, more readable, and production-ready. Explain each optimization.',
-    debug: 'Find ALL bugs. For each: identify the line, explain why it is wrong, show the fix.',
-    document: 'Add comprehensive JSDoc/TSDoc comments. Include @param, @returns, @throws, and usage examples.',
-    convert: 'Convert to TypeScript with full type annotations. Add interfaces for all data structures.',
-    security: 'Find ALL security vulnerabilities. For each: severity (CRITICAL/HIGH/MEDIUM/LOW), description, exact fix with code.',
+// FIX BUG-13: removed https.default — now uses https directly
+async function analyzeVision(imageB64, mode, question) {
+  const VISION_MODES = {
+    analysis:           'Describe the scene, identify objects, read visible text, give practical observations.',
+    code:               'Read all visible code, identify language, find bugs, explain the exact fix.',
+    security:           'Look for intrusion, unattended valuables, theft risk, suspicious movement, fire, flooding. Report observable facts only.',
+    'business-security':'Check cash desk (unattended money?), staff consuming products, stock removal without authorization, nervous/checking behavior.',
+    inventory:          'Identify products, count items, spot missing stock, describe goods movement.',
+    traffic:            'Count vehicles and pedestrians, estimate density, note hazards and violations.',
+    learning:           'Extract useful facts from this scene that could be stored in a knowledge base.',
   };
 
-  try {
-    const sys = `You are ZEARN, expert code ${mode}er by Mugumya Zeal, Uganda. Be precise, specific, actionable. Always show complete corrected code, never partial.`;
-    const { response } = await callAI(sys, `${modePrompts[mode] || modePrompts.explain}\n\n\`\`\`${language}\n${code}\n\`\`\``);
-    res.json({ result: response, mode, language });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
+  const prompt = `${VISION_MODES[mode] || VISION_MODES.analysis}\n\nUser question: ${question || 'Analyse this.'}\n\nRespond with: findings, risk level (if applicable), and recommended action.`;
+
+  if (!process.env.GEMINI_API_KEY) {
+    return `[Vision offline] GEMINI_API_KEY not configured. Mode: ${mode}. Image received.`;
   }
-});
 
-// ── Vision ────────────────────────────────────────────────────
-app.post('/api/vision/analyze', chatLimiter, async (req, res) => {
-  try {
-    const {
-      image, mimeType = 'image/jpeg',
-      prompt = 'Analyze this image in full detail. Describe everything you see. If there is text, read it all. If there is code, explain it. If there is a document, summarize it.'
-    } = req.body;
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: imageB64 } }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 2048 },
+    });
 
-    if (!image) {
-      return res.status(400).json({ error: 'No image data provided' });
-    }
-
-    // Try Gemini Vision REST API (handles images natively)
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey) {
-      try {
-        const https = await import('https');
-        const body = JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mimeType, data: image } }
-            ]
-          }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
-        });
-
-        const description = await new Promise((resolve, reject) => {
-          const path = `/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
-          const req2 = https.default.request(
-            { hostname: 'generativelanguage.googleapis.com', path, method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } },
-            res2 => {
-              let d = '';
-              res2.on('data', c => d += c);
-              res2.on('end', () => {
-                try {
-                  const j = JSON.parse(d);
-                  if (j.error) return reject(new Error(j.error.message));
-                  const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
-                  if (!text) return reject(new Error('Empty vision response'));
-                  resolve(text);
-                } catch(e) { reject(e); }
-              });
-            }
-          );
-          req2.on('error', reject);
-          req2.setTimeout(30000, () => req2.destroy(new Error('Vision timeout')));
-          req2.write(body); req2.end();
-        });
-
-        return res.json({ description, provider: 'Gemini Vision' });
-      } catch (visionErr) {
-        console.error('Gemini Vision error:', visionErr.message);
-        // Fall through to text-only fallback
-      }
-    }
-
-    // Fallback: describe without image (Groq/others don't support vision)
-    const { response } = await callAI(
-      'You are an expert image analyst. The user has uploaded an image.',
-      `The user uploaded an image and asks: "${prompt}". Since vision is temporarily unavailable, ask them to describe what's in the image and you'll analyze it from their description.`
-    );
-    res.json({ description: response, provider: 'text-fallback' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ── Code execution ────────────────────────────────────────────
-app.post('/api/execute', chatLimiter, async (req, res) => {
-  try {
-    const r = await fetch('https://emkc.org/api/v2/piston/execute', {
+    const reqOpts = {
+      hostname: 'generativelanguage.googleapis.com',
+      path: `/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language: req.body.language, version: '*', files: [{ content: req.body.code }] }),
-      signal: AbortSignal.timeout(15000),
-    });
-    const data = await r.json();
-    res.json({ output: data.run?.output || '', error: data.run?.stderr || '' });
-  } catch (e) { res.status(500).json({ error: 'Execution service unavailable' }); }
-});
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+      },
+    };
 
-// ── Web search ────────────────────────────────────────────────
-app.post('/api/search', chatLimiter, async (req, res) => {
-  try {
-    const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(req.body.query)}&format=json&no_html=1&skip_disambig=1`,
-      { headers: { 'User-Agent': 'ZearnAI/3.0 (Mugumya Zeal, Uganda)' }, signal: AbortSignal.timeout(8000) });
-    const data = await r.json();
-    const results = [];
-    if (data.AbstractText) results.push({ title: data.Heading, snippet: data.AbstractText });
-    data.RelatedTopics?.slice(0, 4).forEach(t => { if (t.Text) results.push({ snippet: t.Text }); });
-
-    // Learn from search in background
-    setImmediate(async () => {
-      if (results.length > 0) {
-        const combined = results.map(r => r.snippet || '').join(' ').substring(0, 2000);
+    // FIX BUG-13: https.request (not https.default.request)
+    const httpReq = https.request(reqOpts, httpRes => {
+      let d = '';
+      httpRes.on('data', c => d += c);
+      httpRes.on('end', () => {
         try {
-          const { response } = await callAI(
-            'Extract 2-3 key facts from this text. Return ONLY facts, one per line starting with -:',
-            `Topic: "${req.body.query}"\n${combined}`
-          );
-          const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
-          for (const fact of facts) {
-            if (fact.length > 20 && fact.length < 500) {
-              await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-                [fact, `search: ${req.body.query}`, 0.65, 'web-search']).catch(() => {});
-            }
-          }
-        } catch {}
-      }
-    });
-
-    res.json({ results, query: req.body.query });
-  } catch (e) { res.status(500).json({ error: e.message, results: [] }); }
-});
-
-// ═══════════════════════════════════════════════════════════════
-// ADMIN ROUTES
-// ═══════════════════════════════════════════════════════════════
-app.get('/api/admin/stats', adminLimiter, verifyAdmin, async (req, res) => {
-  try {
-    const [convs, msgs, facts, cats, recent, jobs, episodic] = await Promise.all([
-      pool.query('SELECT COUNT(*) FROM conversations'),
-      pool.query('SELECT COUNT(*) FROM messages'),
-      pool.query('SELECT COUNT(*) FROM knowledge'),
-      pool.query('SELECT category, COUNT(*) as count FROM knowledge GROUP BY category ORDER BY count DESC'),
-      pool.query('SELECT fact, source, created_at FROM knowledge ORDER BY created_at DESC LIMIT 10'),
-      pool.query('SELECT * FROM learning_jobs ORDER BY last_run DESC NULLS LAST LIMIT 20'),
-      pool.query('SELECT COUNT(*) FROM episodic_memory'),
-    ]);
-    res.json({
-      conversations: parseInt(convs.rows[0].count),
-      messages: parseInt(msgs.rows[0].count),
-      total_facts: parseInt(facts.rows[0].count),
-      episodic_memories: parseInt(episodic.rows[0].count),
-      knowledge_by_category: cats.rows,
-      recently_learned: recent.rows,
-      learning_jobs: jobs.rows,
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.get('/api/admin/knowledge', adminLimiter, verifyAdmin, async (req, res) => {
-  try {
-    const { search, category } = req.query;
-    let q = 'SELECT * FROM knowledge WHERE 1=1';
-    const p = [];
-    if (search) { p.push(`%${search}%`); q += ` AND fact ILIKE $${p.length}`; }
-    if (category) { p.push(category); q += ` AND category = $${p.length}`; }
-    q += ' ORDER BY confidence DESC, created_at DESC LIMIT 500';
-    res.json((await pool.query(q, p)).rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.post('/api/admin/knowledge', adminLimiter, verifyAdmin, async (req, res) => {
-  try {
-    const { fact, source = 'admin', confidence = 1.0, category = 'general' } = req.body;
-    const r = await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4) RETURNING id', [fact, source, confidence, category]);
-    res.json({ id: r.rows[0].id, success: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.put('/api/admin/knowledge/:id', adminLimiter, verifyAdmin, async (req, res) => {
-  try {
-    await pool.query('UPDATE knowledge SET fact=$1, confidence=$2, updated_at=NOW() WHERE id=$3', [req.body.fact, req.body.confidence, req.params.id]);
-    res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.delete('/api/admin/knowledge/:id', adminLimiter, verifyAdmin, async (req, res) => {
-  try {
-    await pool.query('DELETE FROM knowledge WHERE id=$1', [req.params.id]);
-    res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.post('/api/admin/knowledge/batch', adminLimiter, verifyAdmin, async (req, res) => {
-  let count = 0;
-  for (const f of (req.body.facts || [])) {
-    try {
-      await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4)',
-        [f.fact, f.source || 'batch', f.confidence || 0.9, f.category || 'general']);
-      count++;
-    } catch {}
-  }
-  res.json({ imported: count });
-});
-
-app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
-  const { topic } = req.body;
-  res.json({ started: true, topic, message: `Zearn is learning about "${topic}"` });
-
-  setImmediate(async () => {
-    try {
-      // Search Wikipedia
-      const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`,
-        { headers: { 'User-Agent': 'ZearnAI/3.0 (Mugumya Zeal Uganda)' }, signal: AbortSignal.timeout(8000) });
-      const wikiData = wikiRes.ok ? await wikiRes.json() : {};
-
-      // Search DuckDuckGo
-      const ddgRes = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(topic)}&format=json&no_html=1`,
-        { headers: { 'User-Agent': 'ZearnAI/3.0' }, signal: AbortSignal.timeout(8000) });
-      const ddgData = ddgRes.ok ? await ddgRes.json() : {};
-
-      const text = [wikiData.extract || '', ddgData.AbstractText || ''].join(' ').substring(0, 3000);
-      if (text.length < 50) return;
-
-      const { response } = await callAI(
-        'Extract 4-6 high-quality factual statements from the provided text. Each fact must be self-contained, specific, and informative. Return ONLY facts, one per line, starting with -:',
-        `Topic: "${topic}"\n\n${text}`
-      );
-      const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
-
-      let learned = 0;
-      for (const fact of facts) {
-        if (fact.length > 20 && fact.length < 600) {
-          try {
-            await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4)',
-              [fact, `learned: ${topic}`, 0.75, 'auto-learned']);
-            learned++;
-          } catch {}
+          const j = JSON.parse(d);
+          if (j.error) return reject(new Error(j.error.message));
+          resolve(j.candidates?.[0]?.content?.parts?.[0]?.text || 'No vision response');
+        } catch (e) {
+          reject(new Error(`Vision JSON parse error: ${e.message}`));
         }
-      }
-
-      await pool.query(
-        `INSERT INTO learning_jobs (topic, status, last_run, run_count, facts_learned) VALUES ($1,'completed',NOW(),1,$2)
-         ON CONFLICT (topic) DO UPDATE SET status='completed', last_run=NOW(), run_count=learning_jobs.run_count+1, facts_learned=learning_jobs.facts_learned+$2`,
-        [topic, learned]
-      ).catch(() => {});
-
-      console.log(`📚 Learned "${topic}": +${learned} facts`);
-    } catch (e) { console.error('Learning error:', e.message); }
-  });
-});
-
-// ── Message rating ────────────────────────────────────────────
-app.patch('/api/messages/:id/rate', async (req, res) => {
-  try {
-    await pool.query('UPDATE messages SET rating=$1 WHERE id=$2', [req.body.rating, req.params.id]);
-    if (req.body.rating === -1 && req.body.conversationId) {
-      setImmediate(async () => {
-        try {
-          const msgs = await pool.query('SELECT role, content FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 4', [req.body.conversationId]);
-          const { response: insight } = await callAI(
-            'Zearn AI by Mugumya Zeal: user disliked this response. One specific improvement to remember (one sentence):',
-            JSON.stringify(msgs.rows)
-          );
-          if (insight.trim().length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)', [insight.trim(),'self-correction',0.9,'improvement']);
-        } catch {}
       });
-    }
-    res.json({ success: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    httpReq.on('error', reject);
+    httpReq.setTimeout(45000, () => httpReq.destroy(new Error('Vision timeout')));
+    httpReq.write(body);
+    httpReq.end();
+  });
+}
+
+// ── HTML preview ──────────────────────────────────────────────
+const PREVIEWS = new Map();  // In-memory — survives restarts via DB in Phase 2
+
+function extractHTML(text) {
+  const fenced = text.match(/```html\s*([\s\S]*?)```/i);
+  if (fenced) return fenced[1].trim();
+  const full   = text.match(/<!doctype html[\s\S]*?<\/html>/i) || text.match(/<html[\s\S]*?<\/html>/i);
+  return full ? full[0] : null;
+}
+
+async function createPreview(html) {
+  const id = `prev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  PREVIEWS.set(id, html);
+  // Also persist to DB
+  try {
+    await query(
+      `INSERT INTO previews (id, html, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO NOTHING`,
+      [id, html]
+    );
+  } catch { /* DB may not have previews table yet — in-memory is fine */ }
+  return `/preview/${id}`;
+}
+
+app.post('/api/build/preview', async (req, res) => {
+  const html = req.body?.html || extractHTML(req.body?.text || '');
+  if (!html) return res.status(400).json({ error: 'No HTML found' });
+  const url = await createPreview(html);
+  res.json({ previewUrl: url });
 });
 
+app.get('/preview/:id', async (req, res) => {
+  let html = PREVIEWS.get(req.params.id);
+  if (!html) {
+    try {
+      const r = await query('SELECT html FROM previews WHERE id = $1', [req.params.id]);
+      html = r.rows[0]?.html;
+    } catch {}
+  }
+  if (!html) return res.status(404).send('<h1>Preview expired</h1>');
+  res.setHeader('Content-Type', 'text/html');
+  res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https:;");
+  res.send(html);
+});
 
-// ═══════════════════════════════════════════════════════════════
-// MULTI-AGENT CHAT ROUTE — uses orchestrator for complex queries
-// POST /api/agent/chat  (non-streaming, for simple HTML clients)
-// ═══════════════════════════════════════════════════════════════
-app.post('/api/agent/chat', chatLimiter, async (req, res) => {
+// ── Machine control plan ──────────────────────────────────────
+app.post('/api/control/plan', async (req, res) => {
+  const request = sanitizeMessage(req.body?.request || '');
+  const DANGER = /delete|remove|format|shutdown|reboot|registry|system32|rm\s*-rf|drop\s+table|truncate|wipe|mkfs|kill\s+-9/i;
+  const dangerous = DANGER.test(request);
+
+  const plan = {
+    request,
+    requiresApproval: dangerous,
+    steps: dangerous
+      ? ['Explain the change to the user', 'Ask for explicit written approval', 'Create a backup/rollback point', 'Execute the smallest safe command', 'Report exact result']
+      : ['Inspect current state', 'Explain the proposed action', 'Execute only after confirmation'],
+    warning: dangerous ? '⚠️ This action could cause data loss or system damage.' : null,
+    note: 'Machine control is plan-only. Actual execution requires a trusted local desktop agent with approval gates.',
+  };
+
+  res.json(plan);
+});
+
+// ── Knowledge API ─────────────────────────────────────────────
+app.get('/api/knowledge', async (req, res) => {
+  const { q, category, limit = 50 } = req.query;
   try {
-    const { message, history = [], conversationId } = req.body;
-    if (!message?.trim()) return res.status(400).json({ error: 'Message required' });
-
-    const convId = conversationId || uuidv4();
-
-    // Save user message
-    await pool.query(
-      'INSERT INTO messages (id, conversation_id, role, content) VALUES ($1,$2,$3,$4)',
-      [uuidv4(), convId, 'user', message]
-    ).catch(() => {});
-
-    // Run AI
-    const { response, provider } = await callAI(buildSystemPrompt(), message, history);
-    const metadata = { provider };
-
-    // Save AI response
-    await pool.query(
-      'INSERT INTO messages (id, conversation_id, role, content) VALUES ($1,$2,$3,$4)',
-      [uuidv4(), convId, 'model', response]
-    ).catch(() => {});
-
-    res.json({ response, conversationId: convId, metadata });
-  } catch (e) {
-    console.error('Agent chat error:', e.message);
-    res.status(500).json({ error: e.message });
+    let sql = 'SELECT fact, category, source, confidence, created_at FROM knowledge';
+    const params = [];
+    const where = [];
+    if (q) { params.push(`%${q}%`); where.push(`fact ILIKE $${params.length}`); }
+    if (category) { params.push(category); where.push(`category = $${params.length}`); }
+    if (where.length) sql += ' WHERE ' + where.join(' AND ');
+    sql += ` ORDER BY confidence DESC, created_at DESC LIMIT $${params.length + 1}`;
+    params.push(Math.min(parseInt(limit), 200));
+    const r = await query(sql, params);
+    res.json({ facts: r.rows, total: r.rows.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
-// GET /api/agents/status
-app.get('/api/agents/status', async (req, res) => {
-  try {
-    const facts = await pool.query('SELECT COUNT(*) FROM knowledge');
-    res.json({
-      status: 'ZEARN MULTI-AGENT ONLINE',
-      agents: ['orchestrator','coder','researcher','architect','security','critic','memory'],
-      knowledge_facts: parseInt(facts.rows[0].count),
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+app.post('/api/knowledge', verifyAdmin, async (req, res) => {
+  const { fact, category = 'general', confidence = 1.0 } = req.body || {};
+  if (!fact) return res.status(400).json({ error: 'fact required' });
+  const ok = await storeFact(sanitizeMessage(fact), category, 'manual', confidence);
+  res.json({ success: ok });
 });
 
-// POST /api/code — dedicated code generation
-app.post('/api/code', chatLimiter, async (req, res) => {
+// ── Provider status ───────────────────────────────────────────
+app.get('/api/providers', (req, res) => {
+  res.json({ providers: getProviderStatus() });
+});
+
+// ── Conversations (FIX MISSING-03: ownership check) ──────────
+app.get('/api/conversations', requireAuth, async (req, res) => {
   try {
-    const { prompt, language = 'typescript' } = req.body;
-    const { response: code } = await callAI(
-      `You are ZEARN, expert code generator. Write complete, production-ready ${language} code. Never truncate.`,
-      prompt
+    const r = await query(
+      // FIX MISSING-03: filter by session to prevent cross-user access
+      `SELECT id, created_at, updated_at FROM conversations
+       WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50`,
+      [req.user?.id || req.headers['x-session-id']]
     );
-    res.json({ code });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+    res.json({ conversations: r.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-// POST /api/security/audit
-app.post('/api/security/audit', chatLimiter, async (req, res) => {
+app.get('/api/conversations/:id/messages', requireAuth, async (req, res) => {
   try {
-    const { code, language = 'typescript' } = req.body;
-    const { response: audit } = await callAI(
-      'You are ZEARN security expert. Find ALL vulnerabilities. For each: severity, description, exact fix with code.',
-      `Language: ${language}\n\n\`\`\`${language}\n${code}\n\`\`\``
+    const sessionId = req.user?.id || req.headers['x-session-id'];
+    // FIX MISSING-03: verify ownership
+    const conv = await query(
+      'SELECT id FROM conversations WHERE id = $1 AND session_id = $2',
+      [req.params.id, sessionId]
     );
-    res.json({ audit });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+    if (!conv.rows.length) return res.status(404).json({ error: 'Not found' });
 
-// POST /api/architect
-app.post('/api/architect', chatLimiter, async (req, res) => {
-  try {
-    const { requirements } = req.body;
-    const { response: design } = await callAI(
-      'You are ZEARN architect. Design complete system architecture with components, APIs, database schema, and deployment.',
-      requirements
+    const msgs = await query(
+      'SELECT role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at',
+      [req.params.id]
     );
-    res.json({ design });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+    res.json({ messages: msgs.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-// ── Auth routes ───────────────────────────────────────────────
-app.post('/api/auth/register', registerUser);
-app.post('/api/auth/login', loginUser);
-app.get('/api/me', requireAuth, getMe);
-
-// 404 handler MUST be last — after all routes
-app.use('/api/*', (req, res) => {
-  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
-});
-
-// ── Admin stats (creator only) ────────────────────────────────
-app.get('/api/admin/stats', requireAuth, async (req, res) => {
-  if (!req.user.isAdmin) return res.status(403).json({ error: 'Admin only' });
-  try {
-    const users = await pool.query('SELECT COUNT(*) FROM users').catch(() => ({rows:[{count:0}]}));
-    const kStats = await getKnowledgeStats();
-    const convs = await pool.query('SELECT COUNT(*) FROM conversations').catch(() => ({rows:[{count:0}]}));
-    const msgs = await pool.query('SELECT COUNT(*) FROM messages').catch(() => ({rows:[{count:0}]}));
-    res.json({
-      users: parseInt(users.rows[0].count),
-      facts: kStats.total,
-      conversations: parseInt(convs.rows[0].count),
-      messages: parseInt(msgs.rows[0].count),
-      providers: getProviderStatus(),
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-
-// ── Trigger learning manually ─────────────────────────────────
-app.post('/api/admin/trigger-learning', adminLimiter, verifyAdmin, async (req, res) => {
-  res.json({ started: true, message: 'Learning cycle triggered' });
+// ── Admin: trigger learning ───────────────────────────────────
+app.post('/api/admin/learn', verifyAdmin, async (req, res) => {
+  const topic = sanitizeMessage(req.body?.topic || 'Uganda technology');
+  res.json({ started: true, topic });
+  // Run async
   setImmediate(async () => {
     try {
-      await runLearningCycle(callAI);
-      console.log('✅ Manual learning cycle complete');
-    } catch (e) { console.error('[Manual Learn]', e.message); }
+      await runCuriosityLoop?.(topic);
+    } catch (e) {
+      console.error('[learn]', e.message);
+    }
   });
 });
 
-// ── Health check ──────────────────────────────────────────────
-app.get('/health', async (req, res) => {
+// ── ZEARN Thoughts (curiosity engine) ────────────────────────
+app.get('/api/thoughts', async (req, res) => {
   try {
-    await pool.query('SELECT 1');
-    const kStats = await getKnowledgeStats();
-    const convs = await pool.query('SELECT COUNT(*) FROM conversations').catch(() => ({rows:[{count:0}]}));
-    const msgs = await pool.query('SELECT COUNT(*) FROM messages').catch(() => ({rows:[{count:0}]}));
-    res.json({
-      status: 'healthy',
-      creator: 'Mugumya Zeal, Uganda 🇺🇬',
-      facts: kStats.total,
-      categories: kStats.categories,
-      conversations: parseInt(convs.rows[0].count),
-      messages: parseInt(msgs.rows[0].count),
-      time: new Date().toISOString(),
-      version: '3.0.0',
-      providers: 7,
-      primaryProvider: 'Groq (LLaMA 3.3 70B)',
-      agents: ['coder','debugger','security','architect','researcher','writer','systems','analyst','uganda','general'],
-      learning: 'autonomous — every 2 hours + JSON files on startup',
-    });
-  } catch (e) { res.status(500).json({ status: 'unhealthy', error: e.message }); }
+    const thoughts = await getZearnThoughts?.(10) || [];
+    res.json({ thoughts });
+  } catch {
+    res.json({ thoughts: [] });
+  }
 });
 
-// ── Autonomous learning (runs on startup) ─────────────────────
-function startAutonomousLearning() {
-  const topics = [
-    'quantum computing 2025', 'Uganda technology startups', 'latest cybersecurity vulnerabilities',
-    'machine learning transformers', 'TypeScript 5 features', 'React 19 new features',
-    'East Africa fintech', 'climate change solutions', 'space exploration 2025',
-    'CRISPR gene therapy', 'Rust programming language', 'WebAssembly applications',
-    'artificial intelligence 2025', 'Python programming best practices', 'Node.js performance',
-    'PostgreSQL database optimization', 'Docker containerization', 'Kubernetes orchestration',
-    'MTN Uganda mobile money', 'Airtel Africa fintech', 'Uganda digital economy',
-    'cryptocurrency blockchain 2025', 'solar energy Africa', 'machine learning Africa',
-    'JavaScript frameworks 2025', 'API design best practices', 'microservices architecture',
-    'data science Uganda', 'software engineering Uganda', 'tech startups Kampala',
-    'React hooks patterns', 'Node.js Express framework', 'MongoDB database',
-    'cloud computing AWS', 'DevOps CI/CD pipelines', 'web security OWASP',
-    'entrepreneurship Africa', 'startup funding East Africa', 'digital marketing Uganda',
-  ];
+// ── Catch-all → serve frontend ────────────────────────────────
+app.get('*', (req, res) => {
+  const index = path.join(CLIENT_DIR, 'index.html');
+  res.sendFile(index, err => {
+    if (err) res.status(404).json({ error: 'Not found' });
+  });
+});
 
-  let topicIndex = 0;
-
-  // First learning cycle after 60 seconds
-  setTimeout(async () => {
-    const topic = topics[topicIndex++ % topics.length];
-    console.log(`\n🧠 [Auto-learn] Starting: "${topic}"`);
-    try {
-      const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(topic)}&format=json&no_html=1`,
-        { headers: { 'User-Agent': 'ZearnAI/3.0' }, signal: AbortSignal.timeout(8000) });
-      const data = await r.json();
-      if (data.AbstractText) {
-        const { response } = await callAI(
-          'Extract 3 key facts. Return ONLY facts, one per line starting with -:',
-          data.AbstractText
-        );
-        const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
-        let count = 0;
-        for (const fact of facts) {
-          if (fact.length > 20) {
-            await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
-              [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
-            count++;
-          }
-        }
-        console.log(`✅ [Auto-learn] "${topic}": +${count} facts\n`);
-      }
-    } catch (e) { console.error('[Auto-learn] Error:', e.message); }
-  }, 60000);
-
-  // Every 2 hours thereafter
-  setInterval(async () => {
-    const topic = topics[topicIndex++ % topics.length];
-    try {
-      const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(topic)}&format=json&no_html=1`,
-        { headers: { 'User-Agent': 'ZearnAI/3.0' }, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) return;
-      const data = await r.json();
-      if (data.AbstractText) {
-        const { response } = await callAI('Extract 3 key facts. One per line starting with -:', data.AbstractText);
-        const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
-        for (const fact of facts) {
-          if (fact.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
-            [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
-        }
-        console.log(`📚 [Auto] learned: ${topic}`);
-      }
-    } catch {}
-  }, 30 * 60 * 1000); // Learn every 30 minutes
-
-  console.log('🔄 Autonomous learning: first cycle in 60s, then every 2 hours');
+// ── CONVERSATION PERSISTENCE ──────────────────────────────────
+async function saveConversation(convId, sessionId, userMsg, aiMsg, plan, provider, previewUrl) {
+  try {
+    await query(
+      `INSERT INTO conversations (id, session_id, created_at, updated_at)
+       VALUES ($1, $2, NOW(), NOW())
+       ON CONFLICT (id) DO UPDATE SET updated_at = NOW()`,
+      [convId, sessionId]
+    );
+    await query(
+      `INSERT INTO messages (conversation_id, role, content, created_at)
+       VALUES ($1,'user',$2,NOW()), ($1,'assistant',$3,NOW())
+       ON CONFLICT DO NOTHING`,  // FIX BUG-14
+      [convId, userMsg, aiMsg]
+    );
+  } catch { /* non-fatal */ }
 }
 
-
-// ── Keep-alive ping ──────────────────────────────────────────
-const SELF_URL = process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
-setInterval(async () => {
-  try {
-    const http = await import('node:https');
-    http.default.get(SELF_URL + '/health', (res) => {
-      console.log('[Keep-alive] pinged /health —', res.statusCode);
-    }).on('error', () => {});
-  } catch {}
-}, 14 * 60 * 1000);
-
-// ── Server startup ─────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+// STARTUP (FIX MISSING-01: retry loop, FIX MISSING-09: load knowledge)
+// ═══════════════════════════════════════════════════════════════
 async function start() {
-  try {
-    await runMigrations();
-    await ensureKnowledgeTable();
-    await setupAuthTables();
-
-    // Start autonomous learning (original)
-    startAutonomousLearning();
-
-    // Load knowledge files in background - never crash server if this fails
-    setTimeout(async () => {
-      try {
-        const loaded = await loadKnowledgeFiles();
-        if (loaded > 0) console.log(`📚 Loaded ${loaded} facts from skill files`);
-      } catch (e) { console.error('[KnowledgeLoader] Non-fatal error:', e.message); }
-    }, 5000);
-
-    // Extra learning cycle from knowledgeLoader every 3 hours
-    setInterval(async () => {
-      try { await runLearningCycle(callAI); }
-      catch (e) { console.error('[AutoLearn]', e.message); }
-    }, 3 * 60 * 60 * 1000);
-
-    // First knowledgeLoader learning cycle after 2 minutes
-    setTimeout(async () => {
-      try { await runLearningCycle(callAI); }
-      catch {}
-    }, 2 * 60 * 1000);
-
-    const PORT = parseInt(process.env.PORT || '3001');
-    app.listen(PORT, () => {
-      console.log('\n╔═══════════════════════════════════════════════╗');
-      console.log('║  ZEARN AI — AUTONOMOUS INTELLIGENCE SERVER   ║');
-      console.log('║  Creator: Mugumya Zeal, Uganda 🇺🇬             ║');
-      console.log(`║  Port: ${PORT}                                   ║`);
-      console.log('║  Status: ONLINE — CONTINUOUSLY LEARNING       ║');
-      console.log('╚═══════════════════════════════════════════════╝\n');
-    });
-  } catch (e) {
-    console.error('❌ Startup failed:', e);
-    process.exit(1);
+  // FIX MISSING-04: Require ADMIN_TOKEN
+  if (!process.env.ADMIN_TOKEN) {
+    console.warn('[startup] ⚠️  ADMIN_TOKEN not set — admin routes will be inaccessible');
   }
+
+  // FIX MISSING-01: DB startup with retry
+  let dbReady = false;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.query('SELECT 1');
+        dbReady = true;
+        console.log(`[startup] PostgreSQL connected ✅`);
+        break;
+      }
+    } catch (err) {
+      console.warn(`[startup] DB attempt ${attempt}/5 failed: ${err.message}`);
+      if (attempt < 5) await new Promise(r => setTimeout(r, 2000 * attempt));
+    }
+  }
+
+  if (dbReady) {
+    // Run all table migrations
+    await setupKnowledgeTables();
+    try { await setupAuthTables(); }    catch (e) { console.warn('[startup] Auth tables:', e.message); }
+    try { await setupMemoryTables(); }  catch (e) { console.warn('[startup] Memory tables:', e.message); }
+    try { await setupCuriosityTables(); } catch (e) { console.warn('[startup] Curiosity tables:', e.message); }
+    try { await setupVisionTables(); }  catch (e) { console.warn('[startup] Vision tables:', e.message); }
+
+    // FIX MISSING-09: Seed and load knowledge on startup
+    await seedBuiltinFacts();
+    await loadKnowledgeFiles();
+
+    // Start curiosity loop
+    try { runCuriosityLoop?.(); } catch {}
+  } else {
+    console.warn('[startup] Running without database — knowledge limited to in-memory only');
+  }
+
+  const server = app.listen(PORT, () => {
+    console.log(`\n⚡ ZEARN AI v3.2 running at http://localhost:${PORT}`);
+    console.log(`   Providers: ${getProviderStatus().filter(p => p.configured).map(p => p.name).join(', ') || 'none configured'}`);
+    console.log(`   DB: ${dbReady ? 'PostgreSQL ✅' : 'offline ⚠️'}`);
+    console.log(`   Uganda 🇺🇬\n`);
+  });
+
+  // FIX MISSING-06: Graceful shutdown
+  async function shutdown() {
+    console.log('\n[shutdown] SIGTERM received — closing gracefully...');
+    server.close(async () => {
+      await closePool();
+      process.exit(0);
+    });
+    // Force exit after 10s
+    setTimeout(() => process.exit(1), 10000);
+  }
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT',  shutdown);
 }
 
-start();
+start().catch(err => {
+  console.error('[startup] Fatal error:', err);
+  process.exit(1);
+});

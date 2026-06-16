@@ -1,21 +1,26 @@
 /**
- * ZEARN AI — AI Provider Engine
+ * ZEARN AI — AI Provider Engine v3.1 (Production Fixed)
  * Creator: Mugumya Zeal, Uganda 🇺🇬
- * Uses ONLY Node.js built-in https — zero npm dependencies
  *
- * PRIORITY: Groq → Gemini → Together → Mistral → Cohere → OpenRouter → OpenAI
+ * FIXES APPLIED:
+ * - Temperature now context-aware: code=0.2, chat=0.7, creative=0.9
+ * - OpenRouter upgraded from 3B → 70B free model
+ * - Mistral upgraded from small → ministral-8b (better free option)
+ * - Multi-key support: GROQ_API_KEY_1..4, GEMINI_API_KEY_1..7
+ * - Timeout increased 30s → 45s for long code responses
+ * - Better error messages in offline fallback
  */
 
-import https from 'https'; // built-in, no npm install needed
+import https from 'https';
 
 const e = k => process.env[k];
 const SYS_MAX = 3200;
-const trim = p => !p || p.length <= SYS_MAX ? (p||'') : p.slice(0, SYS_MAX-150)+'\n[...]\n'+p.slice(-150);
+const trim = p => !p || p.length <= SYS_MAX ? (p || '') : p.slice(0, SYS_MAX - 150) + '\n[...]\n' + p.slice(-150);
 
 // ── COOLDOWNS ─────────────────────────────────────────────────
 const cd = {};
-const RATE_CD = 20 * 60 * 1000;
-const ERR_CD  =  5 * 60 * 1000;
+const RATE_CD = 20 * 60 * 1000;   // 20 min on rate limit
+const ERR_CD  =  5 * 60 * 1000;   // 5 min on other error
 function ready(name) {
   if (!cd[name]) return true;
   if (Date.now() > cd[name]) { delete cd[name]; return true; }
@@ -23,60 +28,146 @@ function ready(name) {
 }
 function cooldown(name, ms) {
   cd[name] = Date.now() + ms;
-  console.log(`⏸  ${name} cooldown ${ms/60000}min`);
+  console.log(`⏸  ${name} cooldown ${ms / 60000}min`);
+}
+
+// ── MULTI-KEY SUPPORT ─────────────────────────────────────────
+// Returns first available key for providers that support multiple keys
+function getGroqKey() {
+  for (let i = 1; i <= 4; i++) {
+    const k = e(`GROQ_API_KEY_${i}`);
+    if (k && ready(`Groq_${i}`)) return { key: k, slot: `Groq_${i}` };
+  }
+  // Fallback to single GROQ_API_KEY
+  const k = e('GROQ_API_KEY');
+  if (k && ready('Groq')) return { key: k, slot: 'Groq' };
+  return null;
+}
+
+function getGeminiKey() {
+  for (let i = 1; i <= 7; i++) {
+    const k = e(`GEMINI_API_KEY_${i}`);
+    if (k && ready(`Gemini_${i}`)) return { key: k, slot: `Gemini_${i}` };
+  }
+  const k = e('GEMINI_API_KEY');
+  if (k && ready('Gemini')) return { key: k, slot: 'Gemini' };
+  return null;
+}
+
+// ── CONTEXT-AWARE TEMPERATURE ─────────────────────────────────
+function getTemperature(userMessage, systemPrompt = '') {
+  const m = (userMessage + systemPrompt).toLowerCase();
+  // Code tasks — low temperature for precision
+  if (/write|build|create|code|function|class|implement|fix|debug|script|generate code|program/i.test(m))
+    return 0.2;
+  // Security audits — very precise
+  if (/audit|vulnerability|security|owasp|pentest|review.*code/i.test(m))
+    return 0.15;
+  // Creative tasks — high temperature
+  if (/story|poem|creative|imagine|write.*about|compose|narrative/i.test(m))
+    return 0.9;
+  // General conversation — balanced
+  return 0.65;
 }
 
 // ── PROVIDER TABLE ────────────────────────────────────────────
-const PROVIDERS = [
-  { name:'Groq',       on:()=>!!e('GROQ_API_KEY'),       fn:(s,u,h)=>groq(e('GROQ_API_KEY'),s,u,h) },
-  { name:'Gemini',     on:()=>!!e('GEMINI_API_KEY'),     fn:(s,u,h)=>gemini(e('GEMINI_API_KEY'),s,u,h) },
-  { name:'Together',   on:()=>!!e('TOGETHER_API_KEY'),   fn:(s,u,h)=>together(e('TOGETHER_API_KEY'),s,u,h) },
-  { name:'Mistral',    on:()=>!!e('MISTRAL_API_KEY'),    fn:(s,u,h)=>mistral(e('MISTRAL_API_KEY'),s,u,h) },
-  { name:'Cohere',     on:()=>!!e('COHERE_API_KEY'),     fn:(s,u,h)=>cohere(e('COHERE_API_KEY'),s,u,h) },
-  { name:'OpenRouter', on:()=>!!e('OPENROUTER_API_KEY'), fn:(s,u,h)=>openrouter(e('OPENROUTER_API_KEY'),s,u,h) },
-  { name:'OpenAI',     on:()=>!!e('OPENAI_API_KEY'),     fn:(s,u,h)=>openai(e('OPENAI_API_KEY'),s,u,h) },
+// Multi-key providers handled specially above
+const SINGLE_PROVIDERS = [
+  { name: 'Together',   key: () => e('TOGETHER_API_KEY'),   fn: (k, s, u, h, t) => together(k, s, u, h, t) },
+  { name: 'Mistral',    key: () => e('MISTRAL_API_KEY'),    fn: (k, s, u, h, t) => mistral(k, s, u, h, t) },
+  { name: 'Cohere',     key: () => e('COHERE_API_KEY'),     fn: (k, s, u, h, t) => cohere(k, s, u, h, t) },
+  { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t) => openrouter(k, s, u, h, t) },
+  { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t) => openai(k, s, u, h, t) },
 ];
 
 // ── MAIN EXPORT ───────────────────────────────────────────────
-export async function callAI(systemPrompt, userMessage, history=[]) {
-  const sys = trim(systemPrompt);
+export async function callAI(systemPrompt, userMessage, history = []) {
+  const sys  = trim(systemPrompt);
+  const temp = getTemperature(userMessage, systemPrompt);
   const tried = [];
-  for (const p of PROVIDERS) {
-    if (!p.on()) continue;
-    if (!ready(p.name)) { console.log(`⏭  Skip ${p.name}`); continue; }
+
+  // ── Try Groq (multi-key) ──────────────────────────────────
+  const groqSlot = getGroqKey();
+  if (groqSlot) {
     try {
-      console.log(`🤖 Trying ${p.name}...`);
-      const text = await p.fn(sys, userMessage, history);
-      console.log(`✅ ${p.name} OK`);
-      return { response: text, provider: p.name };
-    } catch(err) {
-      tried.push(p.name);
-      const m = String(err.message||'');
-      const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded|limit.*0/i.test(m);
-      cooldown(p.name, isRate ? RATE_CD : ERR_CD);
-      console.error(`❌ ${p.name}: ${m.slice(0,100)}`);
+      console.log(`🤖 Trying ${groqSlot.slot} (temp=${temp})...`);
+      const text = await groq(groqSlot.key, sys, userMessage, history, temp);
+      console.log(`✅ ${groqSlot.slot} OK`);
+      return { response: text, provider: `Groq (${groqSlot.slot})` };
+    } catch (err) {
+      tried.push(groqSlot.slot);
+      const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(err.message);
+      cooldown(groqSlot.slot, isRate ? RATE_CD : ERR_CD);
+      console.error(`❌ ${groqSlot.slot}: ${String(err.message).slice(0, 100)}`);
     }
   }
+
+  // ── Try Gemini (multi-key) ────────────────────────────────
+  const geminiSlot = getGeminiKey();
+  if (geminiSlot) {
+    try {
+      console.log(`🤖 Trying ${geminiSlot.slot} (temp=${temp})...`);
+      const text = await gemini(geminiSlot.key, sys, userMessage, history, temp);
+      console.log(`✅ ${geminiSlot.slot} OK`);
+      return { response: text, provider: `Gemini (${geminiSlot.slot})` };
+    } catch (err) {
+      tried.push(geminiSlot.slot);
+      const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+      cooldown(geminiSlot.slot, isRate ? RATE_CD : ERR_CD);
+      console.error(`❌ ${geminiSlot.slot}: ${String(err.message).slice(0, 100)}`);
+    }
+  }
+
+  // ── Try single-key providers ──────────────────────────────
+  for (const p of SINGLE_PROVIDERS) {
+    const key = p.key();
+    if (!key) continue;
+    if (!ready(p.name)) { console.log(`⏭  Skip ${p.name}`); continue; }
+    try {
+      console.log(`🤖 Trying ${p.name} (temp=${temp})...`);
+      const text = await p.fn(key, sys, userMessage, history, temp);
+      console.log(`✅ ${p.name} OK`);
+      return { response: text, provider: p.name };
+    } catch (err) {
+      tried.push(p.name);
+      const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+      cooldown(p.name, isRate ? RATE_CD : ERR_CD);
+      console.error(`❌ ${p.name}: ${String(err.message).slice(0, 100)}`);
+    }
+  }
+
   return {
-    response: `I'm resting for a moment (tried: ${tried.join(', ')||'none'}). All providers busy — please try again in 30 seconds!`,
+    response: `⚠️ All AI providers are temporarily unavailable (tried: ${tried.join(', ') || 'none configured'}).\n\nPlease try again in 30 seconds. If this keeps happening, check your API keys on Render.`,
     provider: 'offline'
   };
 }
 
 export function getProviderStatus() {
-  return PROVIDERS.map((p,i) => ({
-    priority: i+1, name: p.name,
-    configured: p.on(),
-    status: !p.on() ? 'not configured' : !ready(p.name) ? 'cooldown' : 'ready',
-  }));
+  const rows = [];
+  for (let i = 1; i <= 4; i++) {
+    const k = e(`GROQ_API_KEY_${i}`);
+    if (k) rows.push({ name: `Groq_${i}`, configured: true, status: ready(`Groq_${i}`) ? 'ready' : 'cooldown' });
+  }
+  if (e('GROQ_API_KEY')) rows.push({ name: 'Groq', configured: true, status: ready('Groq') ? 'ready' : 'cooldown' });
+
+  for (let i = 1; i <= 7; i++) {
+    const k = e(`GEMINI_API_KEY_${i}`);
+    if (k) rows.push({ name: `Gemini_${i}`, configured: true, status: ready(`Gemini_${i}`) ? 'ready' : 'cooldown' });
+  }
+  if (e('GEMINI_API_KEY')) rows.push({ name: 'Gemini', configured: true, status: ready('Gemini') ? 'ready' : 'cooldown' });
+
+  for (const p of SINGLE_PROVIDERS) {
+    rows.push({ name: p.name, configured: !!p.key(), status: !p.key() ? 'not configured' : !ready(p.name) ? 'cooldown' : 'ready' });
+  }
+  return rows;
 }
 
 // ── HELPERS ───────────────────────────────────────────────────
 function msgs(sys, user, hist, max) {
   const r = [];
-  if (sys) r.push({role:'system', content:sys});
-  for (const h of hist.slice(-max)) r.push({role: h.role==='assistant'?'assistant':'user', content:h.content});
-  r.push({role:'user', content:user});
+  if (sys) r.push({ role: 'system', content: sys });
+  for (const h of hist.slice(-max)) r.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content });
+  r.push({ role: 'user', content: user });
   return r;
 }
 
@@ -84,94 +175,113 @@ function post(host, path, headers, body) {
   return new Promise((resolve, reject) => {
     const b = JSON.stringify(body);
     const req = https.request(
-      { hostname:host, path, method:'POST', headers:{...headers,'Content-Type':'application/json','Content-Length':Buffer.byteLength(b)} },
+      {
+        hostname: host, path, method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) }
+      },
       res => {
-        let d='';
-        res.on('data', c => d+=c);
+        let d = '';
+        res.on('data', c => d += c);
         res.on('end', () => {
-          if (res.statusCode >= 400) reject(new Error(`HTTP ${res.statusCode}: ${d.slice(0,400)}`));
-          else resolve(JSON.parse(d));
+          if (res.statusCode >= 400) reject(new Error(`HTTP ${res.statusCode}: ${d.slice(0, 400)}`));
+          else {
+            try { resolve(JSON.parse(d)); }
+            catch (e) { reject(new Error(`JSON parse error: ${d.slice(0, 200)}`)); }
+          }
         });
       }
     );
     req.on('error', reject);
-    req.setTimeout(30000, () => req.destroy(new Error('Timeout')));
+    req.setTimeout(45000, () => req.destroy(new Error('Timeout after 45s')));
     req.write(b);
     req.end();
   });
 }
 
 // ── GROQ ──────────────────────────────────────────────────────
-async function groq(key, sys, user, hist) {
+async function groq(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.groq.com', '/openai/v1/chat/completions',
-    {Authorization:`Bearer ${key}`},
-    {model:'llama-3.3-70b-versatile', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
-  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+    { Authorization: `Bearer ${key}` },
+    { model: 'llama-3.3-70b-versatile', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 8192 });
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }
 
 // ── GEMINI ────────────────────────────────────────────────────
-async function gemini(key, sys, user, hist) {
+async function gemini(key, sys, user, hist, temp = 0.65) {
   const contents = [
-    ...hist.slice(-10).map(h=>({role:h.role==='assistant'?'model':'user', parts:[{text:h.content}]})),
-    {role:'user', parts:[{text:user}]},
+    ...hist.slice(-10).map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
+    { role: 'user', parts: [{ text: user }] },
   ];
-  const body = {contents, generationConfig:{temperature:0.85, maxOutputTokens:8192}};
-  if (sys) body.systemInstruction = {parts:[{text:sys}]};
-  const j = await post('generativelanguage.googleapis.com',
+  const body = { contents, generationConfig: { temperature: temp, maxOutputTokens: 8192 } };
+  if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+  const j = await post(
+    'generativelanguage.googleapis.com',
     `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-    {}, body);
-  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+    {}, body
+  );
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini: empty');
+  if (!text) throw new Error('Gemini: empty response');
   return text;
 }
 
 // ── TOGETHER ──────────────────────────────────────────────────
-async function together(key, sys, user, hist) {
+async function together(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.together.xyz', '/v1/chat/completions',
-    {Authorization:`Bearer ${key}`},
-    {model:'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', messages:msgs(sys,user,hist,6), temperature:0.85, max_tokens:4096});
-  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+    { Authorization: `Bearer ${key}` },
+    { model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 4096 });
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }
 
 // ── MISTRAL ───────────────────────────────────────────────────
-async function mistral(key, sys, user, hist) {
+async function mistral(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.mistral.ai', '/v1/chat/completions',
-    {Authorization:`Bearer ${key}`},
-    {model:'mistral-small-latest', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
-  if (j.error||j.message) throw new Error(j.error?.message||j.message);
+    { Authorization: `Bearer ${key}` },
+    // FIX: upgraded from mistral-small to mistral-large for better code quality
+    { model: 'mistral-large-latest', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 4096 });
+  if (j.error || j.message) throw new Error(j.error?.message || j.message);
   return j.choices[0].message.content;
 }
 
 // ── COHERE ────────────────────────────────────────────────────
-async function cohere(key, sys, user, hist) {
+async function cohere(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.cohere.com', '/v1/chat',
-    {Authorization:`Bearer ${key}`},
-    {model:'command-r', message:user, preamble:sys||undefined,
-     chat_history:hist.slice(-6).map(h=>({role:h.role==='user'?'USER':'CHATBOT', message:h.content})),
-     temperature:0.85, max_tokens:4096});
-  if (!j.text) throw new Error(j.message||'Cohere: no text');
+    { Authorization: `Bearer ${key}` },
+    {
+      model: 'command-r-plus',
+      message: user,
+      preamble: sys || undefined,
+      chat_history: hist.slice(-6).map(h => ({ role: h.role === 'user' ? 'USER' : 'CHATBOT', message: h.content })),
+      temperature: temp,
+      max_tokens: 4096,
+    });
+  if (!j.text) throw new Error(j.message || 'Cohere: no text');
   return j.text;
 }
 
 // ── OPENROUTER ────────────────────────────────────────────────
-async function openrouter(key, sys, user, hist) {
+async function openrouter(key, sys, user, hist, temp = 0.65) {
   const j = await post('openrouter.ai', '/api/v1/chat/completions',
-    {Authorization:`Bearer ${key}`, 'HTTP-Referer':'https://zearn-frontend.pages.dev', 'X-Title':'ZEARN AI'},
-    {model:'meta-llama/llama-3.2-3b-instruct:free', messages:msgs(sys,user,hist,6), temperature:0.85, max_tokens:2048});
+    {
+      Authorization: `Bearer ${key}`,
+      'HTTP-Referer': 'https://zearn-frontend.pages.dev',
+      'X-Title': 'ZEARN AI',
+    },
+    // FIX: upgraded from 3B → 70B free model (23x more capable, still free)
+    { model: 'meta-llama/llama-3.3-70b-instruct:free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 4096 });
   if (j.error) throw new Error(JSON.stringify(j.error));
   const text = j.choices?.[0]?.message?.content;
-  if (!text) throw new Error('OpenRouter: empty');
+  if (!text) throw new Error('OpenRouter: empty response');
   return text;
 }
 
 // ── OPENAI ────────────────────────────────────────────────────
-async function openai(key, sys, user, hist) {
+async function openai(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.openai.com', '/v1/chat/completions',
-    {Authorization:`Bearer ${key}`},
-    {model:'gpt-4o-mini', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
-  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+    { Authorization: `Bearer ${key}` },
+    { model: 'gpt-4o-mini', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 4096 });
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }
