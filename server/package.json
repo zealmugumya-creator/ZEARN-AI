@@ -6,7 +6,7 @@
   "type": "module",
   "main": "index.js",
   "engines": {
-    "node": ">=18.0.0"
+    "node": "20.x"
   },
   "scripts": {
     "start":       "node index.js",
@@ -31,7 +31,6 @@
     "mammoth":       "^1.6.0",
     "mongoose":      "^8.0.0",
     "ioredis":       "^5.3.2",
-    "better-sqlite3":"^9.0.0",
     "node-fetch":    "^3.3.2"
   },
   "keywords": ["zearn", "ai", "uganda", "assistant", "llm"],

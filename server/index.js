@@ -46,6 +46,17 @@ import {
   storeFact,
   countFacts,
 } from './knowledgeLoader.js';
+import {
+  loadLocal,
+  localAddFact,
+  localSearchFacts,
+  localCountFacts,
+  localSaveConversation,
+  localGetConversations,
+  localGetMessages,
+  localSavePreview,
+  localGetPreview,
+} from './localStore.js';
 import { setupMemoryTables, buildMemoryContext, extractAndStoreMemories } from './memorySystem.js';
 import { setupCuriosityTables, runCuriosityLoop, getZearnThoughts } from './curiosityEngine.js';
 import { setupVisionTables } from './zearnVision.js';
@@ -222,7 +233,8 @@ app.get('/health', async (req, res) => {
     uptime: Math.floor(process.uptime()),
     providers: getProviderStatus().filter(p => p.configured).map(p => ({ name: p.name, status: p.status })),
     stats: {
-      knowledgeFacts: facts,
+      knowledgeFacts: facts || localCountFacts(),
+      localFacts: localCountFacts(),
       db: dbOk ? 'ok' : 'unavailable',
     },
     timestamp: new Date().toISOString(),
@@ -421,13 +433,13 @@ function extractHTML(text) {
 async function createPreview(html) {
   const id = `prev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   PREVIEWS.set(id, html);
-  // Also persist to DB
+  localSavePreview(id, html);  // local JSON backup
   try {
     await query(
       `INSERT INTO previews (id, html, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO NOTHING`,
       [id, html]
     );
-  } catch { /* DB may not have previews table yet — in-memory is fine */ }
+  } catch { /* non-fatal */ }
   return `/preview/${id}`;
 }
 
@@ -439,7 +451,7 @@ app.post('/api/build/preview', async (req, res) => {
 });
 
 app.get('/preview/:id', async (req, res) => {
-  let html = PREVIEWS.get(req.params.id);
+  let html = PREVIEWS.get(req.params.id) || localGetPreview(req.params.id);
   if (!html) {
     try {
       const r = await query('SELECT html FROM previews WHERE id = $1', [req.params.id]);
@@ -504,16 +516,17 @@ app.get('/api/providers', (req, res) => {
 
 // ── Conversations (FIX MISSING-03: ownership check) ──────────
 app.get('/api/conversations', requireAuth, async (req, res) => {
+  const sessionId = req.user?.id || req.headers['x-session-id'];
   try {
     const r = await query(
-      // FIX MISSING-03: filter by session to prevent cross-user access
       `SELECT id, created_at, updated_at FROM conversations
        WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50`,
-      [req.user?.id || req.headers['x-session-id']]
+      [sessionId]
     );
     res.json({ conversations: r.rows });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    // Fallback to local store
+    res.json({ conversations: localGetConversations(sessionId) });
   }
 });
 
@@ -571,6 +584,10 @@ app.get('*', (req, res) => {
 
 // ── CONVERSATION PERSISTENCE ──────────────────────────────────
 async function saveConversation(convId, sessionId, userMsg, aiMsg, plan, provider, previewUrl) {
+  // Always save to local store (works without DB)
+  localSaveConversation(convId, sessionId, userMsg, aiMsg);
+
+  // Also save to PostgreSQL if available
   try {
     await query(
       `INSERT INTO conversations (id, session_id, created_at, updated_at)
@@ -581,16 +598,19 @@ async function saveConversation(convId, sessionId, userMsg, aiMsg, plan, provide
     await query(
       `INSERT INTO messages (conversation_id, role, content, created_at)
        VALUES ($1,'user',$2,NOW()), ($1,'assistant',$3,NOW())
-       ON CONFLICT DO NOTHING`,  // FIX BUG-14
+       ON CONFLICT DO NOTHING`,
       [convId, userMsg, aiMsg]
     );
-  } catch { /* non-fatal */ }
+  } catch { /* non-fatal — local store already saved */ }
 }
 
 // ═══════════════════════════════════════════════════════════════
 // STARTUP (FIX MISSING-01: retry loop, FIX MISSING-09: load knowledge)
 // ═══════════════════════════════════════════════════════════════
 async function start() {
+  // Load local JSON store (works without DB)
+  loadLocal();
+
   // FIX MISSING-04: Require ADMIN_TOKEN
   if (!process.env.ADMIN_TOKEN) {
     console.warn('[startup] ⚠️  ADMIN_TOKEN not set — admin routes will be inaccessible');

@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { query, getPool } from './db.js';
+import { localAddFact, localSearchFacts, localCountFacts } from './localStore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KNOWLEDGE_DIR = path.join(__dirname, 'knowledge');
@@ -266,14 +267,20 @@ export async function retrieveKnowledge(message, limit = 10) {
     } catch {}
   }
 
-  return [];
+  // DB unavailable — use in-memory local store
+  return localSearchFacts(message, limit);
 }
 
 // ── STORE NEW FACT ────────────────────────────────────────────
 export async function storeFact(fact, category = 'learned', source = 'conversation', confidence = 0.9) {
-  const pool = getPool();
-  if (!pool) return false;
   if (!fact || fact.length < 10) return false;
+
+  // Always store locally (works without DB)
+  localAddFact(fact.trim(), category, source, confidence);
+
+  // Also store in PostgreSQL if available
+  const pool = getPool();
+  if (!pool) return true;  // local store succeeded
 
   try {
     await query(
@@ -284,7 +291,7 @@ export async function storeFact(fact, category = 'learned', source = 'conversati
     );
     return true;
   } catch {
-    return false;
+    return true;  // local store already succeeded
   }
 }
 
@@ -311,6 +318,6 @@ export async function countFacts() {
     const r = await query('SELECT COUNT(*) as count FROM knowledge');
     return parseInt(r.rows[0].count) || 0;
   } catch {
-    return 0;
+    return localCountFacts();  // fallback to local count
   }
 }
