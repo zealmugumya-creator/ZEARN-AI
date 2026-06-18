@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN MCP — Tool Integration Panel</title>
+<style>
+:root{
+  --bg:#000509;--s:#04090f;--s2:#060d17;--s3:#081220;
+  --cyan:#00d4ff;--cyan2:#00ffc3;--green:#3fb950;--red:#f85149;
+  --amber:#e3b341;--purple:#7b61ff;--orange:#ff9600;--blue:#58a6ff;
+  --text:#e8f4ff;--text2:#5a8a9a;--text3:#2a4a5a;
+  --border:rgba(0,212,255,.07);--bhi:rgba(0,212,255,.15);
+  --font:'Segoe UI',system-ui,sans-serif;--mono:'Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh}
+
+/* ── HEADER ── */
+#hdr{display:flex;align-items:center;gap:12px;padding:0 20px;height:52px;
+  background:rgba(0,5,9,.97);border-bottom:1px solid var(--bhi);position:sticky;top:0;z-index:100}
+.logo{font-family:var(--mono);font-size:15px;font-weight:700;
+  background:linear-gradient(90deg,var(--cyan),var(--cyan2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-right{margin-left:auto;display:flex;gap:8px}
+.hbtn{height:28px;padding:0 12px;border-radius:6px;border:1px solid var(--bhi);
+  background:transparent;color:var(--text2);font-size:11px;cursor:pointer;transition:all .15s}
+.hbtn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.hbtn.primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;border:none;font-weight:700}
+
+/* ── TABS ── */
+#tabs{display:flex;gap:2px;padding:12px 20px 0;border-bottom:1px solid var(--border)}
+.tab{padding:8px 16px;border-radius:8px 8px 0 0;font-size:12px;cursor:pointer;
+  border:1px solid transparent;border-bottom:none;color:var(--text3);transition:all .15s}
+.tab:hover{color:var(--text2);background:var(--s)}
+.tab.active{background:var(--s);border-color:var(--bhi);color:var(--cyan)}
+
+/* ── CONTENT ── */
+#content{max-width:1100px;margin:0 auto;padding:24px 20px}
+.section{display:none}
+.section.show{display:block}
+
+/* ── CARDS ── */
+.card{background:var(--s);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px;
+  display:flex;align-items:center;gap:8px}
+.card-sub{font-size:11px;color:var(--text3);margin-left:auto}
+
+/* Server list */
+.server-item{display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:var(--s2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+.server-icon{font-size:22px;flex-shrink:0}
+.server-info{flex:1;min-width:0}
+.server-name{font-size:13px;font-weight:700}
+.server-type{font-size:10px;color:var(--text3);margin-top:2px}
+.server-badge{font-size:9px;padding:2px 7px;border-radius:8px;font-weight:700;flex-shrink:0}
+.sb-on{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.sb-off{background:rgba(248,81,73,.1);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+.server-actions{display:flex;gap:6px;flex-shrink:0}
+.sact{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--bhi);
+  background:transparent;color:var(--text2);font-size:10px;cursor:pointer;transition:all .15s}
+.sact:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.sact.red{border-color:rgba(248,81,73,.3);color:var(--red)}
+.sact.red:hover{background:rgba(248,81,73,.08)}
+
+/* Type selector */
+.type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:16px}
+.type-card{padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--s2);
+  cursor:pointer;transition:all .15s}
+.type-card:hover{border-color:var(--bhi);background:var(--s3)}
+.type-card.selected{border-color:var(--cyan);background:rgba(0,212,255,.06)}
+.type-icon{font-size:24px;margin-bottom:6px}
+.type-name{font-size:12px;font-weight:700}
+.type-desc{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.5}
+
+/* Form fields */
+.field-label{font-size:11px;color:var(--text3);margin-bottom:4px;display:block}
+.minput{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--bhi);border-radius:8px;
+  padding:9px 12px;color:var(--text);font-size:12px;margin-bottom:10px;
+  font-family:var(--font);outline:none}
+.minput:focus{border-color:rgba(0,212,255,.4)}
+.minput-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;color:var(--text2)}
+.check-row input{width:16px;height:16px;accent-color:var(--cyan)}
+
+/* Buttons */
+.btn{height:36px;padding:0 16px;border-radius:8px;font-size:12px;cursor:pointer;transition:all .15s;border:none;font-family:var(--font)}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700}
+.btn-primary:hover{opacity:.88}
+.btn-secondary{background:transparent;border:1px solid var(--bhi);color:var(--text2)}
+.btn-secondary:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.btn-danger{background:transparent;border:1px solid rgba(248,81,73,.35);color:var(--red)}
+.btn-danger:hover{background:rgba(248,81,73,.08)}
+.btn-green{background:rgba(63,185,80,.15);border:1px solid rgba(63,185,80,.35);color:var(--green)}
+.btn-row{display:flex;gap:8px;margin-top:4px}
+
+/* Tool list */
+.tool-row{display:flex;align-items:center;gap:10px;padding:8px 10px;
+  border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--s2)}
+.tool-info{flex:1;min-width:0}
+.tool-name{font-size:12px;font-weight:700;font-family:var(--mono);color:var(--cyan2)}
+.tool-desc{font-size:10px;color:var(--text3);margin-top:2px}
+.risk-badge{font-size:9px;padding:2px 6px;border-radius:5px;font-weight:700;flex-shrink:0}
+.risk-low{background:rgba(63,185,80,.12);color:var(--green)}
+.risk-medium{background:rgba(227,179,65,.12);color:var(--amber)}
+.risk-high{background:rgba(248,81,73,.12);color:var(--red)}
+.tool-actions{display:flex;gap:6px;flex-shrink:0}
+
+/* Approval cards */
+.approval-card{background:var(--s2);border:1px solid rgba(227,179,65,.3);border-radius:10px;padding:14px;margin-bottom:10px}
+.approval-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.approval-title{font-size:13px;font-weight:700}
+.approval-detail{font-size:11px;color:var(--text2);font-family:var(--mono);background:rgba(0,0,0,.3);
+  border-radius:6px;padding:8px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word}
+.approval-actions{display:flex;gap:8px}
+
+/* Audit log */
+.audit-row{display:flex;align-items:center;gap:8px;padding:7px 10px;
+  border-bottom:1px solid var(--border);font-size:11px}
+.audit-row:last-child{border:none}
+.audit-status{font-size:9px;padding:2px 6px;border-radius:5px;font-weight:700;flex-shrink:0}
+.as-success{background:rgba(63,185,80,.12);color:var(--green)}
+.as-error{background:rgba(248,81,73,.12);color:var(--red)}
+.as-pending{background:rgba(227,179,65,.12);color:var(--amber)}
+.as-denied{background:rgba(248,81,73,.06);color:var(--text3)}
+.audit-info{flex:1;min-width:0}
+.audit-name{color:var(--text);font-family:var(--mono)}
+.audit-out{color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.audit-time{font-size:10px;color:var(--text3);flex-shrink:0;font-family:var(--mono)}
+
+/* Execute panel */
+.exec-result{background:rgba(0,0,0,.4);border-radius:8px;padding:12px;margin-top:10px;
+  font-size:11px;font-family:var(--mono);color:var(--cyan2);white-space:pre-wrap;
+  word-break:break-word;max-height:300px;overflow-y:auto;display:none}
+
+/* Alerts */
+.alert{padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:10px}
+.alert-info{background:rgba(0,212,255,.06);border:1px solid var(--bhi);color:var(--text2)}
+.alert-ok{background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.3);color:var(--green)}
+.alert-warn{background:rgba(227,179,65,.06);border:1px solid rgba(227,179,65,.25);color:var(--amber)}
+.alert-err{background:rgba(248,81,73,.06);border:1px solid rgba(248,81,73,.25);color:var(--red)}
+
+#status-bar{font-size:11px;color:var(--cyan);min-height:18px;margin-top:8px}
+
+/* Empty state */
+.empty{text-align:center;padding:32px;color:var(--text3);font-size:12px}
+.empty-icon{font-size:40px;margin-bottom:8px;opacity:.3}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div class="logo">&#128279; ZEARN MCP</div>
+  <div style="font-size:11px;color:var(--text3)">Model Context Protocol — External Tool Integration</div>
+  <div class="hdr-right">
+    <button class="hbtn" onclick="loadApprovals()" id="approval-btn">&#9888; Approvals (<span id="approval-count">0</span>)</button>
+    <button class="hbtn primary" onclick="showTab('add')">&#43; Connect Tool</button>
+    <button class="hbtn" onclick="location.href='/'">&#8592; Back to Chat</button>
+  </div>
+</div>
+
+<div id="tabs">
+  <div class="tab active" onclick="showTab('servers')">&#128279; Connected Servers</div>
+  <div class="tab" onclick="showTab('add')">&#43; Add Server</div>
+  <div class="tab" onclick="showTab('tools');loadTools()">&#9881; Tools &amp; Permissions</div>
+  <div class="tab" onclick="showTab('approvals');loadApprovals()">&#9888; Approvals</div>
+  <div class="tab" onclick="showTab('execute');loadTools()">&#9654; Execute Tool</div>
+  <div class="tab" onclick="showTab('audit');loadAudit()">&#128196; Audit Log</div>
+</div>
+
+<div id="content">
+
+<!-- ── CONNECTED SERVERS ── -->
+<div class="section show" id="sec-servers">
+  <div class="card">
+    <div class="card-title">&#128279; Connected MCP Servers <span class="card-sub" id="server-count">Loading...</span></div>
+    <div id="server-list">
+      <div class="empty"><div class="empty-icon">&#128279;</div>No servers connected yet.<br>Click "Add Server" to connect ZEARN to an external tool.</div>
+    </div>
+  </div>
+
+  <div class="alert alert-info">
+    &#128161; <strong>How MCP works:</strong> Connect a server once, then just tell ZEARN what you need in plain English — "query my database for all users", "list files in my project folder", "create a calendar event". ZEARN calls the right tool automatically.
+  </div>
+</div>
+
+<!-- ── ADD SERVER ── -->
+<div class="section" id="sec-add">
+  <div class="card">
+    <div class="card-title">&#9881; Choose Server Type</div>
+    <div class="type-grid" id="type-grid">
+      <div style="color:var(--text3);font-size:12px">Loading server types...</div>
+    </div>
+  </div>
+
+  <div class="card" id="config-card" style="display:none">
+    <div class="card-title" id="config-title">Configure Server</div>
+    <div id="config-form"></div>
+    <div id="status-bar"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="connectServer()">&#10003; Connect Server</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('config-card').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOOLS & PERMISSIONS ── -->
+<div class="section" id="sec-tools">
+  <div class="card">
+    <div class="card-title">&#9881; Available Tools</div>
+    <div id="tools-list"><div class="empty"><div class="empty-icon">&#9881;</div>Connect a server first to see available tools.</div></div>
+  </div>
+</div>
+
+<!-- ── APPROVALS ── -->
+<div class="section" id="sec-approvals">
+  <div class="card">
+    <div class="card-title">&#9888; Pending Approvals
+      <span class="card-sub">Medium/high-risk actions ZEARN wants to perform need your OK</span>
+    </div>
+    <div id="approval-list"><div class="empty"><div class="empty-icon">&#10003;</div>No pending approvals. All clear!</div></div>
+  </div>
+</div>
+
+<!-- ── EXECUTE TOOL ── -->
+<div class="section" id="sec-execute">
+  <div class="card">
+    <div class="card-title">&#9654; Execute Tool Directly</div>
+    <div class="minput-row">
+      <div>
+        <label class="field-label">Server</label>
+        <select class="minput" id="exec-server" onchange="loadExecTools()"></select>
+      </div>
+      <div>
+        <label class="field-label">Tool</label>
+        <select class="minput" id="exec-tool" onchange="loadToolSchema()"></select>
+      </div>
+    </div>
+    <label class="field-label">Input (JSON)</label>
+    <textarea class="minput" id="exec-input" rows="5" style="resize:vertical;font-family:var(--mono);font-size:11px">{}</textarea>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="executeTool()">&#9654; Execute</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('exec-result').style.display='none'">Clear</button>
+    </div>
+    <div class="exec-result" id="exec-result"></div>
+    <div id="exec-status" style="font-size:11px;color:var(--cyan);margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- ── AUDIT LOG ── -->
+<div class="section" id="sec-audit">
+  <div class="card">
+    <div class="card-title">&#128196; Audit Log <span class="card-sub">Every tool call logged</span></div>
+    <div id="audit-list"><div class="empty"><div class="empty-icon">&#128196;</div>No audit log entries yet.</div></div>
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+let serverTypes = {};
+let selectedType = null;
+let connectedServers = [];
+let availableTools = [];
+
+function getSid() {
+  let sid = localStorage.getItem('z_sid');
+  if (!sid) { sid = 'z_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); localStorage.setItem('z_sid', sid); }
+  return sid;
+}
+function H() { return { 'Content-Type': 'application/json', 'x-session-id': getSid() }; }
+function escH(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── Tab switching ─────────────────────────────────────────────
+function showTab(t) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('show'));
+  document.querySelectorAll('.tab').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + t).classList.add('show');
+  const tabs = ['servers','add','tools','approvals','execute','audit'];
+  const idx = tabs.indexOf(t);
+  document.querySelectorAll('.tab')[idx]?.classList.add('active');
+  if (t === 'servers') loadServers();
+}
+
+// ── Load servers ──────────────────────────────────────────────
+async function loadServers() {
+  try {
+    const r = await fetch(API + '/api/mcp/servers', { headers: H() });
+    const d = await r.json();
+    connectedServers = d.servers || [];
+    document.getElementById('server-count').textContent = connectedServers.length + ' connected';
+
+    const list = document.getElementById('server-list');
+    if (!connectedServers.length) {
+      list.innerHTML = '<div class="empty"><div class="empty-icon">&#128279;</div>No servers connected yet.<br>Click "Add Server" to connect ZEARN to an external tool.</div>';
+      return;
+    }
+
+    list.innerHTML = connectedServers.map(s => `
+      <div class="server-item">
+        <div class="server-icon">${escH(s.typeInfo?.icon || '🔌')}</div>
+        <div class="server-info">
+          <div class="server-name">${escH(s.name)}</div>
+          <div class="server-type">${escH(s.typeInfo?.name || s.type)}</div>
+        </div>
+        <span class="server-badge ${s.enabled ? 'sb-on' : 'sb-off'}">${s.enabled ? 'ACTIVE' : 'DISABLED'}</span>
+        <div class="server-actions">
+          <button class="sact" onclick="toggleServer('${escH(s.name)}', ${!s.enabled})">${s.enabled ? '⏸ Disable' : '▶ Enable'}</button>
+          <button class="sact red" onclick="deleteServer('${escH(s.name)}')">✕ Remove</button>
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    document.getElementById('server-list').innerHTML = `<div class="alert alert-err">Failed to load servers: ${escH(e.message)}</div>`;
+  }
+}
+
+// ── Load server types ─────────────────────────────────────────
+async function loadServerTypes() {
+  try {
+    const r = await fetch(API + '/api/mcp/types', { headers: H() });
+    const d = await r.json();
+    const grid = document.getElementById('type-grid');
+    grid.innerHTML = '';
+    d.types.forEach(t => {
+      serverTypes[t.id] = t;
+      const div = document.createElement('div');
+      div.className = 'type-card';
+      div.innerHTML = `<div class="type-icon">${escH(t.icon)}</div>
+        <div class="type-name">${escH(t.name)}</div>
+        <div class="type-desc">${escH(t.description)}</div>`;
+      div.onclick = () => selectType(t.id, div);
+      grid.appendChild(div);
+    });
+  } catch(e) {
+    document.getElementById('type-grid').innerHTML = `<div class="alert alert-err">${escH(e.message)}</div>`;
+  }
+}
+
+function selectType(typeId, el) {
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedType = typeId;
+  buildConfigForm(typeId);
+}
+
+function buildConfigForm(typeId) {
+  const t = serverTypes[typeId];
+  if (!t) return;
+
+  const card = document.getElementById('config-card');
+  const form = document.getElementById('config-form');
+  document.getElementById('config-title').textContent = t.icon + ' Configure ' + t.name;
+
+  let html = `<label class="field-label">Server Name (unique)</label>
+    <input class="minput" id="srv-name" placeholder="e.g. My PostgreSQL, Work Calendar" value="${escH(t.name)}"/>`;
+
+  t.configFields.forEach(f => {
+    if (f.type === 'boolean') {
+      html += `<div class="check-row">
+        <input type="checkbox" id="cfg-${escH(f.key)}" ${f.default ? 'checked' : ''}/>
+        <label for="cfg-${escH(f.key)}">${escH(f.label)}</label>
+      </div>`;
+    } else if (f.type === 'select') {
+      html += `<label class="field-label">${escH(f.label)}${f.required ? ' *' : ''}</label>
+        <select class="minput" id="cfg-${escH(f.key)}">
+          ${(f.options||[]).map(o => `<option value="${escH(o)}">${escH(o)}</option>`).join('')}
+        </select>`;
+    } else {
+      html += `<label class="field-label">${escH(f.label)}${f.required ? ' *' : ''}</label>
+        <input class="minput" id="cfg-${escH(f.key)}" type="${f.type === 'password' ? 'password' : 'text'}"
+          placeholder="${escH(f.placeholder || f.label)}" value="${escH(f.default || '')}"/>`;
+    }
+  });
+
+  // Show tools this server will have
+  html += `<div style="margin-top:8px;margin-bottom:10px">
+    <div style="font-size:10px;color:var(--text3);margin-bottom:6px">TOOLS YOU'LL GET:</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px">
+      ${t.tools.map(tool => `<span style="padding:2px 8px;border-radius:6px;font-size:10px;
+        background:rgba(0,212,255,.06);border:1px solid var(--bhi);color:var(--text2)">
+        ${escH(tool.name)} <span class="risk-badge risk-${escH(tool.risk)}">${escH(tool.risk)}</span></span>`).join('')}
+    </div>
+  </div>`;
+
+  form.innerHTML = html;
+  card.style.display = 'block';
+  card.scrollIntoView({ behavior: 'smooth' });
+  document.getElementById('status-bar').textContent = '';
+}
+
+async function connectServer() {
+  if (!selectedType) { document.getElementById('status-bar').textContent = 'Select a server type first'; return; }
+  const t = serverTypes[selectedType];
+  const name = document.getElementById('srv-name')?.value?.trim();
+  if (!name) { document.getElementById('status-bar').textContent = 'Enter a server name'; return; }
+
+  const config = {};
+  t.configFields.forEach(f => {
+    const el = document.getElementById('cfg-' + f.key);
+    if (!el) return;
+    if (f.type === 'boolean') config[f.key] = el.checked;
+    else config[f.key] = el.value;
+  });
+
+  document.getElementById('status-bar').textContent = 'Connecting...';
+
+  try {
+    const r = await fetch(API + '/api/mcp/servers', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ name, type: selectedType, config })
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    document.getElementById('status-bar').textContent = '✅ Connected! Switching to servers list...';
+    setTimeout(() => { showTab('servers'); loadServers(); }, 1200);
+  } catch(e) {
+    document.getElementById('status-bar').textContent = '❌ ' + e.message;
+  }
+}
+
+async function deleteServer(name) {
+  if (!confirm(`Remove "${name}"? This will also delete its permissions.`)) return;
+  try {
+    await fetch(API + '/api/mcp/servers/' + encodeURIComponent(name), { method: 'DELETE', headers: H() });
+    loadServers();
+  } catch(e) { alert(e.message); }
+}
+
+async function toggleServer(name, enabled) {
+  try {
+    await fetch(API + '/api/mcp/servers/' + encodeURIComponent(name) + '/toggle', {
+      method: 'PATCH', headers: H(), body: JSON.stringify({ enabled })
+    });
+    loadServers();
+  } catch(e) { alert(e.message); }
+}
+
+// ── Load tools ────────────────────────────────────────────────
+async function loadTools() {
+  try {
+    const r = await fetch(API + '/api/mcp/tools', { headers: H() });
+    const d = await r.json();
+    availableTools = d.tools || [];
+
+    const list = document.getElementById('tools-list');
+    if (!availableTools.length) {
+      list.innerHTML = '<div class="empty"><div class="empty-icon">&#9881;</div>No tools available. Connect a server first.</div>';
+      return;
+    }
+
+    const byServer = {};
+    availableTools.forEach(t => {
+      if (!byServer[t.server]) byServer[t.server] = [];
+      byServer[t.server].push(t);
+    });
+
+    list.innerHTML = Object.entries(byServer).map(([srv, tools]) => `
+      <div style="margin-bottom:14px">
+        <div style="font-size:11px;font-weight:700;color:var(--cyan);margin-bottom:6px">${escH(tools[0].serverIcon)} ${escH(srv)}</div>
+        ${tools.map(t => `
+          <div class="tool-row">
+            <div class="tool-info">
+              <div class="tool-name">${escH(t.tool)}</div>
+              <div class="tool-desc">${escH(t.description)}</div>
+            </div>
+            <span class="risk-badge risk-${escH(t.risk)}">${escH(t.risk)}</span>
+            <div class="tool-actions">
+              ${t.risk !== 'low' ? `<button class="sact" onclick="setAutoApprove('${escH(srv)}','${escH(t.tool)}')">Auto-approve</button>` : '<span style="font-size:10px;color:var(--green)">✓ Auto</span>'}
+            </div>
+          </div>`).join('')}
+      </div>`).join('');
+  } catch(e) {
+    document.getElementById('tools-list').innerHTML = `<div class="alert alert-err">${escH(e.message)}</div>`;
+  }
+}
+
+async function setAutoApprove(server, tool) {
+  try {
+    await fetch(API + '/api/mcp/permissions', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ server, tool, autoApprove: true })
+    });
+    loadTools();
+  } catch(e) { alert(e.message); }
+}
+
+// ── Load approvals ────────────────────────────────────────────
+async function loadApprovals() {
+  try {
+    const r = await fetch(API + '/api/mcp/approvals', { headers: H() });
+    const d = await r.json();
+    const approvals = d.approvals || [];
+    document.getElementById('approval-count').textContent = approvals.length;
+    if (approvals.length > 0) document.getElementById('approval-btn').style.color = 'var(--amber)';
+
+    const list = document.getElementById('approval-list');
+    if (!approvals.length) {
+      list.innerHTML = '<div class="empty"><div class="empty-icon">&#10003;</div>No pending approvals. All clear!</div>';
+      return;
+    }
+
+    list.innerHTML = approvals.map(a => `
+      <div class="approval-card">
+        <div class="approval-header">
+          <span class="risk-badge risk-${escH(a.risk_level)}">${escH(a.risk_level).toUpperCase()}</span>
+          <div class="approval-title">${escH(a.server_name)}.${escH(a.tool_name)}</div>
+          <span style="font-size:10px;color:var(--text3);margin-left:auto">${new Date(a.created_at).toLocaleTimeString()}</span>
+        </div>
+        <div class="approval-detail">${escH(JSON.stringify(a.input, null, 2))}</div>
+        <div class="approval-actions">
+          <button class="btn btn-green" onclick="resolve(${a.id}, true)">&#10003; Approve</button>
+          <button class="btn btn-danger" onclick="resolve(${a.id}, false)">&#10005; Deny</button>
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    document.getElementById('approval-list').innerHTML = `<div class="alert alert-err">${escH(e.message)}</div>`;
+  }
+}
+
+async function resolve(id, approved) {
+  try {
+    const r = await fetch(API + '/api/mcp/approvals/' + id + '/resolve', {
+      method: 'POST', headers: H(), body: JSON.stringify({ approved })
+    });
+    const d = await r.json();
+    loadApprovals();
+    if (d.result) {
+      alert((approved ? '✅ Approved. Result:\n' : '❌ Denied.\n') + JSON.stringify(d.result, null, 2).slice(0, 300));
+    }
+  } catch(e) { alert(e.message); }
+}
+
+// ── Execute tool ──────────────────────────────────────────────
+async function loadExecTools() {
+  const srv = document.getElementById('exec-server').value;
+  const toolSel = document.getElementById('exec-tool');
+  toolSel.innerHTML = '';
+  availableTools.filter(t => t.server === srv).forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t.tool;
+    opt.textContent = t.tool + ' (' + t.risk + ')';
+    toolSel.appendChild(opt);
+  });
+  loadToolSchema();
+}
+
+function loadToolSchema() {
+  const srv = document.getElementById('exec-server').value;
+  const tool = document.getElementById('exec-tool').value;
+  const t = availableTools.find(x => x.server === srv && x.tool === tool);
+  if (t) {
+    const example = {};
+    Object.keys(t.schema).forEach(k => { example[k] = t.schema[k]; });
+    document.getElementById('exec-input').value = JSON.stringify(
+      Object.fromEntries(Object.keys(t.schema).map(k => [k.replace(' (optional)',''), ''])),
+      null, 2
+    );
+  }
+}
+
+async function loadExecServers() {
+  const sel = document.getElementById('exec-server');
+  sel.innerHTML = '';
+  connectedServers.filter(s => s.enabled).forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.name;
+    opt.textContent = s.typeInfo?.icon + ' ' + s.name;
+    sel.appendChild(opt);
+  });
+  if (availableTools.length) loadExecTools();
+}
+
+async function executeTool() {
+  const server = document.getElementById('exec-server').value;
+  const tool = document.getElementById('exec-tool').value;
+  const statusEl = document.getElementById('exec-status');
+  let input;
+  try { input = JSON.parse(document.getElementById('exec-input').value || '{}'); }
+  catch(e) { statusEl.textContent = '❌ Invalid JSON: ' + e.message; return; }
+
+  statusEl.textContent = 'Executing...';
+  try {
+    const r = await fetch(API + '/api/mcp/execute', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ server, tool, input })
+    });
+    const d = await r.json();
+    const resultEl = document.getElementById('exec-result');
+    resultEl.style.display = 'block';
+    resultEl.textContent = JSON.stringify(d.result, null, 2);
+
+    if (d.result?.pendingApproval) {
+      statusEl.textContent = '⏳ Approval required — check Approvals tab';
+      statusEl.style.color = 'var(--amber)';
+    } else if (d.result?.error) {
+      statusEl.textContent = '❌ ' + d.result.error;
+      statusEl.style.color = 'var(--red)';
+    } else {
+      statusEl.textContent = '✅ Success';
+      statusEl.style.color = 'var(--green)';
+    }
+  } catch(e) {
+    statusEl.textContent = '❌ ' + e.message;
+  }
+}
+
+// ── Audit log ─────────────────────────────────────────────────
+async function loadAudit() {
+  try {
+    const r = await fetch(API + '/api/mcp/audit?limit=50', { headers: H() });
+    const d = await r.json();
+    const list = document.getElementById('audit-list');
+    if (!d.log?.length) {
+      list.innerHTML = '<div class="empty"><div class="empty-icon">&#128196;</div>No audit log entries yet.</div>';
+      return;
+    }
+    list.innerHTML = '<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">' +
+      d.log.map(e => `
+        <div class="audit-row">
+          <span class="audit-status as-${escH(e.status)}">${escH(e.status)}</span>
+          <div class="audit-info">
+            <div class="audit-name">${escH(e.server_name||'?')}.${escH(e.tool_name||'?')}</div>
+            <div class="audit-out">${escH(e.output_summary||'')}</div>
+          </div>
+          <span class="risk-badge risk-${escH(e.risk_level||'low')}">${escH(e.risk_level||'?')}</span>
+          <div class="audit-time">${new Date(e.created_at).toLocaleTimeString()}</div>
+        </div>`).join('') + '</div>';
+  } catch(e) {
+    document.getElementById('audit-list').innerHTML = `<div class="alert alert-err">${escH(e.message)}</div>`;
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────
+async function init() {
+  await Promise.all([loadServers(), loadServerTypes()]);
+  // Poll for approvals every 30s
+  setInterval(loadApprovals, 30000);
+  loadApprovals();
+}
+
+// Init execute tab when opened
+document.querySelectorAll('.tab')[4].addEventListener('click', () => {
+  setTimeout(() => {
+    loadServers().then(() => {
+      loadExecServers();
+    });
+  }, 100);
+});
+
+init();
+</script>
+</body>
+</html>

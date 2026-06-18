@@ -1,78 +1,151 @@
-// sw.js — ZEARN AI Service Worker v8.0
-// Offline support + push notifications + cache management
+/**
+ * ZEARN AI — Service Worker (PWA + Offline)
+ * Enables: Install to home screen, offline chat, push notifications
+ */
 
-const CACHE = 'zearn-v8';
-const STATIC = ['/index.html', '/manifest.json', '/offline.html'];
+const CACHE_NAME = 'zearn-v3-' + '20260616';
+const OFFLINE_CACHE = [
+  '/',
+  '/index.html',
+  '/vision-panel.html',
+  '/notebook.html',
+  '/zearn-monitor.html',
+  '/mcp-panel.html',
+  '/admin.html',
+  '/network.html',
+];
+const API_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
-// Install — cache static assets
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(STATIC).catch(() => {}))
+// ── Install ───────────────────────────────────────────────────
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => {
+      return cache.addAll(OFFLINE_CACHE.map(url => new Request(url, { cache: 'reload' })))
+        .catch(() => {
+          return Promise.allSettled(
+            OFFLINE_CACHE.map(url => cache.add(url).catch(() => {}))
+          );
+        });
+    }).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
-// Activate — clean old caches
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    )
+// ── Activate ──────────────────────────────────────────────────
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(
+      keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+    )).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Fetch — network first, cache fallback
-self.addEventListener('fetch', e => {
-  // Skip non-GET and API requests
-  if (e.request.method !== 'GET') return;
-  if (e.request.url.includes('onrender.com')) return;
-  if (e.request.url.includes('api.groq.com')) return;
-  if (e.request.url.includes('googleapis.com')) return;
+// ── Fetch strategy ────────────────────────────────────────────
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
 
-  e.respondWith(
-    fetch(e.request)
-      .then(res => {
-        // Cache successful HTML/JS/CSS responses
-        if (res.ok && ['text/html','text/javascript','text/css'].some(t =>
-          res.headers.get('content-type')?.includes(t)
-        )) {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-        }
-        return res;
+  // API calls: network first, fall back to cached response
+  if (url.hostname.includes('onrender.com') || url.pathname.startsWith('/api/')) {
+    event.respondWith(
+      fetch(event.request.clone())
+        .then(response => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then(cached =>
+          cached || new Response(JSON.stringify({
+            error: 'offline',
+            message: 'ZEARN is offline. Your message will be sent when connection is restored.',
+            offline: true
+          }), { headers: { 'Content-Type': 'application/json' } })
+        ))
+    );
+    return;
+  }
+
+  // HTML pages: cache first for instant load, update in background
+  if (event.request.destination === 'document') {
+    event.respondWith(
+      caches.match(event.request).then(cached => {
+        const fetchPromise = fetch(event.request)
+          .then(response => {
+            if (response.ok) {
+              caches.open(CACHE_NAME).then(cache => cache.put(event.request, response.clone()));
+            }
+            return response;
+          }).catch(() => cached);
+        return cached || fetchPromise;
       })
-      .catch(() =>
-        caches.match(e.request).then(cached =>
-          cached || caches.match('/offline.html')
-        )
-      )
+    );
+    return;
+  }
+
+  // Static assets: cache first
+  event.respondWith(
+    caches.match(event.request).then(cached => cached || fetch(event.request))
   );
 });
 
-// Push notifications
-self.addEventListener('push', e => {
-  const data = e.data?.json() || { title: 'ZEARN AI', body: 'New message' };
-  e.waitUntil(
-    self.registration.showNotification(data.title || 'ZEARN AI', {
-      body: data.body || 'You have a new message',
-      icon: '/icon-192.png',
-      badge: '/icon-96.png',
-      vibrate: [200, 100, 200],
-      data: { url: data.url || '/' },
-    })
+// ── Push notifications ────────────────────────────────────────
+self.addEventListener('push', event => {
+  const data = event.data?.json() || {};
+  const options = {
+    body: data.body || 'ZEARN AI has a notification for you',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/badge-72.png',
+    vibrate: data.critical ? [200, 100, 200, 100, 200] : [100],
+    tag: data.tag || 'zearn-notification',
+    data: { url: data.url || '/' },
+    actions: data.actions || [
+      { action: 'open', title: 'Open ZEARN' },
+      { action: 'dismiss', title: 'Dismiss' }
+    ],
+    requireInteraction: data.critical || false,
+  };
+  event.waitUntil(
+    self.registration.showNotification(data.title || '🚨 ZEARN Alert', options)
   );
 });
 
-// Notification click
-self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  e.waitUntil(
-    clients.matchAll({ type: 'window' }).then(list => {
-      for (const client of list) {
-        if (client.url === '/' && 'focus' in client) return client.focus();
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  if (event.action === 'dismiss') return;
+  const url = event.notification.data?.url || '/';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+      for (const client of windowClients) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(url);
+          return client.focus();
+        }
       }
-      if (clients.openWindow) return clients.openWindow('/');
+      return clients.openWindow(url);
     })
   );
 });
+
+// ── Background sync (send queued offline messages) ────────────
+self.addEventListener('sync', event => {
+  if (event.tag === 'zearn-offline-queue') {
+    event.waitUntil(processOfflineQueue());
+  }
+});
+
+async function processOfflineQueue() {
+  const cache = await caches.open('zearn-offline-queue');
+  const keys = await cache.keys();
+  for (const key of keys) {
+    try {
+      const request = await cache.match(key);
+      const response = await fetch(request.clone());
+      if (response.ok) {
+        await cache.delete(key);
+        await self.clients.matchAll().then(clients =>
+          clients.forEach(c => c.postMessage({ type: 'SYNC_SUCCESS', url: key.url }))
+        );
+      }
+    } catch {}
+  }
+}

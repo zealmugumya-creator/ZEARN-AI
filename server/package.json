@@ -1,25 +1,23 @@
 {
-  "name": "zearn-ai-backend",
-  "version": "3.2.0",
-  "description": "ZEARN AI — Production-Ready Backend | Kampala, Uganda",
+  "name": "zearn-ai-os",
+  "version": "4.0.0",
+  "description": "ZEARN AI OS — Production-Ready Backend | Kampala, Uganda",
   "author": "Mugumya Zeal <mugumyazeal@gmail.com>",
   "type": "module",
   "main": "index.js",
-  "engines": {
-    "node": "20.x"
-  },
+  "engines": { "node": "20.x" },
   "scripts": {
     "start":       "node index.js",
     "dev":         "node --watch index.js",
-    "seed":        "node seedKnowledge.js",
-    "seed:force":  "node seedKnowledge.js --force",
-    "fix:db":      "echo 'Run fix.sql in your Neon/Supabase SQL console'",
-    "check":       "node --check index.js && node --check aiProviders.js && node --check knowledgeLoader.js && node --check agentRouter.js && node --check orchestrator.js && echo '✅ All files pass syntax check'",
-    "deploy":      "node fix.cjs && git add -A && git commit -m 'deploy: zearn v3.2' && git push origin main"
+    "fix":         "node fix.cjs",
+    "seed:force":  "node forceReseed.js",
+    "check":       "node --check index.js && node --check aiProviders.js && node --check db.js && node --check knowledgeLoader.js && node --check agentRouter.js && node --check orchestrator.js && node --check mcpGateway.js && node --check webCrawler.js && node --check securitySystem.js && node --check analyticsEngine.js && node --check networkMonitor.js && echo '✅ All 11 files pass syntax check'",
+    "deploy":      "node fix.cjs && git add -A && git commit -m 'deploy: zearn-os v4.0' && git push origin main"
   },
   "dependencies": {
     "express":       "^4.18.2",
     "cors":          "^2.8.5",
+    "dotenv":        "^16.3.1",
     "pg":            "^8.11.3",
     "bcryptjs":      "^2.4.3",
     "jsonwebtoken":  "^9.0.2",
@@ -27,12 +25,11 @@
     "pptxgenjs":     "^3.12.0",
     "exceljs":       "^4.4.0",
     "sharp":         "^0.33.0",
+    "multer":        "^1.4.5-lts.1",
     "pdf-parse":     "^1.1.1",
     "mammoth":       "^1.6.0",
-    "mongoose":      "^8.0.0",
-    "ioredis":       "^5.3.2",
     "node-fetch":    "^3.3.2"
   },
-  "keywords": ["zearn", "ai", "uganda", "assistant", "llm"],
+  "keywords": ["zearn", "ai", "uganda", "assistant", "mcp", "vision"],
   "license": "UNLICENSED"
 }

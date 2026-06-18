@@ -1,0 +1,12 @@
+[
+  {"fact": "Server-Sent Events (SSE) require setting Content-Type to text/event-stream and Cache-Control to no-cache to work correctly", "category": "code-patterns", "confidence": 0.98},
+  {"fact": "In Express.js, route-specific 404 handlers must be placed AFTER all route definitions, never before them", "category": "code-patterns", "confidence": 0.98},
+  {"fact": "PostgreSQL connection pooling with pg.Pool should use max:10 and idleTimeoutMillis:30000 for typical Node.js apps", "category": "code-patterns", "confidence": 0.95},
+  {"fact": "Supabase free tier requires using the pooler URL (aws-0-region.pooler.supabase.com) not the direct db URL for external connections", "category": "code-patterns", "confidence": 0.97},
+  {"fact": "Special characters in PostgreSQL connection URLs must be percent-encoded: @ becomes %40, # becomes %23", "category": "code-patterns", "confidence": 0.98},
+  {"fact": "Cloudflare Pages _headers file controls cache-control headers: use no-cache for HTML files and max-age for static assets", "category": "code-patterns", "confidence": 0.95},
+  {"fact": "GitHub Actions cron syntax uses UTC timezone and runs on schedule format: cron: 0 */2 * * * for every 2 hours", "category": "devops", "confidence": 0.96},
+  {"fact": "Electron apps can open multiple windows - use BrowserWindow for main app and a separate smaller window for voice/tools", "category": "code-patterns", "confidence": 0.93},
+  {"fact": "Web Speech API onboundary event fires on word boundaries during speech synthesis, enabling real lip-sync animation", "category": "code-patterns", "confidence": 0.95},
+  {"fact": "React useEffect cleanup functions prevent memory leaks when components unmount during async operations", "category": "code-patterns", "confidence": 0.97}
+]

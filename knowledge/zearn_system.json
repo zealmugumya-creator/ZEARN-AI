@@ -1,0 +1,9 @@
+[
+  {"fact": "ZEARN AI v3.0 is deployed at zearn-frontend.pages.dev (Cloudflare Pages frontend) and zearn-backend.onrender.com (Node.js backend on Render). Database: Supabase PostgreSQL, West EU Ireland. GitHub: github.com/zealmugumya-creator/ZEARN-AI.", "category": "zearn-system", "confidence": 1.0},
+  {"fact": "ZEARN AI 7-provider fallback chain: Groq (Llama 3.3 70B, primary) → Google Gemini Flash → Grok xAI → OpenAI GPT-4o → Anthropic Claude → Mistral → Ollama local (always available offline).", "category": "zearn-system", "confidence": 1.0},
+  {"fact": "ZEARN AI GitHub Actions: zearn-keepalive (every 14 min, pings Render), zearn-learn (every 2 hours, Wikipedia+DuckDuckGo), zearn-seed (on knowledge JSON push), zearn-evolve (every 30 min, autonomous learning via Groq).", "category": "zearn-system", "confidence": 1.0},
+  {"fact": "ZEARN AI pages: / (main chat), /vision-panel.html (7-mode camera analysis), /notebook.html (NotebookLM features, 8 tabs), /zearn-monitor.html (command monitor with binary rain). Monitor password: ZeaL@Uganda#3.0", "category": "zearn-system", "confidence": 1.0},
+  {"fact": "ZEARN AI deploy rule: ALWAYS run node fix.cjs in server/ before every git push. fix.cjs copies index.html, notebook.html, vision-panel.html, zearn-monitor.html to client/ folder. Skipping it causes old UI to stay live.", "category": "zearn-system", "confidence": 1.0},
+  {"fact": "ZEARN AI orchestrator has 14 agents: Chat, Code, Debugger, Security, Research, Document, Calculator, Uganda, Memory, Planner, Vision, Web Search, Education, Control. Orchestrator auto-selects agents based on message content.", "category": "zearn-system", "confidence": 1.0},
+  {"fact": "ZEARN AI web crawler (webCrawler.js) searches: GitHub repos (api.github.com), npm packages (registry.npmjs.org), MDN docs (developer.mozilla.org), DuckDuckGo (api.duckduckgo.com), Wikipedia. Results cached 6 hours in PostgreSQL.", "category": "zearn-system", "confidence": 1.0}
+]

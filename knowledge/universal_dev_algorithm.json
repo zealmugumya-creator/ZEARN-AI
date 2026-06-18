@@ -1,0 +1,332 @@
+[
+  {
+    "category": "software_engineering",
+    "fact": "The Universal AI-Powered Software Development Algorithm covers every project type: web apps, mobile apps, desktop software, APIs, data platforms, AI systems, games, embedded systems, blockchain apps, IoT systems, CLIs, browser extensions, operating systems, and compilers.",
+    "confidence": 0.98,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "The 10-Phase software development master pipeline is: Requirements \u2192 Architecture \u2192 Infrastructure \u2192 Backend \u2192 Frontend \u2192 Data \u2192 AI/ML \u2192 Testing \u2192 Deployment \u2192 Monitoring. Each phase produces specific artifacts that feed the next phase.",
+    "confidence": 0.98,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "ai_agent_design",
+    "fact": "The 14-agent software development roster includes: Orchestrator, Requirements, Architect, DevOps, Backend, Frontend, Database, AI/ML, Testing, Security, Performance, Documentation, Monitoring, and Code Review agents. Each has defined input/output contracts.",
+    "confidence": 0.98,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Requirements intake algorithm: Gather inputs \u2192 Stakeholder mapping \u2192 Requirement extraction \u2192 MoSCoW prioritization (Must Have/Should Have/Could Have/Won't Have) \u2192 User story conversion \u2192 Acceptance criteria \u2192 Dependency mapping \u2192 Risk identification \u2192 Scope boundary \u2192 Sign-off. Zero open questions before proceeding.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "INVEST user story quality checklist: Independent (self-contained), Negotiable (not rigid contract), Valuable (delivers user/business value), Estimable (team can size it), Small (completable in one sprint), Testable (binary pass/fail acceptance criteria).",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "API design URL standards: Base pattern https://api.domain.com/v1/resources/{id}/sub-resources. Always plural nouns (/users not /user). Use path params for resource identity (/users/{userId} not /users?id=123). HTTP methods: GET=read, POST=create, PUT=replace, PATCH=partial update, DELETE=remove.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "C4 Architecture Model has 4 levels: Level 1 System Context (how system fits in world), Level 2 Container Diagram (deployable units), Level 3 Component Diagram (internal structure of containers), Level 4 Code Diagram (classes and interfaces). Use highest level appropriate for the audience.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "Authentication implementation algorithm: Registration flow (hash password bcrypt/argon2, verify email, create session) \u2192 Login flow (validate credentials, issue JWT + refresh token) \u2192 Token refresh flow (validate refresh token, issue new access token) \u2192 Authorization with RBAC + ABAC.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "DevOps CI/CD pipeline 18-step algorithm: Code commit \u2192 Lint \u2192 Unit tests \u2192 Integration tests \u2192 Security scan \u2192 Build \u2192 Docker build \u2192 Push to registry \u2192 Deploy to staging \u2192 Smoke tests \u2192 Performance tests \u2192 Security tests \u2192 Manual approval \u2192 Deploy to production \u2192 Health checks \u2192 Notify \u2192 Monitor \u2192 Rollback if needed.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "defensive_security",
+    "fact": "Secrets management protocol: Never commit secrets to git. Use environment variables in development. Use secret managers (AWS Secrets Manager, HashiCorp Vault, Azure Key Vault) in production. Rotate secrets regularly. Audit access logs. Use least-privilege principle for all credentials.",
+    "confidence": 0.98,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "database_knowledge",
+    "fact": "Database schema design full algorithm: Identify entities \u2192 Define relationships \u2192 Choose primary keys \u2192 Normalize to 3NF minimum \u2192 Add indexes for query patterns \u2192 Add constraints (NOT NULL, UNIQUE, FK) \u2192 Document all decisions \u2192 Test migrations on copy \u2192 Deploy with rollback plan.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "Backend architecture complete layer system: API layer (routes, controllers, middleware) \u2192 Service layer (business logic, orchestration) \u2192 Repository layer (data access, queries) \u2192 Domain layer (entities, value objects) \u2192 Infrastructure layer (databases, external APIs, caches). Never skip layers.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "Every API endpoint must have: Input validation, authentication check, authorization check, rate limiting, request logging, error handling with appropriate HTTP codes, response envelope with data/error/meta, documentation, and integration tests.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "Universal HTTP response envelope format: {success: boolean, data: object|array|null, error: {code, message, details} | null, meta: {requestId, timestamp, pagination?}}. Always return consistent structure regardless of success or failure.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Performance optimization algorithm: Measure first (never optimize without profiling) \u2192 Identify bottleneck (CPU, I/O, network, memory) \u2192 Apply targeted fix \u2192 Measure again \u2192 Document change. Common fixes: add index, add cache layer, reduce N+1 queries, add pagination, use CDN, compress responses.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "defensive_security",
+    "fact": "Security review checklist: OWASP Top 10 (injection, broken auth, sensitive data, XXE, broken access control, security misconfiguration, XSS, insecure deserialization, vulnerable components, insufficient logging) \u2192 Input validation \u2192 Output encoding \u2192 Authentication strength \u2192 Authorization checks \u2192 Secrets management \u2192 Dependency audit.",
+    "confidence": 0.98,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Testing pyramid: Unit tests (70%) \u2014 test individual functions in isolation, fast, cheap. Integration tests (20%) \u2014 test component interactions, medium speed. E2E tests (10%) \u2014 test complete user flows, slow, expensive. Never invert the pyramid.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "frontend_engineering",
+    "fact": "Frontend engineering component design: Structure carefully, test through user flows, avoid leaking secrets, keep maintainable, handle errors explicitly, reuse existing patterns, measure performance, document conventions, verify accessibility, avoid unnecessary complexity.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "Monitoring and observability stack: Metrics (CPU, memory, request rate, error rate, latency percentiles) \u2192 Logs (structured JSON, correlation IDs, log levels) \u2192 Traces (distributed tracing with spans) \u2192 Alerts (on SLOs not just raw metrics) \u2192 Dashboards \u2192 Runbooks for every alert.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Code review algorithm: Check correctness first (does it do what it says?) \u2192 Check tests (are they adequate?) \u2192 Check security (any vulnerabilities?) \u2192 Check performance (any obvious bottlenecks?) \u2192 Check readability (will future you understand this?) \u2192 Check consistency with existing patterns.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "ai_agent_design",
+    "fact": "AI/ML system design: Define objective and success metric first \u2192 Choose simplest model that could work \u2192 Prepare and validate data pipeline \u2192 Train baseline \u2192 Evaluate with held-out test set \u2192 Deploy with shadow mode \u2192 Monitor for drift \u2192 Retrain on schedule. Never skip baseline.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Microservices vs monolith decision: Start with modular monolith unless: team > 10 engineers, services have genuinely different scaling needs, services need independent deployment cycles, or services span organizational boundaries. Premature microservices is the most common architectural mistake.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "documentation",
+    "fact": "Documentation algorithm: Every public API \u2192 docstring with parameters, return type, example. Every non-obvious decision \u2192 architecture decision record (ADR). Every deployment \u2192 runbook. Every incident \u2192 post-mortem. Every project \u2192 README with setup, architecture diagram, and contributing guide.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "production",
+    "fact": "Production readiness checklist: Security (auth, authz, input validation, secrets) \u2192 Testing (unit, integration, e2e, load) \u2192 Logging (structured, correlation IDs) \u2192 Database (migrations, backups, connection pooling, indexes) \u2192 Performance (load tested, CDN, caching) \u2192 Deployment (CI/CD, health checks, rollback) \u2192 Monitoring (alerts, dashboards, runbooks).",
+    "confidence": 0.98,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "Environment configuration strategy: development (local machine, mocked external services) \u2192 staging (production-like, real external services sandboxed) \u2192 production (real everything). Never share credentials across environments. Use feature flags for gradual rollout.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "Background job system design: Choose queue technology (Redis/BullMQ for Node.js, Celery for Python, Sidekiq for Ruby) \u2192 Define job contracts (idempotent, serializable) \u2192 Implement retry with exponential backoff \u2192 Set dead letter queue for failed jobs \u2192 Monitor queue depth and processing latency \u2192 Alert on queue backup.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "defensive_security",
+    "fact": "RBAC (Role-Based Access Control) + ABAC (Attribute-Based Access Control): RBAC assigns permissions to roles (admin, user, viewer). ABAC extends with attributes (department, ownership, time-of-day). Use RBAC for coarse-grained and ABAC for fine-grained authorization. Check authorization on every request.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "Universal monorepo structure for software projects: /apps (deployable applications), /packages (shared libraries), /infrastructure (IaC, Docker, k8s), /docs (architecture docs, ADRs), /scripts (automation), /tests (e2e, integration tests). Use workspace-aware package manager (nx, turbo, pnpm workspaces).",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "database_knowledge",
+    "fact": "Data pipeline design algorithm: Define data sources \u2192 Choose ingestion pattern (batch vs stream) \u2192 Design schema with versioning \u2192 Add data quality checks \u2192 Build transformation layer \u2192 Choose storage (OLTP vs OLAP vs data lake) \u2192 Add lineage tracking \u2192 Monitor data freshness and completeness.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "frontend_engineering",
+    "fact": "Mobile app architecture: Presentation layer (UI components, navigation) \u2192 ViewModel/BLoC layer (state management, UI logic) \u2192 Repository layer (data coordination) \u2192 Data sources (local DB, remote API, cache). Use offline-first design for unreliable network conditions like Uganda.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Game development algorithm: Define core gameplay loop first \u2192 Build minimal playable version \u2192 Test fun factor before adding features \u2192 Add art, sound, polish last \u2192 Performance profile on target device \u2192 Test on minimum spec hardware \u2192 Optimize render pipeline, then logic, then assets.",
+    "confidence": 0.95,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "electronics",
+    "fact": "Embedded systems / IoT development: Define power budget first \u2192 Choose MCU based on constraints (power, cost, connectivity) \u2192 Design hardware-software interface \u2192 Write hardware abstraction layer \u2192 Implement watchdog and fail-safe recovery \u2192 Test with hardware-in-the-loop \u2192 Plan over-the-air update mechanism.",
+    "confidence": 0.95,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Blockchain/smart contract development: Define on-chain vs off-chain boundaries \u2192 Minimize on-chain storage (expensive) \u2192 Audit all state transitions \u2192 Use established libraries (OpenZeppelin) \u2192 Test with coverage tooling \u2192 Security audit before mainnet \u2192 Plan upgrade path (proxy pattern).",
+    "confidence": 0.95,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "CLI tool development algorithm: Define command taxonomy first \u2192 Use subcommand pattern (tool <noun> <verb>) \u2192 Implement --help for every command \u2192 Use structured exit codes (0=success, 1=error, 2=misuse) \u2192 Support --json flag for machine-readable output \u2192 Add shell completion \u2192 Test on all target platforms.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "frontend_engineering",
+    "fact": "Browser extension development: Understand Manifest V3 requirements \u2192 Separate background service worker from content scripts from popup \u2192 Use message passing for cross-context communication \u2192 Request minimum permissions \u2192 Test in incognito mode \u2192 Handle content security policy restrictions \u2192 Validate on Chrome Web Store policies.",
+    "confidence": 0.95,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "ai_agent_design",
+    "fact": "Orchestrator agent responsibilities: Project initialization, team coordination, phase gate reviews, blocker resolution, scope management, stakeholder communication, and final delivery sign-off. Orchestrator never writes code \u2014 only coordinates agents.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "frontend_engineering",
+    "fact": "Frontend agent complete workflow: UI/UX design \u2192 Component architecture \u2192 State management design \u2192 API integration \u2192 Responsive implementation \u2192 Accessibility audit \u2192 Performance optimization \u2192 Cross-browser testing \u2192 Bundle optimization \u2192 Progressive enhancement.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "database_knowledge",
+    "fact": "Database agent responsibilities: Schema design \u2192 Migration management \u2192 Index optimization \u2192 Query optimization \u2192 Backup strategy \u2192 Replication setup \u2192 Connection pooling \u2192 Performance monitoring \u2192 Data archival \u2192 Capacity planning.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "defensive_security",
+    "fact": "Security agent full algorithm: Threat modeling (STRIDE) \u2192 Attack surface mapping \u2192 OWASP Top 10 audit \u2192 Dependency vulnerability scan \u2192 Penetration test planning \u2192 Secrets audit \u2192 Authorization matrix review \u2192 Security headers check \u2192 TLS configuration \u2192 Incident response plan.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Performance agent workflow: Establish performance budget \u2192 Baseline measurement \u2192 Identify bottlenecks with profiling \u2192 Apply targeted optimizations \u2192 Measure improvement \u2192 Load test at 10x expected traffic \u2192 Set performance SLOs \u2192 Monitor in production \u2192 Alert on regression.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "ai_agent_design",
+    "fact": "AI/ML agent algorithm: Problem framing \u2192 Data collection and labeling \u2192 Exploratory data analysis \u2192 Feature engineering \u2192 Model selection \u2192 Training pipeline \u2192 Evaluation metrics \u2192 Hyperparameter tuning \u2192 Model serving \u2192 A/B testing \u2192 Drift monitoring \u2192 Retraining triggers.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Testing agent complete strategy: Test pyramid definition \u2192 Unit test coverage targets (>80%) \u2192 Integration test design \u2192 E2E test scenarios \u2192 Performance test scripts \u2192 Security test cases \u2192 Accessibility tests \u2192 Cross-browser test matrix \u2192 Test data management \u2192 CI integration.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Code review agent checklist: Correctness \u2192 Test coverage \u2192 Security vulnerabilities \u2192 Performance implications \u2192 Readability \u2192 Naming conventions \u2192 Error handling \u2192 Logging \u2192 Documentation \u2192 Consistency with codebase patterns \u2192 No dead code \u2192 No hardcoded values.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Architecture pattern decision algorithm: Single service < 5 engineers \u2192 Modular monolith 5-15 engineers \u2192 Microservices > 15 engineers with independent teams. Event-driven for async workflows. CQRS for high-read/write ratio difference. Event sourcing for audit requirements.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Tech stack decision matrix: Backend language \u2192 choose based on team expertise first, then ecosystem. Database \u2192 relational for structured data with ACID needs, document for flexible schema, time-series for metrics, graph for relationship-heavy data. Never choose technology to learn it in production.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "Deployment strategy algorithm: Blue-green deployment for zero-downtime \u2192 Canary release for gradual rollout (1% \u2192 10% \u2192 50% \u2192 100%) \u2192 Feature flags for decoupling deployment from release \u2192 Database migrations always backward-compatible \u2192 Health check endpoints required before traffic shift.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "Incident response algorithm: Detect \u2192 Alert on-call \u2192 Acknowledge (< 5 min) \u2192 Assess severity (P1/P2/P3/P4) \u2192 Mitigate (restore service first) \u2192 Investigate root cause \u2192 Fix permanently \u2192 Post-mortem (blameless) \u2192 Update runbook \u2192 Verify fix in production.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "API versioning strategy: Version in URL path (/v1/, /v2/) for major breaking changes. Use Sunset header to deprecate. Keep v1 running minimum 12 months after v2 launch. Never break existing clients without migration path. Document all breaking changes in changelog.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "backend_engineering",
+    "fact": "GraphQL vs REST decision: Use REST for simple CRUD, public APIs, and when caching is critical. Use GraphQL for complex data fetching needs, mobile apps with bandwidth constraints, and when multiple clients have different data needs. Never use GraphQL just because it is new.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Caching strategy algorithm: Cache hit rate target > 80% \u2192 Choose cache layer (CDN, API gateway, application, database) \u2192 Define TTL per content type \u2192 Implement cache invalidation strategy \u2192 Monitor hit rate \u2192 Alert on miss rate spike \u2192 Test cache stampede protection.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "software_engineering",
+    "fact": "Error handling universal algorithm: Catch at boundary (never swallow errors) \u2192 Log with context (user ID, request ID, stack trace) \u2192 Return appropriate HTTP code \u2192 Never expose internals to client \u2192 Alert on unexpected errors \u2192 Classify errors (user error vs system error vs network error).",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "frontend_engineering",
+    "fact": "State management decision for frontend: Local component state for UI-only state \u2192 Context API for low-frequency global state \u2192 Redux/Zustand for complex app-wide state with many updates \u2192 React Query/SWR for server state. Never put server data in Redux \u2014 use dedicated server state library.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "database_knowledge",
+    "fact": "Database indexing strategy: Index every foreign key \u2192 Index every column used in WHERE, ORDER BY, GROUP BY \u2192 Composite indexes ordered by cardinality (highest first) \u2192 Never index columns with < 5 distinct values \u2192 Monitor index usage (remove unused indexes) \u2192 Test query plan with EXPLAIN.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "frontend_engineering",
+    "fact": "Progressive Web App (PWA) checklist: HTTPS required \u2192 Service worker for offline \u2192 Web app manifest \u2192 Responsive design \u2192 Fast load (< 3s on 3G) \u2192 Add to home screen prompt \u2192 Push notifications (optional) \u2192 Background sync \u2192 Tested on mobile devices.",
+    "confidence": 0.96,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  },
+  {
+    "category": "devops_cloud",
+    "fact": "Logging strategy: Use structured JSON logging \u2192 Include: timestamp, level, service, requestId, userId, action, duration, error \u2192 Log at boundaries (request in/out, external API calls, DB queries) \u2192 Never log passwords, tokens, PII \u2192 Centralize logs (ELK, Datadog, CloudWatch) \u2192 Set log retention policy.",
+    "confidence": 0.97,
+    "source": "Universal_Dev_Algorithm_DEFINITIVE"
+  }
+]

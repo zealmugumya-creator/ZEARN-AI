@@ -1,323 +1,312 @@
 /**
- * ZEARN AI — Knowledge Loader (knowledgeLoader.js) v2.0
- * Creator: Mugumya Zeal, Uganda 🇺🇬
- *
- * FIXES APPLIED:
- * - Now uses shared pool from db.js (no more dual-pool connection exhaustion)
- * - UNIQUE constraint added to migration so ON CONFLICT actually works
- * - normalizeFacts() handles all JSON shapes: array, {facts:[]}, {data:[]}, single object
- * - loadKnowledgeFiles() now called during app startup automatically
- * - Full-text RAG search with category boost
- * - Deduplication across combined knowledge sources
+ * ZEARN AI — Knowledge Loader
+ * Loads ALL .json files from knowledge/ folder on startup
+ * and runs autonomous web learning every 30 minutes
  */
 
+import pg from 'pg';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { query, getPool } from './db.js';
-import { localAddFact, localSearchFacts, localCountFacts } from './localStore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const KNOWLEDGE_DIR = path.join(__dirname, 'knowledge');
+const { Pool } = pg;
 
-// ── MIGRATION ─────────────────────────────────────────────────
-// FIX: Added UNIQUE (fact) so ON CONFLICT DO NOTHING actually works.
-// FIX: Consistent UUID primary key matching what index.js expects.
-export async function setupKnowledgeTables() {
-  const pool = getPool();
-  if (!pool) {
-    console.warn('[knowledge] No DB — knowledge will use in-memory only');
-    return;
-  }
+let pool = null;
+let loadedCount = 0;
+let lastLoadTime = null;
+let autonomousInterval = null;
 
-  await query(`
-    CREATE TABLE IF NOT EXISTS knowledge (
-      id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      fact        TEXT NOT NULL,
-      category    TEXT NOT NULL DEFAULT 'general',
-      source      TEXT NOT NULL DEFAULT 'seed',
-      confidence  REAL NOT NULL DEFAULT 1.0,
-      embedding   TEXT,
-      created_at  TIMESTAMPTZ DEFAULT NOW()
-    )
-  `);
+// ── Topics for autonomous learning ───────────────────────────────────────────
+const LEARNING_TOPICS = [
+  'Uganda technology startups 2026', 'East Africa fintech MTN MoMo',
+  'Node.js best practices 2026', 'React hooks performance optimization',
+  'PostgreSQL query optimization', 'AI agent architectures 2026',
+  'Kampala business opportunities', 'AgriBridge Uganda farming technology',
+  'cybersecurity OWASP top 10 2026', 'TypeScript advanced patterns',
+  'Docker Kubernetes deployment', 'machine learning transformers explained',
+  'REST API design best practices', 'JavaScript async await patterns',
+  'Supabase PostgreSQL integration', 'Cloudflare Pages deployment',
+  'Python data science pandas numpy', 'React Native mobile development',
+  'web performance optimization', 'database indexing strategies',
+  'microservices architecture patterns', 'CI/CD GitHub Actions workflow',
+  'Redis caching strategies', 'GraphQL vs REST API comparison',
+  'Uganda education technology', 'African tech ecosystem 2026',
+  'cryptocurrency blockchain Uganda', 'solar energy Uganda rural areas',
+  'agriculture smart farming Africa', 'digital payments Africa 2026',
+  'Makerere University Uganda tech', 'RootNet distributed networking',
+  'quantum computing basics 2026', 'climate tech solutions Africa',
+  'LLM prompting engineering 2026'
+];
 
-  // Add unique constraint if not exists — idempotent
-  await query(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'knowledge_fact_unique'
-      ) THEN
-        ALTER TABLE knowledge ADD CONSTRAINT knowledge_fact_unique UNIQUE (fact);
-      END IF;
-    END$$
-  `);
+let topicIndex = 0;
 
-  console.log('[knowledge] Tables ready ✅');
+// ── Initialize with database pool ────────────────────────────────────────────
+export function initKnowledgeLoader(dbPool) {
+  pool = dbPool;
 }
 
-// ── NORMALIZE: handles any JSON shape ────────────────────────
-function normalizeFacts(raw, filename = '') {
-  let data;
-  try {
-    data = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch (e) {
-    console.warn(`[knowledge] JSON parse error in ${filename}: ${e.message}`);
-    return [];
-  }
+// ── Normalize any JSON structure ──────────────────────────────────────────────
+function normalizeFacts(parsed, filename) {
+  let arr = [];
 
-  // Unwrap wrapper objects
-  if (data && typeof data === 'object' && !Array.isArray(data)) {
-    data = data.facts || data.data || data.items || data.knowledge || Object.values(data);
-  }
-
-  // If still not an array, wrap it
-  if (!Array.isArray(data)) data = [data];
-
-  const results = [];
-  for (const item of data) {
-    if (!item) continue;
-
-    // Plain string
-    if (typeof item === 'string') {
-      if (item.trim().length > 10) {
-        results.push({ fact: item.trim(), category: 'general', source: filename, confidence: 1.0 });
-      }
-      continue;
+  if (Array.isArray(parsed)) {
+    arr = parsed;
+  } else if (parsed && typeof parsed === 'object') {
+    for (const key of ['facts', 'data', 'items', 'knowledge', 'entries', 'content']) {
+      if (Array.isArray(parsed[key])) { arr = parsed[key]; break; }
     }
-
-    // Object with fact field
-    if (item.fact || item.text || item.content) {
-      const fact = (item.fact || item.text || item.content || '').trim();
-      if (fact.length > 10) {
-        results.push({
-          fact,
-          category: item.category || item.type || 'general',
-          source:   item.source || filename,
-          confidence: typeof item.confidence === 'number' ? item.confidence : 1.0,
+    if (arr.length === 0 && typeof parsed.fact === 'string') arr = [parsed];
+    if (arr.length === 0) {
+      for (const [key, val] of Object.entries(parsed)) {
+        if (Array.isArray(val)) val.forEach(v => {
+          if (typeof v === 'string') arr.push({ fact: v, category: key });
+          else if (v?.fact) arr.push(v);
         });
       }
     }
   }
-  return results;
+
+  return arr
+    .map(item => {
+      if (typeof item === 'string') return { fact: item, category: 'general', confidence: 0.85 };
+      if (item?.fact) return {
+        fact: String(item.fact).slice(0, 2000),
+        category: String(item.category || 'general').slice(0, 100),
+        confidence: parseFloat(item.confidence || 0.85) || 0.85
+      };
+      return null;
+    })
+    .filter(f => f && f.fact && f.fact.trim().length >= 15);
 }
 
-// ── SEED BUILT-IN KNOWLEDGE ───────────────────────────────────
-const SEED_FACTS = [
-  { category: 'zearn-system', fact: 'ZEARN AI is deployed at zearn-frontend.pages.dev (Cloudflare Pages) and zearn-backend.onrender.com (Node.js on Render). GitHub: github.com/zealmugumya-creator/ZEARN-AI.' },
-  { category: 'zearn-system', fact: 'ZEARN deploy rule: ALWAYS run node fix.cjs in server/ before every git push. fix.cjs copies index.html, notebook.html, vision-panel.html, zearn-monitor.html to client/ folder.' },
-  { category: 'zearn-system', fact: 'ZEARN AI orchestrator has 14 agents: Chat, Code, Debugger, Security, Research, Document, Calculator, Uganda, Memory, Planner, Vision, Web Search, Education, Control.' },
-  { category: 'coding',       fact: 'ZEARN should generate complete runnable code, include all imports, handle errors with try/catch, and never truncate code output.' },
-  { category: 'coding',       fact: 'For JavaScript/Node.js code: use ES modules (import/export), async/await only (no .then chains), add JSDoc comments, and include a quick test at the end.' },
-  { category: 'debugging',    fact: 'A strong debugging answer identifies: root cause in one sentence, reproduction steps, the exact fix with code, and a verification step to confirm it works.' },
-  { category: 'security',     fact: 'Dangerous actions (delete files, system settings, shell commands, camera access) must require explicit user permission before execution.' },
-  { category: 'security',     fact: 'OWASP Top 10: Injection, Broken Auth, Sensitive Data Exposure, XXE, Broken Access Control, Security Misconfiguration, XSS, Insecure Deserialization, Vulnerable Components, Insufficient Logging.' },
-  { category: 'vision',       fact: 'ZEARN vision modes: analysis (general scene), code (screenshot review), security (intrusion/theft), inventory (stock tracking), traffic (vehicle counting), learning (extract facts).' },
-  { category: 'business',     fact: 'ZEARN business camera monitoring: flag unattended cash after 30 seconds, staff product consumption, stock removal without authorization, pattern theft (5+ trips/hour).' },
-  { category: 'uganda',       fact: 'Uganda major crops and farm gate prices (June 2026): Maize UGX 800-1200/kg, Beans UGX 2500-3500/kg, Coffee arabica UGX 2500-3500/kg, Matooke UGX 8000-15000/bunch.' },
-  { category: 'uganda',       fact: 'MTN MoMo Uganda: Collection API (receive payments), Disbursement API (pay farmers), Remittance API (cross-border). Production requires KYC approval from MTN Uganda.' },
-  { category: 'uganda',       fact: 'Uganda ICT salaries (2026): Software developer UGX 1.5M-5M/month, Data analyst UGX 1.2M-3M, AI/ML engineer UGX 2M-6M/month.' },
-  { category: 'architecture', fact: 'ZEARN uses internet APIs as distributed neural network: Groq×4 + Gemini×7 + Mistral + Together + Cohere + OpenRouter + OpenAI = 17 providers = 12,500+ free requests/day.' },
-  { category: 'deployment',   fact: 'Cloudflare Workers is NOT suitable for ZEARN: 10ms CPU limit, no PostgreSQL TCP, no long-running processes. Use Render or Railway for Node.js backend.' },
-];
+// ── Load ALL knowledge files on startup ───────────────────────────────────────
+export async function loadKnowledgeFiles() {
+  if (!pool) { console.log('[KnowledgeLoader] No pool — skipping file load'); return 0; }
 
-// ── INSERT FACTS INTO DB ──────────────────────────────────────
-async function insertFacts(facts, source = 'seed') {
-  let inserted = 0;
-  let skipped  = 0;
+  // Find knowledge folder
+  const candidates = [
+    path.join(__dirname, '..', 'knowledge'),
+    path.join(__dirname, 'knowledge'),
+    '/opt/render/project/src/knowledge',
+    path.join(process.cwd(), '..', 'knowledge'),
+    path.join(process.cwd(), 'knowledge'),
+  ];
 
-  for (const fact of facts) {
-    try {
-      const result = await query(
-        `INSERT INTO knowledge (fact, category, source, confidence)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING`,
-        [fact.fact, fact.category || 'general', fact.source || source, fact.confidence ?? 1.0]
-      );
-      if (result.rowCount > 0) inserted++;
-      else skipped++;
-    } catch (err) {
-      console.warn(`[knowledge] Insert error: ${err.message.slice(0, 80)}`);
-      skipped++;
-    }
+  let knowledgeDir = null;
+  for (const c of candidates) {
+    if (fs.existsSync(c)) { knowledgeDir = c; break; }
   }
 
-  return { inserted, skipped };
-}
-
-// ── LOAD KNOWLEDGE JSON FILES ─────────────────────────────────
-export async function loadKnowledgeFiles(dir = KNOWLEDGE_DIR) {
-  const pool = getPool();
-  if (!pool) {
-    console.warn('[knowledge] No DB — skipping file load');
-    return { files: 0, inserted: 0 };
+  if (!knowledgeDir) {
+    console.log('[KnowledgeLoader] No knowledge/ folder found');
+    return 0;
   }
 
-  let files = [];
+  // Get ALL .json files — no filter, no limit
+  let files;
   try {
-    const allFiles = fs.readdirSync(dir);
-    // FIX: Filter to only JSON files (skip .md, .txt, .js)
-    files = allFiles.filter(f => f.endsWith('.json'));
-  } catch {
-    console.warn(`[knowledge] Directory not found: ${dir}`);
-    return { files: 0, inserted: 0 };
+    files = fs.readdirSync(knowledgeDir)
+      .filter(f => f.endsWith('.json') && f !== 'package.json' && !f.startsWith('.'))
+      .sort();
+  } catch (e) {
+    console.log('[KnowledgeLoader] Cannot read directory:', e.message);
+    return 0;
   }
 
-  console.log(`[knowledge] Loading ${files.length} JSON files from ${dir}`);
+  console.log(`[KnowledgeLoader] Found ${files.length} knowledge files in: ${knowledgeDir}`);
 
-  let totalInserted = 0;
-  let totalSkipped  = 0;
-  let errors        = 0;
+  let inserted = 0;
+  let processed = 0;
 
   for (const filename of files) {
-    try {
-      const raw   = fs.readFileSync(path.join(dir, filename), 'utf8');
-      const facts = normalizeFacts(raw, filename);
-      if (!facts.length) continue;
-
-      const { inserted, skipped } = await insertFacts(facts, filename);
-      totalInserted += inserted;
-      totalSkipped  += skipped;
-
-      if (inserted > 0) console.log(`[knowledge] ${filename}: +${inserted} new, ${skipped} skipped`);
-    } catch (err) {
-      errors++;
-      console.warn(`[knowledge] Error in ${filename}: ${err.message.slice(0, 100)}`);
+    processed++;
+    if (processed % 50 === 0) {
+      console.log(`[KnowledgeLoader] Progress: ${processed}/${files.length} files processed, ${inserted} new facts`);
     }
-  }
 
-  console.log(`[knowledge] Load complete: ${totalInserted} new, ${totalSkipped} existing, ${errors} errors`);
-  return { files: files.length, inserted: totalInserted, skipped: totalSkipped };
-}
-
-// ── SEED BUILT-IN FACTS ───────────────────────────────────────
-export async function seedBuiltinFacts() {
-  const pool = getPool();
-  if (!pool) return;
-  const { inserted } = await insertFacts(SEED_FACTS, 'builtin');
-  if (inserted > 0) console.log(`[knowledge] Seeded ${inserted} built-in facts`);
-}
-
-// ── RAG RETRIEVAL ─────────────────────────────────────────────
-// FIX: Deduplicates results, uses category boost, min word length 2
-export async function retrieveKnowledge(message, limit = 10) {
-  const pool = getPool();
-
-  // Parse query words
-  const words = String(message)
-    .toLowerCase()
-    .replace(/[^a-z0-9\s\-]/g, ' ')
-    .split(/\s+/)
-    .filter(w => w.length >= 2)  // FIX: was 4, now 2 — catches short terms like AI, DB, API
-    .slice(0, 30);
-
-  if (!words.length) return [];
-
-  // Category boost mapping
-  const CATEGORY_BOOST = {
-    trading: 2, crypto: 2, forex: 2, finance: 2,
-    science: 1.5, business: 1.5, security: 2,
-    'zearn-system': 2, coding: 2, architecture: 2,
-    uganda: 2, africa: 1.5, debugging: 2,
-  };
-
-  if (pool) {
+    const filepath = path.join(knowledgeDir, filename);
     try {
-      // Full-text search using PostgreSQL ts_vector
-      const tsQuery = words.slice(0, 10).join(' | ');
-      const rows = await query(`
-        SELECT fact, category, confidence,
-               ts_rank(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
-        FROM   knowledge
-        WHERE  to_tsvector('english', fact) @@ to_tsquery('english', $1)
-        ORDER  BY rank DESC
-        LIMIT  $2
-      `, [tsQuery, limit * 2]);
+      const raw = fs.readFileSync(filepath, 'utf8');
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        const fixed = raw.replace(/\\(?!["\\/bfnrtu])/g, '\\\\').replace(/,\s*}/g, '}').replace(/,\s*]/g, ']');
+        try { parsed = JSON.parse(fixed); } catch { continue; }
+      }
 
-      if (rows.rows.length) {
-        const seen = new Set();
-        return rows.rows
-          .map(r => ({
-            ...r,
-            boosted: r.rank * (CATEGORY_BOOST[r.category] || 1)
-          }))
-          .sort((a, b) => b.boosted - a.boosted)
-          .filter(r => {
-            if (seen.has(r.fact)) return false;
-            seen.add(r.fact);
-            return true;
-          })
-          .slice(0, limit);
+      const facts = normalizeFacts(parsed, filename);
+
+      for (const fact of facts) {
+        try {
+          const r = await pool.query(
+            `INSERT INTO knowledge (fact, category, confidence, source)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING
+             RETURNING id`,
+            [fact.fact.trim(), fact.category, fact.confidence, filename]
+          );
+          if (r.rowCount > 0) inserted++;
+        } catch {
+          // Silent — duplicate or schema issue
+        }
+      }
+
+      if (inserted > 0 && processed <= 40) {
+        // Only log first 40 to avoid spam
+        console.log(`[KnowledgeLoader] ✅ ${filename}: ${facts.length} facts extracted`);
       }
     } catch (e) {
-      console.warn('[knowledge] Full-text search error, falling back:', e.message);
+      // Skip bad files silently
+    }
+  }
+
+  loadedCount = inserted;
+  lastLoadTime = new Date();
+  console.log(`[KnowledgeLoader] 🧠 Complete: ${inserted} new facts from ${processed} files`);
+  return inserted;
+}
+
+// ── Retrieve relevant knowledge for RAG ──────────────────────────────────────
+export async function retrieveRelevantKnowledge(query, limit = 15) {
+  if (!pool) return '';
+
+  try {
+    // Extract meaningful words (2+ chars)
+    const words = query.toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 2 && !['the','and','for','are','but','not','you','all','can','had','her','was','one','our','out','day','get','has','him','his','how','its','now','old','see','two','way','who','boy','did','let','put','say','she','too','use'].includes(w))
+      .slice(0, 8);
+
+    if (words.length === 0) return '';
+
+    // Full-text search first, fall back to ILIKE
+    let result;
+    try {
+      const tsQuery = words.map(w => w + ':*').join(' | ');
+      result = await pool.query(
+        `SELECT fact, category, confidence
+         FROM knowledge
+         WHERE to_tsvector('english', fact) @@ to_tsquery('english', $1)
+         ORDER BY confidence DESC, id DESC
+         LIMIT $2`,
+        [tsQuery, limit]
+      );
+    } catch {
+      result = { rows: [] };
     }
 
-    // Fallback: simple ILIKE search
-    try {
-      const pattern = `%${words.slice(0, 3).join('%')}%`;
-      const rows = await query(
-        `SELECT fact, category, confidence FROM knowledge
-         WHERE fact ILIKE $1 OR category ILIKE $2
-         ORDER BY confidence DESC LIMIT $3`,
-        [pattern, `%${words[0] || ''}%`, limit]
+    // Fallback: ILIKE on most important words
+    if (result.rows.length < 5) {
+      const ilikeParts = words.slice(0, 4).map((w, i) => `fact ILIKE $${i + 1}`);
+      const ilikeVals = words.slice(0, 4).map(w => `%${w}%`);
+      const fallback = await pool.query(
+        `SELECT fact, category, confidence
+         FROM knowledge
+         WHERE ${ilikeParts.join(' OR ')}
+         ORDER BY confidence DESC
+         LIMIT $${ilikeVals.length + 1}`,
+        [...ilikeVals, limit]
       );
-      return rows.rows;
-    } catch {}
-  }
+      // Merge, deduplicate
+      const seen = new Set(result.rows.map(r => r.fact));
+      for (const row of fallback.rows) {
+        if (!seen.has(row.fact)) { result.rows.push(row); seen.add(row.fact); }
+      }
+    }
 
-  // DB unavailable — use in-memory local store
-  return localSearchFacts(message, limit);
-}
+    if (result.rows.length === 0) return '';
 
-// ── STORE NEW FACT ────────────────────────────────────────────
-export async function storeFact(fact, category = 'learned', source = 'conversation', confidence = 0.9) {
-  if (!fact || fact.length < 10) return false;
+    return '\n[ZEARN KNOWLEDGE BASE]\n' +
+      result.rows.slice(0, limit).map(r => `• [${r.category}] ${r.fact}`).join('\n') +
+      '\n';
 
-  // Always store locally (works without DB)
-  localAddFact(fact.trim(), category, source, confidence);
-
-  // Also store in PostgreSQL if available
-  const pool = getPool();
-  if (!pool) return true;  // local store succeeded
-
-  try {
-    await query(
-      `INSERT INTO knowledge (fact, category, source, confidence)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING`,
-      [fact.trim(), category, source, confidence]
-    );
-    return true;
-  } catch {
-    return true;  // local store already succeeded
+  } catch (e) {
+    console.error('[KnowledgeLoader] RAG error:', e.message);
+    return '';
   }
 }
 
-// ── SEARCH FACTS ─────────────────────────────────────────────
-export async function searchFacts(searchTerm, limit = 20) {
+// ── Autonomous web learning ───────────────────────────────────────────────────
+export async function runLearningCycle(topic) {
+  if (!pool) return 0;
+
+  const searchTopic = topic || LEARNING_TOPICS[topicIndex % LEARNING_TOPICS.length];
+  topicIndex++;
+
   try {
-    const rows = await query(
-      `SELECT fact, category, source, confidence, created_at
-       FROM knowledge
-       WHERE fact ILIKE $1 OR category ILIKE $1
-       ORDER BY confidence DESC, created_at DESC
-       LIMIT $2`,
-      [`%${searchTerm}%`, limit]
-    );
-    return rows.rows;
-  } catch {
-    return [];
+    // DuckDuckGo instant answer
+    const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(searchTopic)}&format=json&no_redirect=1&skip_disambig=1`;
+    const resp = await fetch(ddgUrl, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (!resp?.ok) return 0;
+
+    const data = await resp.json().catch(() => null);
+    if (!data) return 0;
+
+    const texts = [];
+    if (data.AbstractText && data.AbstractText.length > 30) texts.push(data.AbstractText);
+    if (data.Answer && data.Answer.length > 20) texts.push(data.Answer);
+    if (data.RelatedTopics) {
+      data.RelatedTopics.slice(0, 5).forEach(t => {
+        if (t?.Text?.length > 30) texts.push(t.Text);
+      });
+    }
+
+    // Also try Wikipedia
+    const wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(searchTopic.replace(/ /g, '_'))}`;
+    const wikiResp = await fetch(wikiUrl, { signal: AbortSignal.timeout(6000) }).catch(() => null);
+    if (wikiResp?.ok) {
+      const wikiData = await wikiResp.json().catch(() => null);
+      if (wikiData?.extract && wikiData.extract.length > 50) {
+        texts.push(...wikiData.extract.split('. ').filter(s => s.length > 40).slice(0, 8));
+      }
+    }
+
+    if (texts.length === 0) return 0;
+
+    let inserted = 0;
+    for (const text of texts) {
+      const fact = text.replace(/\s+/g, ' ').trim().slice(0, 1000);
+      if (fact.length < 20) continue;
+      try {
+        const r = await pool.query(
+          `INSERT INTO knowledge (fact, category, confidence, source)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING
+           RETURNING id`,
+          [fact, 'auto-learned', 0.75, `web-${searchTopic.slice(0, 50)}`]
+        );
+        if (r.rowCount > 0) inserted++;
+      } catch { /* duplicate */ }
+    }
+
+    return inserted;
+  } catch (e) {
+    return 0;
   }
 }
 
-// ── COUNT FACTS ───────────────────────────────────────────────
-export async function countFacts() {
-  try {
-    const r = await query('SELECT COUNT(*) as count FROM knowledge');
-    return parseInt(r.rows[0].count) || 0;
-  } catch {
-    return localCountFacts();  // fallback to local count
-  }
+// ── Start autonomous learning loop ────────────────────────────────────────────
+export function startAutonomousLearning() {
+  if (autonomousInterval) return;
+
+  // Run after 2 min delay on startup, then every 30 min
+  setTimeout(async () => {
+    const n = await runLearningCycle();
+    if (n > 0) console.log(`[KnowledgeLoader] 🌐 Auto-learned ${n} new facts`);
+
+    autonomousInterval = setInterval(async () => {
+      const n = await runLearningCycle();
+      if (n > 0) console.log(`[KnowledgeLoader] 🌐 Auto-learned ${n} new facts`);
+    }, 30 * 60 * 1000);
+
+  }, 2 * 60 * 1000);
+
+  console.log('[KnowledgeLoader] ✅ Autonomous learning scheduled (every 30 min)');
+}
+
+export function getStats() {
+  return { loadedCount, lastLoadTime, topicsLearned: topicIndex };
 }

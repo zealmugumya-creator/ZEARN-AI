@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN Admin Dashboard</title>
+<style>
+:root{--bg:#000509;--s:#04090f;--s2:#060d17;--cyan:#00d4ff;--cyan2:#00ffc3;--green:#3fb950;--red:#f85149;--amber:#e3b341;--purple:#7b61ff;--text:#e8f4ff;--text2:#5a8a9a;--text3:#2a4a5a;--border:rgba(0,212,255,.07);--bhi:rgba(0,212,255,.15);--font:'Segoe UI',system-ui,sans-serif;--mono:'Courier New',monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh}
+#hdr{display:flex;align-items:center;gap:12px;padding:0 20px;height:52px;background:rgba(0,5,9,.97);border-bottom:1px solid var(--bhi);position:sticky;top:0;z-index:100}
+.logo{font-family:var(--mono);font-size:15px;font-weight:700;background:linear-gradient(90deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-right{margin-left:auto;display:flex;gap:8px}
+.hbtn{height:28px;padding:0 12px;border-radius:6px;border:1px solid var(--bhi);background:transparent;color:var(--text2);font-size:11px;cursor:pointer;transition:all .15s}
+.hbtn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+#content{max-width:1200px;margin:0 auto;padding:24px 20px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+@media(max-width:900px){.grid-4,.grid-3{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}}
+.stat-card{background:var(--s);border:1px solid var(--border);border-radius:12px;padding:16px}
+.stat-num{font-family:var(--mono);font-size:32px;font-weight:700;line-height:1}
+.stat-lbl{font-size:11px;color:var(--text3);margin-top:4px;text-transform:uppercase;letter-spacing:.08em}
+.stat-sub{font-size:12px;color:var(--text2);margin-top:6px}
+.card{background:var(--s);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.table{width:100%;border-collapse:collapse;font-size:11px}
+.table th{text-align:left;padding:6px 10px;color:var(--text3);font-weight:600;border-bottom:1px solid var(--border);text-transform:uppercase;font-size:9px;letter-spacing:.08em}
+.table td{padding:8px 10px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:middle}
+.table tr:last-child td{border:none}
+.table tr:hover td{background:rgba(0,212,255,.03);color:var(--text)}
+.badge{display:inline-block;padding:2px 7px;border-radius:6px;font-size:9px;font-weight:700}
+.b-green{background:rgba(63,185,80,.12);color:var(--green)}
+.b-red{background:rgba(248,81,73,.12);color:var(--red)}
+.b-amber{background:rgba(227,179,65,.12);color:var(--amber)}
+.b-cyan{background:rgba(0,212,255,.12);color:var(--cyan)}
+.b-purple{background:rgba(123,97,255,.12);color:var(--purple)}
+.bar-wrap{width:100%;height:6px;background:var(--s2);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--cyan2));transition:width .5s}
+.trend-chart{display:flex;align-items:flex-end;gap:3px;height:60px;padding:4px 0}
+.trend-bar{flex:1;background:rgba(0,212,255,.3);border-radius:2px 2px 0 0;min-height:2px;transition:height .3s;position:relative;cursor:pointer}
+.trend-bar:hover{background:rgba(0,212,255,.6)}
+.trend-bar:hover::after{content:attr(title);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:var(--cyan);padding:2px 6px;border-radius:4px;font-size:9px;white-space:nowrap;pointer-events:none}
+.mode-pill{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--s2);border-radius:7px;margin-bottom:4px}
+.mode-bar{flex:1;height:5px;background:var(--s);border-radius:3px;overflow:hidden}
+.mode-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--cyan));border-radius:3px}
+.evt-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--border);font-size:10px}
+.evt-row:last-child{border:none}
+.section-hdr{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.minput{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--bhi);border-radius:8px;padding:8px 12px;color:var(--text);font-size:12px;margin-bottom:8px;font-family:var(--font);outline:none}
+.minput:focus{border-color:rgba(0,212,255,.4)}
+.btn{height:34px;padding:0 14px;border-radius:8px;font-size:11px;cursor:pointer;border:none;font-family:var(--font);transition:all .15s}
+.btn-p{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700}
+.btn-p:hover{opacity:.88}
+.loading{color:var(--text3);font-size:12px;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<div id="hdr">
+  <div class="logo">&#9000; ZEARN ADMIN</div>
+  <div style="font-size:11px;color:var(--text3)">System Dashboard · Kampala &#127468;&#127468;</div>
+  <div id="last-refresh" style="font-size:10px;color:var(--text3);margin-left:16px"></div>
+  <div class="hdr-right">
+    <button class="hbtn" onclick="refreshAll()">&#8635; Refresh</button>
+    <button class="hbtn" onclick="location.href='/network.html'">&#128225; Network</button>
+    <button class="hbtn" onclick="location.href='/mcp-panel.html'">&#128279; MCP</button>
+    <button class="hbtn" onclick="location.href='/'">&#8592; Chat</button>
+  </div>
+</div>
+
+<div id="content">
+
+<!-- KPI Cards -->
+<div class="grid-4" id="kpi-cards">
+  <div class="stat-card"><div class="stat-num" style="color:var(--cyan)" id="kpi-sessions">—</div><div class="stat-lbl">Active Sessions</div><div class="stat-sub">Last 30 minutes</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:var(--green)" id="kpi-msgs">—</div><div class="stat-lbl">Messages Today</div><div class="stat-sub">Across all users</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:var(--amber)" id="kpi-threats">—</div><div class="stat-lbl">Security Threats</div><div class="stat-sub">Last 24 hours</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:var(--purple)" id="kpi-users">—</div><div class="stat-lbl">Total Users</div><div class="stat-sub">Registered accounts</div></div>
+</div>
+
+<div class="grid-2">
+  <!-- 7-day trend chart -->
+  <div class="card">
+    <div class="card-title">&#128200; 7-Day Activity Trend</div>
+    <div class="trend-chart" id="trend-chart"><div class="loading">Loading...</div></div>
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-top:4px" id="trend-labels"></div>
+  </div>
+
+  <!-- Mode breakdown -->
+  <div class="card">
+    <div class="card-title">&#127919; Top AI Modes (7 days)</div>
+    <div id="modes-chart"><div class="loading">Loading...</div></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Agent usage -->
+  <div class="card">
+    <div class="card-title">&#129302; Agent Usage (7 days)</div>
+    <div id="agents-chart"><div class="loading">Loading...</div></div>
+  </div>
+
+  <!-- Security summary -->
+  <div class="card">
+    <div class="card-title">&#128274; Security Events (24h)</div>
+    <div id="security-events"><div class="loading">Loading...</div></div>
+  </div>
+</div>
+
+<!-- Recent events -->
+<div class="card">
+  <div class="card-title">&#9889; Live Event Stream</div>
+  <div id="event-stream"><div class="loading">Loading...</div></div>
+</div>
+
+<!-- User management (admin only) -->
+<div class="card">
+  <div class="card-title">&#128100; User Management</div>
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <input class="minput" id="admin-token" type="password" placeholder="Admin token" style="margin:0;flex:1"/>
+    <button class="btn btn-p" onclick="loadUsers()">Load Users</button>
+  </div>
+  <div id="users-table"><div style="font-size:11px;color:var(--text3)">Enter admin token to view users</div></div>
+</div>
+
+</div>
+<script>
+const API='https://zearn-backend.onrender.com';
+function H(){return{'Content-Type':'application/json','x-session-id':localStorage.getItem('z_sid')||'admin'}}
+function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fmt(n){return Number(n||0).toLocaleString()}
+
+async function loadDashboard(){
+  try{
+    const r=await fetch(API+'/api/analytics/dashboard',{headers:H()});
+    const d=await r.json();
+
+    // KPIs
+    document.getElementById('kpi-sessions').textContent=fmt(d.today?.activeSessions);
+    document.getElementById('kpi-msgs').textContent=fmt(d.today?.messages);
+
+    // Trend chart
+    const bars=document.getElementById('trend-chart');
+    const labels=document.getElementById('trend-labels');
+    if(d.trend?.length){
+      const max=Math.max(...d.trend.map(t=>t.total),1);
+      bars.innerHTML=d.trend.map(t=>{
+        const pct=Math.round(t.total/max*100);
+        const dt=new Date(t.date).toLocaleDateString('en',{weekday:'short'});
+        return `<div class="trend-bar" style="height:${Math.max(pct,3)}%" title="${dt}: ${t.total} events"></div>`;
+      }).join('');
+      labels.innerHTML=d.trend.map(t=>
+        `<span>${new Date(t.date).toLocaleDateString('en',{weekday:'short'})}</span>`
+      ).join('');
+    } else {
+      bars.innerHTML='<div class="loading">No trend data yet — start chatting!</div>';
+    }
+
+    // Modes chart
+    const modesEl=document.getElementById('modes-chart');
+    if(d.topModes?.length){
+      const max=Math.max(...d.topModes.map(m=>m.count),1);
+      modesEl.innerHTML=d.topModes.map(m=>`
+        <div class="mode-pill">
+          <div style="min-width:70px;font-size:11px;color:var(--text)">${escH(m.mode||'auto')}</div>
+          <div class="mode-bar"><div class="mode-fill" style="width:${Math.round(m.count/max*100)}%"></div></div>
+          <div style="font-size:11px;color:var(--text3);min-width:30px;text-align:right">${fmt(m.count)}</div>
+        </div>`).join('');
+    } else { modesEl.innerHTML='<div class="loading">No mode data yet</div>'; }
+
+    // Agents
+    const agentsEl=document.getElementById('agents-chart');
+    if(d.topAgents?.length){
+      const max=Math.max(...d.topAgents.map(a=>a.count),1);
+      agentsEl.innerHTML=d.topAgents.map(a=>`
+        <div class="mode-pill">
+          <div style="min-width:70px;font-size:11px;color:var(--text)">${escH(a.agent||'chat')}</div>
+          <div class="mode-bar"><div class="mode-fill" style="width:${Math.round(a.count/max*100)}%;background:linear-gradient(90deg,var(--green),var(--cyan))"></div></div>
+          <div style="font-size:11px;color:var(--text3);min-width:30px;text-align:right">${fmt(a.count)}</div>
+        </div>`).join('');
+    } else { agentsEl.innerHTML='<div class="loading">No agent data yet</div>'; }
+
+    // Recent events
+    const streamEl=document.getElementById('event-stream');
+    if(d.recentEvents?.length){
+      streamEl.innerHTML=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        ${d.recentEvents.map(e=>`
+          <div class="evt-row">
+            <span class="badge b-cyan">${escH(e.event_type)}</span>
+            <span style="color:var(--text3);font-family:var(--mono)">${escH(e.session_id.slice(0,12))}</span>
+            <span style="color:var(--text2)">${escH(e.properties?.mode||e.properties?.agent||'')}</span>
+            <span style="margin-left:auto;color:var(--text3)">${new Date(e.created_at).toLocaleTimeString()}</span>
+          </div>`).join('')}
+      </div>`;
+    } else { streamEl.innerHTML='<div class="loading">No events yet — start a conversation in ZEARN</div>'; }
+
+    document.getElementById('last-refresh').textContent='Updated: '+new Date().toLocaleTimeString();
+  }catch(e){console.error('Dashboard error:',e);}
+}
+
+async function loadSecurity(){
+  try{
+    const r=await fetch(API+'/api/security/summary',{headers:H()});
+    const d=await r.json();
+    document.getElementById('kpi-threats').textContent=fmt(d.highThreatCount);
+    document.getElementById('kpi-users').textContent=fmt(d.totalUsers);
+
+    const secEl=document.getElementById('security-events');
+    if(d.last24h?.length){
+      secEl.innerHTML=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        ${d.last24h.slice(0,8).map(e=>{
+          const sevClass=e.severity==='critical'?'b-red':e.severity==='high'?'b-amber':e.severity==='medium'?'b-purple':'b-cyan';
+          return`<div class="evt-row">
+            <span class="badge ${sevClass}">${escH(e.severity)}</span>
+            <span style="color:var(--text)">${escH(e.event_type)}</span>
+            <span style="margin-left:auto;color:var(--text3);font-family:var(--mono)">${fmt(e.c)}x</span>
+          </div>`;
+        }).join('')}
+      </div>`;
+    } else { secEl.innerHTML='<div class="loading">No security events in last 24h ✅</div>'; }
+  }catch(e){ document.getElementById('security-events').innerHTML='<div class="loading">'+e.message+'</div>'; }
+}
+
+async function loadUsers(){
+  const token=document.getElementById('admin-token').value;
+  if(!token){alert('Enter admin token');return;}
+  try{
+    const r=await fetch(API+'/api/admin/users',{headers:{...H(),'x-admin-token':token}});
+    const d=await r.json();
+    if(d.error){document.getElementById('users-table').innerHTML=`<div class="loading" style="color:var(--red)">${escH(d.error)}</div>`;return;}
+    document.getElementById('users-table').innerHTML=`
+      <table class="table">
+        <thead><tr><th>Email/Phone</th><th>Name</th><th>Role</th><th>Status</th><th>Last Login</th><th>Created</th></tr></thead>
+        <tbody>${(d.users||[]).map(u=>`
+          <tr>
+            <td style="font-family:var(--mono)">${escH(u.email||u.phone||'—')}</td>
+            <td>${escH(u.display_name||'—')}</td>
+            <td><span class="badge ${u.role==='admin'?'b-red':u.role==='business'?'b-amber':'b-cyan'}">${escH(u.role)}</span></td>
+            <td><span class="badge ${u.is_active?'b-green':'b-red'}">${u.is_active?'Active':'Disabled'}</span></td>
+            <td>${u.last_login?new Date(u.last_login).toLocaleDateString():'Never'}</td>
+            <td>${new Date(u.created_at).toLocaleDateString()}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }catch(e){document.getElementById('users-table').innerHTML=`<div class="loading" style="color:var(--red)">${escH(e.message)}</div>`;}
+}
+
+function refreshAll(){loadDashboard();loadSecurity();}
+refreshAll();
+setInterval(refreshAll,60000);
+</script>
+</body>
+</html>

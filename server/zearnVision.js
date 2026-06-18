@@ -1,0 +1,510 @@
+/**
+ * ═══════════════════════════════════════════════════════════════
+ * ZEARN AI — UNIVERSAL VISION SYSTEM
+ * Connects to ANY camera: webcam, phone, IP camera, RTSP DVR
+ * 
+ * Modes:
+ *   🔒 Security    — threat detection, intruder alerts
+ *   🎓 Learning    — ZEARN analyzes world, grows knowledge  
+ *   💻 Code        — read code from screen, debug visually
+ *   🚦 Traffic     — count vehicles, detect patterns
+ *   📦 Inventory   — count stock, detect movement
+ *   🔬 Analysis    — describe anything in detail
+ *   🎛 Control     — detect gestures, trigger actions
+ * 
+ * Creator: Mugumya Zeal, Uganda 🇺🇬
+ * ═══════════════════════════════════════════════════════════════
+ */
+
+import pg from 'pg';
+import dotenv from 'dotenv';
+dotenv.config();
+
+const { Pool } = pg;
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+  max: 3,
+});
+
+// ── Vision mode configurations ────────────────────────────────
+export const VISION_MODES = {
+
+  security: {
+    id: 'security',
+    name: 'Security Monitor',
+    icon: '🔒',
+    description: 'Detect threats, intruders, suspicious activity',
+    alertThreshold: 'medium',
+    scanInterval: 15000, // ms
+    prompt: `You are ZEARN's Security Vision System monitoring a live camera feed.
+Analyze this frame for security threats. Check for:
+1. Unauthorized persons in restricted areas
+2. Suspicious behavior (looking around nervously, concealing items)
+3. Unattended valuable items (cash, equipment)
+4. After-hours activity
+5. Crowding or disturbance
+6. Weapons or dangerous objects
+
+Return ONLY valid JSON:
+{
+  "threat_detected": true/false,
+  "threat_level": "none/low/medium/high/critical",
+  "threat_type": "INTRUDER/SUSPICIOUS_BEHAVIOR/UNATTENDED_VALUABLES/CROWD/NONE",
+  "persons_count": 0,
+  "persons_description": ["description of each person"],
+  "items_of_concern": [],
+  "recommended_action": "...",
+  "confidence": "low/medium/high",
+  "scene_description": "brief scene description"
+}`,
+  },
+
+  learning: {
+    id: 'learning',
+    name: 'ZEARN Learning',
+    icon: '🎓',
+    description: 'ZEARN observes the world and expands its knowledge',
+    scanInterval: 30000,
+    prompt: `You are ZEARN's Learning Vision — you are curious and observant.
+Analyze this image to learn from what you see.
+
+Identify and describe:
+1. Objects visible (name them specifically)
+2. Any text visible (read it all)
+3. Technology or equipment present
+4. Environment/setting
+5. Activities happening
+6. Interesting patterns or phenomena
+7. Something you find curious or worth learning more about
+
+Return ONLY valid JSON:
+{
+  "objects": ["specific object names"],
+  "text_visible": "all text you can read",
+  "technology_present": ["tech items"],
+  "environment": "indoor/outdoor + description",
+  "activities": ["what is happening"],
+  "facts_to_learn": [
+    {"fact": "specific learnable fact from this image", "category": "science/tech/business/general"}
+  ],
+  "curiosity_question": "one question this image makes you want to research",
+  "scene_summary": "2 sentence description"
+}`,
+  },
+
+  code: {
+    id: 'code',
+    name: 'Code Vision',
+    icon: '💻',
+    description: 'Read and analyze code from screen or whiteboard',
+    scanInterval: 5000,
+    prompt: `You are ZEARN's Code Vision — specialized in reading and analyzing code from images.
+
+Analyze this image and:
+1. Read ALL code visible (transcribe it exactly)
+2. Identify the programming language
+3. Find bugs or errors
+4. Suggest improvements
+5. Explain what the code does
+
+Return ONLY valid JSON:
+{
+  "code_detected": true/false,
+  "language": "javascript/python/java/etc",
+  "code_transcription": "exact code as text",
+  "errors_found": ["line N: description of error"],
+  "warnings": ["potential issues"],
+  "code_explanation": "what this code does",
+  "suggested_fix": "fixed version if errors found",
+  "complexity": "simple/moderate/complex"
+}`,
+  },
+
+  traffic: {
+    id: 'traffic',
+    name: 'Traffic Analysis',
+    icon: '🚦',
+    description: 'Count vehicles, detect patterns, traffic flow',
+    scanInterval: 10000,
+    prompt: `You are ZEARN's Traffic Analysis System.
+Analyze this camera frame for traffic and movement patterns.
+
+Count and classify:
+1. All vehicles (cars, trucks, motorcycles, bodas, taxis)
+2. Pedestrians
+3. Traffic flow direction and density
+4. Any incidents or hazards
+5. Traffic rule violations
+
+Return ONLY valid JSON:
+{
+  "vehicle_count": {
+    "cars": 0, "trucks": 0, "motorcycles": 0,
+    "buses": 0, "bodas": 0, "taxis": 0, "total": 0
+  },
+  "pedestrian_count": 0,
+  "traffic_density": "empty/light/moderate/heavy/gridlock",
+  "flow_direction": "description",
+  "incidents": [],
+  "violations": [],
+  "road_condition": "clear/wet/blocked/construction",
+  "timestamp_analysis": "time of day estimate",
+  "uganda_context": "Uganda-specific traffic notes"
+}`,
+  },
+
+  inventory: {
+    id: 'inventory',
+    name: 'Stock/Inventory',
+    icon: '📦',
+    description: 'Count items, detect stock levels, log movements',
+    scanInterval: 20000,
+    prompt: `You are ZEARN's Inventory Vision System for a wholesale business.
+Analyze this camera frame for stock and inventory tracking.
+
+Identify:
+1. Products visible (name them specifically)
+2. Approximate quantities
+3. Items being moved (in or out)
+4. Stock levels (full/half/low/empty shelf sections)
+5. Any unauthorized removal
+
+Return ONLY valid JSON:
+{
+  "products_visible": [
+    {"name": "Pepsi 600ml", "quantity_estimate": "50 crates", "condition": "good"}
+  ],
+  "movement_detected": true/false,
+  "movement_direction": "in/out/rearranging/none",
+  "items_being_moved": [],
+  "stock_level": "full/adequate/low/critical",
+  "persons_count": 0,
+  "unauthorized_activity": true/false,
+  "unauthorized_description": "",
+  "shelf_organization": "organized/disorganized/mixed"
+}`,
+  },
+
+  analysis: {
+    id: 'analysis',
+    name: 'Deep Analysis',
+    icon: '🔬',
+    description: 'Analyze anything in detail — documents, objects, scenes',
+    scanInterval: 0, // manual only
+    prompt: `You are ZEARN's Deep Analysis Vision. Analyze this image in complete detail.
+
+Describe everything:
+1. All objects and their positions
+2. All text (read everything)
+3. Colors, shapes, materials
+4. People (appearance, activity, emotion)
+5. Background and environment
+6. Any data, charts, or diagrams
+7. Technical equipment
+8. Anything unusual or notable
+
+Return ONLY valid JSON:
+{
+  "full_description": "comprehensive 3-5 sentence description",
+  "objects": ["detailed object list"],
+  "text_content": "all readable text",
+  "people": [{"description": "...", "activity": "...", "emotion": "..."}],
+  "data_charts": "description if any charts/graphs visible",
+  "technical_items": [],
+  "notable_findings": ["anything unusual or important"],
+  "suggested_questions": ["questions this image raises"]
+}`,
+  },
+
+  gesture: {
+    id: 'gesture',
+    name: 'Gesture Control',
+    icon: '🎛',
+    description: 'Detect hand gestures to control ZEARN',
+    scanInterval: 500, // very fast
+    prompt: `You are ZEARN's Gesture Recognition System.
+Detect hand gestures and body language in this image.
+
+Return ONLY valid JSON:
+{
+  "gesture_detected": true/false,
+  "gesture_type": "thumbs_up/thumbs_down/wave/point/stop/peace/fist/open_palm/none",
+  "gesture_meaning": "approve/reject/hello/indicate/stop/ready/power/listen",
+  "confidence": "low/medium/high",
+  "hand_position": "description",
+  "additional_body_language": "description",
+  "recommended_action": "what ZEARN should do"
+}`,
+  },
+};
+
+// ── Vision session manager ────────────────────────────────────
+class VisionSession {
+  constructor(sessionId, mode, source) {
+    this.sessionId = sessionId;
+    this.mode = VISION_MODES[mode] || VISION_MODES.analysis;
+    this.source = source; // 'webcam', 'phone', 'ip_camera', 'screen'
+    this.active = false;
+    this.frameCount = 0;
+    this.alertCount = 0;
+    this.factsLearned = 0;
+    this.interval = null;
+    this.callbacks = {
+      onAlert: null,
+      onFrame: null,
+      onFact: null,
+      onGesture: null,
+    };
+  }
+}
+
+const activeSessions = new Map();
+
+// ── Setup vision tables ───────────────────────────────────────
+export async function setupVisionTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS vision_sessions (
+      id TEXT PRIMARY KEY,
+      session_id TEXT,
+      mode TEXT,
+      source TEXT,
+      started_at TIMESTAMPTZ DEFAULT NOW(),
+      ended_at TIMESTAMPTZ,
+      frames_analyzed INTEGER DEFAULT 0,
+      alerts_generated INTEGER DEFAULT 0,
+      facts_learned INTEGER DEFAULT 0,
+      is_active BOOLEAN DEFAULT true
+    );
+    CREATE TABLE IF NOT EXISTS vision_alerts (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT,
+      mode TEXT,
+      threat_level TEXT,
+      threat_type TEXT,
+      description TEXT,
+      frame_data TEXT,
+      action_taken TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS vision_facts (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT,
+      fact TEXT,
+      category TEXT,
+      source_mode TEXT,
+      curiosity_question TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_valerts_session ON vision_alerts(session_id);
+    CREATE INDEX IF NOT EXISTS idx_vfacts_session ON vision_facts(session_id);
+  `).catch(e => console.error('[Vision] Table setup:', e.message));
+  console.log('✅ Vision tables ready');
+}
+
+// ── Analyze a single frame ────────────────────────────────────
+export async function analyzeFrame(frameBase64, mode = 'analysis', callAI) {
+  const modeConfig = VISION_MODES[mode] || VISION_MODES.analysis;
+
+  if (!frameBase64) return { error: 'No frame provided' };
+
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!geminiKey) return { error: 'GEMINI_API_KEY not set — vision requires Gemini' };
+
+  try {
+    // Use Gemini Vision (handles images natively)
+    const https = await import('https');
+    const body = JSON.stringify({
+      contents: [{
+        parts: [
+          { text: modeConfig.prompt },
+          { inline_data: { mime_type: 'image/jpeg', data: frameBase64 } }
+        ]
+      }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
+    });
+
+    const rawResponse = await new Promise((resolve, reject) => {
+      const path = `/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+      const req = https.default.request(
+        {
+          hostname: 'generativelanguage.googleapis.com',
+          path, method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(body)
+          }
+        },
+        res => {
+          let d = '';
+          res.on('data', c => d += c);
+          res.on('end', () => {
+            try {
+              const j = JSON.parse(d);
+              if (j.error) return reject(new Error(j.error.message));
+              const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (!text) return reject(new Error('Empty vision response'));
+              resolve(text);
+            } catch(e) { reject(e); }
+          });
+        }
+      );
+      req.on('error', reject);
+      req.setTimeout(30000, () => req.destroy(new Error('Vision timeout')));
+      req.write(body);
+      req.end();
+    });
+
+    // Parse JSON response
+    const jsonMatch = rawResponse.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return { raw: rawResponse, mode, parsed: false };
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    return { ...parsed, mode, parsed: true, timestamp: new Date().toISOString() };
+
+  } catch (e) {
+    console.error('[Vision] analyzeFrame error:', e.message);
+    return { error: e.message, mode };
+  }
+}
+
+// ── Process vision result based on mode ──────────────────────
+export async function processVisionResult(result, mode, sessionId, callAI) {
+  if (!result?.parsed) return;
+
+  const actions = [];
+
+  switch(mode) {
+
+    case 'security': {
+      if (result.threat_detected && result.threat_level !== 'none') {
+        // Save alert to DB
+        await pool.query(
+          `INSERT INTO vision_alerts (session_id, mode, threat_level, threat_type, description)
+           VALUES ($1,$2,$3,$4,$5)`,
+          [sessionId, mode, result.threat_level, result.threat_type,
+           JSON.stringify(result)]
+        ).catch(() => {});
+
+        actions.push({
+          type: 'ALERT',
+          severity: result.threat_level,
+          message: `🚨 ${result.threat_type}: ${result.scene_description}`,
+          data: result
+        });
+
+        // If critical, trigger additional AI analysis
+        if (result.threat_level === 'critical' && callAI) {
+          const deeper = await callAI(
+            'You are ZEARN Security. A critical threat was detected. Provide immediate recommended actions.',
+            `Threat detected: ${JSON.stringify(result)}`,
+            []
+          );
+          actions.push({ type: 'RECOMMENDATION', message: deeper?.response });
+        }
+      }
+      break;
+    }
+
+    case 'learning': {
+      // Save facts to knowledge base
+      for (const fact of (result.facts_to_learn || [])) {
+        if (fact.fact && fact.fact.length > 20) {
+          await pool.query(
+            `INSERT INTO knowledge (fact, source, confidence, category)
+             VALUES ($1,$2,$3,$4)`,
+            [fact.fact, `vision-learning: ${new Date().toISOString()}`,
+             0.85, fact.category || 'visual-learning']
+          ).catch(() => {});
+
+          await pool.query(
+            `INSERT INTO vision_facts (session_id, fact, category, source_mode, curiosity_question)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [sessionId, fact.fact, fact.category || 'general', 'learning',
+             result.curiosity_question || '']
+          ).catch(() => {});
+        }
+      }
+
+      // Add curiosity question to engine
+      if (result.curiosity_question) {
+        actions.push({ type: 'CURIOSITY', question: result.curiosity_question });
+      }
+
+      actions.push({ type: 'LEARNED', factsCount: result.facts_to_learn?.length || 0 });
+      break;
+    }
+
+    case 'code': {
+      if (result.code_detected) {
+        actions.push({
+          type: 'CODE_DETECTED',
+          language: result.language,
+          code: result.code_transcription,
+          errors: result.errors_found,
+          fix: result.suggested_fix,
+          explanation: result.code_explanation
+        });
+      }
+      break;
+    }
+
+    case 'traffic': {
+      // Save traffic data
+      await pool.query(
+        `INSERT INTO knowledge (fact, source, confidence, category)
+         VALUES ($1,$2,$3,$4)`,
+        [
+          `Traffic observation at ${new Date().toLocaleTimeString()}: ${result.traffic_density} traffic with ${result.vehicle_count?.total || 0} vehicles. ${result.flow_direction}`,
+          'vision-traffic', 0.7, 'traffic-analysis'
+        ]
+      ).catch(() => {});
+
+      actions.push({ type: 'TRAFFIC_DATA', data: result });
+      break;
+    }
+
+    case 'inventory': {
+      if (result.unauthorized_activity) {
+        actions.push({
+          type: 'INVENTORY_ALERT',
+          severity: 'high',
+          message: result.unauthorized_description,
+          items: result.items_being_moved
+        });
+      }
+      actions.push({ type: 'INVENTORY_DATA', products: result.products_visible });
+      break;
+    }
+
+    case 'gesture': {
+      if (result.gesture_detected && result.confidence !== 'low') {
+        actions.push({
+          type: 'GESTURE',
+          gesture: result.gesture_type,
+          meaning: result.gesture_meaning,
+          action: result.recommended_action
+        });
+      }
+      break;
+    }
+  }
+
+  return actions;
+}
+
+// ── Get vision stats ──────────────────────────────────────────
+export async function getVisionStats(sessionId) {
+  try {
+    const [alerts, facts] = await Promise.all([
+      pool.query('SELECT COUNT(*) FROM vision_alerts WHERE session_id=$1', [sessionId]),
+      pool.query('SELECT COUNT(*) FROM vision_facts WHERE session_id=$1', [sessionId]),
+    ]);
+    return {
+      alerts: parseInt(alerts.rows[0].count),
+      facts_learned: parseInt(facts.rows[0].count),
+    };
+  } catch { return { alerts: 0, facts_learned: 0 }; }
+}
+
+export { activeSessions };

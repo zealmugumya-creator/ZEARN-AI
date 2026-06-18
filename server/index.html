@@ -11,7 +11,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
 <meta http-equiv="Pragma" content="no-cache"/>
 <meta http-equiv="Expires" content="0"/>
-<!-- v202605230411 -->
+<!-- v202606050447 -->
 <title>ZEARN AI</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
 <style>
@@ -237,7 +237,55 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 /* Monitor security - blur when window not focused */
 #monitor.blurred .mon-body{filter:blur(8px);pointer-events:none}
 
+
+/* ── AGENT INDICATORS ── */
+.agent-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px;min-height:0;overflow:hidden;max-height:0;transition:max-height .3s ease,margin .3s}
+.agent-bar.show{max-height:40px;margin-bottom:8px}
+.agent-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.04em;border:1px solid;animation:agent-pop .3s ease}
+@keyframes agent-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.agent-pill.chat{background:rgba(0,212,255,.1);color:#00d4ff;border-color:rgba(0,212,255,.3)}
+.agent-pill.code{background:rgba(0,255,195,.1);color:#00ffc3;border-color:rgba(0,255,195,.3)}
+.agent-pill.security{background:rgba(255,51,102,.1);color:#ff3366;border-color:rgba(255,51,102,.3)}
+.agent-pill.research{background:rgba(123,97,255,.1);color:#7b61ff;border-color:rgba(123,97,255,.3)}
+.agent-pill.document{background:rgba(255,170,0,.1);color:#ffaa00;border-color:rgba(255,170,0,.3)}
+.agent-pill.memory{background:rgba(0,255,100,.1);color:#00ff64;border-color:rgba(0,255,100,.3)}
+.agent-pill.uganda{background:rgba(255,200,0,.1);color:#ffc800;border-color:rgba(255,200,0,.3)}
+.agent-pill.calculator{background:rgba(0,200,255,.1);color:#00c8ff;border-color:rgba(0,200,255,.3)}
+.agent-pill.planner{background:rgba(200,100,255,.1);color:#c864ff;border-color:rgba(200,100,255,.3)}
+.agent-pill.vision{background:rgba(255,150,0,.1);color:#ff9600;border-color:rgba(255,150,0,.3)}
+.agent-pill.notebook{background:rgba(100,200,100,.1);color:#64c864;border-color:rgba(100,200,100,.3)}
+.agent-pill.active{animation:agent-pulse 1s ease-in-out infinite}
+@keyframes agent-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.task-label{font-size:10px;color:var(--text3);margin-left:2px;font-style:italic}
+.orch-thinking{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);padding:4px 10px;background:rgba(123,97,255,.08);border-radius:8px;border:1px solid rgba(123,97,255,.2)}
+.orch-dots span{width:4px;height:4px;border-radius:50%;background:var(--purple);display:inline-block;animation:td .9s infinite}
+.orch-dots span:nth-child(2){animation-delay:.15s}
+.orch-dots span:nth-child(3){animation-delay:.3s}
+
+
+/* ── LIVE WEB RESULTS ── */
+.web-results{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:12px;margin:8px 0;font-size:12px}
+.web-results-title{font-size:10px;color:var(--cyan);font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.web-item{padding:6px 0;border-bottom:1px solid var(--border);line-height:1.5}
+.web-item:last-child{border:none}
+.web-item-name{font-weight:700;color:var(--text)}
+.web-item-desc{color:var(--text2);font-size:11px}
+.web-item-link{color:var(--cyan);font-size:10px;text-decoration:none}
+.web-item-link:hover{text-decoration:underline}
+.web-item-meta{font-size:10px;color:var(--text3);margin-top:2px}
+.platform-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:10px;font-size:9px;font-weight:700;margin-right:4px}
+.pb-github{background:rgba(88,166,255,.12);color:#58a6ff;border:1px solid rgba(88,166,255,.25)}
+.pb-npm{background:rgba(204,0,0,.12);color:#ff4444;border:1px solid rgba(204,0,0,.25)}
+.pb-mdn{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid var(--bhi)}
+.pb-mui{background:rgba(25,118,210,.12);color:#1976d2;border:1px solid rgba(25,118,210,.25)}
+
 </style>
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#00d4ff"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="ZEARN AI"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
 </head>
 <body>
 
@@ -306,18 +354,30 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="tb-actions">
         <select id="voice-sel"></select>
         <button class="tb-btn" id="autospeak-btn" onclick="toggleAutoSpeak()">🔇</button>
+        <button class="tb-btn" onclick="openPage('/notebook.html')">📓 Notebook</button>
+        <button class="tb-btn" onclick="openPage('/vision-panel.html')" style="color:#ff9600;border-color:rgba(255,150,0,.3)">👁 Vision</button>
         <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
         <button class="tb-btn" onclick="openMonitorLock()">⚙️</button>
+        <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" style="color:var(--cyan2);border-color:rgba(0,255,195,.25)" title="ZEARN Command Monitor">📡</button>
+        <button class="tb-btn" onclick="quickSend('Setup WhatsApp security alerts for my Hikvision cameras')" style="color:#25d366;border-color:rgba(37,211,102,.3)" title="WhatsApp Alerts">📲</button>
+        <button class="tb-btn" onclick="showMemory()" style="color:var(--green);border-color:rgba(63,185,80,.3)" title="What ZEARN Remembers">🧠</button>
+        <button class="tb-btn" id="btn-install" onclick="installPWA()" style="display:none;color:var(--cyan2);border-color:rgba(0,255,195,.3)" title="Install ZEARN App">&#8659; Install</button>
+        <button class="tb-btn" onclick="openPage('/mcp-panel.html')" style="color:var(--purple);border-color:rgba(123,97,255,.3)" title="MCP Tool Integration">&#128279;</button>
       </div>
     </div>
 
     <div id="modebar">
-      <button class="mode-btn on" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
+      <button class="mode-btn on" data-m="auto" onclick="setMode('auto')" style="background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));border-color:rgba(123,97,255,.3);color:#c864ff">⚡ Auto</button>
+      <button class="mode-btn" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
       <button class="mode-btn" data-m="code" onclick="setMode('code')">💻 Code</button>
       <button class="mode-btn" data-m="debug" onclick="setMode('debug')">🔍 Debug</button>
       <button class="mode-btn" data-m="security" onclick="setMode('security')">🔒 Security</button>
       <button class="mode-btn" data-m="research" onclick="setMode('research')">🧠 Research</button>
       <button class="mode-btn" data-m="web" onclick="setMode('web')">🌐 Web</button>
+      <button class="mode-btn" data-m="notebook" onclick="openPage('/notebook.html')" style="border-color:rgba(123,97,255,.3);color:#7b61ff">📓 Notebook</button>
+      <button class="mode-btn" data-m="vision" onclick="openPage('/vision-panel.html')" style="border-color:rgba(255,150,0,.3);color:#ff9600">👁 Vision</button>
+      <button class="mode-btn" data-m="education" onclick="setMode('education')" style="border-color:rgba(63,185,80,.3);color:var(--green)">🎓 Education</button>
+      <button class="mode-btn" data-m="agribridge" onclick="setMode('agribridge')" style="border-color:rgba(255,200,0,.3);color:#ffc800">🌾 AgriBridge</button>
     </div>
 
     <div id="chat">
@@ -326,12 +386,19 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <div class="wlc-name" id="wlc-name">ZEARN AI</div>
         <div class="wlc-q" id="wlc-q">What can I help you with?</div>
         <div class="chips" id="chips">
-          <div class="chip" onclick="quickSend('Debug my code')">🔍 Debug my code</div>
-          <div class="chip" onclick="quickSend('Write code for me')">💻 Write code for me</div>
-          <div class="chip" onclick="quickSend('Explain quantum computing')">🧠 Explain quantum computing</div>
-          <div class="chip" onclick="quickSend('MTN MoMo API setup')">🇺🇬 MTN MoMo API</div>
-          <div class="chip" onclick="quickSend('Security audit this code')">🔒 Security audit</div>
-          <div class="chip" onclick="quickSend('Build a CrewAI swarm')">🤖 Build a CrewAI swarm</div>
+            <div class="chip" onclick="quickSend('Help me write a business proposal for a government tender in Uganda')">📝 Business Proposal</div>
+          <div class="chip" onclick="quickSend('Review my code for bugs and security issues')">🔒 Code + Security Review</div>
+          <div class="chip" onclick="quickSend('Help me start a tech business in Kampala')">🇺🇬 Start a Business</div>
+          <div class="chip" onclick="quickSend('Build me a complete web app with authentication')">💻 Build a Web App</div>
+          <div class="chip" onclick="quickSend('Create a learning plan for me to become a software engineer')">🗺 Learning Plan</div>
+          <div class="chip" onclick="quickSend('Research and write a report on East Africa fintech')">🔍 Research + Report</div>
+          <div class="chip" onclick="openPage('/vision-panel.html')">👁 Open Vision Camera</div>
+          <div class="chip" onclick="quickSend('Help me apply to Makerere University. What are the requirements and how do I apply?')">&#127979; Makerere Admissions</div>
+          <div class="chip" onclick="quickSend('How do I apply for a HESFB student loan in Uganda and how much can I get?')">&#128176; HESFB Student Loan</div>
+          <div class="chip" onclick="quickSend('What are the current crop prices in Uganda and how can I sell through AgriBridge?')">&#127807; Uganda Farm Prices</div>
+          <div class="chip" onclick="openPage('/admin.html')">&#9000; Admin Dashboard</div>
+          <div class="chip" onclick="openPage('/network.html')">&#128225; Network Monitor</div>
+          <div class="chip" onclick="quickSend('What A-Level subject combination should I pick to study medicine at Makerere?')">&#128218; A-Level Subject Guide</div>
         </div>
       </div>
     </div>
@@ -343,7 +410,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
           <button class="icon-btn" onclick="triggerImg()" title="Upload image">🖼</button>
           <button class="icon-btn" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input">🎤</button>
         </div>
-        <textarea id="inp" rows="1" placeholder="Ask ZEARN anything…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
+        <textarea id="inp" rows="1" placeholder="Ask anything — ZEARN picks the best agents automatically…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
         <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
       </div>
       <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00d4ff;margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
@@ -414,6 +481,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <div class="mon-card">
       <h4>📋 Activity Log</h4>
       <div class="mon-log" id="mon-log">Initializing ZEARN systems…</div>
+    </div>
+    <div class="mon-card" style="border-color:rgba(0,255,195,.1)">
+      <h4>🤔 ZEARN's Thoughts</h4>
+      <div id="mon-thoughts" style="font-size:11px;color:var(--text2);line-height:1.7;min-height:60px">Loading thoughts…</div>
+      <div style="margin-top:10px">
+        <h4 style="font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">Currently Curious About</h4>
+        <div id="mon-curiosity" style="font-size:11px;color:#7b61ff;line-height:1.7">Loading…</div>
+      </div>
     </div>
     <div class="mon-card" style="border-color:rgba(123,97,255,.2)">
       <h4>🔮 Private Interface — Creator Only</h4>
@@ -565,7 +640,184 @@ async function sendMsg(){
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}}
 function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 
+
+// Agent display config
+const AGENT_CONFIG = {
+  chat:       { icon: '💬', label: 'Chat',       class: 'chat' },
+  code:       { icon: '💻', label: 'Code',       class: 'code' },
+  security:   { icon: '🔒', label: 'Security',   class: 'security' },
+  research:   { icon: '🔍', label: 'Research',   class: 'research' },
+  document:   { icon: '📝', label: 'Document',   class: 'document' },
+  memory:     { icon: '🧠', label: 'Memory',     class: 'memory' },
+  uganda:     { icon: '🇺🇬', label: 'Uganda',    class: 'uganda' },
+  calculator: { icon: '📊', label: 'Calculate',  class: 'calculator' },
+  planner:    { icon: '🗺', label: 'Planner',    class: 'planner' },
+  vision:     { icon: '👁', label: 'Vision',     class: 'vision' },
+  notebook:   { icon: '📓', label: 'Notebook',   class: 'notebook' },
+};
+
+function showAgentBar(agents, taskName, active=true) {
+  // Remove existing agent bars
+  document.querySelectorAll('.agent-bar').forEach(b => b.remove());
+  if (!agents || !agents.length || (agents.length === 1 && agents[0] === 'chat')) return;
+
+  const bar = document.createElement('div');
+  bar.className = 'agent-bar' + (active ? ' show' : '');
+  bar.innerHTML = agents.map((a, i) => {
+    const cfg = AGENT_CONFIG[a] || { icon: '⚡', label: a, class: 'chat' };
+    return `<span class="agent-pill ${cfg.class}${active && i === 0 ? ' active' : ''}" id="ap-${a}">
+      ${cfg.icon} ${cfg.label}
+    </span>`;
+  }).join('') +
+  (agents.length > 1 ? `<span class="task-label">— ${taskName || 'Orchestrated'}</span>` : '');
+
+  const chat = document.getElementById('chat');
+  chat.appendChild(bar);
+  setTimeout(() => bar.classList.add('show'), 10);
+  return bar;
+}
+
+function activateAgentPill(agentId) {
+  document.querySelectorAll('.agent-pill').forEach(p => p.classList.remove('active'));
+  const pill = document.getElementById('ap-' + agentId);
+  if (pill) pill.classList.add('active');
+}
+
+function finalizeAgentBar(agents) {
+  document.querySelectorAll('.agent-pill').forEach(p => p.classList.remove('active'));
+}
+
+
+// Navigation helper — works on mobile (avoids window.open popup blocker)
+function openPage(url) {
+  // Try new tab first, fall back to same tab if blocked
+  const w = window.open(url, '_blank');
+  if (!w || w.closed || typeof w.closed === 'undefined') {
+    window.location.href = url;
+  }
+}
+
+
+// ── Live platform search ──────────────────────────────────────
+async function searchPlatform(query, platform = 'all') {
+  try {
+    const r = await fetch(API + '/api/search', {
+      method: 'POST',
+      headers: H(),
+      body: JSON.stringify({ query, platforms: [platform] })
+    });
+    const d = await r.json();
+    return d;
+  } catch(e) {
+    return { error: e.message };
+  }
+}
+
+function renderWebResults(results) {
+  if (!results || Object.keys(results).length === 0) return '';
+  let html = '';
+
+  if (results.github_repos?.length) {
+    html += `<div class="web-results">
+      <div class="web-results-title">🐙 GitHub Repositories</div>
+      ${results.github_repos.map(r => `
+        <div class="web-item">
+          <div class="web-item-name">${escH(r.name)}</div>
+          <div class="web-item-desc">${escH(r.description || 'No description')}</div>
+          <div class="web-item-meta">⭐ ${(r.stars||0).toLocaleString()} · ${escH(r.language||'?')}</div>
+          <a class="web-item-link" href="${escH(r.url)}" target="_blank">→ View on GitHub</a>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (results.npm_packages?.length) {
+    html += `<div class="web-results">
+      <div class="web-results-title">📦 npm Packages</div>
+      ${results.npm_packages.map(p => `
+        <div class="web-item">
+          <div class="web-item-name">${escH(p.name)} <span style="color:var(--text3)">v${escH(p.version||'?')}</span></div>
+          <div class="web-item-desc">${escH(p.description || '')}</div>
+          <div class="web-item-meta">npm install ${escH(p.name)}</div>
+          <a class="web-item-link" href="${escH(p.url)}" target="_blank">→ View on npm</a>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (results.mdn_docs?.length) {
+    html += `<div class="web-results">
+      <div class="web-results-title">📖 MDN Documentation</div>
+      ${results.mdn_docs.map(d => `
+        <div class="web-item">
+          <div class="web-item-name">${escH(d.title)}</div>
+          <div class="web-item-desc">${escH((d.summary||'').slice(0,120))}…</div>
+          <a class="web-item-link" href="${escH(d.url)}" target="_blank">→ Read on MDN</a>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (results.web_search?.abstract) {
+    html += `<div class="web-results">
+      <div class="web-results-title">🌐 Web Search</div>
+      <div class="web-item"><div class="web-item-desc">${escH(results.web_search.abstract)}</div></div>
+    </div>`;
+  }
+
+  return html;
+}
+
+// Auto-search when user asks about specific platforms
+async function handleWebModeSearch(message) {
+  if (activeMode !== 'web' && activeMode !== 'research') return;
+  const d = await searchPlatform(message);
+  if (d.results && Object.keys(d.results).length > 0) {
+    const html = renderWebResults(d.results);
+    if (html) addMsg('assistant', '**Live search results:**
+
+' + html);
+  }
+}
+
+
+// ── Show what ZEARN remembers about this user ─────────────────
+async function showMemory() {
+  try {
+    const sid = getSid();
+    const r = await fetch(API + '/api/memory/' + sid, { headers: H() });
+    const d = await r.json();
+
+    let md_text = '';
+
+    if (d.profile && (d.profile.name || d.profile.location || d.profile.occupation || d.profile.interests?.length)) {
+      md_text += '**👤 Your Profile**\n\n';
+      if (d.profile.name) md_text += `- Name: **${d.profile.name}**\n`;
+      if (d.profile.location) md_text += `- Location: ${d.profile.location}\n`;
+      if (d.profile.occupation) md_text += `- Occupation: ${d.profile.occupation}\n`;
+      if (d.profile.expertise_level && d.profile.expertise_level !== 'unknown') md_text += `- Expertise: ${d.profile.expertise_level}\n`;
+      if (d.profile.interests?.length) md_text += `- Interests: ${d.profile.interests.join(', ')}\n`;
+      if (d.profile.total_conversations) md_text += `- Conversations remembered: ${d.profile.total_conversations}\n`;
+      md_text += '\n';
+    }
+
+    if (d.memories?.length) {
+      md_text += '**💭 Things I Remember**\n\n';
+      d.memories.slice(0, 10).forEach(m => {
+        md_text += `- *[${m.memory_type}]* ${m.content}\n`;
+      });
+    }
+
+    if (!d.profile?.name && !d.memories?.length) {
+      md_text = "I don't have any saved memories about you yet. Keep chatting and I'll start remembering things about you, your projects, and your preferences across all our conversations — even when you start a new chat.";
+    }
+
+    addMsg('assistant', md_text);
+  } catch(e) {
+    addMsg('assistant', 'Could not load memory: ' + e.message);
+  }
+}
+
+
 async function sendText(text){
+  if(checkSpecialCommands(text))return;
   if(busy)return;busy=true;
   document.getElementById('send-btn').disabled=true;
   document.getElementById('welcome').style.display='none';
@@ -579,10 +831,10 @@ async function sendText(text){
     if(!convId)convId='tmp_'+Date.now();
   }
 
-  // Typing indicator
+  // Show orchestration thinking indicator
   const typingId='typing_'+Date.now();
   const tw=document.createElement('div');tw.className='msg-wrap assistant';tw.id=typingId;
-  tw.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>';
+  tw.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg"><div class="orch-thinking"><div class="orch-dots"><span></span><span></span><span></span></div> ZEARN is thinking…</div></div></div>';
   document.getElementById('chat').appendChild(tw);tw.scrollIntoView({block:'end'});
 
   try{
@@ -614,7 +866,24 @@ async function sendText(text){
         if(blk.startsWith(':'))continue;
         if(!blk.startsWith('data:'))continue;
         const raw=blk.slice(5).trim();if(raw==='[DONE]')break;
-        try{const p=JSON.parse(raw);if(p.text){full+=p.text;bubble.innerHTML=md(full);wrap.scrollIntoView({block:'end'})}}catch{}
+        try{
+          const p=JSON.parse(raw);
+          if(p.text){
+            full+=p.text;
+            bubble.innerHTML=md(full);
+            wrap.scrollIntoView({block:'end'});
+          }
+          // Show agent pills when we get agent info
+          if(p.agents && p.agents.length > 1 && !wrap.querySelector('.agent-bar')){
+            const bar = document.createElement('div');
+            bar.className = 'agent-bar show';
+            bar.innerHTML = p.agents.map(a=>{
+              const cfg=AGENT_CONFIG[a]||{icon:'⚡',label:a,class:'chat'};
+              return `<span class="agent-pill ${cfg.class}">${cfg.icon} ${cfg.label}</span>`;
+            }).join('') + (p.task ? `<span class="task-label">— ${p.task}</span>` : '');
+            wrap.querySelector('.msg-body').insertBefore(bar, wrap.querySelector('.msg'));
+          }
+        }catch{}
       }
     }
     if(!full)full='I encountered an error. Please try again.';
@@ -913,6 +1182,30 @@ async function monRefresh(){
       ts+' 🔄 Next learning in ~30min\n'+
       ts+' 🛡 '+d.agents?.length+' agents active\n'+
       (log.innerHTML||'');
+
+    // Load ZEARN's thoughts and curiosity
+    try {
+      const tr = await fetch(API+'/api/thoughts');
+      if(tr.ok){
+        const td = await tr.json();
+        const thoughtsEl = document.getElementById('mon-thoughts');
+        if(thoughtsEl && td.thoughts?.length){
+          thoughtsEl.innerHTML = td.thoughts.slice(0,4).map(t=>
+            `<div style="margin-bottom:6px;padding:6px 8px;background:rgba(0,255,195,.04);border-radius:6px;border-left:2px solid rgba(0,255,195,.3)">
+              💭 ${t.thought.slice(0,120)}
+              <span style="color:var(--text3);font-size:9px;display:block;margin-top:2px">${new Date(t.created_at).toLocaleTimeString()}</span>
+            </div>`
+          ).join('');
+        } else if(thoughtsEl) thoughtsEl.textContent = 'No thoughts yet — start chatting!';
+
+        const curEl = document.getElementById('mon-curiosity');
+        if(curEl && td.curiosity?.current_curiosity?.length){
+          curEl.innerHTML = td.curiosity.current_curiosity.map(q=>
+            `<div style="margin-bottom:4px">❓ ${q.slice(0,80)}…</div>`
+          ).join('');
+        }
+      }
+    } catch {}
   }catch(e){log.innerHTML='[ERR] '+e.message}
 }
 async function monChat(){
@@ -939,6 +1232,101 @@ window.addEventListener('load',()=>{
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
+
+// ── PWA Service Worker ────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    console.log('[SW] Registered:', reg.scope);
+    // Check for updates
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner();
+        }
+      });
+    });
+  }).catch(err => console.log('[SW] Registration failed:', err));
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type === 'SYNC_SUCCESS') {
+      addMsg('assistant', '✅ Offline message delivered successfully.');
+    }
+  });
+}
+
+// ── PWA Install prompt ────────────────────────────────────────
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('btn-install').style.display = 'flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('btn-install').style.display = 'none';
+  addMsg('assistant', '✅ ZEARN AI installed! You can now open it from your home screen — it works offline too.');
+});
+
+function installPWA() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') addMsg('assistant', '🎉 ZEARN AI installed to home screen!');
+      deferredInstallPrompt = null;
+    });
+  } else {
+    addMsg('assistant', 'To install ZEARN:\n\n**Chrome/Android:** Menu → Add to Home Screen\n**Safari/iOS:** Share → Add to Home Screen\n**Chrome Desktop:** Click the install icon in the address bar');
+  }
+}
+
+function showUpdateBanner() {
+  const banner = document.createElement('div');
+  banner.style.cssText = 'position:fixed;top:52px;left:0;right:0;background:var(--cyan);color:#000;padding:8px 16px;font-size:12px;display:flex;align-items:center;gap:10px;z-index:200;font-weight:600';
+  banner.innerHTML = '🔄 ZEARN update available! <button onclick="window.location.reload()" style="margin-left:auto;padding:4px 12px;border-radius:6px;border:none;background:#000;color:var(--cyan);cursor:pointer;font-weight:700">Update Now</button>';
+  document.body.appendChild(banner);
+}
+
+// ── Push notification setup ───────────────────────────────────
+async function setupPushNotifications() {
+  if (!('Notification' in window)) { addMsg('assistant', 'Push notifications not supported in this browser'); return; }
+  const permission = await Notification.requestPermission();
+  if (permission === 'granted') {
+    addMsg('assistant', '✅ Push notifications enabled! ZEARN will alert you for critical security events.');
+  } else {
+    addMsg('assistant', 'Notification permission denied. You can enable it in browser settings.');
+  }
+}
+
+// ── WhatsApp alert quick setup ────────────────────────────────
+async function setupWhatsApp(phone, apiKey) {
+  if (!phone || !apiKey) {
+    addMsg('assistant', `To set up WhatsApp alerts:\n\n1. Go to **callmebot.com**\n2. Send "I allow callmebot to send me messages" to +34 644 597 79 on WhatsApp\n3. You'll receive your API key\n4. Come back and say: **Setup WhatsApp alerts for +256XXXXXXXXX with apikey YOUR_KEY**`);
+    return;
+  }
+  try {
+    const r = await fetch(API + '/api/alerts/whatsapp', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ phone, apiKey, message: '✅ ZEARN AI security alerts activated! This is a test message from ZEARN Vision.' })
+    });
+    const d = await r.json();
+    if (d.sent) addMsg('assistant', `✅ WhatsApp alerts set up for **${phone}**! A test message was sent. You'll now receive security alerts from your cameras via WhatsApp.`);
+    else addMsg('assistant', '❌ WhatsApp setup failed: ' + (d.response || 'Check your phone number and API key'));
+  } catch(e) { addMsg('assistant', 'Error: ' + e.message); }
+}
+
+// Parse WhatsApp setup command from chat
+function checkSpecialCommands(text) {
+  const lower = text.toLowerCase();
+  // "setup whatsapp alerts for +256755966690 with apikey abc123"
+  const waMatch = text.match(/whatsapp.*?(\+\d{10,15}).*?apikey\s+(\S+)/i);
+  if (waMatch) { setupWhatsApp(waMatch[1], waMatch[2]); return true; }
+  // "install zearn" or "add to home screen"
+  if (/install zearn|add to home screen|install app/i.test(text)) { installPWA(); return true; }
+  // "enable notifications" or "push notifications"
+  if (/enable notification|push notification/i.test(text)) { setupPushNotifications(); return true; }
+  return false;
+}
+
 </script>
 </body>
 </html>

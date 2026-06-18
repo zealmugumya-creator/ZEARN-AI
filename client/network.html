@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN Network Monitor</title>
+<style>
+:root{--bg:#000509;--s:#04090f;--s2:#060d17;--cyan:#00d4ff;--cyan2:#00ffc3;--green:#3fb950;--red:#f85149;--amber:#e3b341;--purple:#7b61ff;--text:#e8f4ff;--text2:#5a8a9a;--text3:#2a4a5a;--border:rgba(0,212,255,.07);--bhi:rgba(0,212,255,.15);--font:'Segoe UI',system-ui,sans-serif;--mono:'Courier New',monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh}
+#hdr{display:flex;align-items:center;gap:12px;padding:0 20px;height:52px;background:rgba(0,5,9,.97);border-bottom:1px solid var(--bhi);position:sticky;top:0;z-index:100}
+.logo{font-family:var(--mono);font-size:15px;font-weight:700;background:linear-gradient(90deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-right{margin-left:auto;display:flex;gap:8px}
+.hbtn{height:28px;padding:0 12px;border-radius:6px;border:1px solid var(--bhi);background:transparent;color:var(--text2);font-size:11px;cursor:pointer}
+.hbtn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.hbtn.primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;border:none;font-weight:700}
+#content{max-width:1200px;margin:0 auto;padding:20px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:900px){.grid-4{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}}
+.stat{background:var(--s);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center}
+.stat-num{font-family:var(--mono);font-size:28px;font-weight:700}
+.stat-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-top:3px}
+.card{background:var(--s);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.node-card{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--s2);margin-bottom:8px;transition:border-color .2s}
+.node-card:hover{border-color:var(--bhi)}
+.node-card.online{border-left:3px solid var(--green)}
+.node-card.offline{border-left:3px solid var(--red)}
+.node-card.unknown{border-left:3px solid var(--text3)}
+.node-icon{font-size:22px;flex-shrink:0}
+.node-info{flex:1;min-width:0}
+.node-name{font-size:13px;font-weight:700}
+.node-ip{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.node-type{font-size:10px;color:var(--text3)}
+.node-right{text-align:right;flex-shrink:0}
+.node-status{font-size:11px;font-weight:700}
+.ns-online{color:var(--green)}
+.ns-offline{color:var(--red)}
+.ns-unknown{color:var(--text3)}
+.node-latency{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.uptime-bar{width:80px;height:4px;background:var(--s);border-radius:2px;overflow:hidden;margin-top:4px;margin-left:auto}
+.uptime-fill{height:100%;border-radius:2px;background:var(--green)}
+.ping-btn{height:24px;padding:0 8px;border-radius:5px;border:1px solid var(--bhi);background:transparent;color:var(--text3);font-size:10px;cursor:pointer;margin-left:8px}
+.ping-btn:hover{color:var(--cyan);border-color:var(--cyan)}
+.alert-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);font-size:11px}
+.alert-item:last-child{border:none}
+.sev-high{color:var(--amber)}
+.sev-critical{color:var(--red)}
+.sev-medium{color:var(--purple)}
+.rootnet-node{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--s2);margin-bottom:6px}
+.rn-status{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.rn-online{background:var(--green);box-shadow:0 0 8px var(--green)}
+.rn-offline{background:var(--red)}
+.minput{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--bhi);border-radius:8px;padding:8px 12px;color:var(--text);font-size:12px;margin-bottom:8px;font-family:var(--font);outline:none}
+.minput:focus{border-color:rgba(0,212,255,.4)}
+.btn{height:34px;padding:0 14px;border-radius:8px;font-size:11px;cursor:pointer;border:none;transition:all .15s}
+.btn-p{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700}
+.btn-p:hover{opacity:.88}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.loading{color:var(--text3);font-size:12px;padding:16px;text-align:center}
+.cat-icons{router:'🌐',dvr:'📹',computer:'💻',phone:'📱',camera:'📷',device:'🔌',other:'📡'}
+</style>
+</head>
+<body>
+<div id="hdr">
+  <div class="logo">&#128225; ZEARN NETWORK</div>
+  <div style="font-size:11px;color:var(--text3)">RootNet Monitor · Uganda Infrastructure</div>
+  <div id="ping-status" style="font-size:10px;color:var(--text3);margin-left:12px"></div>
+  <div class="hdr-right">
+    <button class="hbtn primary" onclick="pingAll()">&#128225; Ping All</button>
+    <button class="hbtn" onclick="showAddNode=!showAddNode;document.getElementById('add-node-form').style.display=showAddNode?'block':'none'">&#43; Add Device</button>
+    <button class="hbtn" onclick="location.href='/admin.html'">&#9000; Admin</button>
+    <button class="hbtn" onclick="location.href='/'">&#8592; Chat</button>
+  </div>
+</div>
+
+<div id="content">
+
+<div class="grid-4">
+  <div class="stat"><div class="stat-num" style="color:var(--cyan)" id="s-total">—</div><div class="stat-lbl">Total Devices</div></div>
+  <div class="stat"><div class="stat-num" style="color:var(--green)" id="s-online">—</div><div class="stat-lbl">Online</div></div>
+  <div class="stat"><div class="stat-num" style="color:var(--red)" id="s-offline">—</div><div class="stat-lbl">Offline</div></div>
+  <div class="stat"><div class="stat-num" style="color:var(--amber)" id="s-latency">—</div><div class="stat-lbl">Avg Latency</div></div>
+</div>
+
+<!-- Add node form -->
+<div class="card" id="add-node-form" style="display:none">
+  <div class="card-title">&#43; Register New Device</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <input class="minput" id="n-name" placeholder="Device name" style="margin:0"/>
+    <input class="minput" id="n-ip" placeholder="IP address" style="margin:0"/>
+    <select class="minput" id="n-type" style="margin:0">
+      <option value="router">Router</option><option value="dvr">DVR/NVR</option>
+      <option value="computer">Computer</option><option value="camera">IP Camera</option>
+      <option value="phone">Phone/Tablet</option><option value="device">Other Device</option>
+    </select>
+    <select class="minput" id="n-cat" style="margin:0">
+      <option value="network">Network</option><option value="security">Security</option>
+      <option value="compute">Compute</option><option value="mobile">Mobile</option><option value="other">Other</option>
+    </select>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button class="btn btn-p" onclick="addNode()">&#43; Add Device</button>
+    <button class="btn" style="border:1px solid var(--bhi);color:var(--text2);background:transparent" onclick="document.getElementById('add-node-form').style.display='none'">Cancel</button>
+  </div>
+  <div id="add-status" style="font-size:11px;color:var(--cyan);margin-top:8px"></div>
+</div>
+
+<div class="grid-2">
+  <!-- Device list -->
+  <div class="card">
+    <div class="card-title">&#128225; Network Devices <span id="device-count" style="color:var(--text3);font-size:10px;margin-left:auto"></span></div>
+    <div id="node-list"><div class="loading">Loading devices...</div></div>
+  </div>
+
+  <!-- Alerts + RootNet -->
+  <div>
+    <div class="card">
+      <div class="card-title">&#9888; Network Alerts</div>
+      <div id="alert-list"><div class="loading">Loading...</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">&#127758; RootNet Mesh Nodes</div>
+      <div id="rootnet-list"><div class="loading">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const API='https://zearn-backend.onrender.com';
+let showAddNode=false;
+function H(){return{'Content-Type':'application/json','x-session-id':localStorage.getItem('z_sid')||'net'}}
+function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+const TYPE_ICONS={router:'🌐',dvr:'📹',computer:'💻',camera:'📷',phone:'📱',device:'🔌',default:'📡'};
+function nodeIcon(type){return TYPE_ICONS[type]||TYPE_ICONS.default}
+
+async function loadTopology(){
+  try{
+    const r=await fetch(API+'/api/network/topology',{headers:H()});
+    const d=await r.json();
+    const {nodes=[],stats={},alerts=[]}=d;
+
+    document.getElementById('s-total').textContent=stats.total||0;
+    document.getElementById('s-online').textContent=stats.online||0;
+    document.getElementById('s-offline').textContent=stats.offline||0;
+    document.getElementById('s-latency').textContent=stats.avgLatency?Math.round(stats.avgLatency)+'ms':'—';
+    document.getElementById('device-count').textContent=nodes.length+' devices';
+
+    const list=document.getElementById('node-list');
+    if(!nodes.length){list.innerHTML='<div class="loading">No devices registered yet</div>';return;}
+    list.innerHTML=nodes.map(n=>{
+      const uptime=Math.round(n.uptime_percent||0);
+      const statusClass=n.status==='online'?'online':n.status==='offline'?'offline':'unknown';
+      return`<div class="node-card ${statusClass}">
+        <div class="node-icon">${nodeIcon(n.type)}</div>
+        <div class="node-info">
+          <div class="node-name">${escH(n.name)}</div>
+          <div class="node-ip">${escH(n.ip)}</div>
+          <div class="node-type">${escH(n.category)} · ${escH(n.type)}</div>
+        </div>
+        <div class="node-right">
+          <div class="node-status ns-${n.status==='online'?'online':n.status==='offline'?'offline':'unknown'}">${n.status==='online'?'● ONLINE':n.status==='offline'?'● OFFLINE':'● UNKNOWN'}</div>
+          <div class="node-latency">${n.avg_latency_ms?n.avg_latency_ms+'ms':''} · ${uptime}% up</div>
+          <div class="uptime-bar"><div class="uptime-fill" style="width:${uptime}%;background:${uptime>80?'var(--green)':uptime>50?'var(--amber)':'var(--red)'}"></div></div>
+        </div>
+        <button class="ping-btn" onclick="pingOne('${escH(n.ip)}','${escH(n.name)}')">Ping</button>
+        <button class="ping-btn" onclick="removeNode(${n.id},'${escH(n.name)}')" style="border-color:rgba(248,81,73,.3);color:var(--red)">✕</button>
+      </div>`;
+    }).join('');
+
+    // Alerts
+    const alertEl=document.getElementById('alert-list');
+    if(!alerts.length){alertEl.innerHTML='<div class="loading">✅ No active network alerts</div>';return;}
+    alertEl.innerHTML=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden">
+      ${alerts.map(a=>`<div class="alert-item">
+        <span style="font-size:16px">${a.severity==='high'||a.severity==='critical'?'🔴':'🟡'}</span>
+        <div style="flex:1"><div style="font-weight:700;color:var(--text)">${escH(a.node_name)}</div>
+        <div style="color:var(--text3)">${escH(a.message)}</div></div>
+        <div style="font-size:10px;color:var(--text3)">${new Date(a.created_at).toLocaleTimeString()}</div>
+      </div>`).join('')}
+    </div>`;
+  }catch(e){document.getElementById('node-list').innerHTML=`<div class="loading" style="color:var(--red)">${escH(e.message)}</div>`;}
+}
+
+async function loadRootNet(){
+  try{
+    const r=await fetch(API+'/api/rootnet/nodes',{headers:H()});
+    const d=await r.json();
+    const {nodes=[],stats={}}=d;
+    const el=document.getElementById('rootnet-list');
+    if(!nodes.length){
+      el.innerHTML='<div class="loading">No RootNet mesh nodes registered yet.<br><br>To add a node, send a POST to /api/rootnet/heartbeat from your LoRa T-Beam device.</div>';
+      return;
+    }
+    el.innerHTML=nodes.map(n=>`
+      <div class="rootnet-node">
+        <div class="rn-status ${n.status==='online'?'rn-online':'rn-offline'}"></div>
+        <div style="flex:1">
+          <div style="font-size:12px;font-weight:700">${escH(n.name||n.node_id)}</div>
+          <div style="font-size:10px;color:var(--text3)">${escH(n.location||'Unknown location')} · ${n.lora_freq}MHz</div>
+        </div>
+        ${n.battery_percent!=null?`<div style="font-size:10px;color:${n.battery_percent>30?'var(--green)':'var(--red)'}">${n.battery_percent}%🔋</div>`:''}
+        ${n.signal_strength!=null?`<div style="font-size:10px;color:var(--cyan);margin-left:8px">${n.signal_strength}dBm</div>`:''}
+      </div>`).join('');
+  }catch(e){document.getElementById('rootnet-list').innerHTML=`<div class="loading">${escH(e.message)}</div>`;}
+}
+
+async function pingAll(){
+  document.getElementById('ping-status').textContent='Pinging all devices...';
+  try{
+    const r=await fetch(API+'/api/network/ping-all',{method:'POST',headers:H()});
+    const d=await r.json();
+    const online=d.results?.filter(r=>r.success).length||0;
+    document.getElementById('ping-status').textContent=`Last scan: ${online}/${d.results?.length||0} online — ${new Date().toLocaleTimeString()}`;
+    loadTopology();
+  }catch(e){document.getElementById('ping-status').textContent='Ping error: '+e.message;}
+}
+
+async function pingOne(ip,name){
+  try{
+    const r=await fetch(API+'/api/network/ping',{method:'POST',headers:H(),body:JSON.stringify({ip})});
+    const d=await r.json();
+    alert(`${name} (${ip})\n${d.success?'✅ Online — '+d.latency+'ms':'❌ Offline — '+d.error}`);
+    loadTopology();
+  }catch(e){alert('Ping error: '+e.message);}
+}
+
+async function addNode(){
+  const name=document.getElementById('n-name').value.trim();
+  const ip=document.getElementById('n-ip').value.trim();
+  const type=document.getElementById('n-type').value;
+  const category=document.getElementById('n-cat').value;
+  if(!name||!ip){document.getElementById('add-status').textContent='Name and IP required';return;}
+  try{
+    await fetch(API+'/api/network/nodes',{method:'POST',headers:H(),body:JSON.stringify({name,ip,type,category})});
+    document.getElementById('add-status').textContent='✅ Device added';
+    document.getElementById('n-name').value='';
+    document.getElementById('n-ip').value='';
+    loadTopology();
+  }catch(e){document.getElementById('add-status').textContent='Error: '+e.message;}
+}
+
+async function removeNode(id,name){
+  if(!confirm(`Remove ${name}?`))return;
+  try{
+    await fetch(API+'/api/network/nodes/'+id,{method:'DELETE',headers:H()});
+    loadTopology();
+  }catch(e){alert(e.message);}
+}
+
+loadTopology();
+loadRootNet();
+setInterval(()=>{loadTopology();loadRootNet();},60000);
+// Auto-ping every 5 minutes
+setInterval(pingAll,5*60*1000);
+</script>
+</body>
+</html>

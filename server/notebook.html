@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN Notebook</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#000914;--surface:#060f1c;--surface2:#0a1828;--surface3:#0d2035;
+  --cyan:#00d4ff;--cyan2:#00ffc3;--purple:#7b61ff;--gold:#ffd700;
+  --text:#e8f4ff;--text2:#6a8a9a;--text3:#3a5a6a;
+  --border:rgba(0,212,255,.08);--bhi:rgba(0,212,255,.18);
+  --font:'Syne',sans-serif;--mono:'Orbitron',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#app{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column}
+/* TOPBAR */
+#topbar{height:52px;padding:0 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);background:rgba(0,9,20,.85);backdrop-filter:blur(12px);flex-shrink:0}
+.tb-logo{font-family:var(--mono);font-size:14px;font-weight:900;background:linear-gradient(90deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-decoration:none}
+.tb-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tb-btn{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--bhi);background:transparent;color:var(--text2);font-size:11px;font-family:var(--font);cursor:pointer;transition:all .2s}
+.tb-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.tb-btn.primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700;border:none}
+/* BODY */
+#body{flex:1;display:flex;overflow:hidden}
+/* SIDEBAR */
+#sidebar{width:240px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--surface);flex-shrink:0}
+.sb-section{padding:14px 12px 6px;font-size:9px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase}
+.nb-item{padding:9px 12px;cursor:pointer;border-radius:9px;margin:2px 6px;transition:all .15s}
+.nb-item:hover{background:rgba(0,212,255,.06)}
+.nb-item.active{background:rgba(0,212,255,.1);border:1px solid var(--bhi)}
+.nb-title{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-meta{font-size:10px;color:var(--text2);margin-top:2px}
+.new-nb-btn{margin:10px;border-radius:10px;border:1px dashed var(--bhi);background:transparent;color:var(--text2);padding:9px;font-size:11px;font-family:var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:all .2s}
+.new-nb-btn:hover{background:rgba(0,212,255,.06);color:var(--cyan)}
+/* SOURCES */
+.sb-sources{padding:6px;border-top:1px solid var(--border);margin-top:auto}
+.src-item{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;cursor:pointer;transition:all .15s}
+.src-item:hover{background:rgba(0,212,255,.05)}
+.src-icon{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;background:rgba(0,212,255,.08)}
+.src-name{font-size:11px;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src-del{font-size:10px;color:var(--text3);cursor:pointer;padding:2px 4px;opacity:0;transition:opacity .2s}
+.src-item:hover .src-del{opacity:1}
+.src-del:hover{color:#f85149}
+/* CONTENT */
+#content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+/* TABS */
+#tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--border);background:rgba(0,9,20,.5);overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+#tabs::-webkit-scrollbar{display:none}
+.tab{padding:7px 14px;border-radius:9px 9px 0 0;font-size:11px;color:var(--text2);cursor:pointer;border:1px solid transparent;border-bottom:none;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.tab:hover{background:rgba(0,212,255,.05);color:var(--text)}
+.tab.on{background:var(--surface2);border-color:var(--bhi);color:var(--cyan)}
+/* PANELS */
+#panels{flex:1;overflow:hidden;position:relative}
+.panel{position:absolute;inset:0;display:none;flex-direction:column}
+.panel.on{display:flex}
+.panel-body{flex:1;overflow-y:auto;padding:18px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+/* UPLOAD ZONE */
+.upload-zone{border:2px dashed var(--bhi);border-radius:14px;padding:36px 18px;text-align:center;cursor:pointer;transition:all .25s;margin-bottom:18px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--cyan);background:rgba(0,212,255,.04)}
+.uz-icon{font-size:36px;margin-bottom:10px}
+.uz-title{font-size:15px;color:var(--text);margin-bottom:5px;font-weight:600}
+.uz-sub{font-size:11px;color:var(--text2);line-height:1.6}
+.uz-types{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.uz-type{padding:2px 8px;border-radius:20px;border:1px solid var(--bhi);font-size:9px;color:var(--text2)}
+/* SOURCE CARDS */
+.source-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:18px}
+.source-card{background:var(--surface2);border:1px solid var(--border);border-radius:11px;padding:12px;cursor:pointer;transition:all .2s;position:relative}
+.source-card:hover{border-color:var(--bhi)}
+.sc-icon{font-size:22px;margin-bottom:6px}
+.sc-name{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+.sc-meta{font-size:10px;color:var(--text2)}
+.sc-del{position:absolute;top:7px;right:7px;font-size:10px;color:var(--text3);cursor:pointer;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.sc-del:hover{background:rgba(248,81,73,.2);color:#f85149}
+/* CHAT */
+.chat-msgs{flex:1;overflow-y:auto;padding:14px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.cmsg{margin-bottom:12px;animation:msgin .2s ease}
+@keyframes msgin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.cmsg.user{text-align:right}
+.cmsg.user .cbubble{background:linear-gradient(135deg,rgba(0,212,255,.18),rgba(0,255,195,.1));border:1px solid rgba(0,212,255,.2);display:inline-block;max-width:82%;padding:9px 12px;border-radius:13px;border-bottom-right-radius:3px;font-size:13px;text-align:left}
+.cmsg.ai{display:flex;gap:7px;align-items:flex-start}
+.ai-av{width:24px;height:24px;border-radius:50%;background:radial-gradient(var(--cyan),var(--purple));flex-shrink:0;box-shadow:0 0 7px var(--cyan)}
+.cbubble{background:var(--surface2);border:1px solid var(--border);padding:9px 12px;border-radius:13px;border-bottom-left-radius:3px;font-size:13px;line-height:1.65;max-width:86%}
+.cbubble code{background:rgba(0,0,0,.4);padding:1px 5px;border-radius:4px;font-size:11px;color:var(--cyan2)}
+.cbubble pre{background:rgba(0,0,0,.5);border:1px solid var(--border);border-radius:7px;padding:9px;margin:5px 0;overflow-x:auto;font-size:11px;color:#a8d8ff}
+.cbubble strong{color:var(--text);font-weight:700}
+.cbubble h4{color:var(--cyan);margin:10px 0 4px;font-size:12px;font-family:var(--mono)}
+.citation{display:inline-flex;align-items:center;gap:3px;background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2);border-radius:4px;padding:1px 5px;font-size:9px;color:var(--cyan);cursor:pointer;margin:0 2px}
+.typing-dots{display:flex;gap:4px;padding:4px 0;align-items:center}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:td .9s infinite}
+.typing-dots span:nth-child(2){animation-delay:.15s}
+.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes td{0%,60%,100%{transform:scale(1);opacity:.4}30%{transform:scale(1.4);opacity:1}}
+.chat-inp-wrap{padding:10px;border-top:1px solid var(--border);display:flex;gap:7px;background:rgba(0,9,20,.6);flex-shrink:0}
+.chat-inp{flex:1;background:var(--surface2);border:1px solid var(--bhi);border-radius:12px;padding:9px 12px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;resize:none;max-height:90px;scrollbar-width:none}
+.chat-send{width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-size:14px;cursor:pointer;flex-shrink:0}
+/* FEATURE GRID */
+.feature-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:18px}
+.feat-card{background:var(--surface2);border:1px solid var(--border);border-radius:13px;padding:16px;cursor:pointer;transition:all .2s}
+.feat-card:hover{border-color:var(--bhi);transform:translateY(-1px)}
+.fc-icon{font-size:26px;margin-bottom:8px}
+.fc-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px}
+.fc-desc{font-size:11px;color:var(--text2);line-height:1.5}
+.fc-badge{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:rgba(0,255,195,.15);color:var(--cyan2);border:1px solid rgba(0,255,195,.3)}
+/* RESULT BOX */
+.result-box{background:var(--surface2);border:1px solid var(--border);border-radius:13px;padding:18px;margin-top:14px}
+.result-box h3{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.1em;margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.result-content{font-size:13px;line-height:1.8;color:var(--text);white-space:pre-wrap}
+.result-content strong{color:var(--cyan2)}
+/* TIMELINE */
+.timeline{margin-top:14px;position:relative;padding-left:22px}
+.timeline::before{content:'';position:absolute;left:7px;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--cyan),var(--purple))}
+.tl-item{position:relative;margin-bottom:18px;padding-left:18px}
+.tl-item::before{content:'';position:absolute;left:-18px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 7px var(--cyan);border:2px solid var(--bg)}
+.tl-date{font-family:var(--mono);font-size:9px;color:var(--cyan);letter-spacing:.08em;margin-bottom:3px}
+.tl-title{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px}
+.tl-desc{font-size:11px;color:var(--text2);line-height:1.5}
+/* STUDY GUIDE */
+.sg-section{background:var(--surface2);border:1px solid var(--border);border-radius:11px;margin-bottom:10px;overflow:hidden}
+.sg-header{padding:11px 14px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:background .15s}
+.sg-header:hover{background:rgba(0,212,255,.04)}
+.sg-title{font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:7px}
+.sg-arrow{color:var(--text3);transition:transform .2s;font-size:10px}
+.sg-body{padding:0 14px;max-height:0;overflow:hidden;transition:max-height .3s ease,padding .3s}
+.sg-body.open{max-height:500px;padding:10px 14px}
+.sg-item{padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);line-height:1.5}
+.sg-item:last-child{border:none}
+/* AUDIO PLAYER */
+.audio-player{background:var(--surface2);border:1px solid var(--bhi);border-radius:14px;padding:18px;margin-top:14px}
+.ap-title{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:.1em;margin-bottom:14px}
+.ap-wave{height:44px;background:rgba(0,0,0,.3);border-radius:7px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 8px}
+.ap-bar{width:3px;background:var(--cyan);border-radius:2px;height:4px;transition:height .1s}
+.ap-bar.active{animation:wavebar .4s ease-in-out infinite}
+@keyframes wavebar{0%,100%{height:4px}50%{height:30px}}
+.ap-controls{display:flex;align-items:center;gap:10px}
+.ap-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--bhi);background:transparent;color:var(--text2);font-size:14px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center}
+.ap-btn:hover{background:rgba(0,212,255,.1);color:var(--cyan)}
+.ap-btn.play-main{width:46px;height:46px;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;border:none;font-size:16px}
+.ap-info{flex:1}
+.ap-name{font-size:12px;font-weight:600;color:var(--text)}
+.ap-sub{font-size:10px;color:var(--text2);margin-top:2px}
+/* MINDMAP */
+#mindmap-canvas{width:100%;height:380px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);margin-top:14px}
+/* TEACH BTN */
+.teach-btn{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid rgba(0,255,195,.25);background:rgba(0,255,195,.06);color:var(--cyan2);font-size:10px;cursor:pointer;transition:all .2s;margin-top:5px}
+.teach-btn:hover{background:rgba(0,255,195,.14)}
+.teach-btn.done{border-color:rgba(63,185,80,.3);background:rgba(63,185,80,.08);color:#3fb950}
+/* GENERATING */
+.gen-overlay{position:absolute;inset:0;background:rgba(0,9,20,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:100;backdrop-filter:blur(4px)}
+.gen-overlay.show{display:flex}
+.gen-spin{width:44px;height:44px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--cyan);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gen-text{font-family:var(--mono);font-size:11px;color:var(--cyan);letter-spacing:.1em;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:50px 18px;color:var(--text2)}
+.empty-state .es-icon{font-size:44px;margin-bottom:14px;opacity:.35}
+.empty-state h3{font-size:15px;color:var(--text);margin-bottom:6px}
+.empty-state p{font-size:12px;line-height:1.6;max-width:280px;margin:0 auto}
+/* UPLOAD MODAL */
+.modal{display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal-box{width:min(500px,93vw);background:var(--surface);border:1px solid var(--bhi);border-radius:18px;padding:24px}
+.modal-title{font-family:var(--mono);font-size:13px;color:var(--cyan);margin-bottom:18px;display:flex;align-items:center;justify-content:space-between}
+.minput{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--bhi);border-radius:7px;padding:8px 11px;color:var(--text);font-size:12px;font-family:var(--font);outline:none;margin-bottom:9px}
+.minput:focus{border-color:rgba(0,212,255,.4)}
+/* MOBILE */
+@media(max-width:640px){
+  #sidebar{display:none}
+  .feature-grid{grid-template-columns:1fr 1fr}
+  .source-list{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="app">
+  <div id="topbar">
+    <a href="/" class="tb-logo">⚡ ZEARN</a>
+    <span style="color:var(--text3)">›</span>
+    <span style="font-size:11px;color:var(--text2)">Notebook</span>
+    <div class="tb-right">
+      <span id="nb-user" style="font-size:11px;color:var(--text2)"></span>
+      <button class="tb-btn" onclick="showUpload()">＋ Add Source</button>
+      <button class="tb-btn primary" onclick="window.location.href='/'">← Chat</button>
+    </div>
+  </div>
+  <div id="body">
+    <div id="sidebar">
+      <button class="new-nb-btn" onclick="newNotebook()">＋ New Notebook</button>
+      <div class="sb-section">Notebooks</div>
+      <div id="nb-list"></div>
+      <div class="sb-sources">
+        <div class="sb-section" style="padding:6px 6px 4px">Sources <span id="src-count" style="color:var(--cyan)">0</span></div>
+        <div id="src-list"></div>
+        <button class="new-nb-btn" style="margin:4px 0 0" onclick="showUpload()">＋ Add Source</button>
+      </div>
+    </div>
+    <div id="content">
+      <div id="tabs">
+        <div class="tab on" data-t="chat" onclick="switchTab('chat')">💬 Chat</div>
+        <div class="tab" data-t="overview" onclick="switchTab('overview')">🏠 Overview</div>
+        <div class="tab" data-t="audio" onclick="switchTab('audio')">🎙 Podcast</div>
+        <div class="tab" data-t="study" onclick="switchTab('study')">📚 Study Guide</div>
+        <div class="tab" data-t="mindmap" onclick="switchTab('mindmap')">🕸 Mind Map</div>
+        <div class="tab" data-t="timeline" onclick="switchTab('timeline')">📅 Timeline</div>
+        <div class="tab" data-t="briefing" onclick="switchTab('briefing')">📋 Briefing</div>
+        <div class="tab" data-t="faq" onclick="switchTab('faq')">❓ FAQ</div>
+      </div>
+      <div id="panels">
+        <div class="gen-overlay" id="gen-overlay">
+          <div class="gen-spin"></div>
+          <div class="gen-text" id="gen-text">ZEARN IS THINKING…</div>
+        </div>
+        <!-- CHAT -->
+        <div class="panel on" id="panel-chat">
+          <div class="chat-msgs" id="chat-msgs">
+            <div class="cmsg ai">
+              <div class="ai-av"></div>
+              <div class="cbubble">Hello! Upload your documents and I'll answer questions with exact citations. I only use what's in your sources. 📎</div>
+            </div>
+          </div>
+          <div class="chat-inp-wrap">
+            <textarea class="chat-inp" id="chat-inp" rows="1" placeholder="Ask about your documents…" onkeydown="chatKey(event)" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px'"></textarea>
+            <button class="chat-send" onclick="sendChat()">↑</button>
+          </div>
+        </div>
+        <!-- OVERVIEW -->
+        <div class="panel" id="panel-overview">
+          <div class="panel-body" id="overview-body">
+            <div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents to get started</p></div>
+          </div>
+        </div>
+        <!-- AUDIO -->
+        <div class="panel" id="panel-audio">
+          <div class="panel-body">
+            <h2 style="font-size:17px;margin-bottom:5px">🎙 Audio Podcast</h2>
+            <p style="font-size:12px;color:var(--text2);margin-bottom:16px">ZEARN converts your documents into a podcast-style conversation</p>
+            <div class="feature-grid">
+              <div class="feat-card" onclick="generateAudio('deep-dive')"><div class="fc-icon">🎧</div><div class="fc-title">Deep Dive</div><div class="fc-desc">Full exploration of all topics</div><div class="fc-badge">POPULAR</div></div>
+              <div class="feat-card" onclick="generateAudio('summary')"><div class="fc-icon">⚡</div><div class="fc-title">Quick Summary</div><div class="fc-desc">2-minute highlight reel</div></div>
+              <div class="feat-card" onclick="generateAudio('debate')"><div class="fc-icon">⚔</div><div class="fc-title">Debate</div><div class="fc-desc">Two hosts argue the topics</div></div>
+              <div class="feat-card" onclick="generateAudio('interview')"><div class="fc-icon">🎤</div><div class="fc-title">Interview</div><div class="fc-desc">Host interviews the document</div></div>
+            </div>
+            <div id="audio-result"></div>
+          </div>
+        </div>
+        <!-- STUDY GUIDE -->
+        <div class="panel" id="panel-study">
+          <div class="panel-body">
+            <h2 style="font-size:17px;margin-bottom:5px">📚 Study Guide</h2>
+            <p style="font-size:12px;color:var(--text2);margin-bottom:16px">Auto-generate study materials from your documents</p>
+            <div class="feature-grid">
+              <div class="feat-card" onclick="generateStudy('summary')"><div class="fc-icon">📝</div><div class="fc-title">Summary</div><div class="fc-desc">Key points overview</div></div>
+              <div class="feat-card" onclick="generateStudy('key-topics')"><div class="fc-icon">🔑</div><div class="fc-title">Key Topics</div><div class="fc-desc">Most important concepts</div></div>
+              <div class="feat-card" onclick="generateStudy('glossary')"><div class="fc-icon">📖</div><div class="fc-title">Glossary</div><div class="fc-desc">Terms and definitions</div></div>
+              <div class="feat-card" onclick="generateStudy('flashcards')"><div class="fc-icon">🃏</div><div class="fc-title">Flashcards</div><div class="fc-desc">Q&A for memorization</div><div class="fc-badge">NEW</div></div>
+              <div class="feat-card" onclick="generateStudy('quiz')"><div class="fc-icon">✏</div><div class="fc-title">Practice Quiz</div><div class="fc-desc">Multiple choice questions</div></div>
+              <div class="feat-card" onclick="generateStudy('outline')"><div class="fc-icon">📋</div><div class="fc-title">Outline</div><div class="fc-desc">Hierarchical structure</div></div>
+            </div>
+            <div id="study-result"></div>
+          </div>
+        </div>
+        <!-- MINDMAP -->
+        <div class="panel" id="panel-mindmap">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+              <div><h2 style="font-size:17px;margin-bottom:3px">🕸 Mind Map</h2><p style="font-size:11px;color:var(--text2)">Visual map of concept connections</p></div>
+              <button class="tb-btn" onclick="generateMindMap()">⚡ Generate</button>
+            </div>
+            <canvas id="mindmap-canvas"></canvas>
+            <div id="mindmap-legend" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--text2)"></div>
+          </div>
+        </div>
+        <!-- TIMELINE -->
+        <div class="panel" id="panel-timeline">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+              <div><h2 style="font-size:17px;margin-bottom:3px">📅 Timeline</h2><p style="font-size:11px;color:var(--text2)">Dates and events from your documents</p></div>
+              <button class="tb-btn" onclick="generateTimeline()">⚡ Generate</button>
+            </div>
+            <div id="timeline-result"><div class="empty-state"><div class="es-icon">📅</div><h3>Generate a timeline</h3><p>Extracts dates and events from your documents</p></div></div>
+          </div>
+        </div>
+        <!-- BRIEFING -->
+        <div class="panel" id="panel-briefing">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+              <div><h2 style="font-size:17px;margin-bottom:3px">📋 Briefing</h2><p style="font-size:11px;color:var(--text2)">Executive summary ready to share</p></div>
+              <div style="display:flex;gap:7px"><button class="tb-btn" onclick="generateBriefing()">⚡ Generate</button><button class="tb-btn" onclick="copyBriefing()">⎘ Copy</button></div>
+            </div>
+            <div id="briefing-result"><div class="empty-state"><div class="es-icon">📋</div><h3>Generate a briefing</h3><p>Professional summary of all sources</p></div></div>
+          </div>
+        </div>
+        <!-- FAQ -->
+        <div class="panel" id="panel-faq">
+          <div class="panel-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+              <div><h2 style="font-size:17px;margin-bottom:3px">❓ FAQ</h2><p style="font-size:11px;color:var(--text2)">Auto-generated questions and answers</p></div>
+              <button class="tb-btn" onclick="generateFAQ()">⚡ Generate</button>
+            </div>
+            <div id="faq-result"><div class="empty-state"><div class="es-icon">❓</div><h3>Generate FAQs</h3><p>The most important Q&As from your content</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal" id="upload-modal">
+  <div class="modal-box">
+    <div class="modal-title">
+      ＋ ADD SOURCE
+      <span onclick="hideUpload()" style="cursor:pointer;color:var(--text2);font-size:18px">✕</span>
+    </div>
+    <div style="display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="tb-btn" id="ut-file" onclick="setUploadType('file')" style="background:rgba(0,212,255,.1);color:var(--cyan)">📄 File</button>
+      <button class="tb-btn" id="ut-text" onclick="setUploadType('text')">✏ Text</button>
+      <button class="tb-btn" id="ut-url" onclick="setUploadType('url')">🔗 URL</button>
+    </div>
+    <div id="ut-file-area">
+      <div class="upload-zone" id="drop-zone"
+        onclick="document.getElementById('file-inp').click()"
+        ondragover="event.preventDefault();this.classList.add('drag')"
+        ondragleave="this.classList.remove('drag')"
+        ondrop="onDrop(event)">
+        <div class="uz-icon">📁</div>
+        <div class="uz-title">Drop files or click to browse</div>
+        <div class="uz-sub">Supports PDF, Word, TXT, Markdown, CSV, JSON</div>
+        <div class="uz-types">
+          <span class="uz-type">PDF</span><span class="uz-type">DOCX</span><span class="uz-type">TXT</span><span class="uz-type">MD</span><span class="uz-type">CSV</span>
+        </div>
+      </div>
+      <input type="file" id="file-inp" multiple accept=".pdf,.txt,.md,.csv,.docx,.doc,.json,.js,.ts,.html,.css,.py" style="display:none" onchange="onFileSelect(event)"/>
+    </div>
+    <div id="ut-text-area" style="display:none">
+      <input class="minput" id="text-name" placeholder="Source name (optional)"/>
+      <textarea class="minput" id="text-content" rows="5" placeholder="Paste your text here…" style="height:130px;resize:none"></textarea>
+      <button class="tb-btn primary" style="width:100%;height:36px;border-radius:8px" onclick="addTextSource()">Add Text</button>
+    </div>
+    <div id="ut-url-area" style="display:none">
+      <p style="font-size:11px;color:var(--text2);margin-bottom:10px">Enter a webpage URL to analyze</p>
+      <input class="minput" id="url-inp" placeholder="https://example.com/article"/>
+      <button class="tb-btn primary" style="width:100%;height:36px;border-radius:8px" onclick="addUrlSource()">Fetch & Add</button>
+    </div>
+    <div id="upload-status" style="font-size:11px;color:var(--cyan);margin-top:8px;min-height:14px"></div>
+  </div>
+</div>
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+const authToken = localStorage.getItem('z_token') || '';
+const currentUser = JSON.parse(localStorage.getItem('z_user') || 'null');
+
+let sources = [];
+let notebooks = JSON.parse(localStorage.getItem('z_notebooks') || '[]');
+let currentNb = null;
+let chatHistory = [];
+let audioPlaying = false;
+let audioText = '';
+
+function H() {
+  const h = {'Content-Type':'application/json'};
+  if (authToken) h['Authorization'] = 'Bearer ' + authToken;
+  h['x-session-id'] = localStorage.getItem('z_sid') || 'nb_' + Math.random().toString(36).slice(2);
+  return h;
+}
+
+// ── BG Canvas ──────────────────────────────────────────────────────────────
+(function(){
+  const c = document.getElementById('bg'), ctx = c.getContext('2d');
+  let pts = [];
+  function init(){ c.width=innerWidth; c.height=innerHeight; pts=[]; for(let i=0;i<40;i++) pts.push({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.2,vy:(Math.random()-.5)*.2,r:Math.random()*1+.3,c:Math.random()>.5?'0,212,255':'123,97,255'}); }
+  function draw(){ ctx.fillStyle='rgba(0,9,20,0.88)'; ctx.fillRect(0,0,c.width,c.height); pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(${p.c},.2)`;ctx.fill();}); requestAnimationFrame(draw); }
+  init(); draw(); window.addEventListener('resize', init);
+})();
+
+// ── Init ───────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  if (currentUser) document.getElementById('nb-user').textContent = '👤 ' + (currentUser.displayName || currentUser.username);
+  if (notebooks.length === 0) createDefaultNotebook();
+  else openNotebook(notebooks[0].id);
+});
+
+// ── Notebooks ──────────────────────────────────────────────────────────────
+function createDefaultNotebook() {
+  const nb = { id:'nb_'+Date.now(), title:'My Notebook', created:Date.now(), sources:[], color:'#00d4ff' };
+  notebooks.unshift(nb);
+  saveNotebooks();
+  openNotebook(nb.id);
+}
+function newNotebook() {
+  const name = prompt('Notebook name:');
+  if (!name) return;
+  const nb = { id:'nb_'+Date.now(), title:name, created:Date.now(), sources:[], color:['#00d4ff','#7b61ff','#00ffc3','#ff6b35'][Math.floor(Math.random()*4)] };
+  notebooks.unshift(nb);
+  saveNotebooks();
+  openNotebook(nb.id);
+}
+function openNotebook(id) {
+  currentNb = notebooks.find(n => n.id === id);
+  if (!currentNb) return;
+  sources = currentNb.sources || [];
+  chatHistory = [];
+  renderNotebooks();
+  renderSources();
+  updateOverview();
+  document.getElementById('mindmap-canvas').setAttribute('data-gen','0');
+}
+function saveNotebooks() {
+  if (currentNb) currentNb.sources = sources;
+  localStorage.setItem('z_notebooks', JSON.stringify(notebooks));
+  renderNotebooks();
+}
+function renderNotebooks() {
+  document.getElementById('nb-list').innerHTML = notebooks.map(nb =>
+    `<div class="nb-item${currentNb?.id===nb.id?' active':''}" onclick="openNotebook('${nb.id}')">
+      <div class="nb-title" style="color:${nb.color||'var(--text)'}">${esc(nb.title)}</div>
+      <div class="nb-meta">${nb.sources?.length||0} sources · ${new Date(nb.created).toLocaleDateString()}</div>
+    </div>`).join('');
+}
+
+// ── Sources ────────────────────────────────────────────────────────────────
+function renderSources() {
+  document.getElementById('src-count').textContent = sources.length;
+  document.getElementById('src-list').innerHTML = sources.slice(0,6).map((s,i) =>
+    `<div class="src-item">
+      <div class="src-icon">${srcIcon(s.type)}</div>
+      <div class="src-name">${esc(s.name)}</div>
+      <div class="src-del" onclick="removeSource(${i})">✕</div>
+    </div>`).join('');
+  updateOverview();
+}
+function srcIcon(t){ return t==='pdf'?'📄':t==='text'?'📝':t==='url'?'🔗':t==='youtube'?'▶':'📎'; }
+function removeSource(i){ sources.splice(i,1); saveNotebooks(); renderSources(); }
+
+// ── Upload ─────────────────────────────────────────────────────────────────
+function showUpload(){ document.getElementById('upload-modal').classList.add('show'); }
+function hideUpload(){ document.getElementById('upload-modal').classList.remove('show'); document.getElementById('upload-status').textContent=''; }
+function setUploadType(t) {
+  ['file','text','url'].forEach(x => {
+    document.getElementById('ut-'+x+'-area').style.display = x===t?'':'none';
+    const btn = document.getElementById('ut-'+x);
+    btn.style.background = x===t?'rgba(0,212,255,.1)':'';
+    btn.style.color = x===t?'var(--cyan)':'';
+  });
+}
+function onDrop(e){ e.preventDefault(); document.getElementById('drop-zone').classList.remove('drag'); processFiles(e.dataTransfer.files); }
+function onFileSelect(e){ processFiles(e.target.files); }
+
+async function processFiles(files) {
+  const st = document.getElementById('upload-status');
+  for (const file of files) {
+    st.textContent = `Reading ${file.name}…`;
+    try {
+      let content = '';
+      const ext = file.name.split('.').pop().toLowerCase();
+      
+      if (['txt','md','js','ts','py','html','css','json','csv','xml','yaml','yml'].includes(ext)) {
+        content = await file.text();
+      } else if (['pdf','docx','doc'].includes(ext)) {
+        // Send to backend for extraction
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+          const resp = await fetch(API + '/api/notebook/extract', {
+            method: 'POST',
+            headers: { 'x-session-id': H()['x-session-id'] },
+            body: formData,
+            signal: AbortSignal.timeout(30000)
+          });
+          if (resp.ok) {
+            const d = await resp.json();
+            content = d.text || d.content || '';
+          }
+        } catch {}
+        if (!content) {
+          // Fallback: read as text (may have binary chars but better than nothing)
+          content = await file.text().catch(() => `[${ext.toUpperCase()} file: ${file.name} — ${Math.ceil(file.size/1024)}KB]`);
+        }
+      } else {
+        content = await file.text().catch(() => `[Binary file: ${file.name}]`);
+      }
+
+      const src = {
+        id: 's_'+Date.now()+Math.random(),
+        name: file.name,
+        type: ext === 'pdf' ? 'pdf' : 'text',
+        content: content.slice(0, 60000),
+        size: file.size,
+        added: Date.now()
+      };
+      sources.push(src);
+      saveNotebooks();
+      renderSources();
+      st.textContent = `✅ Added: ${file.name}`;
+    } catch(e) {
+      st.textContent = '❌ Error: ' + e.message;
+    }
+  }
+  setTimeout(hideUpload, 1500);
+}
+
+function addTextSource() {
+  const name = document.getElementById('text-name').value.trim() || 'Text Note';
+  const content = document.getElementById('text-content').value.trim();
+  if (!content) { document.getElementById('upload-status').textContent = 'Please enter some text'; return; }
+  sources.push({ id:'s_'+Date.now(), name, type:'text', content, added:Date.now() });
+  saveNotebooks(); renderSources();
+  document.getElementById('text-content').value = '';
+  document.getElementById('text-name').value = '';
+  document.getElementById('upload-status').textContent = '✅ Added';
+  setTimeout(hideUpload, 1000);
+}
+
+async function addUrlSource() {
+  const url = document.getElementById('url-inp').value.trim();
+  if (!url) return;
+  const st = document.getElementById('upload-status');
+  st.textContent = 'Fetching URL…';
+  let content = `URL: ${url}\n\n[Content from this URL will be analyzed in chat]`;
+  try {
+    const r = await fetch(API + '/api/fetch-url', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(15000)
+    });
+    if (r.ok) { const d = await r.json(); content = d.text || content; }
+  } catch {}
+  sources.push({ id:'s_'+Date.now(), name: url.replace(/https?:\/\//,'').slice(0,40), type:'url', content, url, added:Date.now() });
+  saveNotebooks(); renderSources();
+  st.textContent = '✅ URL added';
+  setTimeout(hideUpload, 1000);
+}
+
+// ── Build context from sources ─────────────────────────────────────────────
+function buildContext() {
+  if (!sources.length) return '';
+  return sources.map((s,i) => `[SOURCE ${i+1}: ${s.name}]\n${s.content.slice(0,12000)}`).join('\n\n---\n\n').slice(0,48000);
+}
+
+// ── API call ───────────────────────────────────────────────────────────────
+async function callZearn(userMsg) {
+  const ctx = buildContext();
+  if (!ctx && !userMsg.includes('general')) {
+    return 'Please upload at least one source document first, then ask your question.';
+  }
+  
+  // Embed sources in the user message for the ZEARN backend
+  const fullMsg = ctx
+    ? `[NOTEBOOK TASK — Answer using ONLY the sources below. Cite sources as [Source N].]\n\nQUESTION: ${userMsg}\n\n${ctx}`
+    : userMsg;
+
+  const convId = 'notebook_' + (localStorage.getItem('z_sid') || 'guest');
+  const res = await fetch(`${API}/api/chat/${convId}`, {
+    method: 'POST',
+    headers: H(),
+    body: JSON.stringify({ message: fullMsg, history: chatHistory.slice(-4), mode: 'research' }),
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!res.ok) throw new Error('API error ' + res.status);
+
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', full = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const blocks = buf.split('\n\n'); buf = blocks.pop() || '';
+    for (const blk of blocks) {
+      if (blk.startsWith(':') || !blk.startsWith('data:')) continue;
+      const raw = blk.slice(5).trim();
+      if (raw === '[DONE]') break;
+      try { const p = JSON.parse(raw); if (p.text) full += p.text; } catch {}
+    }
+  }
+  return full || 'No response received. Please try again.';
+}
+
+// ── Chat ───────────────────────────────────────────────────────────────────
+function chatKey(e) { if (e.key==='Enter'&&!e.shiftKey) { e.preventDefault(); sendChat(); } }
+
+async function sendChat() {
+  const inp = document.getElementById('chat-inp');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = ''; inp.style.height = 'auto';
+  addChatMsg('user', text);
+  const tid = 't'+Date.now();
+  const tw = document.createElement('div');
+  tw.className = 'cmsg ai'; tw.id = tid;
+  tw.innerHTML = '<div class="ai-av"></div><div class="cbubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>';
+  document.getElementById('chat-msgs').appendChild(tw);
+  tw.scrollIntoView({ block:'end' });
+  try {
+    const reply = await callZearn(text);
+    chatHistory.push({ role:'user', content:text }, { role:'model', content:reply });
+    if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12);
+    document.getElementById(tid).querySelector('.cbubble').innerHTML = mdChat(reply);
+    tw.scrollIntoView({ block:'end' });
+  } catch(e) {
+    document.getElementById(tid).querySelector('.cbubble').textContent = '⚠ Error: ' + e.message;
+  }
+}
+
+function addChatMsg(role, text) {
+  const msgs = document.getElementById('chat-msgs');
+  const d = document.createElement('div'); d.className = 'cmsg ' + role;
+  if (role === 'user') d.innerHTML = `<div class="cbubble">${esc(text)}</div>`;
+  else d.innerHTML = `<div class="ai-av"></div><div class="cbubble">${mdChat(text)}</div>`;
+  msgs.appendChild(d); d.scrollIntoView({ block:'end' });
+}
+
+function mdChat(t) {
+  return t
+    .replace(/```(\w*)\n([\s\S]*?)```/g, (_,l,c) => `<pre><code>${esc(c.trim())}</code></pre>`)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[Source (\d+)\]/g, '<span class="citation">📎 Source $1</span>')
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, '<ul style="padding-left:16px;margin:5px 0">$&</ul>')
+    .replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>')
+    .replace(/^/, '<p>').replace(/$/, '</p>');
+}
+
+// ── Overview ───────────────────────────────────────────────────────────────
+function updateOverview() {
+  const body = document.getElementById('overview-body');
+  if (!sources.length) {
+    body.innerHTML = `<div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents to get started</p><button class="tb-btn primary" onclick="showUpload()" style="margin:14px auto 0;display:flex">＋ Add Source</button></div>`;
+    return;
+  }
+  body.innerHTML = `
+    <div style="margin-bottom:18px">
+      <h2 style="font-size:17px;margin-bottom:5px">${esc(currentNb?.title||'Notebook')}</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <span style="padding:2px 8px;border-radius:5px;background:rgba(0,212,255,.1);color:var(--cyan);font-size:10px;border:1px solid var(--bhi)">${sources.length} sources</span>
+        <span style="padding:2px 8px;border-radius:5px;background:rgba(0,255,100,.1);color:#00ff64;font-size:10px;border:1px solid rgba(0,255,100,.2)">Active</span>
+      </div>
+    </div>
+    <div class="source-list">${sources.map((s,i) =>
+      `<div class="source-card" onclick="switchTab('chat');document.getElementById('chat-inp').value='Summarize source ${i+1}: ${esc(s.name)}';sendChat()">
+        <div class="sc-icon">${srcIcon(s.type)}</div>
+        <div class="sc-name">${esc(s.name)}</div>
+        <div class="sc-meta">${s.type.toUpperCase()} · ${Math.ceil((s.content||'').length/1000)}K chars</div>
+        <div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">✕</div>
+      </div>`).join('')}
+    </div>
+    <h3 style="font-size:11px;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px">Quick Actions</h3>
+    <div class="feature-grid">
+      <div class="feat-card" onclick="switchTab('chat');document.getElementById('chat-inp').focus()"><div class="fc-icon">💬</div><div class="fc-title">Ask a Question</div><div class="fc-desc">Chat with your documents</div></div>
+      <div class="feat-card" onclick="switchTab('audio');generateAudio('deep-dive')"><div class="fc-icon">🎙</div><div class="fc-title">Audio Podcast</div><div class="fc-desc">Listen to your docs</div></div>
+      <div class="feat-card" onclick="switchTab('study');generateStudy('summary')"><div class="fc-icon">📚</div><div class="fc-title">Study Guide</div><div class="fc-desc">Summarize everything</div></div>
+      <div class="feat-card" onclick="switchTab('mindmap');generateMindMap()"><div class="fc-icon">🕸</div><div class="fc-title">Mind Map</div><div class="fc-desc">Visualize connections</div></div>
+      <div class="feat-card" onclick="teachZearnAll()" style="border-color:rgba(0,255,195,.2)"><div class="fc-icon">🧠</div><div class="fc-title">Teach ZEARN All</div><div class="fc-desc">Add all to ZEARN's brain</div><div class="fc-badge">LEARN</div></div>
+    </div>`;
+}
+
+// ── Generate helper ────────────────────────────────────────────────────────
+async function generate(prompt) {
+  if (!sources.length) { alert('Please upload at least one source first.'); showUpload(); return null; }
+  const overlay = document.getElementById('gen-overlay');
+  overlay.classList.add('show');
+  const msgs = ['READING SOURCES…','ANALYSING…','BUILDING INSIGHTS…','ALMOST DONE…'];
+  let mi = 0;
+  document.getElementById('gen-text').textContent = msgs[0];
+  const ticker = setInterval(() => { document.getElementById('gen-text').textContent = msgs[++mi % msgs.length]; }, 1800);
+  try {
+    const result = await callZearn(prompt);
+    clearInterval(ticker); overlay.classList.remove('show');
+    return result;
+  } catch(e) {
+    clearInterval(ticker); overlay.classList.remove('show');
+    return 'Error: ' + e.message;
+  }
+}
+
+// ── Audio ──────────────────────────────────────────────────────────────────
+async function generateAudio(type) {
+  const prompts = {
+    'deep-dive': 'Create a podcast conversation between two hosts "Alex" and "Jordan" about the content in these documents. Engaging, educational. 600+ words. Format: Alex: ...\nJordan: ...',
+    'summary': 'Create a 2-minute podcast summary between "Alex" and "Jordan" of these documents. Under 250 words. Format: Alex: ...\nJordan: ...',
+    'debate': 'Create a debate between "Alex" (supporting) and "Jordan" (skeptical) about the main claims. Format: Alex: ...\nJordan: ...',
+    'interview': 'Create an interview where "Alex" interviews "Jordan" (the expert) about the content. Format: Alex: ...\nJordan: ...'
+  };
+  const result = await generate(prompts[type]);
+  if (!result) return;
+  audioText = result;
+  const lines = result.split('\n').filter(l => l.trim());
+  document.getElementById('audio-result').innerHTML = `
+    <div class="audio-player">
+      <div class="ap-title">🎙 ${type==='deep-dive'?'DEEP DIVE':type==='summary'?'QUICK SUMMARY':type==='debate'?'DEBATE':'INTERVIEW'}</div>
+      <div class="ap-wave">${Array(30).fill(0).map((_,i)=>`<div class="ap-bar" style="animation-delay:${i*.05}s"></div>`).join('')}</div>
+      <div class="ap-controls">
+        <button class="ap-btn play-main" id="ap-play" onclick="toggleAudio()">▶</button>
+        <div class="ap-info">
+          <div class="ap-name">${type==='deep-dive'?'Deep Dive Podcast':type}</div>
+          <div class="ap-sub" id="ap-sub">Press play to listen</div>
+        </div>
+        <select style="padding:4px 8px;border-radius:6px;border:1px solid var(--bhi);background:transparent;color:var(--text2);font-size:10px;cursor:pointer" id="ap-speed" onchange="if(audioPlaying){toggleAudio();toggleAudio()}">
+          <option value=".8">0.8x</option><option value=".95" selected>1x</option><option value="1.2">1.2x</option><option value="1.5">1.5x</option>
+        </select>
+      </div>
+      <div style="margin-top:14px;max-height:200px;overflow-y:auto;padding:12px;background:rgba(0,0,0,.3);border-radius:9px;font-size:11px;line-height:1.8;color:var(--text2)">
+        ${lines.map(l => {
+          const isA = l.startsWith('Alex:'), isJ = l.startsWith('Jordan:');
+          return `<div style="margin-bottom:6px;${isA?'color:#00d4ff':isJ?'color:#00ffc3':''}">${esc(l)}</div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function toggleAudio() {
+  if (audioPlaying) {
+    speechSynthesis.cancel(); audioPlaying = false;
+    document.getElementById('ap-play').textContent = '▶';
+    document.querySelectorAll('.ap-bar').forEach(b => b.classList.remove('active'));
+  } else {
+    if (!audioText) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(audioText.replace(/Alex:|Jordan:/g,'').replace(/\n/g,' '));
+    const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+    if (voices.length) u.voice = voices[0];
+    u.rate = parseFloat(document.getElementById('ap-speed')?.value || '.95');
+    u.onstart = () => { audioPlaying = true; document.getElementById('ap-play').textContent = '⏸'; document.querySelectorAll('.ap-bar').forEach(b => b.classList.add('active')); };
+    u.onend = () => { audioPlaying = false; document.getElementById('ap-play').textContent = '▶'; document.querySelectorAll('.ap-bar').forEach(b => b.classList.remove('active')); };
+    u.onboundary = e => { if (e.name==='word') document.getElementById('ap-sub').textContent = audioText.slice(e.charIndex, e.charIndex+50)+'…'; };
+    speechSynthesis.speak(u);
+  }
+}
+
+// ── Study Guide ────────────────────────────────────────────────────────────
+async function generateStudy(type) {
+  const prompts = {
+    'summary': 'Write a comprehensive summary of all documents. Use headers and bullet points.',
+    'key-topics': 'List the 8-10 most important topics. For each: title, 2-sentence explanation, why it matters.',
+    'glossary': 'Create a glossary of 15-20 important terms. Format: **TERM**: definition',
+    'flashcards': 'Create 15 flashcard pairs. Format:\nQ: [question]\nA: [answer]\n',
+    'quiz': 'Create a 10-question multiple choice quiz. Format:\nQ1. [question]\nA) B) C) D)\nAnswer: X\n',
+    'outline': 'Create a hierarchical outline using I. II. A. B. 1. 2. format.'
+  };
+  const titles = { summary:'📝 Summary','key-topics':'🔑 Key Topics', glossary:'📖 Glossary', flashcards:'🃏 Flashcards', quiz:'✏ Practice Quiz', outline:'📋 Outline' };
+  const result = await generate(prompts[type]);
+  if (!result) return;
+  document.getElementById('study-result').innerHTML = `
+    <div class="result-box">
+      <h3>${titles[type]||type}</h3>
+      <div class="result-content">${mdStudy(result)}</div>
+      <div style="margin-top:12px;display:flex;gap:7px">
+        <button class="tb-btn" onclick="navigator.clipboard.writeText(${JSON.stringify(result)});this.textContent='✓ Copied';setTimeout(()=>this.textContent='⎘ Copy',2000)">⎘ Copy</button>
+        <button class="tb-btn" onclick="speak(${JSON.stringify(result.slice(0,2000))})">▶ Listen</button>
+      </div>
+    </div>`;
+}
+
+// ── Mind Map ───────────────────────────────────────────────────────────────
+async function generateMindMap() {
+  if (!sources.length) { showUpload(); return; }
+  const overlay = document.getElementById('gen-overlay');
+  document.getElementById('gen-text').textContent = 'MAPPING CONCEPTS…';
+  overlay.classList.add('show');
+  try {
+    const result = await callZearn('Extract the main topic and 5-8 key subtopics. Return ONLY valid JSON:\n{"center":"Main Topic","nodes":[{"label":"Subtopic","children":["detail a","detail b"]}]}');
+    overlay.classList.remove('show');
+    const m = result.match(/\{[\s\S]*\}/);
+    const data = m ? JSON.parse(m[0]) : { center:'Main Topic', nodes:[{label:'Concept A',children:['Detail 1','Detail 2']},{label:'Concept B',children:['Detail 3']}] };
+    drawMindMap(data);
+  } catch(e) {
+    overlay.classList.remove('show');
+    drawMindMap({ center:'Main Topic', nodes:[{label:'Concept A',children:['Sub 1','Sub 2']},{label:'Concept B',children:['Sub 3']}] });
+  }
+}
+
+function drawMindMap(data) {
+  const canvas = document.getElementById('mindmap-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth; canvas.height = 380;
+  const W = canvas.width, H = 380, cx = W/2, cy = H/2;
+  ctx.clearRect(0,0,W,H);
+  const nodes = data.nodes||[];
+  const step = Math.PI*2/nodes.length;
+  const r1 = Math.min(W,H)*.26, r2 = Math.min(W,H)*.43;
+  const cols = ['#00d4ff','#00ffc3','#7b61ff','#ff6b35','#ffd700','#ff3366','#00aaff','#aa00ff'];
+  // Center
+  const cg = ctx.createRadialGradient(cx,cy,5,cx,cy,42);
+  cg.addColorStop(0,'rgba(0,212,255,.3)'); cg.addColorStop(1,'rgba(0,212,255,.05)');
+  ctx.beginPath(); ctx.arc(cx,cy,42,0,Math.PI*2); ctx.fillStyle=cg; ctx.fill();
+  ctx.strokeStyle='rgba(0,212,255,.6)'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#e8f4ff'; ctx.font='bold 12px Syne,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  (data.center||'Center').split(' ').forEach((w,i,a) => ctx.fillText(w,cx,cy-(a.length-1)*7+i*14));
+  nodes.forEach((node,i) => {
+    const a = step*i - Math.PI/2;
+    const nx = cx+Math.cos(a)*r1, ny = cy+Math.sin(a)*r1;
+    const col = cols[i%cols.length];
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(nx,ny);
+    ctx.strokeStyle=col+'66'; ctx.lineWidth=2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(nx,ny,26,0,Math.PI*2);
+    ctx.fillStyle=col+'22'; ctx.fill(); ctx.strokeStyle=col+'88'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#e8f4ff'; ctx.font='10px Syne,sans-serif';
+    (node.label||'').split(' ').forEach((w,wi,wa) => ctx.fillText(w,nx,ny-(wa.length-1)*6+wi*12));
+    (node.children||[]).forEach((child,j) => {
+      const ca = a+(j-(node.children.length-1)/2)*.32;
+      const chx = cx+Math.cos(ca)*r2, chy = cy+Math.sin(ca)*r2;
+      ctx.beginPath(); ctx.moveTo(nx,ny); ctx.lineTo(chx,chy);
+      ctx.strokeStyle=col+'44'; ctx.lineWidth=1; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(chx,chy,16,0,Math.PI*2);
+      ctx.fillStyle=col+'11'; ctx.fill(); ctx.strokeStyle=col+'44'; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle=col+'cc'; ctx.font='9px Syne,sans-serif';
+      ctx.fillText((child||'').slice(0,12)+(child?.length>12?'…':''),chx,chy);
+    });
+  });
+  canvas.setAttribute('data-gen','1');
+  document.getElementById('mindmap-legend').innerHTML = nodes.map((n,i) => `<span style="color:${cols[i%cols.length]};display:flex;align-items:center;gap:4px">● ${esc(n.label)}</span>`).join('');
+}
+
+// ── Timeline ───────────────────────────────────────────────────────────────
+async function generateTimeline() {
+  const result = await generate('Extract all dates, events, and chronological info. Return ONLY valid JSON array:\n[{"date":"2020","title":"Event","description":"What happened"}]');
+  if (!result) return;
+  try {
+    const m = result.match(/\[[\s\S]*\]/);
+    const events = m ? JSON.parse(m[0]) : [];
+    document.getElementById('timeline-result').innerHTML = `<div class="timeline">${events.map(e =>
+      `<div class="tl-item"><div class="tl-date">${esc(e.date||'')}</div><div class="tl-title">${esc(e.title||'')}</div><div class="tl-desc">${esc(e.description||'')}</div></div>`
+    ).join('')}</div>`;
+  } catch {
+    document.getElementById('timeline-result').innerHTML = `<div class="result-box"><h3>📅 Timeline</h3><div class="result-content">${mdStudy(result)}</div></div>`;
+  }
+}
+
+// ── Briefing ───────────────────────────────────────────────────────────────
+async function generateBriefing() {
+  const result = await generate('Write a professional executive briefing covering all sources. Include: 1. Executive Summary, 2. Key Findings, 3. Important Details, 4. Recommendations, 5. Conclusion.');
+  if (!result) return;
+  window._briefingText = result;
+  document.getElementById('briefing-result').innerHTML = `<div class="result-box"><h3>📋 Executive Briefing</h3><div class="result-content">${mdStudy(result)}</div><div style="margin-top:12px;display:flex;gap:7px"><button class="tb-btn" onclick="copyBriefing()">⎘ Copy</button><button class="tb-btn" onclick="speak(${JSON.stringify(result.slice(0,2000))})">▶ Listen</button></div></div>`;
+}
+function copyBriefing(){ navigator.clipboard.writeText(window._briefingText||''); }
+
+// ── FAQ ────────────────────────────────────────────────────────────────────
+async function generateFAQ() {
+  const result = await generate('Generate 10 important FAQs from these documents.\n\nFormat:\nQ1. [Question]\nA: [Answer]\n\nQ2. [Question]\nA: [Answer]');
+  if (!result) return;
+  const pairs = result.split(/Q\d+\.\s*/).filter(Boolean);
+  document.getElementById('faq-result').innerHTML = `<div>${pairs.map(pair => {
+    const [q,...ap] = pair.split(/A:\s*/);
+    const a = ap.join('A: ');
+    return `<div class="sg-section"><div class="sg-header" onclick="toggleSg(this)"><div class="sg-title">❓ ${esc((q||'').trim())}</div><div class="sg-arrow">▼</div></div><div class="sg-body"><div class="sg-item">${mdStudy((a||'').trim())}</div></div></div>`;
+  }).join('')}</div>`;
+}
+function toggleSg(h){ const b=h.nextElementSibling; const o=b.classList.toggle('open'); h.querySelector('.sg-arrow').style.transform=o?'rotate(180deg)':''; }
+
+// ── Teach ZEARN ────────────────────────────────────────────────────────────
+async function teachZearnAll() {
+  if (!sources.length) { alert('Upload sources first.'); return; }
+  addChatMsg('ai', `🧠 Learning from all ${sources.length} sources…`);
+  let total = 0;
+  for (const src of sources) {
+    try {
+      const r = await fetch(API + '/api/notebook/teach', {
+        method: 'POST', headers: H(),
+        body: JSON.stringify({ content: src.content.slice(0,8000), sourceName: src.name, sourceType: src.type }),
+        signal: AbortSignal.timeout(30000)
+      });
+      if (r.ok) { const d = await r.json(); total += d.factsAdded || d.facts_added || 0; }
+    } catch {}
+  }
+  addChatMsg('ai', `✅ Added **${total} facts** from ${sources.length} sources to ZEARN's permanent brain.`);
+  switchTab('chat');
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function mdStudy(t) {
+  return t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/^#{1,3} (.+)$/gm,'<h4>$1</h4>')
+    .replace(/^[-*] (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g,'<ul style="padding-left:16px;margin:5px 0">$&</ul>')
+    .replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
+}
+function speak(text){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/[#*_\[\]]/g,'')); const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en')); if(v.length)u.voice=v[0]; u.rate=.95; speechSynthesis.speak(u); }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('on',el.dataset.t===t));
+  document.querySelectorAll('.panel').forEach(el=>el.classList.toggle('on',el.id==='panel-'+t));
+  if(t==='mindmap'&&document.getElementById('mindmap-canvas').getAttribute('data-gen')==='0'&&sources.length)generateMindMap();
+}
+</script>
+</body>
+</html>
