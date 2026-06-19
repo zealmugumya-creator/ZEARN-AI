@@ -65,7 +65,10 @@ import { setupCuriosityTables, runCuriosityLoop, getZearnThoughts } from './curi
 
 // ── Agents & Orchestration ─────────────────────────────────────
 import { AGENTS, routeToAgents, routeWithTimeout } from './agentRouter.js';
-import { orchestrate, needsOrchestration } from './orchestrator.js';
+// orchestrator.js exposes orchestrate() as a standalone one-shot
+// chat handler (classify intent -> build prompt -> call AI). It's
+// not imported in the main chat route below to avoid double-calling
+// the AI provider; agentRouter.js covers per-request agent routing.
 
 // ── Vision ────────────────────────────────────────────────────
 import {
@@ -287,13 +290,11 @@ app.post('/api/chat/:conversationId', async (req, res) => {
       }
     } catch {}
 
-    // ── Agent routing + orchestration ────────────────────────
-    let plan = null;
-    try {
-      if (needsOrchestration(trimmedMsg)) {
-        plan = await orchestrate(trimmedMsg, activeMode, callAI);
-      }
-    } catch {}
+    // Note: orchestrator.js's orchestrate() runs a complete standalone
+    // chat turn (classify → build prompt → call AI) — it's used directly
+    // by routes that want that one-shot behavior, not as a pre-step here.
+    // Agent classification for this request path is handled by
+    // agentRouter.js (imported above) where needed.
 
     // ── AI call with SSE streaming ────────────────────────────
     const { response, provider } = await callAI(systemPrompt, trimmedMsg, history, {

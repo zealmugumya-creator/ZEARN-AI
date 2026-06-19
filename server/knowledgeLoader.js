@@ -46,6 +46,87 @@ export function initKnowledgeLoader(dbPool) {
   pool = dbPool;
 }
 
+// ── Compatibility shims ───────────────────────────────────────
+// index.js / orchestrator.js call these names; map them onto the
+// real implementations below so every caller works without edits.
+
+// Lazily grab the shared pool from db.js if initKnowledgeLoader()
+// was never explicitly called (e.g. index.js imports getPool itself).
+async function ensurePool() {
+  if (pool) return pool;
+  try {
+    const { getPool } = await import('./db.js');
+    pool = getPool();
+  } catch (e) {
+    console.error('[KnowledgeLoader] could not get shared pool:', e.message);
+  }
+  return pool;
+}
+
+export async function setupKnowledgeTables() {
+  const p = await ensurePool();
+  if (!p) return;
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS knowledge (
+      id         BIGSERIAL PRIMARY KEY,
+      fact       TEXT NOT NULL,
+      source     TEXT DEFAULT 'manual',
+      category   TEXT DEFAULT 'general',
+      confidence FLOAT DEFAULT 0.8,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_fact ON knowledge(SUBSTRING(fact, 1, 120));
+    CREATE INDEX IF NOT EXISTS idx_knowledge_fts ON knowledge USING gin(to_tsvector('english', fact));
+  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables:', e.message));
+}
+
+// Older/alternate name some callers use for the same seeding step.
+// loadKnowledgeFiles() already seeds everything from knowledge/*.json,
+// so seedBuiltinFacts() just ensures it has run at least once.
+let _seeded = false;
+export async function seedBuiltinFacts() {
+  if (_seeded) return;
+  _seeded = true;
+  if (loadedCount === 0) {
+    try { await loadKnowledgeFiles(); } catch (e) { console.error('[KnowledgeLoader] seedBuiltinFacts:', e.message); }
+  }
+}
+
+// Alias expected by index.js / orchestrator.js
+export async function retrieveKnowledge(query, limit = 8) {
+  return retrieveRelevantKnowledge(query, limit);
+}
+
+// Store a single fact (used by self-reflection + /api/knowledge route)
+export async function storeFact(fact, source = 'manual', confidence = 0.8, category = 'general') {
+  const p = await ensurePool();
+  if (!p || !fact) return false;
+  try {
+    await p.query(
+      `INSERT INTO knowledge (fact, source, category, confidence)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (SUBSTRING(fact, 1, 120)) DO NOTHING`,
+      [fact, source, category, confidence]
+    );
+    return true;
+  } catch (e) {
+    console.error('[KnowledgeLoader] storeFact:', e.message);
+    return false;
+  }
+}
+
+// Total fact count — used by /health and /api/knowledge/stats
+export async function countFacts() {
+  const p = await ensurePool();
+  if (!p) return 0;
+  try {
+    const r = await p.query('SELECT COUNT(*)::int AS c FROM knowledge');
+    return r.rows[0]?.c || 0;
+  } catch {
+    return 0;
+  }
+}
+
 // ── Normalize any JSON structure ──────────────────────────────────────────────
 function normalizeFacts(parsed, filename) {
   let arr = [];
@@ -82,6 +163,7 @@ function normalizeFacts(parsed, filename) {
 
 // ── Load ALL knowledge files on startup ───────────────────────────────────────
 export async function loadKnowledgeFiles() {
+  await ensurePool();
   if (!pool) { console.log('[KnowledgeLoader] No pool — skipping file load'); return 0; }
 
   // Find knowledge folder
@@ -170,6 +252,7 @@ export async function loadKnowledgeFiles() {
 
 // ── Retrieve relevant knowledge for RAG ──────────────────────────────────────
 export async function retrieveRelevantKnowledge(query, limit = 15) {
+  await ensurePool();
   if (!pool) return '';
 
   try {
@@ -231,6 +314,7 @@ export async function retrieveRelevantKnowledge(query, limit = 15) {
 
 // ── Autonomous web learning ───────────────────────────────────────────────────
 export async function runLearningCycle(topic) {
+  await ensurePool();
   if (!pool) return 0;
 
   const searchTopic = topic || LEARNING_TOPICS[topicIndex % LEARNING_TOPICS.length];
