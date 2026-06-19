@@ -75,9 +75,27 @@ export async function setupKnowledgeTables() {
       confidence FLOAT DEFAULT 0.8,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_fact ON knowledge(SUBSTRING(fact, 1, 120));
+  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (create table):', e.message));
+
+  // Named UNIQUE constraint — loadKnowledgeFiles() below does
+  // "ON CONFLICT ON CONSTRAINT knowledge_fact_unique", so the
+  // constraint must exist with exactly this name or every insert
+  // silently fails (caught and swallowed) and 0 facts ever load.
+  await p.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'knowledge_fact_unique'
+      ) THEN
+        ALTER TABLE knowledge
+          ADD CONSTRAINT knowledge_fact_unique UNIQUE (fact);
+      END IF;
+    END $$;
+  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (constraint):', e.message));
+
+  await p.query(`
     CREATE INDEX IF NOT EXISTS idx_knowledge_fts ON knowledge USING gin(to_tsvector('english', fact));
-  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables:', e.message));
+  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (index):', e.message));
 }
 
 // Older/alternate name some callers use for the same seeding step.
@@ -105,7 +123,7 @@ export async function storeFact(fact, source = 'manual', confidence = 0.8, categ
     await p.query(
       `INSERT INTO knowledge (fact, source, category, confidence)
        VALUES ($1,$2,$3,$4)
-       ON CONFLICT (SUBSTRING(fact, 1, 120)) DO NOTHING`,
+       ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING`,
       [fact, source, category, confidence]
     );
     return true;

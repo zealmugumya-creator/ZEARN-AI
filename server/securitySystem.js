@@ -7,17 +7,13 @@
  * ═══════════════════════════════════════════════════════════════
  */
 
-import pg from 'pg';
 import crypto from 'crypto';
-import dotenv from 'dotenv';
-dotenv.config();
+import { getPool } from './db.js';
 
-const { Pool } = pg;
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-  max: 3,
-});
+// Shared pool (fixes connection exhaustion — see db.js header).
+// 'pool' kept as the local name so every pool.query(...) call
+// below this line works unchanged.
+const pool = getPool();
 
 // ── Setup security tables ─────────────────────────────────────
 export async function setupSecurityTables() {

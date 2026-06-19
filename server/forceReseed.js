@@ -1,4 +1,10 @@
 /**
+ * NOTE: This is a standalone CLI script (node forceReseed.js / npm run seed:force),
+ * run manually and separately from the server process. It intentionally creates
+ * its own short-lived pool rather than importing db.js's shared pool, since the
+ * server isn't running when this script executes. This does not contribute to
+ * the index.js connection-pool-leak fix applied to the other 9 modules.
+ *
  * ZEARN AI — Force Reseed ALL Knowledge Files
  * Run: node forceReseed.js
  * 

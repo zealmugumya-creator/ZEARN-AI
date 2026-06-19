@@ -8,16 +8,12 @@
 
 import jwt    from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import pg     from 'pg';
-import dotenv from 'dotenv';
-dotenv.config();
+import { getPool } from './db.js';
 
-const { Pool } = pg;
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-  max: 3,
-});
+// Shared pool (fixes connection exhaustion — see db.js header).
+// 'pool' kept as the local name so every pool.query(...) call
+// below this line works unchanged.
+const pool = getPool();
 
 const JWT_SECRET  = process.env.JWT_SECRET  || process.env.ADMIN_TOKEN || 'zearn-secret-change-me';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
