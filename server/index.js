@@ -413,6 +413,25 @@ app.post('/api/auth/login', async (req, res) => {
   } catch(e) { res.status(401).json({ error: e.message }); }
 });
 
+// Used by the frontend on load to confirm a stored token is still
+// valid (and clear it client-side if not). Previously missing entirely
+// — every page load 404'd here, silently caught but never actually
+// validating anything.
+app.get('/api/me', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ error: 'No token provided' });
+    const session = await validateSession(token, req);
+    if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
+    res.json({
+      id: session.uid,
+      email: session.email,
+      displayName: session.display_name,
+      role: session.role,
+    });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/auth/logout', async (req, res) => {
   try {
     const token = req.headers.authorization?.replace('Bearer ','');

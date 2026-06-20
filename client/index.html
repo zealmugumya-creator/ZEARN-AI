@@ -311,7 +311,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="auth-field"><label>Username</label><input id="ru-user" type="text" placeholder="choose a username" autocomplete="username"/></div>
       <div class="auth-field"><label>Email</label><input id="ru-email" type="email" placeholder="your@email.com" autocomplete="email"/></div>
       <div class="auth-field"><label>Display Name</label><input id="ru-name" type="text" placeholder="Your name"/></div>
-      <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 6 characters" autocomplete="new-password"/></div>
+      <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 8 characters" autocomplete="new-password"/></div>
       <button class="auth-btn" onclick="doRegister()">CREATE ACCOUNT</button>
     </div>
     <div class="auth-err" id="auth-err"></div>
@@ -359,6 +359,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
         <button class="tb-btn" onclick="openMonitorLock()">⚙️</button>
         <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" style="color:var(--cyan2);border-color:rgba(0,255,195,.25)" title="ZEARN Command Monitor">📡</button>
+        <button class="tb-btn" onclick="openPage('/command-center.html')" style="color:#ffd700;border-color:rgba(255,215,0,.25)" title="ZEARN Command Center">🌐</button>
         <button class="tb-btn" onclick="quickSend('Setup WhatsApp security alerts for my Hikvision cameras')" style="color:#25d366;border-color:rgba(37,211,102,.3)" title="WhatsApp Alerts">📲</button>
         <button class="tb-btn" onclick="showMemory()" style="color:var(--green);border-color:rgba(63,185,80,.3)" title="What ZEARN Remembers">🧠</button>
         <button class="tb-btn" id="btn-install" onclick="installPWA()" style="display:none;color:var(--cyan2);border-color:rgba(0,255,195,.3)" title="Install ZEARN App">&#8659; Install</button>
@@ -522,7 +523,20 @@ let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
 function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
 function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
-function saveAuth(t,u){authToken=t;currentUser=u;localStorage.setItem('z_token',t);localStorage.setItem('z_user',JSON.stringify(u))}
+function saveAuth(t,u){
+  authToken=t;
+  // Backend returns the raw Postgres row (snake_case: display_name) and
+  // has no 'username' column at all (only email/phone/display_name).
+  // Normalize here so every other place in this file that reads
+  // currentUser.displayName / currentUser.username works correctly.
+  currentUser=u?{
+    ...u,
+    displayName:u.displayName||u.display_name||u.email||u.phone||'',
+    username:u.username||u.email||u.phone||'',
+  }:u;
+  localStorage.setItem('z_token',t);
+  localStorage.setItem('z_user',JSON.stringify(currentUser));
+}
 function logout(){authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user');location.reload()}
 function escH(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 
@@ -536,10 +550,21 @@ async function doLogin(){
   const user=document.getElementById('li-user').value.trim();
   const pass=document.getElementById('li-pass').value;
   if(!user||!pass){document.getElementById('auth-err').textContent='Fill all fields';return}
+  // Backend's /api/auth/login (securitySystem.js loginUser) only reads
+  // { email, phone, password } — it never reads 'username'. Send the
+  // entered value as whichever field it looks like, so existing
+  // accounts (created with email) and phone-based accounts both work.
+  const isEmail=user.includes('@');
+  const isPhone=/^\+?\d[\d\s-]{6,}$/.test(user);
+  const body={password:pass};
+  if(isEmail) body.email=user;
+  else if(isPhone) body.phone=user;
+  else body.email=user; // fallback: treat bare usernames as the email value, since the backend has no separate username column
   try{
-    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,password:pass})});
+    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Login failed';return}
+    if(d.requiresMFA){document.getElementById('auth-err').textContent='MFA required — not yet supported in this UI. Disable MFA on this account to continue.';return}
     saveAuth(d.token,d.user);showIntro();
   }catch(e){document.getElementById('auth-err').textContent='Connection error'}
 }
@@ -548,12 +573,23 @@ async function doRegister(){
   const email=document.getElementById('ru-email').value.trim();
   const name=document.getElementById('ru-name').value.trim();
   const pass=document.getElementById('ru-pass').value;
-  if(!user||!email||!pass){document.getElementById('auth-err').textContent='Fill all required fields';return}
+  if(!email||!pass){document.getElementById('auth-err').textContent='Email and password are required';return}
+  if(pass.length<8){document.getElementById('auth-err').textContent='Password must be at least 8 characters';return}
   try{
-    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,email,password:pass,displayName:name||user})});
+    // Backend's zearn_users table has no 'username' column — only
+    // email/phone/display_name. Send displayName (falling back to the
+    // entered username) instead of a username field the backend ignores.
+    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,displayName:name||user||email})});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Registration failed';return}
-    saveAuth(d.token,d.user);showIntro();
+    // /api/auth/register returns {success, user} — it does NOT issue a
+    // token. Log in immediately with the same credentials to get one,
+    // instead of saving an undefined token and entering a broken
+    // half-authenticated state.
+    const lr=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+    const ld=await lr.json();
+    if(!lr.ok||!ld.token){document.getElementById('auth-err').textContent='Account created — please sign in.';switchTab('in');return}
+    saveAuth(ld.token,ld.user);showIntro();
   }catch(e){document.getElementById('auth-err').textContent='Connection error. Try again.'}
 }
 function guestMode(){currentUser=null;showIntro()}
@@ -771,9 +807,7 @@ async function handleWebModeSearch(message) {
   const d = await searchPlatform(message);
   if (d.results && Object.keys(d.results).length > 0) {
     const html = renderWebResults(d.results);
-    if (html) addMsg('assistant', '**Live search results:**
-
-' + html);
+    if (html) addMsg('assistant', '**Live search results:**\n\n' + html);
   }
 }
 
@@ -1223,7 +1257,7 @@ async function monChat(){
 // ── Init ──────────────────────────────────────────────────────
 window.addEventListener('load',()=>{
   if(authToken){
-    fetch(API+'/api/me',{headers:H()}).then(r=>{if(r.ok)return r.json();throw 0}).then(u=>{currentUser=u;showIntro()}).catch(()=>{authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')});
+    fetch(API+'/api/me',{headers:H()}).then(r=>{if(r.ok)return r.json();throw 0}).then(u=>{currentUser={...u,displayName:u.displayName||u.display_name||u.email||u.phone||'',username:u.username||u.email||u.phone||''};showIntro()}).catch(()=>{authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')});
   }
   setTimeout(loadHealth,500);
 });

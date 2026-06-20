@@ -6,6 +6,7 @@ const files = [
   ['notebook.html',       '../client/notebook.html'],
   ['vision-panel.html',   '../client/vision-panel.html'],
   ['zearn-monitor.html',  '../client/zearn-monitor.html'],
+  ['command-center.html', '../client/command-center.html'],
   ['mcp-panel.html',      '../client/mcp-panel.html'],
   ['admin.html',          '../client/admin.html'],
   ['network.html',        '../client/network.html'],
@@ -42,11 +43,12 @@ console.log(`\n✅ ${ok} files written to client/`);
 
 // Verification
 const checks = {
-  'index.html'       : 'openPage',
-  'vision-panel.html': 'connectWebcam',
-  'mcp-panel.html'   : 'loadServers',
-  'admin.html'       : 'loadDashboard',
-  'network.html'     : 'loadTopology',
+  'index.html'          : 'openPage',
+  'vision-panel.html'   : 'connectWebcam',
+  'mcp-panel.html'      : 'loadServers',
+  'admin.html'          : 'loadDashboard',
+  'network.html'        : 'loadTopology',
+  'command-center.html' : 'refreshAll',
 };
 console.log('\n=== Verification ===');
 let allOk = true;
