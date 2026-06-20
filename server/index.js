@@ -179,7 +179,16 @@ const CLIENT_DIR = path.join(__dirname, '..', 'client');
 app.use(express.static(CLIENT_DIR, { maxAge: IS_PROD ? '10m' : 0 }));
 
 // ── Startup ───────────────────────────────────────────────────
-async function startup() {
+// Split into two phases:
+//   FAST  — DB connect + table creation. Awaited before app.listen()
+//           because routes need tables to exist. Normally <2s.
+//   SLOW  — loading 500+ knowledge JSON files with a real INSERT
+//           per fact. This can take 30s+ and was previously blocking
+//           app.listen(), which made Render's port-scanner time out
+//           ("No open ports detected") even though the server was
+//           about to come up fine. Now runs in the background AFTER
+//           the port is already bound and serving traffic.
+async function startupFast() {
   console.log('🚀 ZEARN OS v4.0 starting...');
 
   // DB setup with retry
@@ -191,7 +200,7 @@ async function startup() {
     await new Promise(r => setTimeout(r, 3000));
   }
 
-  // Table setup — all in parallel
+  // Table setup — all in parallel (fast: just CREATE TABLE IF NOT EXISTS etc.)
   await Promise.allSettled([
     setupKnowledgeTables(),
     setupMemoryTables(),
@@ -204,12 +213,17 @@ async function startup() {
     setupNetworkTables(),
   ]);
 
-  // Seed knowledge from JSON files
+  // Load local store (offline fallback) — fast, in-memory/file based
+  try { await loadLocal(); } catch {}
+
+  console.log('✅ ZEARN OS v4.0 core ready — starting background tasks next');
+}
+
+async function startupSlow() {
+  // Seed knowledge from JSON files — this is the part that can take
+  // a while with 500+ files, each doing a real DB round-trip per fact.
   try { await loadKnowledgeFiles(); } catch(e) { console.error('[Knowledge]', e.message); }
   try { await seedBuiltinFacts(); } catch(e) { console.error('[Knowledge] seed:', e.message); }
-
-  // Load local store (offline fallback)
-  try { await loadLocal(); } catch {}
 
   // Start curiosity loop (background learning)
   setImmediate(() => runCuriosityLoop().catch(() => {}));
@@ -217,7 +231,7 @@ async function startup() {
   // Auto-ping all network nodes every 5 minutes
   setInterval(() => pingAllNodes().catch(() => {}), 5 * 60 * 1000);
 
-  console.log('✅ ZEARN OS v4.0 ready');
+  console.log('✅ ZEARN OS v4.0 background tasks complete');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -877,12 +891,16 @@ process.on('unhandledRejection', (reason) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────
-startup().then(() => {
+startupFast().then(() => {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`\n🧠 ZEARN OS v4.0 running on port ${PORT}`);
     console.log(`🌐 Health: http://localhost:${PORT}/health`);
     console.log(`📡 Render: https://zearn-backend.onrender.com/health\n`);
   });
+  // Knowledge loading (500+ files) runs AFTER the port is bound, so
+  // Render's port scanner sees the service as live immediately instead
+  // of timing out while 563 files are still being processed.
+  startupSlow().catch(e => console.error('[Startup slow phase failed]', e));
 }).catch(e => {
   console.error('[Startup failed]', e);
   process.exit(1);

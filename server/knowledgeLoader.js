@@ -66,6 +66,8 @@ async function ensurePool() {
 export async function setupKnowledgeTables() {
   const p = await ensurePool();
   if (!p) return;
+
+  // 1. Create table if it doesn't exist at all.
   await p.query(`
     CREATE TABLE IF NOT EXISTS knowledge (
       id         BIGSERIAL PRIMARY KEY,
@@ -77,10 +79,36 @@ export async function setupKnowledgeTables() {
     );
   `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (create table):', e.message));
 
-  // Named UNIQUE constraint — loadKnowledgeFiles() below does
-  // "ON CONFLICT ON CONSTRAINT knowledge_fact_unique", so the
+  // 2. Self-heal: a previous deploy (e.g. scripts/setup.sql) may have
+  // created this table BEFORE this code existed, possibly missing
+  // columns this code relies on. Add anything missing — safe no-op
+  // if already present.
+  await p.query(`
+    ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS source     TEXT DEFAULT 'manual';
+    ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS category   TEXT DEFAULT 'general';
+    ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS confidence FLOAT DEFAULT 0.8;
+    ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (columns):', e.message));
+
+  // 3. De-duplicate existing rows BEFORE adding the unique constraint —
+  // if any earlier broken deploy inserted the same fact text multiple
+  // times (using a conflict target that never actually matched), the
+  // ADD CONSTRAINT below would fail with "key is duplicated" and every
+  // future insert would silently fail forever. Keep the oldest copy.
+  await p.query(`
+    DELETE FROM knowledge a USING knowledge b
+    WHERE a.id > b.id AND a.fact = b.fact;
+  `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (dedupe):', e.message));
+
+  // 4. Named UNIQUE constraint — loadKnowledgeFiles() / storeFact() below
+  // do "ON CONFLICT ON CONSTRAINT knowledge_fact_unique", so the
   // constraint must exist with exactly this name or every insert
   // silently fails (caught and swallowed) and 0 facts ever load.
+  // Drop any older differently-named unique index on (fact) first so we
+  // don't end up with two redundant unique indexes on the same column.
+  await p.query(`DROP INDEX IF EXISTS idx_knowledge_fact;`)
+    .catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (drop old index):', e.message));
+
   await p.query(`
     DO $$
     BEGIN
@@ -96,6 +124,21 @@ export async function setupKnowledgeTables() {
   await p.query(`
     CREATE INDEX IF NOT EXISTS idx_knowledge_fts ON knowledge USING gin(to_tsvector('english', fact));
   `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (index):', e.message));
+
+  // 5. Final verification — confirm the constraint actually exists now.
+  // If it doesn't, every insert below will fail silently, so log loudly.
+  try {
+    const check = await p.query(
+      `SELECT 1 FROM pg_constraint WHERE conname = 'knowledge_fact_unique'`
+    );
+    if (check.rowCount === 0) {
+      console.error('[KnowledgeLoader] ⚠️  knowledge_fact_unique constraint STILL missing after setup — facts will fail to insert. Check earlier errors above.');
+    } else {
+      console.log('[KnowledgeLoader] ✅ knowledge_fact_unique constraint verified present');
+    }
+  } catch (e) {
+    console.error('[KnowledgeLoader] could not verify constraint:', e.message);
+  }
 }
 
 // Older/alternate name some callers use for the same seeding step.
@@ -217,7 +260,7 @@ export async function loadKnowledgeFiles() {
   console.log(`[KnowledgeLoader] Found ${files.length} knowledge files in: ${knowledgeDir}`);
 
   let inserted = 0;
-  let processed = 0;
+  let _diagLogged = 0;
 
   for (const filename of files) {
     processed++;
@@ -238,6 +281,13 @@ export async function loadKnowledgeFiles() {
 
       const facts = normalizeFacts(parsed, filename);
 
+      if (facts.length === 0 && raw.trim().length > 20 && _diagLogged < 5) {
+        // File had real content but normalizeFacts() found nothing usable —
+        // log the shape so we can see why, instead of guessing.
+        _diagLogged++;
+        console.log(`[KnowledgeLoader][DIAG] ${filename}: 0 facts extracted from ${raw.length} bytes. Parsed type: ${Array.isArray(parsed) ? 'array len=' + parsed.length : typeof parsed}. Sample: ${JSON.stringify(parsed).slice(0, 200)}`);
+      }
+
       for (const fact of facts) {
         try {
           const r = await pool.query(
@@ -248,8 +298,11 @@ export async function loadKnowledgeFiles() {
             [fact.fact.trim(), fact.category, fact.confidence, filename]
           );
           if (r.rowCount > 0) inserted++;
-        } catch {
-          // Silent — duplicate or schema issue
+        } catch (e) {
+          if (_diagLogged < 15) {
+            _diagLogged++;
+            console.error(`[KnowledgeLoader][DIAG] INSERT failed for ${filename}: ${e.message} (code=${e.code})`);
+          }
         }
       }
 
