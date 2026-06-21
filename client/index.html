@@ -357,9 +357,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <button class="tb-btn" onclick="openPage('/notebook.html')">📓 Notebook</button>
         <button class="tb-btn" onclick="openPage('/vision-panel.html')" style="color:#ff9600;border-color:rgba(255,150,0,.3)">👁 Vision</button>
         <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
-        <button class="tb-btn" onclick="openMonitorLock()">⚙️</button>
-        <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" style="color:var(--cyan2);border-color:rgba(0,255,195,.25)" title="ZEARN Command Monitor">📡</button>
-        <button class="tb-btn" onclick="openPage('/command-center.html')" style="color:#ffd700;border-color:rgba(255,215,0,.25)" title="ZEARN Command Center">🌐</button>
+        <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" title="ZEARN Command Monitor (admin)">⚙️</button>
+        <button class="tb-btn" onclick="openPage('/command-center.html')" style="color:#ffd700;border-color:rgba(255,215,0,.25)" title="ZEARN Command Center (admin)">🌐</button>
         <button class="tb-btn" onclick="quickSend('Setup WhatsApp security alerts for my Hikvision cameras')" style="color:#25d366;border-color:rgba(37,211,102,.3)" title="WhatsApp Alerts">📲</button>
         <button class="tb-btn" onclick="showMemory()" style="color:var(--green);border-color:rgba(63,185,80,.3)" title="What ZEARN Remembers">🧠</button>
         <button class="tb-btn" id="btn-install" onclick="installPWA()" style="display:none;color:var(--cyan2);border-color:rgba(0,255,195,.3)" title="Install ZEARN App">&#8659; Install</button>
@@ -397,8 +396,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
           <div class="chip" onclick="quickSend('Help me apply to Makerere University. What are the requirements and how do I apply?')">&#127979; Makerere Admissions</div>
           <div class="chip" onclick="quickSend('How do I apply for a HESFB student loan in Uganda and how much can I get?')">&#128176; HESFB Student Loan</div>
           <div class="chip" onclick="quickSend('What are the current crop prices in Uganda and how can I sell through AgriBridge?')">&#127807; Uganda Farm Prices</div>
-          <div class="chip" onclick="openPage('/admin.html')">&#9000; Admin Dashboard</div>
-          <div class="chip" onclick="openPage('/network.html')">&#128225; Network Monitor</div>
           <div class="chip" onclick="quickSend('What A-Level subject combination should I pick to study medicine at Makerere?')">&#128218; A-Level Subject Guide</div>
         </div>
       </div>

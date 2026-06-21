@@ -88,7 +88,23 @@ export async function setupNetworkTables() {
 }
 
 // ── Ping device ───────────────────────────────────────────────
+// Known-dangerous targets to refuse regardless of auth — this server
+// runs on cloud infrastructure (Render), so "localhost"/loopback here
+// means the server process itself, not the user's home network, and
+// the cloud metadata IP can leak instance credentials if reachable.
+const PING_BLOCKLIST = [
+  /^169\.254\.169\.254$/,           // cloud metadata endpoint (AWS/GCP/Azure/Render)
+  /^(127\.|0\.0\.0\.0)/,            // loopback — the server itself, not the user's LAN
+  /^\[?::1\]?$/,                    // IPv6 loopback
+  /^localhost$/i,
+  /^metadata\.google\.internal$/i,
+];
+
 export async function pingDevice(ip, timeout = 4000) {
+  const target = String(ip || '').trim();
+  if (!target || PING_BLOCKLIST.some(re => re.test(target))) {
+    return { success: false, ip: target, error: 'Target not allowed' };
+  }
   const start = Date.now();
   try {
     const controller = new AbortController();

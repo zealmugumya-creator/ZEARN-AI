@@ -1,0 +1,287 @@
+[
+  {
+    "fact": "ZEARN's creator has compiled a 638KB, 92-section, 32-part reference document called 'Universal AI-Powered Software Development Algorithm' covering software engineering, CS fundamentals, math, ML/AI, security, distributed systems, and more, with 350 code examples across 17 languages.",
+    "category": "dev-algorithm-meta",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 1 \u2014 Requirements Engineering: covers PRD template, intake algorithm, user story INVEST, sign-off process.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 2 \u2014 Architecture: covers C4 model, tech stack matrix (40+ layers), API standards, HTTP status codes.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 3 \u2014 Infrastructure: covers Monorepo structure, 18-step CI/CD, environment strategy, secrets management.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 4 \u2014 Backend Engineering: covers Auth flows in code, 12-layer architecture, API checklist, background jobs.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 5 \u2014 Frontend Engineering: covers Design tokens, TanStack Query patterns, WCAG 2.1 AA, React Native guide.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 6 \u2014 AI Agent Layer: covers Agent spec template, 12-step RAG pipeline, prompt engineering, LLM config matrix.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 7 \u2014 Integrations: covers Stripe subscription flow, webhook architecture, analytics taxonomy, ETL pipeline.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 8 \u2014 Testing: covers Testing pyramid, property-based testing, contract testing, Playwright E2E, k6 load testing.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 9 \u2014 Security: covers STRIDE threat model, OWASP Top 10, security headers, encryption standards.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Universal Dev Algorithm Phase 10 \u2014 Deployment: covers Blue/green deployment, canary releases, observability stack, alert rules, runbooks.",
+    "category": "dev-algorithm-phases",
+    "confidence": 0.82
+  },
+  {
+    "fact": "Reference topic area 'Agent Orchestration, Specialized Projects, Documentation' covers: Handoff protocol, orchestration patterns, game/blockchain/IoT guides, ADR templates, GDPR compliance.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Quick Reference, Advanced Backend, Scaling, DX' covers: 50 laws, DDD/CQRS/Event Sourcing, 5-stage scaling playbook, Kafka, incident management.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'CS Fundamentals \u2014 Complete' covers: 23 data structures with complexity, 15 algorithm patterns, Big O / Master Theorem, all sorting algorithms, graph algorithms, OS internals, OSI model, compiler pipeline.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Mathematics for Engineers' covers: Discrete math, probability & statistics, linear algebra for ML, cryptography math, Bayes theorem, hypothesis testing.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Machine Learning & AI' covers: Supervised/unsupervised/RL, deep learning architectures (13 types), LLM internals, evaluation metrics, attention math, scaling laws.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Design Patterns & System Design' covers: SOLID principles, all 23 GoF patterns, clean code, refactoring catalog, 12 classic system designs, consistency models.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Programming Languages, Cloud, DevOps, API Design, Frontend' covers: Python/JS/Go/Rust/Java with code, AWS/GCP/Azure services, Docker/K8s/Terraform, REST/GraphQL/gRPC, browser internals, web performance.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Database Engineering Deep Dive' covers: PostgreSQL internals (MVCC/WAL/TOAST), index strategy, EXPLAIN ANALYZE, MongoDB aggregation, Redis data structures, migrations.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Security Engineering Deep Dive' covers: All web attacks with defenses, auth security in code, secrets management by type, zero trust, penetration testing methodology.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Distributed Systems' covers: CAP/PACELC theorems, Raft/Paxos consensus, chaos engineering, Istio service mesh, fault tolerance patterns.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Product Engineering & Leadership' covers: JTBD, product-market fit, growth engineering, pricing strategy, engineering management, estimation frameworks, Agile/Scrum/Shape Up.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Advanced Testing, Data Structures Code, Interview Prep' covers: Property-based testing, contract testing with Pact, LRU Cache/Trie/Graph implementations, coding interview framework, STAR method.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Emerging Technologies & Master Index' covers: AI agent frameworks, WebGPU, quantum computing, spatial computing, 25 technology decision cards.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'DevSecOps & Observability' covers: SBOM/SAST/DAST, container security, secrets scanning, OpenTelemetry complete, SLO engineering, eBPF observability.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Networking, OS, Embedded Systems' covers: TCP internals, HTTP 1/2/3, DNS complete, TLS 1.3, Linux internals, IPC, file systems, UART/SPI/I2C/CAN Bus, RTOS.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Compiler & Language Design' covers: Parsing techniques (LL/LR/PEG/Pratt), type systems, ADTs, generics, GC algorithms (8 types), Rust ownership model.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'SRE, Game Development, Finance, Data Science' covers: Error budgets, toil elimination, DR planning, game loop/ECS/physics, double-entry bookkeeping, payment processing, experimentation platforms, dbt.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Architecture Patterns & Accessibility' covers: Strangler Fig, Anti-Corruption Layer, Sidecar, Event-Carried State Transfer, ARIA live regions, focus management, RTL layouts, ICU message format.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Open Source, Performance, Full-Stack Patterns' covers: All 9 OSS licenses, maintainer playbook, CPU/memory/IO performance, multi-tenancy (4 strategies), notification system, file upload pipeline, search implementation.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'API Gateway, Ethics, Build Systems, Communication' covers: NGINX config, Kong API gateway, engineering ethics, privacy engineering, technical debt management, Bazel/Gradle/Turborepo, design doc templates.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Concurrency, Functional Programming, Reactive' covers: 7 concurrency models, lock-free data structures, async patterns, monads demystified, RxJS production patterns, event-driven architecture patterns.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Regex, Shell Scripting, CLI Design, Hardware, Data Formats' covers: Regex complete syntax + pattern library, Bash best practices, CLI UX principles, CPU/GPU architecture, all serialization formats, compression algorithms.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'AI Safety, Database Internals' covers: Prompt injection, jailbreaking, LLM output validation, red teaming, B-Tree/LSM/Column storage, query optimization, MVCC deep dive.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Testing Theory, Search Engines, Cloud Costs, Web3' covers: TLA+ formal spec, property-based stateful testing, Elasticsearch complete, FinOps practices, smart contracts, DeFi, ZK proofs.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Networking Protocols, OOP, Advanced Algorithms' covers: WebSocket complete, MQTT/AMQP, metaprogramming, logic programming, DP gallery (20 problems), number theory, computational geometry.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'ML Interviews, Observability, DB Patterns, API Security' covers: System design interviews, ML system design (6 problems), Prometheus PromQL reference, Grafana dashboard design, PostgreSQL audit patterns, OAuth 2.0 all flows, JWT attacks.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Project Planning, Network Security, Dev Tools, Math, Sysadmin' covers: Story mapping, risk register, sprint planning algorithm, DDoS protection, zero trust implementation, Git advanced techniques, debugging techniques, information theory, Linux administration.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Frontend Architecture & Grand Unified Reference' covers: Micro-frontends (6 patterns), Module Federation, design system tokens, every technology decision table, 25 anti-patterns, 100 laws of software engineering.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'UI/UX, Mobile, Desktop, MLOps, PL Theory' covers: UX laws (10 laws), atomic design, iOS Swift/SwiftUI, Android Kotlin/Compose, React Native production, Tauri/Electron, MLOps pipeline, feature stores, lambda calculus, category theory.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Cloud-Native, Event Storming, Testing Patterns, Security' covers: 12-factor app, health checks, graceful shutdown, container patterns, DDD bounded contexts, test doubles mastery, snapshot testing, STRIDE threat modeling, SBOM/Sigstore, API versioning, i18n deep dive.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Networking BGP/CDN, Databases, Quantum, PKI/HSM' covers: BGP path selection, CDN internals, SDN/Kubernetes networking, time-series DBs, graph databases (Neo4j/Cypher), CockroachDB/Spanner, post-quantum cryptography (NIST standards), HSM/TPM, Vault deep dive.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Computer Vision, Game Theory, Complete Library Reference' covers: Image processing, object detection (YOLO/DETR/SAM), video codecs/HLS/WebRTC, Nash equilibrium, mechanism design.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'NLP, Audio, Bioinformatics, Robotics, Computing History' covers: NLP pipeline (8 stages), text embeddings, RAG advanced patterns (HyDE/RAPTOR/Graph RAG), Whisper ASR, TTS systems, ROS 2, control theory, PID controllers.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Browser APIs, PWA, Web Components, Metrics, Soft Skills, Checklists' covers: Intersection/Resize/Mutation Observer, Service Workers, IndexedDB, PWA complete guide, Web Components + Shadow DOM, DORA metrics, SPACE framework, incident response checklist, launch checklist.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Advanced Data Structures, System Case Studies, SQL Cookbook, Microservices' covers: Segment tree with lazy propagation, Skip list, Suffix array + LCP, Twitter/Netflix/Google architecture deep dives, advanced SQL (cohort retention, gaps-and-islands, recursive CTEs), Kafka event choreography.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Cloud Architecture, Frontend Performance, Leadership, Reference Cards' covers: AWS landing zone, Well-Architected 6 pillars, Core Web Vitals, bundle optimization, rendering patterns (8 types), Staff engineer archetypes, RFC process, HTTP status codes complete.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'AI/ML Research, Penetration Testing, DP Algorithms, Integration Patterns' covers: Transformer math (attention formula, multi-head, RoPE), Chinchilla scaling laws, RLHF full pipeline (SFT\u2192reward\u2192PPO), DPO/ORPO, OWASP penetration testing checklist, DP solutions, Bellman-Ford/Floyd-Warshall/Kruskal/Kosaraju.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Production Runbooks, Performance Benchmarks, Reliability Math, Testing Recipes' covers: DB runbooks (6 scenarios + exact SQL), application runbooks, K8s infrastructure runbooks, availability formulas, error budget math, retry/backoff implementation.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Engineering Excellence, Tracing, Code Style, Product Collaboration' covers: Code quality metrics (8 metrics), refactoring catalog (10 smells), technical debt management, OpenTelemetry complete + OTel Collector config, design doc template, post-mortem template, ADR template, OKR framework.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Advanced Database, Network Programming, React/Zustand/NestJS, Interview Bank' covers: CDC with Debezium, database sharding (4 strategies), multi-tenancy with PostgreSQL RLS, TCP socket programming, React advanced patterns (8 patterns), Zustand complete store, NestJS Module/Controller/Service.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'OS Design, Compiler Engineering, Blockchain Advanced, Game Dev' covers: Process scheduling (7 algorithms), memory management (virtual memory/TLB/page replacement), file system internals (inodes/VFS/journaling), LLVM IR/SSA/optimization passes, JIT compilation, consensus mechanisms (PoW/PoS/Tendermint/Avalanche), smart contract security patterns, ZK proofs (SNARKs/STARKs), ECS architecture, GPU shader programming (PBR/shadows/WGSL).",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'SRE Automation, Security Toolkit, DevOps Tools, BGP Networking' covers: Toil elimination (8 patterns), chaos engineering experiments (7 types), auto-remediation Python code, Vault production HCL config, SIEM/SOAR patterns, Ansible vs Puppet vs Chef vs Salt, BGP deep dive (attributes/path selection/RPKI).",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Concurrency, Reactive, Writing Templates, Emerging AI, Interview Bank 2' covers: Lock-free MPSC queue, thread pool with work stealing, async runtime internals, optics (Lens/Prism/Traversal), advanced RxJS patterns, agentic AI engineering, local LLM deployment (Ollama/vLLM/llama.cpp), vector database comparison.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'Data Engineering, K8s Advanced, DNS/LB, Language Mastery, Complexity Tables' covers: Lambda/Kappa/Medallion architecture, PySpark + Delta Lake, Apache Flink streaming, K8s Operators + CRD + ArgoCD GitOps, DNS (DNSSEC/GeoDNS), load balancing algorithms (7 types), Anycast deep dive, Go/Rust/TypeScript advanced patterns.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'NVIDIA GPU Architecture \u2014 Complete Research Reference' covers: GPU evolution Tesla\u2192Blackwell (10 generations), Tensor Cores all 5 generations (FP16\u2192TF32\u2192BF16\u2192FP8\u2192FP4), NVLink 1.0-5.0 + NVSwitch, FlashAttention 1/2/3 technical deep dive, Megatron-LM parallelism, NVIDIA AI software stack (12 frameworks), H100/H200/GB200/Blackwell specifications.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  },
+  {
+    "fact": "Reference topic area 'CUDA Optimization, PyTorch on NVIDIA, Platform Engineering' covers: CUDA memory hierarchy (6 tiers), coalesced access patterns, tiled GEMM, warp shuffle, Triton Python GPU kernels, torch.compile, AMP/BF16, FSDP + DeepSpeed ZeRO, platform engineering (golden path/self-service), team topologies.",
+    "category": "dev-algorithm-topic-map",
+    "confidence": 0.78
+  }
+]

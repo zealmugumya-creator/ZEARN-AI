@@ -99,7 +99,14 @@ export function requireAuth(req, res, next) {
 // ── Middleware: require admin token ───────────────────────────
 export function requireAdmin(req, res, next) {
   const tok = req.headers['x-admin-token'] || req.headers['x-zearn-token'];
-  if (!ADMIN_TOKEN) return next(); // No admin token set — allow all in dev
+  if (!ADMIN_TOKEN) {
+    // Fail closed, not open — an unset ADMIN_TOKEN must never mean
+    // "skip the check." index.js's startup already refuses to boot in
+    // production without ADMIN_TOKEN set, but this route-level check
+    // should not depend on that other file's enforcement to stay safe.
+    console.error('[Auth] requireAdmin called but ADMIN_TOKEN is not configured — denying by default');
+    return res.status(503).json({ error: 'Admin access not configured on this server' });
+  }
   if (tok !== ADMIN_TOKEN) return res.status(403).json({ error: 'Admin token required' });
   next();
 }

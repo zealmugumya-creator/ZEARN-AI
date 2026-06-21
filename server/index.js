@@ -90,6 +90,7 @@ import {
 } from './webCrawler.js';
 
 // ── Security System ───────────────────────────────────────────
+import { requireAdmin } from './auth.js';
 import {
   setupSecurityTables, registerUser, loginUser, validateSession,
   revokeSession, getUserSessions, logSecurityEvent, getSecurityEvents,
@@ -171,6 +172,25 @@ app.use((req, res, next) => {
   entry.count++;
   rateBuckets.set(ip, entry);
   if (entry.count > maxReqs) return res.status(429).json({ error: 'Rate limit exceeded' });
+  next();
+});
+
+// Sensitive operator pages must require an admin token before the page
+// shell is even served — previously these were served unconditionally
+// by express.static() below, so anyone who found/guessed the URL could
+// load the dashboard layout, and the data routes it calls
+// (analytics/dashboard, security/summary, network/topology) had no
+// auth at all, fully exposing system/security/network data publicly.
+const ADMIN_PAGES = ['/admin.html', '/network.html', '/command-center.html', '/zearn-monitor.html', '/mcp-panel.html'];
+app.get(ADMIN_PAGES, (req, res, next) => {
+  const tok = req.headers['x-admin-token'] || req.query.token;
+  if (tok !== ADMIN_TOKEN) {
+    return res.status(403).send(
+      '<!DOCTYPE html><html><body style="background:#000509;color:#f85149;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">' +
+      '<div style="text-align:center"><h2>403 — Admin access required</h2>' +
+      '<p style="color:#5a8a9a">This page requires an admin token. Append ?token=YOUR_ADMIN_TOKEN to the URL or sign in as an admin.</p></div></body></html>'
+    );
+  }
   next();
 });
 
@@ -691,7 +711,7 @@ app.post('/api/mcp/approvals/:id/resolve', async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/mcp/audit', async (req, res) => {
+app.get('/api/mcp/audit', requireAdmin, async (req, res) => {
   try { res.json({ log: await getAuditLog(req.headers['x-session-id'] || 'anon', parseInt(req.query.limit) || 50) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -743,7 +763,7 @@ app.post('/api/analytics/track', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/analytics/dashboard', async (req, res) => {
+app.get('/api/analytics/dashboard', requireAdmin, async (req, res) => {
   try { res.json(await getDashboardStats()); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -762,7 +782,7 @@ app.get('/api/analytics/user', async (req, res) => {
 // SECURITY ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.get('/api/security/summary', async (req, res) => {
+app.get('/api/security/summary', requireAdmin, async (req, res) => {
   try { res.json(await getSystemSecuritySummary()); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -779,17 +799,17 @@ app.get('/api/admin/users', async (req, res) => {
 // NETWORK ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.get('/api/network/topology', async (req, res) => {
+app.get('/api/network/topology', requireAdmin, async (req, res) => {
   try { res.json(await getNetworkTopology()); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/network/nodes', async (req, res) => {
+app.get('/api/network/nodes', requireAdmin, async (req, res) => {
   try { res.json({ nodes: await getNodes() }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/network/nodes', async (req, res) => {
+app.post('/api/network/nodes', requireAdmin, async (req, res) => {
   try {
     const { name, ip, type, category, metadata } = req.body;
     if (!name || !ip) return res.status(400).json({ error: 'name and ip required' });
@@ -797,29 +817,29 @@ app.post('/api/network/nodes', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.delete('/api/network/nodes/:id', async (req, res) => {
+app.delete('/api/network/nodes/:id', requireAdmin, async (req, res) => {
   try { await removeNode('default', req.params.id); res.json({ success: true }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/network/ping', async (req, res) => {
+app.post('/api/network/ping', requireAdmin, async (req, res) => {
   try {
     if (!req.body.ip) return res.status(400).json({ error: 'ip required' });
     res.json(await pingDevice(req.body.ip));
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/network/ping-all', async (req, res) => {
+app.post('/api/network/ping-all', requireAdmin, async (req, res) => {
   try { res.json({ results: await pingAllNodes() }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/network/alerts', async (req, res) => {
+app.get('/api/network/alerts', requireAdmin, async (req, res) => {
   try { res.json({ alerts: await getNetworkAlerts() }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/network/nodes/:id/history', async (req, res) => {
+app.get('/api/network/nodes/:id/history', requireAdmin, async (req, res) => {
   try { res.json({ history: await getPingHistory(req.params.id, parseInt(req.query.hours) || 24) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });

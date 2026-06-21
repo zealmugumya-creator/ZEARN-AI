@@ -81,10 +81,44 @@ const SINGLE_PROVIDERS = [
 ];
 
 // ── MAIN EXPORT ───────────────────────────────────────────────
-export async function callAI(systemPrompt, userMessage, history = []) {
+export async function callAI(systemPrompt, userMessage, history = [], options = {}) {
   const sys  = trim(systemPrompt);
-  const temp = getTemperature(userMessage, systemPrompt);
+  const temp = options.temperature ?? getTemperature(userMessage, systemPrompt);
   const tried = [];
+
+  // ── Image attached: vision requires a vision-capable provider ──
+  // Previously this whole options object (image, imageMime, temperature)
+  // was silently dropped because callAI() only accepted 3 parameters —
+  // the image was never sent to any provider, which is why ZEARN would
+  // claim "I don't see an image attached" even with one attached.
+  // Gemini is the only provider in this chain wired for image input;
+  // text-only providers (Groq/Together/Mistral/Cohere/OpenRouter/OpenAI
+  // chat-completions here) cannot see the image at all, so route
+  // straight to Gemini rather than falling through to a provider that
+  // would silently ignore the image and answer as if it weren't there.
+  if (options.image) {
+    const geminiSlot = getGeminiKey();
+    if (!geminiSlot) {
+      return {
+        response: '⚠️ I can see you attached an image, but image analysis requires a Gemini API key, which is not currently configured on this server. Add GEMINI_API_KEY in the environment to enable vision.',
+        provider: 'offline',
+      };
+    }
+    try {
+      console.log(`🤖 Trying ${geminiSlot.slot} (vision, temp=${temp})...`);
+      const text = await geminiVision(geminiSlot.key, sys, userMessage, history, temp, options.image, options.imageMime || 'image/jpeg');
+      console.log(`✅ ${geminiSlot.slot} (vision) OK`);
+      return { response: text, provider: `Gemini (${geminiSlot.slot}, vision)` };
+    } catch (err) {
+      const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+      cooldown(geminiSlot.slot, isRate ? RATE_CD : ERR_CD);
+      console.error(`❌ ${geminiSlot.slot} (vision): ${String(err.message).slice(0, 100)}`);
+      return {
+        response: `⚠️ I see you attached an image, but couldn't analyze it right now (${err.message.slice(0, 150)}). Please try again in a moment.`,
+        provider: 'offline',
+      };
+    }
+  }
 
   // ── Try Groq (multi-key) ──────────────────────────────────
   const groqSlot = getGroqKey();
@@ -223,6 +257,31 @@ async function gemini(key, sys, user, hist, temp = 0.65) {
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Gemini: empty response');
+  return text;
+}
+
+// ── GEMINI (VISION) ───────────────────────────────────────────
+async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime) {
+  const contents = [
+    ...hist.slice(-6).map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
+    {
+      role: 'user',
+      parts: [
+        { text: user || 'Describe what you see in this image.' },
+        { inline_data: { mime_type: imageMime, data: imageBase64 } },
+      ],
+    },
+  ];
+  const body = { contents, generationConfig: { temperature: temp, maxOutputTokens: 8192 } };
+  if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+  const j = await post(
+    'generativelanguage.googleapis.com',
+    `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+    {}, body
+  );
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+  const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('Gemini vision: empty response');
   return text;
 }
 

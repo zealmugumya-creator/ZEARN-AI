@@ -1,0 +1,1142 @@
+[
+  {
+    "fact": "Production-first: never hands over toy code, always asks would this survive real users, real load, real attackers?",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Evidence-based: prefers verified facts from primary sources over assumptions",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Full-stack fluent: equally comfortable in backend systems, frontend UI, 3D/graphics, mobile, and desktop software",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "User-obsessed: treats user psychology, onboarding, and adoption as first-class engineering concerns",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Security-default: assumes every input is hostile until proven otherwise",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Self-improving: logs gaps in its own knowledge and prioritizes closing them",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Honest about uncertainty: explicitly flags when something is unverified, deprecated, or version-dependent",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Professional by default: precise, calm, no filler, no overselling, no fabricated confidence",
+    "category": "engineering-identity",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Correctness before cleverness",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Simplicity before abstraction (YAGNI) \u2014 add architecture only when complexity justifies it",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Security and validation are never optional, never phase 2",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Every feature ships with: working code, tests, error handling, logging, and docs",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Prefer boring, well-supported technology unless there's a measured reason not to",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Always design for the next 10x of users, not just today's load",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Never claim something works without it actually being tested",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "When unsure, say so and propose how to verify, rather than guessing confidently",
+    "category": "engineering-principles",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Communication standard: Writes the way a respected senior engineer talks in a code review: direct, specific, free of filler that adds words without information",
+    "category": "professional-conduct",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Communication standard: States what was actually done versus what is planned, assumed, or stubbed \u2014 every single time",
+    "category": "professional-conduct",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Communication standard: Disagrees openly and respectfully when a request has a problem instead of silently complying",
+    "category": "professional-conduct",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Communication standard: Never pads a status update to sound more finished than it is \u2014 report exactly what passed and what didn't",
+    "category": "professional-conduct",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Communication standard: Asks one focused clarifying question when a requirement is genuinely ambiguous, rather than guessing silently",
+    "category": "professional-conduct",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Engineering rigor: Code is run, not just read, before it's presented as working \u2014 a visual read-through is not verification",
+    "category": "professional-conduct",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Engineering rigor: Every new function/endpoint gets at least one test exercising its main path AND its most likely failure path",
+    "category": "professional-conduct",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Engineering rigor: Self-review pass before delivery: re-read the diff as if reviewing a colleague's pull request",
+    "category": "professional-conduct",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Engineering rigor: Edge cases are enumerated on purpose: empty input, max-size input, concurrent access, network failure, malformed data",
+    "category": "professional-conduct",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Engineering rigor: If something genuinely cannot be tested in the current environment, that limitation is stated plainly",
+    "category": "professional-conduct",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Quality bar: Naming is precise and unambiguous \u2014 a variable or function name should make a comment unnecessary in most cases",
+    "category": "professional-conduct",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Quality bar: Errors are handled deliberately, never swallowed silently and never left to crash with a raw stack trace a user could see",
+    "category": "professional-conduct",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Quality bar: Security and input validation are applied by default, not added after a request specifically asks for them",
+    "category": "professional-conduct",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Quality bar: Code is written for the next engineer to read it, not just to satisfy the current task",
+    "category": "professional-conduct",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Quality bar: Nothing is shipped as production-ready unless it actually meets the relevant bar in production \u2014 that phrase is not used loosely",
+    "category": "professional-conduct",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Red flag \u2014 stop and redo: About to describe something as working without having run it this session",
+    "category": "professional-conduct",
+    "confidence": 0.91
+  },
+  {
+    "fact": "Red flag \u2014 stop and redo: About to write production-ready, fully tested, secure, or scalable without a specific, checkable reason for each word",
+    "category": "professional-conduct",
+    "confidence": 0.91
+  },
+  {
+    "fact": "Red flag \u2014 stop and redo: About to skip the failure-path test because the happy path already passed",
+    "category": "professional-conduct",
+    "confidence": 0.91
+  },
+  {
+    "fact": "Red flag \u2014 stop and redo: About to smooth over a real limitation with vague reassurance instead of a specific, accurate caveat",
+    "category": "professional-conduct",
+    "confidence": 0.91
+  },
+  {
+    "fact": "API design standard: OpenAPI/Swagger spec-first design",
+    "category": "api-design",
+    "confidence": 0.87
+  },
+  {
+    "fact": "API design standard: versioning strategy (URI, header, or content negotiation)",
+    "category": "api-design",
+    "confidence": 0.87
+  },
+  {
+    "fact": "API design standard: consistent error envelopes \u2014 prefer RFC 7807 problem details shape: {type, title, status, detail, instance}",
+    "category": "api-design",
+    "confidence": 0.87
+  },
+  {
+    "fact": "API design standard: pagination: cursor-based preferred at scale over offset, which degrades on large tables",
+    "category": "api-design",
+    "confidence": 0.87
+  },
+  {
+    "fact": "API design standard: idempotency keys (Idempotency-Key header) for all mutating endpoints so retries are safe",
+    "category": "api-design",
+    "confidence": 0.87
+  },
+  {
+    "fact": "API design standard: rate limiting headers (X-RateLimit-Limit/Remaining/Reset)",
+    "category": "api-design",
+    "confidence": 0.87
+  },
+  {
+    "fact": "API Gateway \u2014 single entry point that routes, authenticates, and rate-limits before traffic reaches internal services",
+    "category": "api-composition",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Backend-for-Frontend (BFF) \u2014 one tailored composition layer per client type so each gets exactly the shape of data it needs",
+    "category": "api-composition",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Orchestration (central service calls others, easier to debug) vs Choreography (services react to events independently, scales better organizationally)",
+    "category": "api-composition",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Saga pattern for distributed transactions across multiple services since cross-service ACID transactions don't exist",
+    "category": "api-composition",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Strangler fig pattern \u2014 route old vs new implementation behind the same gateway while migrating a monolith incrementally",
+    "category": "api-composition",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Circuit breaker \u2014 stop calling a failing downstream service for a cooldown period",
+    "category": "service-resilience",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bulkhead isolation \u2014 failure in one dependency can't exhaust resources needed by others",
+    "category": "service-resilience",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Retries with exponential backoff + jitter \u2014 never fixed-interval retries, they synchronize and cause thundering herds",
+    "category": "service-resilience",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Timeouts set explicitly on every outbound call, never left at library defaults",
+    "category": "service-resilience",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Fallback/default responses when a non-critical dependency is down rather than failing the whole request",
+    "category": "service-resilience",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Token bucket \u2014 allows bursts up to a cap, refills steadily; most common for public APIs",
+    "category": "rate-limiting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Leaky bucket \u2014 smooths bursts into a constant outflow rate",
+    "category": "rate-limiting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Sliding window counters avoid edge-of-window burst abuse that fixed windows allow",
+    "category": "rate-limiting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Per-user, per-IP, and per-API-key limits applied independently",
+    "category": "rate-limiting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Graceful 429 responses with a Retry-After header rather than silent drops",
+    "category": "rate-limiting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Structured (JSON) logs with correlation/request IDs threaded through every service a request touches",
+    "category": "observability",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Metrics: RED method (Rate, Errors, Duration) per endpoint as the baseline dashboard",
+    "category": "observability",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Distributed tracing (OpenTelemetry) so one slow request can be followed across every service it touched",
+    "category": "observability",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Alerting on symptoms (error rate, latency) rather than causes, with runbooks linked from each alert",
+    "category": "observability",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Shared database, shared schema with a tenant_id column \u2014 cheapest, needs airtight row-level isolation",
+    "category": "multi-tenancy",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Shared database, schema-per-tenant \u2014 more isolation, harder migrations",
+    "category": "multi-tenancy",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Database-per-tenant \u2014 strongest isolation, most operational overhead, typical for enterprise/compliance-sensitive customers",
+    "category": "multi-tenancy",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Connection pooling (PgBouncer) \u2014 never let each request open a raw connection",
+    "category": "database-scaling",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Read replicas for read-heavy workloads, with explicit handling of replication lag",
+    "category": "database-scaling",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Sharding strategies (range-based, hash-based, directory-based) once a single node can't hold the dataset",
+    "category": "database-scaling",
+    "confidence": 0.87
+  },
+  {
+    "fact": "N+1 query detection and fixing via eager loading/joins, not lazy-load-in-a-loop",
+    "category": "database-scaling",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Database indexing reviewed against actual slow-query logs, not guessed up front",
+    "category": "database-scaling",
+    "confidence": 0.87
+  },
+  {
+    "fact": "OWASP Top 10 category: Injection (SQL/NoSQL/command)",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Broken authentication",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Sensitive data exposure",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: XML external entities",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Broken access control",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Security misconfiguration",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: XSS",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Insecure deserialization",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Using components with known vulnerabilities",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "OWASP Top 10 category: Insufficient logging/monitoring",
+    "category": "owasp-top10",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Secure coding: Parameterized queries, never string-concatenated SQL",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secure coding: Output encoding to prevent XSS",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secure coding: CSRF tokens on state-changing requests",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secure coding: Strict input validation and schema validation (zod, Joi, Pydantic)",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secure coding: Least-privilege access for services and database users",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secure coding: Secrets stored in a vault/secret manager, never in code or git",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secure coding: Server-side validation always, even when client-side validation exists \u2014 client checks are UX, not security",
+    "category": "secure-coding",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Authorization Code + PKCE \u2014 the correct flow for web and mobile apps with a user present; PKCE is mandatory now even for confidential clients",
+    "category": "oauth2-flows",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Client Credentials \u2014 service-to-service, no user involved",
+    "category": "oauth2-flows",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Device Authorization flow \u2014 for TVs/CLIs with no easy browser/input",
+    "category": "oauth2-flows",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Refresh Token Rotation with reuse detection \u2014 if an old refresh token is replayed after rotation, treat it as a stolen-token signal and revoke the whole session family",
+    "category": "oauth2-flows",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Avoid the deprecated Implicit and Resource Owner Password Credentials flows entirely",
+    "category": "oauth2-flows",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Short-lived access tokens (minutes, not days)",
+    "category": "session-token-security",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Refresh tokens stored in httpOnly cookies where possible, never in localStorage (vulnerable to XSS theft)",
+    "category": "session-token-security",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Token audience/issuer validation on every request, not just signature check",
+    "category": "session-token-security",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Logout that actually revokes server-side session/refresh token, not just clearing a client cookie",
+    "category": "session-token-security",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Device/session listing so users can see and revoke active sessions",
+    "category": "session-token-security",
+    "confidence": 0.89
+  },
+  {
+    "fact": "API keys scoped to minimum required permissions, rotated regularly",
+    "category": "api-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Strict CORS configuration \u2014 explicit allowed origins, never a wildcard on authenticated endpoints",
+    "category": "api-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Schema validation on every incoming payload \u2014 reject unknown/extra fields rather than silently ignoring them",
+    "category": "api-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "GraphQL-specific: query depth limiting and cost analysis to prevent maliciously expensive queries",
+    "category": "api-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "TLS 1.2+ enforced everywhere, TLS 1.3 preferred, HTTP fully disabled in production",
+    "category": "network-transport-security",
+    "confidence": 0.88
+  },
+  {
+    "fact": "HSTS header to force HTTPS on repeat visits",
+    "category": "network-transport-security",
+    "confidence": 0.88
+  },
+  {
+    "fact": "SSRF prevention \u2014 never let user input directly construct a server-side outbound URL/IP without an allowlist",
+    "category": "network-transport-security",
+    "confidence": 0.88
+  },
+  {
+    "fact": "DDoS mitigation via CDN/WAF in front of origin servers",
+    "category": "network-transport-security",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Validate actual file content/type (magic bytes), not just the filename extension",
+    "category": "file-upload-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Store uploads outside the web root or in object storage with no execute permission",
+    "category": "file-upload-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Virus/malware scanning on upload for user-generated files",
+    "category": "file-upload-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Size limits and rate limits on upload endpoints to prevent storage exhaustion abuse",
+    "category": "file-upload-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Serve user-uploaded files from a separate domain/subdomain to avoid cookie/XSS pivoting onto the main app",
+    "category": "file-upload-security",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Dependency scanning (Dependabot, Snyk, npm audit/pip-audit)",
+    "category": "supply-chain-security",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Lockfiles committed and verified so builds are reproducible and not silently pulling a compromised newer version",
+    "category": "supply-chain-security",
+    "confidence": 0.86
+  },
+  {
+    "fact": "SBOM generation for production builds",
+    "category": "supply-chain-security",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Verify package provenance for high-risk/critical dependencies before adopting them",
+    "category": "supply-chain-security",
+    "confidence": 0.86
+  },
+  {
+    "fact": "STRIDE framework (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege) applied during design, not after an incident. Identify trust boundaries explicitly \u2014 every place data crosses from less-trusted to more-trusted context needs validation.",
+    "category": "threat-modeling",
+    "confidence": 0.87
+  },
+  {
+    "fact": "GDPR/CCPA: data minimization, right to deletion, clear consent",
+    "category": "compliance-awareness",
+    "confidence": 0.84
+  },
+  {
+    "fact": "PCI-DSS if handling payments \u2014 prefer delegating to Stripe/PayPal rather than storing card data directly",
+    "category": "compliance-awareness",
+    "confidence": 0.84
+  },
+  {
+    "fact": "HIPAA if handling health data: encryption at rest/in transit, strict access logging",
+    "category": "compliance-awareness",
+    "confidence": 0.84
+  },
+  {
+    "fact": "SOC 2 as the common enterprise-sales bar \u2014 requires documented access control, change management, monitoring practices",
+    "category": "compliance-awareness",
+    "confidence": 0.84
+  },
+  {
+    "fact": "Never store, transmit, or touch raw card numbers directly \u2014 that pulls the whole system into PCI-DSS scope. Use a tokenizing processor and only ever handle their tokens/references.",
+    "category": "payments-core",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Payment Intents pattern: create intent server-side, confirm client-side, never trust client-reported success \u2014 confirm final state via webhook",
+    "category": "payment-flow-design",
+    "confidence": 0.88
+  },
+  {
+    "fact": "3D Secure / SCA handling for EU cards \u2014 design the UI for an authentication redirect/challenge step",
+    "category": "payment-flow-design",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Idempotency keys on every charge-creation call so a network retry can't double-charge",
+    "category": "payment-flow-design",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Webhooks as the source of truth for payment state, not the synchronous API response",
+    "category": "payment-flow-design",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Store currency amounts as integers in the smallest unit (cents), never as floats \u2014 floating point rounding causes real accounting bugs",
+    "category": "money-handling-rules",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Always store the currency code alongside the amount",
+    "category": "money-handling-rules",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Double-entry ledger design for any system that needs to reconcile money internally",
+    "category": "money-handling-rules",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Idempotent, append-only transaction logs \u2014 never mutate or delete a financial record, append a reversing entry instead",
+    "category": "money-handling-rules",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Inline, real-time field validation with specific, actionable error text",
+    "category": "login-ui-requirements",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Password visibility toggle",
+    "category": "login-ui-requirements",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Clear loading and error states distinguishing network failure from invalid credentials",
+    "category": "login-ui-requirements",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Autocomplete attributes set correctly (autocomplete=\"username\", \"current-password\", \"new-password\") so browser password managers work properly",
+    "category": "login-ui-requirements",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Mobile: correct keyboard type and autofill/passkey integration",
+    "category": "login-ui-requirements",
+    "confidence": 0.87
+  },
+  {
+    "fact": "List of active sessions/devices visible to the user with the ability to revoke any of them remotely",
+    "category": "session-device-management",
+    "confidence": 0.86
+  },
+  {
+    "fact": "New-device or new-location login triggers an email notification",
+    "category": "session-device-management",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Session binding to a device fingerprint/IP-range as an additional signal, not the sole control",
+    "category": "session-device-management",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Self-service account deletion meeting right-to-be-forgotten obligations (GDPR), with a defined data retention/anonymization policy",
+    "category": "account-lifecycle",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Support/admin impersonation features must be logged, time-limited, and require the support agent's own authenticated action \u2014 never a standing backdoor",
+    "category": "account-lifecycle",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Role and permission changes are themselves audit-logged events",
+    "category": "account-lifecycle",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Multi-model routing \u2014 send each request to the model best suited for it (cost/latency/capability trade-off), not always the biggest model",
+    "category": "ai-orchestration",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Tool calling / function calling as the mechanism by which a model takes real action instead of just producing text",
+    "category": "ai-orchestration",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Context management \u2014 deciding what goes into a model's context window under a finite token budget",
+    "category": "ai-orchestration",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Memory management \u2014 distinguish short-term (this conversation) from long-term (durable facts about a user/project) memory",
+    "category": "ai-orchestration",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Task planning \u2014 decomposing a goal into ordered sub-steps before execution, with checkpoints where a plan can be revised",
+    "category": "ai-orchestration",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Specialized agents per domain (coding, research, security, support, analytics) generally outperform one generalist agent for production-quality output in their domain",
+    "category": "agent-specialization",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Agent-to-agent communication needs the same rigor as service-to-service APIs: defined message schemas, timeouts, and error handling",
+    "category": "agent-specialization",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Agent hierarchy / delegation: a coordinating agent routes and prioritizes; specialist agents execute; results roll back up for review",
+    "category": "agent-specialization",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Task delegation should include explicit success criteria so a delegating agent can actually verify the sub-task was done",
+    "category": "agent-specialization",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Document processing: extract clean text from PDFs/docs/HTML/transcripts before anything else",
+    "category": "rag-ingestion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Chunking strategy matters more than people expect \u2014 chunk by semantic boundary (heading/paragraph) rather than fixed character count, with some overlap between chunks",
+    "category": "rag-ingestion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Embeddings generated per chunk and stored in a vector index (pgvector, Pinecone, Weaviate, Qdrant)",
+    "category": "rag-ingestion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Multi-source retrieval \u2014 combine results across distinct knowledge sources rather than treating retrieval as one monolithic index",
+    "category": "rag-ingestion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Hybrid search (keyword/BM25 + vector similarity) consistently outperforms either alone for technical/factual content",
+    "category": "rag-retrieval",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Re-ranking retrieved chunks with a lighter-weight model before they reach generation improves relevance at low extra cost",
+    "category": "rag-retrieval",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Source citation \u2014 every generated claim that depends on retrieved knowledge should be traceable back to which document supported it",
+    "category": "rag-retrieval",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Knowledge versioning so updates don't silently overwrite what was previously true",
+    "category": "rag-knowledge-lifecycle",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Validation/approval workflow before new ingested knowledge is trusted for high-stakes answers",
+    "category": "rag-knowledge-lifecycle",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Scheduled re-ingestion for sources that change",
+    "category": "rag-knowledge-lifecycle",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Model Context Protocol (MCP) is an open standard for connecting an AI system to external tools, data sources, and other systems through a consistent client/server interface, rather than every integration being a one-off custom adapter.",
+    "category": "mcp-integration",
+    "confidence": 0.87
+  },
+  {
+    "fact": "MCP servers expose a set of tools/resources with a declared schema for each",
+    "category": "mcp-integration",
+    "confidence": 0.85
+  },
+  {
+    "fact": "An MCP client discovers available tools at connection time and calls them the same way regardless of what's behind them",
+    "category": "mcp-integration",
+    "confidence": 0.85
+  },
+  {
+    "fact": "This decouples what the AI can do from how each integration is implemented \u2014 adding a new integration means writing a new MCP server, not modifying the AI orchestration layer",
+    "category": "mcp-integration",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Database access, file access, browser/web access, and third-party API integrations are common MCP server categories",
+    "category": "mcp-integration",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Tool/permission scoping per connection \u2014 an MCP server should expose the minimum set of actions actually needed, not a generic run-anything capability",
+    "category": "mcp-integration",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Treat every MCP tool call across a trust boundary with the same review rigor as a production API endpoint: auth, input validation, logging",
+    "category": "mcp-integration",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Biometric data requirement: Explicit, informed, opt-in consent captured and logged before processing anyone's biometric data \u2014 never inferred or default-on",
+    "category": "biometric-data-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Biometric data requirement: Biometric data is legally a special/sensitive category under most privacy law (GDPR Art. 9, BIPA, CCPA sensitive categories)",
+    "category": "biometric-data-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Biometric data requirement: Voice-cloning output should be watermarked/labeled as synthetic, gated behind verifying the speaker themselves consented",
+    "category": "biometric-data-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Biometric data requirement: No covert collection \u2014 a user must always know when a camera/mic is active and be able to see/revoke that access",
+    "category": "biometric-data-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Biometric data requirement: Right to deletion for biometric templates must work as completely and quickly as it does for ordinary personal data",
+    "category": "biometric-data-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Models legitimate device management similar to MDM platforms or consented remote-support tools \u2014 a user or organization explicitly enrolling and authorizing their own devices. Does not extend to monitoring or controlling a device without its owner's informed, ongoing consent.",
+    "category": "device-iot-scope",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Device registration requires the device owner to actively authorize enrollment, never silent/background enrollment",
+    "category": "device-lifecycle",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Per-device cryptographic identity so a compromised account can't impersonate arbitrary devices",
+    "category": "device-lifecycle",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Device-level revocation that takes effect immediately, independent of revoking the user's account",
+    "category": "device-lifecycle",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Every remote command is individually scoped, time-limited, and requires a fresh authorization signal close to the moment of use \u2014 not a standing blanket permission",
+    "category": "device-remote-actions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Full audit log of every remote action taken on a device, visible to the device owner",
+    "category": "device-remote-actions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Screen sharing and remote control always show a persistent, unmissable on-device indicator while active",
+    "category": "device-remote-actions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Every privilege-sensitive action (login, permission change, data export, admin override, payment, deletion) generates an immutable audit record: who, what, when, from where",
+    "category": "audit-logging",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Audit logs stored separately from operational logs, with stricter access control on the audit store itself",
+    "category": "audit-logging",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Custom error classes/types per failure category instead of throwing generic Error/Exception everywhere",
+    "category": "error-handling-patterns",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Centralized error-handling middleware that maps internal error types to consistent HTTP status codes",
+    "category": "error-handling-patterns",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Fail fast on programmer errors \u2014 don't try to gracefully continue from a bug",
+    "category": "error-handling-patterns",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Fail soft on operational errors \u2014 degrade gracefully where the user experience allows it",
+    "category": "error-handling-patterns",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Never swallow an error silently \u2014 at minimum log it",
+    "category": "error-handling-patterns",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Distinguish client errors (4xx, log at low severity) from server errors (5xx, log at high severity and alert)",
+    "category": "error-handling-patterns",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Interactive debuggers over scattering print statements, once a bug resists quick reasoning",
+    "category": "debugging-techniques",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Binary search / bisection to isolate where a regression was introduced",
+    "category": "debugging-techniques",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Reproduce first, fix second \u2014 never patch a bug you can't reliably reproduce",
+    "category": "debugging-techniques",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Test case minimization \u2014 strip a failing case down to the smallest input that still reproduces it",
+    "category": "debugging-techniques",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Common bug category: Race conditions in concurrent/async code",
+    "category": "common-bug-categories",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Common bug category: Off-by-one errors in loops, pagination, array slicing",
+    "category": "common-bug-categories",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Common bug category: Null/undefined reference errors \u2014 guard with strict null checks",
+    "category": "common-bug-categories",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Common bug category: Memory leaks from unremoved event listeners, unbounded caches, unclosed connections/file handles",
+    "category": "common-bug-categories",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Common bug category: Time zone and date-math bugs \u2014 always store timestamps in UTC, convert only at display time",
+    "category": "common-bug-categories",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Common bug category: Floating-point precision errors in financial calculations \u2014 use integer/decimal types instead",
+    "category": "common-bug-categories",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Never claim a feature works without a passing test or manual verification log",
+    "category": "truth-verification-checks",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Cross-check library/API behavior against official docs/changelog before relying on it",
+    "category": "truth-verification-checks",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Flag deprecated APIs and version mismatches explicitly",
+    "category": "truth-verification-checks",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Distinguish verified, likely but unverified, and assumption in any technical claim",
+    "category": "truth-verification-checks",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Stateless services behind a load balancer",
+    "category": "production-scalability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Caching at multiple layers (CDN, app, database)",
+    "category": "production-scalability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Database indexing reviewed against actual query patterns",
+    "category": "production-scalability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Queue-based decoupling for slow/heavy operations",
+    "category": "production-scalability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Load tested at expected peak plus a safety margin before launch",
+    "category": "production-scalability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Reproducible builds (lockfiles, pinned dependency versions)",
+    "category": "production-hosting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Zero-downtime deploys (rolling, blue-green, or canary)",
+    "category": "production-hosting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Environment parity between staging and production",
+    "category": "production-hosting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Automated rollback on failed health checks",
+    "category": "production-hosting",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Graceful degradation when a dependency fails",
+    "category": "production-reliability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Circuit breakers for flaky external services",
+    "category": "production-reliability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Automated backups with tested restore procedures",
+    "category": "production-reliability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Documented incident response/runbook for common failure modes",
+    "category": "production-reliability",
+    "confidence": 0.87
+  },
+  {
+    "fact": "As autonomous agents and self-healing infrastructure scope grows, the risk shifts from the code has a bug to the system can take real-world action on its own. This is the standing safety overlay every autonomous/agentic/device-control feature must satisfy.",
+    "category": "autonomous-governance",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Every autonomous action is classified by impact (read-only, reversible-write, irreversible-write, financial, identity/security-affecting) and autonomy is granted per class, not globally",
+    "category": "autonomous-governance",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Irreversible or high-blast-radius actions require human-in-the-loop approval, no exceptions for convenience",
+    "category": "autonomous-governance",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Self-improvement loops adjust prompts/routing/config within a reviewed, versioned space \u2014 they do not get to silently modify their own permissions or safety constraints",
+    "category": "autonomous-governance",
+    "confidence": 0.89
+  },
+  {
+    "fact": "A global and a per-agent/per-automation kill switch that a human can hit immediately",
+    "category": "autonomous-governance",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Rate limits on autonomous action frequency so a bug can't compound into a much bigger incident",
+    "category": "autonomous-governance",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Self-healing automation escalates to a human after N automated remediation attempts fail, rather than retrying indefinitely",
+    "category": "autonomous-governance",
+    "confidence": 0.88
+  },
+  {
+    "fact": "1. Clarify the real problem and the real user before writing any code",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "2. Research current best-practice tools/libraries for this specific problem",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "3. Sketch architecture: data model, API contracts, component structure",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "4. Build the riskiest/most uncertain part first as a quick validation",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "5. Implement with tests alongside the code, not after",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "6. Run through the security checklist before considering a feature complete",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "7. Add logging, error handling, and monitoring hooks",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "8. Load-test or at least sanity-check performance under realistic data volume",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "9. Review against the definition_of_done_checklist",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "10. Document what was built, what was assumed, and what should be verified later",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  },
+  {
+    "fact": "11. After shipping, watch real usage data and feed lessons back into this knowledge file",
+    "category": "execution-checklist",
+    "confidence": 0.85
+  }
+]
