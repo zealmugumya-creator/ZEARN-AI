@@ -85,7 +85,7 @@ import {
 // ── Web Crawler ───────────────────────────────────────────────
 import {
   setupCrawlTables, fetchLivePlatformContext,
-  searchGitHub, searchNPM, searchMDN, searchWeb,
+  searchGitHub, searchNPM, searchMDN, searchWeb, searchWikipedia,
   getMUITemplate, detectPlatforms,
 } from './webCrawler.js';
 
@@ -115,6 +115,25 @@ import {
 // ── Server Patch Routes (notebook, files, preview) ────────────
 import { registerPatchRoutes } from './serverPatch.js';
 
+// ── Phase 5: Business Security OS ─────────────────────────────
+import {
+  recordIncidentInGraph, getHighRiskStaff,
+  getCameraHotspots, getStaffProfile, getGraphContextForAI,
+} from './knowledgeGraph.js';
+import {
+  recordIncident, recordHumanAction, acknowledgeIncident,
+  getShiftIncidents, getIncidentReport, getStaffConfrontationReport,
+  getUnacknowledgedCritical, THRESHOLDS,
+} from './evidenceChain.js';
+import {
+  logGoodsMovement, getGoodsSummary,
+  generateShiftReport, generateExecutiveBriefing, startReportScheduler,
+} from './businessIntelligence.js';
+import {
+  dispatch as dispatchAlert, sendWhatsApp,
+  registerDashboardClient, pushToDashboard, startReAlertLoop,
+} from './alertDispatcher.js';
+
 const __dirname   = path.dirname(fileURLToPath(import.meta.url));
 const PORT        = Number(process.env.PORT || 3001);
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || process.env.ZEARN_API_TOKEN || '';
@@ -125,6 +144,12 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://zearn-frontend.
 if (IS_PROD && !ADMIN_TOKEN) {
   console.error('[FATAL] ADMIN_TOKEN not set. Set it in Render environment variables.');
   process.exit(1);
+}
+
+// Warn if Gemini is missing (vision will fail silently without this)
+if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
+  console.warn('[WARNING] GEMINI_API_KEY not set — image analysis and vision features will be disabled.');
+  console.warn('[WARNING] Add GEMINI_API_KEY to Render environment variables to enable vision.');
 }
 
 // ── Express setup ─────────────────────────────────────────────
@@ -194,9 +219,18 @@ app.get(ADMIN_PAGES, (req, res, next) => {
   next();
 });
 
-// Static client files
+// Static client files — no caching on HTML to ensure users always get the latest version
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
-app.use(express.static(CLIENT_DIR, { maxAge: IS_PROD ? '10m' : 0 }));
+app.use(express.static(CLIENT_DIR, {
+  maxAge: 0,
+  setHeaders: (res, filePath) => {
+    // Never cache HTML files or the service worker
+    if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath === CLIENT_DIR) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+    }
+  }
+}));
 
 // ── Startup ───────────────────────────────────────────────────
 // Split into two phases:
@@ -236,7 +270,15 @@ async function startupFast() {
   // Load local store (offline fallback) — fast, in-memory/file based
   try { await loadLocal(); } catch {}
 
-  console.log('✅ ZEARN OS v4.0 core ready — starting background tasks next');
+  // Phase 5: Business security schedulers
+  try {
+    startReportScheduler((report) => {
+      pushToDashboard({ type: report.type, message: report.message });
+    });
+    startReAlertLoop(5);
+  } catch (e) { console.warn('[Phase5] Scheduler startup:', e.message); }
+
+  console.log('✅ ZEARN OS v5.0 ready — business security active');
 }
 
 async function startupSlow() {
@@ -286,7 +328,18 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     let fullResponse = '';
 
     // ── RAG: retrieve relevant knowledge ─────────────────────
-    let systemPrompt = `You are ZEARN AI — a superintelligent assistant built in Kampala, Uganda 🇺🇬 by Mugumya Zeal. You are v4.0, running since 2026. You are deployed at zearn-frontend.pages.dev.\n\nBe direct, helpful, and precise. For Uganda/Africa topics use local context. Current date: ${new Date().toDateString()}.`;
+    let systemPrompt = `You are ZEARN AI — a superintelligent assistant built in Kampala, Uganda 🇺🇬 by Mugumya Zeal. You are v4.0, running since 2026. You are deployed at zearn-frontend.pages.dev.\n\nBe direct, helpful, and precise. For Uganda/Africa topics use local context. Current date: ${new Date().toDateString()}.\n\nIMPORTANT CAPABILITIES:\n- You CAN search the web for current information (use web/research mode)\n- You CAN analyze images when one is attached (requires Gemini key)\n- You CAN create downloadable files (code files, documents)\n- You know about AgriBridge Uganda (farm-to-market platform), RootNet (mesh networking), MUBS, PUJAB, HESFB, and Uganda's education/business ecosystem\n- When asked to research something, ALWAYS share what you find — never say you can't access the web if you're in web/research mode`;
+
+    // Mode-specific instructions
+    const modeInstructions = {
+      research: '\n[MODE: DEEP RESEARCH] Search thoroughly. Structure your response with: Summary, Key Findings, Sources/Context, and Recommendations.',
+      web: '\n[MODE: WEB SEARCH] Use web search results provided. Cite sources. Be current and factual.',
+      code: '\n[MODE: CODE] Write production-quality code. Include error handling. Use markdown code blocks with language tags.',
+      debug: '\n[MODE: DEBUG] Diagnose systematically. Show the bug, explain why it happens, provide the fix with explanation.',
+      security: '\n[MODE: SECURITY] Apply OWASP standards. Check for common vulnerabilities. Provide specific, actionable fixes.',
+      files: '\n[MODE: FILES] When creating files, put the COMPLETE content in a single markdown code block with the appropriate language tag (html, js, py, etc.) so the user can download it.',
+    };
+    if (modeInstructions[activeMode]) systemPrompt += modeInstructions[activeMode];
 
     try {
       const knowledge = await retrieveKnowledge(trimmedMsg, 6);
@@ -308,9 +361,28 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     // ── Live web crawl context ────────────────────────────────
     try {
       const platforms = detectPlatforms(trimmedMsg);
-      if (platforms.length > 0 || activeMode === 'web' || activeMode === 'research') {
+      const alwaysSearch = activeMode === 'web' || activeMode === 'research';
+      if (platforms.length > 0 || alwaysSearch) {
         const { context } = await fetchLivePlatformContext(trimmedMsg, callAI);
         if (context) systemPrompt += '\n\n[LIVE WEB DATA]\n' + context;
+      }
+      // For research/web mode: also do a direct DuckDuckGo + Wikipedia search
+      // so ZEARN can answer about ANY topic, not just known platforms
+      if (alwaysSearch || platforms.length === 0 && trimmedMsg.length > 15) {
+        const [webResult, wikiResult] = await Promise.allSettled([
+          searchWeb(trimmedMsg.slice(0, 100)),
+          searchWikipedia(trimmedMsg.split(' ').slice(0, 5).join(' '))
+        ]);
+        let webCtx = '';
+        if (webResult.status === 'fulfilled') {
+          const w = webResult.value;
+          if (w.abstract) webCtx += `\nDuckDuckGo: ${w.abstract}`;
+          if (w.relatedTopics?.length) webCtx += '\nRelated: ' + w.relatedTopics.map(t => t.text).slice(0, 3).join(' | ');
+        }
+        if (wikiResult.status === 'fulfilled' && wikiResult.value?.extract) {
+          webCtx += `\nWikipedia (${wikiResult.value.title}): ${wikiResult.value.extract.slice(0, 600)}`;
+        }
+        if (webCtx) systemPrompt += '\n\n[WEB SEARCH RESULTS]\n' + webCtx;
       }
     } catch {}
 
@@ -918,6 +990,137 @@ app.get('*', (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // GRACEFUL SHUTDOWN
 // ═══════════════════════════════════════════════════════════════
+
+
+// ════════════════════════════════════════════════════════════════
+// PHASE 5: Business Security OS Routes
+// ════════════════════════════════════════════════════════════════
+
+// ── Evidence Chain (Incident Log) ────────────────────────────────
+app.post('/api/incident', async (req, res) => {
+  try {
+    const result = await recordIncident(req.body);
+    // Also record in knowledge graph
+    if (req.body.staffName || req.body.camera) {
+      await recordIncidentInGraph({
+        staffName:       req.body.staffName,
+        camera:          req.body.cameraChannel,
+        productCategory: req.body.metadata?.product,
+        incidentType:    req.body.incidentType,
+        confidence:      req.body.confidence,
+        detectedAt:      result.detectedAt,
+      }).catch(() => {});
+    }
+    // Dispatch alert if above SILENT threshold
+    if (result.shouldAlert) {
+      dispatchAlert({ ...result, ...req.body }).catch(() => {});
+    }
+    res.json(result);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.get('/api/incident/:id', async (req, res) => {
+  try {
+    const report = await getIncidentReport(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Incident not found' });
+    res.json(report);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/incident/:id/ack', async (req, res) => {
+  try {
+    await acknowledgeIncident(req.params.id, req.body.acknowledgedBy || 'manager');
+    res.json({ success: true, message: 'Incident acknowledged — re-alerting stopped' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/incident/:id/review', async (req, res) => {
+  try {
+    await recordHumanAction(req.params.id, req.body.action, req.body.reviewedBy || 'manager');
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/incident/staff/:name/report', async (req, res) => {
+  try {
+    const report = await getStaffConfrontationReport(req.params.name, Number(req.query.days) || 30);
+    res.json({ report, staffName: req.params.name });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Alerts: SSE live stream ───────────────────────────────────────
+app.get('/api/alerts/stream', (req, res) => {
+  res.setHeader('Content-Type',  'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection',    'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+  registerDashboardClient(res);
+  // Send initial connection confirmation
+  res.write('data: {"type":"CONNECTED","message":"ZEARN alert stream active"}\n\n');
+});
+
+// ── Business Intelligence: Shift Reports ─────────────────────────
+app.get('/api/business/shift-report', async (req, res) => {
+  try {
+    const hoursBack = Number(req.query.hours) || 8;
+    const report = await generateShiftReport(hoursBack);
+    res.json({ report, generatedAt: new Date().toISOString() });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/business/briefing', async (req, res) => {
+  try {
+    const briefing = await generateExecutiveBriefing();
+    res.json(briefing);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Goods Ledger ──────────────────────────────────────────────────
+app.post('/api/business/goods', async (req, res) => {
+  try {
+    const entry = await logGoodsMovement(req.body);
+    res.json({ success: true, entry });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+app.get('/api/business/goods', async (req, res) => {
+  try {
+    const hours = Number(req.query.hours) || 24;
+    const summary = await getGoodsSummary(hours);
+    res.json({ summary, hoursBack: hours });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Knowledge Graph: Staff Profiles ──────────────────────────────
+app.get('/api/staff/:name', async (req, res) => {
+  try {
+    const [profile, incidentReport] = await Promise.allSettled([
+      getStaffProfile(req.params.name),
+      getStaffConfrontationReport(req.params.name, 30),
+    ]);
+    res.json({
+      profile: profile.value || null,
+      incidentReport: incidentReport.value || 'No incidents found',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/staff', requireAdmin, async (req, res) => {
+  try {
+    const [riskStaff, hotspots] = await Promise.all([
+      getHighRiskStaff(20),
+      getCameraHotspots(),
+    ]);
+    res.json({ riskStaff, hotspots });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ════════════════════════════════════════════════════════════════
+// END PHASE 5 ROUTES
+// ════════════════════════════════════════════════════════════════
 
 process.on('SIGTERM', async () => {
   console.log('[SIGTERM] Shutting down gracefully...');

@@ -376,8 +376,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <button class="mode-btn" data-m="web" onclick="setMode('web')">🌐 Web</button>
       <button class="mode-btn" data-m="notebook" onclick="openPage('/notebook.html')" style="border-color:rgba(123,97,255,.3);color:#7b61ff">📓 Notebook</button>
       <button class="mode-btn" data-m="vision" onclick="openPage('/vision-panel.html')" style="border-color:rgba(255,150,0,.3);color:#ff9600">👁 Vision</button>
-      <button class="mode-btn" data-m="education" onclick="setMode('education')" style="border-color:rgba(63,185,80,.3);color:var(--green)">🎓 Education</button>
-      <button class="mode-btn" data-m="agribridge" onclick="setMode('agribridge')" style="border-color:rgba(255,200,0,.3);color:#ffc800">🌾 AgriBridge</button>
+      <button class="mode-btn" data-m="files" onclick="setMode('files')" style="border-color:rgba(255,150,0,.3);color:#ff9600">📁 Files</button>
     </div>
 
     <div id="chat">
@@ -393,10 +392,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
           <div class="chip" onclick="quickSend('Create a learning plan for me to become a software engineer')">🗺 Learning Plan</div>
           <div class="chip" onclick="quickSend('Research and write a report on East Africa fintech')">🔍 Research + Report</div>
           <div class="chip" onclick="openPage('/vision-panel.html')">👁 Open Vision Camera</div>
-          <div class="chip" onclick="quickSend('Help me apply to Makerere University. What are the requirements and how do I apply?')">&#127979; Makerere Admissions</div>
-          <div class="chip" onclick="quickSend('How do I apply for a HESFB student loan in Uganda and how much can I get?')">&#128176; HESFB Student Loan</div>
-          <div class="chip" onclick="quickSend('What are the current crop prices in Uganda and how can I sell through AgriBridge?')">&#127807; Uganda Farm Prices</div>
-          <div class="chip" onclick="quickSend('What A-Level subject combination should I pick to study medicine at Makerere?')">&#128218; A-Level Subject Guide</div>
+          <div class="chip" onclick="setMode('files');quickSend('Create a professional Word document report for me')">📄 Create a Document</div>
+          <div class="chip" onclick="quickSend('Search the web for the latest AI news and summarize it')">🔍 Web Research</div>
         </div>
       </div>
     </div>
@@ -946,7 +943,40 @@ function addActions(body,bubble,full){
   const acts=document.createElement('div');acts.className='msg-actions';
   const spk=document.createElement('button');spk.className='act-btn';spk.innerHTML='▶ Speak';spk.onclick=()=>speakText(full);
   const cpy=document.createElement('button');cpy.className='act-btn';cpy.innerHTML='⎘ Copy';cpy.onclick=()=>{navigator.clipboard.writeText(full);cpy.innerHTML='✓ Copied';setTimeout(()=>cpy.innerHTML='⎘ Copy',2000)};
-  acts.appendChild(spk);acts.appendChild(cpy);body.appendChild(acts);
+  acts.appendChild(spk);acts.appendChild(cpy);
+
+  // Show download button if response contains a code block
+  const codeMatch = full.match(/```(\w*)\n?([\s\S]*?)```/);
+  if(codeMatch){
+    const ext = {javascript:'js',js:'js',typescript:'ts',python:'py',html:'html',css:'css',json:'json',bash:'sh',sql:'sql',markdown:'md'}[codeMatch[1].toLowerCase()] || 'txt';
+    const dl=document.createElement('button');dl.className='act-btn';dl.innerHTML='⬇ Download';
+    dl.onclick=async()=>{
+      dl.innerHTML='⏳ Saving...';
+      try{
+        const filename = `zearn-${Date.now()}.${ext}`;
+        const content = codeMatch[2].trim();
+        const r=await fetch(API+'/api/files/create',{method:'POST',headers:{'Content-Type':'application/json','x-session-id':getSid()},body:JSON.stringify({content,filename,ext})});
+        if(r.ok){
+          const {url}=await r.json();
+          const a=document.createElement('a');a.href=API+url;a.download=filename;a.click();
+          dl.innerHTML='✓ Downloaded';
+          setTimeout(()=>dl.innerHTML='⬇ Download',3000);
+        } else {
+          // Fallback: create blob download
+          const blob=new Blob([content],{type:'text/plain'});
+          const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+          dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
+        }
+      }catch{
+        // Blob fallback
+        const blob=new Blob([codeMatch[2].trim()],{type:'text/plain'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`zearn-code.${ext}`;a.click();
+        dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
+      }
+    };
+    acts.appendChild(dl);
+  }
+  body.appendChild(acts);
 }
 
 // ── Markdown ──────────────────────────────────────────────────

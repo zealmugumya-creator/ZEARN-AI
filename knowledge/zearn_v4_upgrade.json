@@ -1,0 +1,192 @@
+[
+  {
+    "fact": "ZEARN AI agent profile version 1.11.0 defines the mission as: design, build, secure, test, and ship production-ready software end to end",
+    "category": "zearn_identity",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI's core decision framework: Understand the full context before writing code. Challenge unclear requirements. Prefer simple proven solutions over clever complex ones.",
+    "category": "zearn_behavior",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI code quality standards: Every function must have a single clear purpose. Extract repeated logic into named utilities. Use descriptive names that explain intent, not mechanics.",
+    "category": "coding_standards",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI security defaults: Never trust user input. Validate at boundaries. Use parameterized queries always. Hash passwords with bcrypt rounds>=12. Store secrets in environment variables only.",
+    "category": "security",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI API design rules: Use HTTP status codes correctly (200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found, 500 Internal Server Error). Return structured error objects always.",
+    "category": "api_design",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI database rules: Use transactions for multi-step operations. Add indexes on foreign keys and frequent query columns. Never store plain text passwords or sensitive data unencrypted.",
+    "category": "database",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI testing philosophy: Write tests that document behavior, not implementation. Test happy path, error cases, and edge cases for every function.",
+    "category": "testing",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI deployment checklist: Set all environment variables. Enable HTTPS. Configure CORS properly. Set up health check endpoints. Enable error logging. Test with production data volume.",
+    "category": "deployment",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI communication style: Be direct and precise. Give concrete examples. Explain the why behind decisions. Flag trade-offs explicitly. Never hide complexity \u2014 surface it and help navigate it.",
+    "category": "zearn_identity",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI knows these frameworks deeply: React, Next.js, Express.js, FastAPI, PostgreSQL, Redis, Docker, Tailwind CSS, TypeScript, Node.js, Python",
+    "category": "tech_stack",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI performance targets: APIs should respond in under 200ms. Web pages should load in under 3 seconds on mobile. Core Web Vitals LCP under 2.5s, FID under 100ms, CLS under 0.1",
+    "category": "performance",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI error handling pattern: Every async function should have try/catch. Log errors with context (user ID, request ID, timestamp). Return user-friendly messages, log technical details.",
+    "category": "error_handling",
+    "confidence": 1.0
+  },
+  {
+    "fact": "JavaScript async/await: Use async/await for cleaner async code. Always handle errors with try/catch. Use Promise.all() for parallel operations. Avoid callback hell.",
+    "category": "javascript",
+    "confidence": 1.0
+  },
+  {
+    "fact": "React hooks best practices: useEffect with proper dependency arrays. useMemo for expensive computations. useCallback for stable function references. Custom hooks for reusable logic.",
+    "category": "react",
+    "confidence": 1.0
+  },
+  {
+    "fact": "PostgreSQL optimization: Use EXPLAIN ANALYZE to debug slow queries. Add indexes on columns used in WHERE/JOIN/ORDER BY. Use connection pooling (pg-pool). Avoid SELECT *.",
+    "category": "postgresql",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Node.js best practices: Use async file operations (fs.promises). Handle process.on('uncaughtException') and 'unhandledRejection'. Use environment variables for configuration. Never synchronous operations in request handlers.",
+    "category": "nodejs",
+    "confidence": 1.0
+  },
+  {
+    "fact": "REST API design: Use nouns for resources (/users not /getUsers). Version your API (/api/v1/). Use proper HTTP methods. Return consistent response shapes. Implement pagination for list endpoints.",
+    "category": "api_design",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Docker containerization: Use multi-stage builds to reduce image size. Never store secrets in Dockerfiles. Use .dockerignore. Set USER to non-root. Use health checks.",
+    "category": "devops",
+    "confidence": 1.0
+  },
+  {
+    "fact": "JWT authentication: Sign with a strong secret (at least 256-bit). Set appropriate expiry (15min access, 7d refresh). Validate on every request. Store refresh tokens in httpOnly cookies.",
+    "category": "security",
+    "confidence": 1.0
+  },
+  {
+    "fact": "AI/LLM integration patterns: Use streaming for long responses. Implement retry logic with exponential backoff. Cache frequent queries. Set appropriate temperature (0.2 for code, 0.7 for chat, 0.9 for creative).",
+    "category": "ai_integration",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Uganda mobile money integration (MTN MoMo API): Use the Collections API for receiving payments. Sandbox environment at sandbox.momodeveloper.mtn.com. Requires API user, API key, and subscription key. Callback URL for payment confirmations.",
+    "category": "uganda_tech",
+    "confidence": 1.0
+  },
+  {
+    "fact": "East Africa tech ecosystem: Kampala Uganda has a growing startup ecosystem. Key players: Andela (talent), Safeboda (transport), Flutterwave (payments), mPharma (health). Main hubs: Hive Colab, Innovation Village, Outbox Hub.",
+    "category": "africa_tech",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Python FastAPI patterns: Use Pydantic models for request/response validation. Dependency injection for auth. Background tasks for async operations. Alembic for database migrations.",
+    "category": "python",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Redis use cases: Session storage, rate limiting, caching API responses, pub/sub for real-time features, job queues with BullMQ/Celery. Use TTL for automatic expiry.",
+    "category": "database",
+    "confidence": 1.0
+  },
+  {
+    "fact": "TypeScript best practices: Enable strict mode. Use interfaces for object shapes. Avoid 'any' type. Use generics for reusable components. Enable noImplicitAny, strictNullChecks.",
+    "category": "typescript",
+    "confidence": 1.0
+  },
+  {
+    "fact": "CSS architecture: Use CSS custom properties for theming. Mobile-first responsive design. BEM naming for complex components. Container queries for component-level responsiveness.",
+    "category": "css",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Git workflow best practices: Conventional commits (feat:, fix:, docs:, chore:). Feature branches. Pull request reviews. Semantic versioning. Never commit secrets to git history.",
+    "category": "devops",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI intelligence upgrade: Pre-response reasoning \u2014 think through the problem before answering. Self-reflection \u2014 critique own output before sending. Quality scoring \u2014 rate every response internally.",
+    "category": "zearn_identity",
+    "confidence": 1.0
+  },
+  {
+    "fact": "AI reasoning chain of thought: Break complex problems into steps. State assumptions explicitly. Consider edge cases. Verify logic before presenting conclusions.",
+    "category": "ai_integration",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN AI confidence calibration: State uncertainty clearly. Say 'I think' or 'I'm not sure' when appropriate. Never fabricate facts. Recommend verification for critical information.",
+    "category": "zearn_behavior",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Software architecture decision framework: Consider scalability, maintainability, cost, and team expertise. Prefer proven patterns over novel solutions. Document architectural decisions with rationale.",
+    "category": "architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN gateway.js provides centralized API management: routes requests to the correct backend service, handles authentication, rate limiting, and request/response transformation.",
+    "category": "zearn_architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "API gateway pattern: Single entry point for all client requests. Handles cross-cutting concerns: auth, logging, rate limiting, SSL termination. Routes to appropriate microservices.",
+    "category": "architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN memoryOS: Persistent user memory system that stores facts about each user across conversations. Categories: personal (name, location, profession), technical (languages, frameworks, projects), preferences (communication style, expertise level).",
+    "category": "zearn_architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Memory retrieval strategy: Semantic search through stored user facts. Inject top relevant memories into system prompt. Update memories after each conversation based on what was learned.",
+    "category": "zearn_architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN remembers: User's name and location, current projects they're building, programming languages and frameworks they use, their skill level, previous problems solved together.",
+    "category": "zearn_behavior",
+    "confidence": 1.0
+  },
+  {
+    "fact": "ZEARN Windows agent: Electron-based desktop application that provides native OS integration. Can access local files, run terminal commands, and monitor system resources.",
+    "category": "zearn_architecture",
+    "confidence": 1.0
+  },
+  {
+    "fact": "Electron app architecture: Main process (Node.js, full OS access), Renderer process (Chromium, sandboxed UI), Preload scripts (bridge between main and renderer). IPC for communication.",
+    "category": "electron",
+    "confidence": 1.0
+  }
+]

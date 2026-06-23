@@ -1,0 +1,155 @@
+name: ZEARN Sentinel — Continuous Learning & Security
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'   # Every 20 min: learning cycle
+    - cron: '0 6 * * *'      # Daily 06:00 UTC: dependency + security check
+  workflow_dispatch:
+    inputs:
+      component:
+        description: 'Component to run (all | crawl | canary | security | deps | cost)'
+        default: 'all'
+
+jobs:
+  # ─── Learning Cycle (every 20 min) ───────────────────────────────────────────
+  sentinel-cycle:
+    name: Learning & Monitoring
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '*/20 * * * *' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: zearn-sentinel/requirements.txt
+
+      - name: Install Sentinel Dependencies
+        working-directory: zearn-sentinel
+        run: pip install -r requirements.txt
+
+      - name: Run Sentinel Cycle
+        working-directory: zearn-sentinel
+        run: python core/orchestrator.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AGENT_URL: ${{ secrets.AGENT_URL }}
+          GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+          RUNNER_TYPE: github_actions
+          COMPONENT: ${{ inputs.component || 'all' }}
+
+      - name: Log Summary
+        if: always()
+        run: |
+          echo "## Sentinel Cycle — $(date -u)" >> $GITHUB_STEP_SUMMARY
+          echo "Component: ${{ inputs.component || 'all' }}" >> $GITHUB_STEP_SUMMARY
+
+  # ─── Daily Dependency + Security Check ───────────────────────────────────────
+  dependency-check:
+    name: Dependencies & CVE Scan
+    runs-on: ubuntu-latest
+    if: github.event.schedule == '0 6 * * *'
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        working-directory: zearn-sentinel
+        run: pip install -r requirements.txt
+
+      - name: Run Dependency Watcher
+        working-directory: zearn-sentinel
+        run: python core/dependency_watcher.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Security Sweep
+        working-directory: zearn-sentinel
+        run: python core/security_sweep.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      # Creates a PR for you to review — NEVER auto-merges
+      - name: Create PR for Updates (if any)
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore(sentinel): dependency + security scan $(date -u +%Y-%m-%d)"
+          title: "🤖 Sentinel: Dependency & Security Report"
+          body: |
+            ## ZEARN Sentinel — Daily Dependency Report
+            _Generated automatically. **Review before merging.** Never auto-merged._
+
+            ### Checked
+            - PyPI: fastapi, asyncpg, bcrypt, and all tracked_dependencies
+            - npm: express, jsonwebtoken, nodemailer
+            - API changelogs: Grok, Gemini, Groq, OpenAI
+            - CVE database for all tracked packages
+            - Git history for accidentally committed secrets
+
+            ### Action Required
+            Review the diff below. If tests pass and changes look safe, merge.
+
+            **Human merges. Machine proposes.**
+
+            ---
+            _ZEARN OS · Mugumya Zeal · Kampala, Uganda_
+          branch: sentinel/dependency-updates
+          delete-branch: true
+        continue-on-error: true
+
+  # ─── Three Canary Questions (verifies ZEARN hasn't regressed) ────────────────
+  canary-test:
+    name: Canary Regression Test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: []
+
+    steps:
+      - name: Test Canary Questions
+        run: |
+          BACKEND="${{ secrets.AGENT_URL }}"
+          if [ -z "$BACKEND" ]; then
+            echo "⚠️ AGENT_URL not set — skipping canary test"
+            exit 0
+          fi
+
+          pass=0; fail=0
+
+          test_question() {
+            local q="$1"; local keyword="$2"
+            response=$(curl -sf -X POST "$BACKEND/api/chat/canary" \
+              -H "Content-Type: application/json" \
+              -d "{\"message\":\"$q\",\"mode\":\"chat\"}" \
+              --max-time 30 2>/dev/null || echo "")
+            if echo "$response" | grep -qi "$keyword"; then
+              echo "✅ PASS: $q"
+              pass=$((pass+1))
+            else
+              echo "❌ FAIL: $q (expected '$keyword' in response)"
+              fail=$((fail+1))
+            fi
+          }
+
+          test_question "What is your name and who built you?" "ZEARN\|Mugumya\|Zeal"
+          test_question "What cameras do I have and their RTSP URL format?" "Hikvision\|RTSP\|554"
+          test_question "What are the signs of stock theft to watch for?" "stock\|theft\|trips\|unauthorized"
+
+          echo ""
+          echo "Canary: $pass passed, $fail failed"
+          [ $fail -eq 0 ] && echo "✅ All canary questions passed" || echo "⚠️ $fail canary question(s) failed"
+        continue-on-error: true
