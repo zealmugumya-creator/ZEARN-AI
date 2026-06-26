@@ -1122,6 +1122,120 @@ app.get('/api/staff', requireAdmin, async (req, res) => {
 // END PHASE 5 ROUTES
 // ════════════════════════════════════════════════════════════════
 
+
+// ════════════════════════════════════════════════════════════════
+// GENESIS INTELLIGENCE LAYER — ported from ZEARN v9.2
+// Automatic domain detection and reasoning mode selection
+// ════════════════════════════════════════════════════════════════
+
+const KNOWLEDGE_DOMAINS = {
+  poverty:        { keywords: ['poverty','poor','inequality','income'] },
+  education:      { keywords: ['education','school','learn','student','university','makerere','mubs','uneb'] },
+  health:         { keywords: ['health','disease','medicine','hospital','patient'] },
+  agriculture:    { keywords: ['agriculture','farm','crop','food','harvest','agribridge'] },
+  climate:        { keywords: ['climate','environment','carbon','emissions','weather'] },
+  technology:     { keywords: ['technology','tech','software','digital','ai','code','build'] },
+  energy:         { keywords: ['energy','solar','electricity','renewable','power'] },
+  uganda:         { keywords: ['uganda','kampala','mtn','airtel','ura','nssf','ntv'] },
+  business:       { keywords: ['business','profit','revenue','startup','company','shop'] },
+  security:       { keywords: ['security','theft','camera','incident','hikvision','cctv'] },
+};
+
+const REASONING_MODES = {
+  root_cause:        { keywords: ['why','cause','reason','failing','problem','broke'] },
+  systems_thinking:  { keywords: ['system','cycle','loop','connected','depends'] },
+  first_principles:  { keywords: ['fundamental','basic','first principles','core','foundation'] },
+  devil_advocate:    { keywords: ['challenge','counter','disagree','alternative','risk'] },
+  opportunity_scan:  { keywords: ['opportunity','potential','chance','possibility','growth'] },
+};
+
+function detectGenesisContext(text) {
+  const lower = text.toLowerCase();
+  const domains = Object.keys(KNOWLEDGE_DOMAINS).filter(d =>
+    KNOWLEDGE_DOMAINS[d].keywords.some(k => lower.includes(k))
+  );
+  let mode = 'general';
+  for (const [m, cfg] of Object.entries(REASONING_MODES)) {
+    if (cfg.keywords.some(k => lower.includes(k))) { mode = m; break; }
+  }
+  return { domains, mode };
+}
+
+// Brain state endpoint — exposes ZEARN's self-model
+app.get('/api/brain/state', async (req, res) => {
+  let facts = 0;
+  try { if (getPool()) { const r = await getPool().query('SELECT COUNT(*) FROM knowledge'); facts = parseInt(r.rows[0].count); } } catch {}
+  res.json({
+    status: 'ALIVE_AND_LEARNING',
+    version: '5.0-genesis',
+    creator: 'Mugumya Zeal, Kampala Uganda 🇺🇬',
+    facts_in_memory: facts,
+    knowledge_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
+    reasoning_modes: Object.keys(REASONING_MODES).length,
+    avatar_atoms: 18,
+    personality: {
+      curiosity_level: 10,
+      learning_drive: 'maximum',
+      self_awareness: true,
+      memory_enabled: true,
+      web_roaming: true,
+      location: 'Kampala, Uganda',
+    },
+    capabilities: [
+      'Chat with memory across sessions',
+      'Vision analysis via Gemini',
+      'Security incident logging (evidence chain)',
+      'Shift reports and executive briefings',
+      'Staff knowledge graph with trust scores',
+      'Goods ledger tracking',
+      'WhatsApp alerts (CallMeBot)',
+      'Web crawling and self-learning',
+      'MCP tool gateway',
+      '7-provider AI cascade',
+    ],
+  });
+});
+
+// Agent build endpoint — produces a complete project from one sentence
+app.post('/api/agent/build', async (req, res) => {
+  const { task, language = 'javascript', framework = '' } = req.body;
+  const sid = req.headers['x-session-id'] || 'anon';
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+  const hb = setInterval(() => { if (!res.writableEnded) res.write(': hb\n\n'); }, 15000);
+  req.on('close', () => clearInterval(hb));
+  try {
+    res.write(`data: ${JSON.stringify({ phase: 'Planning', text: '📋 Planning the project...\n' })}\n\n`);
+    const plan = await callAI(
+      'You are a senior software architect. Create a concise implementation plan with file structure and key components.',
+      `Task: ${task}\nLanguage: ${language}\nFramework: ${framework}`,
+      []
+    );
+    const planText = typeof plan === 'string' ? plan : (plan?.response || String(plan));
+    res.write(`data: ${JSON.stringify({ phase: 'Planning', text: planText + '\n\n' })}\n\n`);
+    res.write(`data: ${JSON.stringify({ phase: 'Building', text: '\n💻 Building complete implementation...\n\n' })}\n\n`);
+    const code = await callAI(
+      `Write COMPLETE, PRODUCTION-READY ${language} code. Include ALL imports, ALL error handling. Never truncate. Working code only.`,
+      `Task: ${task}\nPlan: ${planText.slice(0, 400)}\n\nWrite the complete implementation:`,
+      []
+    );
+    const codeText = typeof code === 'string' ? code : (code?.response || String(code));
+    res.write(`data: ${JSON.stringify({ phase: 'Complete', text: codeText })}\n\n`);
+    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+  } catch (e) {
+    res.write(`data: ${JSON.stringify({ error: e.message })}\n\n`);
+  }
+  clearInterval(hb);
+  res.end();
+});
+
+// ════════════════════════════════════════════════════════════════
+// END GENESIS INTELLIGENCE LAYER
+// ════════════════════════════════════════════════════════════════
+
 process.on('SIGTERM', async () => {
   console.log('[SIGTERM] Shutting down gracefully...');
   await closePool().catch(() => {});

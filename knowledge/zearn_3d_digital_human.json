@@ -1,0 +1,132 @@
+[
+  {
+    "fact": "Three.js is a JavaScript library that abstracts WebGL into a high-level scene graph API \u2014 developers work with scenes, cameras, meshes, geometries, and materials instead of raw shader programs",
+    "category": "three_js",
+    "confidence": 0.99
+  },
+  {
+    "fact": "A vertex shader runs once per vertex and transforms 3D coordinates into clip space using the MVP matrix: clipPos = projectionMatrix * viewMatrix * modelMatrix * localPosition",
+    "category": "webgl_shaders",
+    "confidence": 0.99
+  },
+  {
+    "fact": "FACS (Facial Action Coding System) defines 46 Action Units covering every human expression \u2014 AU01 inner brow raise through AU46 wink right \u2014 the scientific foundation for facial animation",
+    "category": "facial_animation",
+    "confidence": 0.99
+  },
+  {
+    "fact": "The seven universal facial expressions are: happiness, sadness, anger, fear, disgust, surprise, and contempt \u2014 recognized across cultures and required in digital humans",
+    "category": "facial_animation",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Quaternions represent 3D rotations as (x,y,z,w) \u2014 they avoid gimbal lock, interpolate smoothly via SLERP, and are used in Three.js Object3D.quaternion",
+    "category": "3d_rotation",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Subsurface scattering (SSS) simulates light penetrating skin \u2014 without SSS skin appears plastic; with SSS light transmits through thin areas like ears and fingers creating the warmth of real skin",
+    "category": "digital_humans",
+    "confidence": 0.99
+  },
+  {
+    "fact": "The uncanny valley is a psychological phenomenon where a digital human that is almost but not quite realistic triggers discomfort \u2014 slightly stylized avatars often communicate better than near-realistic ones",
+    "category": "digital_humans",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Visemes are the visual counterpart of phonemes \u2014 English requires approximately 15 distinct viseme shapes; full lip sync maps every phoneme to the nearest viseme blend target",
+    "category": "lip_synchronization",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Real-time speech-driven lip sync uses audio analysis to extract fundamental frequency, formants, and phoneme probabilities at 30-60 times per second",
+    "category": "lip_synchronization",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Natural gaze behavior in conversation: eyes look at the speaking person's eyes 70% of the time, mouth 20%, drift elsewhere 10% \u2014 digital humans that stare without blinking feel unnatural",
+    "category": "eye_tracking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Blink frequency averages 15-20 blinks per minute \u2014 suppressed during intense concentration, increased during anxiety, happen naturally at sentence ends and during saccades",
+    "category": "eye_tracking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "The circumplex model of emotion maps all emotions onto two dimensions: valence (positive to negative) and arousal (calm to excited) \u2014 enables mathematical interpolation between emotional states",
+    "category": "emotional_modeling",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Affective computing is the field studying how computers can recognize, interpret, and simulate human emotions \u2014 pioneered by Rosalind Picard at MIT \u2014 foundation for emotionally intelligent AI systems",
+    "category": "emotional_modeling",
+    "confidence": 0.99
+  },
+  {
+    "fact": "BDI (Belief-Desire-Intention) architecture models agents with beliefs about the world, desires (goals), and intentions (committed action plans) \u2014 matches how humans explain their own reasoning",
+    "category": "cognitive_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Theory of Mind is the ability to attribute mental states to others \u2014 an AI with Theory of Mind models what the user knows, wants, and intends, enabling proactive assistance",
+    "category": "digital_consciousness",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Knowledge graphs represent facts as subject-predicate-object triples (entity-relation-entity) \u2014 visualized as node-edge networks \u2014 enable pattern discovery, inference, and explainable reasoning",
+    "category": "knowledge_visualization",
+    "confidence": 0.99
+  },
+  {
+    "fact": "A digital twin is a real-time synchronized virtual representation of a physical entity \u2014 industrial digital twins receive sensor data and predict failures before they occur",
+    "category": "digital_twin",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Procedural generation creates content algorithmically \u2014 geometry, textures, environments, and animations can all be procedurally generated, enabling infinite variation from compact mathematical descriptions",
+    "category": "procedural_generation",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Perlin noise is a gradient noise function producing smooth natural-looking randomness \u2014 used for terrain height maps, cloud textures, animated water surfaces, and procedural texture variation",
+    "category": "procedural_generation",
+    "confidence": 0.99
+  },
+  {
+    "fact": "GPU instanced rendering allows drawing the same geometry thousands of times with different transforms in a single draw call \u2014 Three.js InstancedMesh renders 10,000 particles as one draw call",
+    "category": "gpu_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Additive blending in WebGL adds source and destination pixel colors together \u2014 particles with additive blending appear to glow and accumulate light naturally",
+    "category": "webgl_blending",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Skeletal animation binds vertices to a hierarchy of bones \u2014 each vertex has bone weights summing to 1.0 that determine how much each bone's transformation influences that vertex",
+    "category": "animation_systems",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Semantic memory stores general world knowledge; episodic memory stores personal experiences \u2014 AI systems need both: knowledge base for facts, conversation history for episodic context",
+    "category": "cognitive_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN can use Three.js to build the living digital companion avatar \u2014 understanding scene graphs, materials, particle systems, and animation enables ZEARN to explain and evolve its own visual representation",
+    "category": "zearn_application",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN PBR avatar material spec: metalness 0.85, roughness 0.2, emissive blue tint, environment mapping \u2014 makes the holographic suit feel like advanced technology rather than painted plastic",
+    "category": "zearn_application",
+    "confidence": 0.97
+  },
+  {
+    "fact": "ZEARN proactive intelligence connects to Theory of Mind \u2014 ZEARN models what Zeal knows about project status, predicts what Zeal would want to know next, and volunteers that information before being asked",
+    "category": "zearn_application",
+    "confidence": 0.99
+  }
+]
