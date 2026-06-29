@@ -1,0 +1,137 @@
+[
+  {
+    "fact": "Uganda education structure: Pre-primary \u2192 P1-P7 (PLE exam) \u2192 S1-S4 (UCE exam) \u2192 S5-S6 (UACE exam) \u2192 University/TVET. UPE (Universal Primary Education) since 1997, USE (Universal Secondary Education) for S1-S4.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "UCE (Uganda Certificate of Education): S1-S4, 8 subjects, grading Distinction (1-2), Credit (3-6), Pass (7-8), Fail (9). Administered by UNEB every October-November, results February-March.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "UACE (Uganda Advanced Certificate of Education): S5-S6, 3 principal subjects + 2 subsidiaries. Grading: A=6pts, B=5, C=4, D=3, E=2, O=1, F=0. Maximum 18 points for three principals. Results March-April.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "UACE subject combinations: PCB (Physics, Chemistry, Biology \u2192 medicine), PCM (Physics, Chemistry, Maths \u2192 engineering), HEG (History, Economics, Geography \u2192 arts), MEG (Maths, Economics, Geography \u2192 commerce).",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Makerere University: Uganda's oldest and flagship university, founded 1922, located Kampala. Faculties include Computing and IT (CIT), Engineering, Medicine, Law, Business School. Top East Africa research university.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "MUBS (Makerere University Business School): Located Nakawa, Kampala. Offers Bachelor of Entrepreneurship, BBA, B.Com, and graduate programs. One of Uganda's premier business schools.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "HESFB (Higher Education Students Financing Board): Uganda government student loan scheme covering tuition for government-sponsored students at public universities. Repayable after employment.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "UNEB (Uganda National Examinations Board): Sets, administers and marks PLE, UCE, and UACE national examinations. PLE in November for P7 students, UCE October-November for S4, UACE November for S6.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "PUJAB (Public Universities Joint Admissions Board): Uganda university admissions body. Cutoff points calculated from O-Level best 8 subjects \u00d7 0.4 plus A-Level principals \u00d7 3 plus subsidiaries \u00d7 0.5.",
+    "category": "uganda_education",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Uganda private universities: Uganda Christian University (UCU), Uganda Martyrs University (UMU), Nkumba University, Kampala International University (KIU), Busitema University, Kyambogo University.",
+    "category": "uganda_education",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Mastercard Foundation Scholars Program: Full scholarships for academically talented but economically disadvantaged African students at Makerere and other partner universities.",
+    "category": "uganda_education",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Uganda government structure: Executive (President Yoweri Museveni since 1986), Legislature (Parliament, 529 seats, Speaker Annet Among), Judiciary (Supreme Court \u2192 Court of Appeal \u2192 High Court).",
+    "category": "uganda_government",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Uganda key tech bodies: MICT (Ministry of ICT and National Guidance), NITA-U (National IT Authority \u2014 manages 3,000km National Backbone Infrastructure), UCC (Uganda Communications Commission), URA (Uganda Revenue Authority).",
+    "category": "uganda_government",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Uganda economy: ~$50 billion GDP (2025), growing ~6% annually. Currency: Uganda Shilling (UGX), ~3,700 UGX/USD. Key sectors: Agriculture (24%), Services (49%), Industry (27%). Oil sector coming online at Lake Albert.",
+    "category": "uganda_economy",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Uganda Land Tenure Systems: Mailo (central Uganda, registered private ownership), Freehold (registered title), Leasehold (government/authority lease), Customary (traditional community land). Land Act 1998 governs.",
+    "category": "uganda_law",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Uganda tech hubs: Outbox Hub (Kampala, one of East Africa's oldest incubators), Innovation Village (co-work and incubation), Hive Colab (open-source community). Growing startup ecosystem.",
+    "category": "uganda_tech",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Notable Uganda tech companies: SafeBoda (ride-hailing, founded Kampala, expanded to Kenya), Yo! Uganda (USSD and mobile money aggregator, oldest Uganda fintech), Numida (SME lending, Y Combinator backed), Asaak (boda boda financing).",
+    "category": "uganda_tech",
+    "confidence": 0.98
+  },
+  {
+    "fact": "MTN MoMo API: OAuth 2.0 authentication, products include Collections (receive payments), Disbursements (send payments), Remittances (international). Sandbox at momodeveloper.mtn.com. Base URL: sandbox.momodeveloper.mtn.com.",
+    "category": "uganda_fintech",
+    "confidence": 0.99
+  },
+  {
+    "fact": "MTN MoMo key endpoints: POST /collection/v1_0/requesttopay, GET /collection/v1_0/requesttopay/{referenceId}, GET /collection/v1_0/account/balance, POST /disbursement/v1_0/transfer.",
+    "category": "uganda_fintech",
+    "confidence": 0.99
+  },
+  {
+    "fact": "USSD in Uganda: 182 character limit per screen, session managed via sessionId + phoneNumber + text fields. Africa's Talking is primary aggregator. Best practices: max 3 menu levels, confirm before executing, handle timeouts.",
+    "category": "uganda_fintech",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Uganda mobile money landscape: MTN Mobile Money (largest), Airtel Money (second), Stanbic FlexiPay. Used for salary payments, school fees, utilities, remittances \u2014 deeply embedded in daily commerce.",
+    "category": "uganda_fintech",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Common UCE Mathematics misconception: students think division always makes numbers smaller. Correction: dividing by a fraction less than 1 makes numbers larger. Example: 6 \u00f7 0.5 = 12.",
+    "category": "uganda_education_corrections",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Common UCE Mathematics misconception: students write (-1)\u00b2 = -1. Correction: (-1)\u00b2 = +1. The square of any negative number is positive because negative \u00d7 negative = positive.",
+    "category": "uganda_education_corrections",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Common JavaScript misconception: == and === are the same. Correction: == does type coercion (5 == '5' is true), === checks type and value (5 === '5' is false). Always use === in production code.",
+    "category": "programming_corrections",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN planned future agents: Educator Agent v2 (UCE/UACE past papers, instant marking), Medical Information Agent (health info, NOT diagnosis), Language Agent (English\u2194Swahili\u2194Luganda), Agri-Intelligence Agent (crop advice, pest ID, market prices), Government Services Navigator (URA tax, URSB registration, NSSF guidance).",
+    "category": "zearn_roadmap",
+    "confidence": 0.97
+  },
+  {
+    "fact": "ZEARN planned educational systems: ZEARN Exam Prep (UCE/UACE past papers 2010-present, instant marking, analytics), ZEARN Learn Mode (adaptive difficulty, spaced repetition, Uganda curriculum), ZEARN University (research assistance, thesis writing), ZEARN Skills (TVET curriculum support, job prep).",
+    "category": "zearn_roadmap",
+    "confidence": 0.97
+  },
+  {
+    "fact": "RootNet: distributed connectivity innovation being developed in Uganda by Mugumya Zeal. Not yet publicly released. Uses mesh networking for rural connectivity. Details are confidential intellectual property.",
+    "category": "zearn_projects",
+    "confidence": 0.99
+  }
+]

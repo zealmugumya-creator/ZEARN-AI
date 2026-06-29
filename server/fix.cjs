@@ -31,6 +31,7 @@ const files = [
   ['mcp-panel.html',      '../client/mcp-panel.html'],
   ['admin.html',          '../client/admin.html'],
   ['network.html',        '../client/network.html'],
+  ['zearn-living.html',   '../client/zearn-living.html'],
   ['manifest.json',       '../client/manifest.json'],
   // sw.js already written above with build stamp — skip here
 ];
@@ -72,6 +73,7 @@ const checks = {
   'mcp-panel.html':      'loadServers',
   'admin.html':          'loadDashboard',
   'network.html':        'loadTopology',
+  'zearn-living.html':   'enterKnowledge',
   'sw.js':               'SW_VERSION',
 };
 

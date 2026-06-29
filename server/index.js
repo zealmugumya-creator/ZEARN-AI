@@ -1167,7 +1167,7 @@ app.get('/api/brain/state', async (req, res) => {
   try { if (getPool()) { const r = await getPool().query('SELECT COUNT(*) FROM knowledge'); facts = parseInt(r.rows[0].count); } } catch {}
   res.json({
     status: 'ALIVE_AND_LEARNING',
-    version: '5.0-genesis',
+    version: '5.1-genesis-integrated',
     creator: 'Mugumya Zeal, Kampala Uganda 🇺🇬',
     facts_in_memory: facts,
     knowledge_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
@@ -1181,17 +1181,28 @@ app.get('/api/brain/state', async (req, res) => {
       web_roaming: true,
       location: 'Kampala, Uganda',
     },
+    knowledge_files: 21,
+    knowledge_domains: ['Mathematics','Psychology','Cybersecurity','Networking','Cloud','Agriculture',
+      'Uganda Education','Uganda Tech','Uganda Fintech','AI/ML','Engineering Patterns',
+      'Frontend Design','Fullstack Architecture','3D Digital Human','RootNet','AgriBridge',
+      'Universal Dev Algorithm','Zearn System','AI 2026'],
     capabilities: [
       'Chat with memory across sessions',
       'Vision analysis via Gemini',
       'Security incident logging (evidence chain)',
-      'Shift reports and executive briefings',
+      'Shift reports and executive briefings (14:00 + 22:00 EAT)',
       'Staff knowledge graph with trust scores',
       'Goods ledger tracking',
-      'WhatsApp alerts (CallMeBot)',
-      'Web crawling and self-learning',
+      'WhatsApp alerts (CallMeBot → +256755966690)',
+      'Web crawling and self-learning (every 20 minutes)',
       'MCP tool gateway',
-      '7-provider AI cascade',
+      '7-provider AI cascade (Grok→Groq→Gemini→Together→Mistral→Cohere→OpenAI)',
+      'Uganda education intelligence (UCE/UACE/University aware)',
+      'Education level detection (beginner/intermediate/advanced/expert)',
+      'Misconception correction database',
+      'Genesis intelligence (10 knowledge domains + 5 reasoning modes)',
+      '3D Living Intelligence avatar (toroid-helix + 8 domain galaxies)',
+      'Project Agent Build endpoint',
     ],
   });
 });
@@ -1235,6 +1246,65 @@ app.post('/api/agent/build', async (req, res) => {
 // ════════════════════════════════════════════════════════════════
 // END GENESIS INTELLIGENCE LAYER
 // ════════════════════════════════════════════════════════════════
+
+
+// ════════════════════════════════════════════════════════════════
+// UGANDA EDUCATION INTELLIGENCE — UCE/UACE/University awareness
+// ════════════════════════════════════════════════════════════════
+
+const UGANDA_EDUCATION_KEYWORDS = {
+  uce: ['uce', 'o level', 'o-level', 's4', 'form 4', 'uce subject', 'uneb uce'],
+  uace: ['uace', 'a level', 'a-level', 's6', 'form 6', 'uace subject', 'principal pass'],
+  university: ['makerere', 'mubs', 'mak', 'kyambogo', 'gulu university', 'kiu', 'ucu', 'pujab', 'admission', 'cutoff point', 'hesfb'],
+  fintech: ['mtn momo', 'airtel money', 'mobile money', 'ussd', 'callmebot', "africa's talking"],
+  business: ['ura tax', 'nssf', 'ursb', 'maaif', 'naads', 'kampala', 'uganda shilling'],
+};
+
+const MISCONCEPTIONS_DB = {
+  mathematics: [
+    { trigger: 'division makes', correction: 'Dividing by a number less than 1 makes the result LARGER. Example: 6 ÷ 0.5 = 12' },
+    { trigger: 'negative squared', correction: '(-1)² = +1. The square of any negative number is positive (negative × negative = positive)' },
+    { trigger: 'correlation causes', correction: 'Correlation does NOT imply causation. Two variables can correlate without one causing the other' },
+  ],
+  programming: [
+    { trigger: '== same as ===', correction: '== does type coercion (5 == "5" is true). Always use === which checks type AND value' },
+    { trigger: 'more ram faster', correction: 'Algorithm efficiency (Big-O complexity) matters more than RAM for most performance issues' },
+  ],
+};
+
+function detectUgandaEducationContext(text) {
+  const lower = text.toLowerCase();
+  const detected = [];
+  for (const [category, keywords] of Object.entries(UGANDA_EDUCATION_KEYWORDS)) {
+    if (keywords.some(k => lower.includes(k))) detected.push(category);
+  }
+  return detected;
+}
+
+function detectMisconception(text) {
+  const lower = text.toLowerCase();
+  const found = [];
+  for (const [domain, misconceptions] of Object.entries(MISCONCEPTIONS_DB)) {
+    for (const mc of misconceptions) {
+      if (lower.includes(mc.trigger)) found.push(`[CORRECTION: ${mc.correction}]`);
+    }
+  }
+  return found.join('\n');
+}
+
+function detectEducationLevel(text) {
+  const lower = text.toLowerCase();
+  if (lower.match(/what is|explain to me|i'm new|simple|for beginners/)) return 'beginner';
+  if (lower.match(/how do i|difference between|best practice|i've been/)) return 'intermediate';
+  if (lower.match(/optimise|optimize|architecture|trade-off|production|scale|internals/)) return 'advanced';
+  if (lower.match(/implement from scratch|novel approach|mathematical proof|edge case/)) return 'expert';
+  return 'intermediate';
+}
+
+// ════════════════════════════════════════════════════════════════
+// END UGANDA EDUCATION INTELLIGENCE
+// ════════════════════════════════════════════════════════════════
+
 
 process.on('SIGTERM', async () => {
   console.log('[SIGTERM] Shutting down gracefully...');
