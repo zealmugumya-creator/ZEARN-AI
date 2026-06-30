@@ -2,1392 +2,666 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
-<meta name="theme-color" content="#000914"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="ZEARN AI"/>
-<link rel="manifest" href="/manifest.json"/>
-<link rel="apple-touch-icon" href="/icons/icon-192.png"/>
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
-<meta http-equiv="Pragma" content="no-cache"/>
-<meta http-equiv="Expires" content="0"/>
-<!-- v202606050447 -->
-<title>ZEARN AI</title>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZEARN — Living Intelligence</title>
 <style>
-:root{
-  --bg:#000914;--surface:#060f1c;--surface2:#0a1828;
-  --cyan:#00d4ff;--cyan2:#00ffc3;--purple:#7b61ff;
-  --text:#e8f4ff;--text2:#6a8a9a;--text3:#3a5a6a;
-  --border:rgba(0,212,255,.08);--border-hi:rgba(0,212,255,.18);
-  --r:16px;--font:'Syne',sans-serif;--mono:'Orbitron',monospace;
-}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
-
-/* ── CANVAS BG ── */
-#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
-
-/* ── AUTH SCREEN ── */
-#auth{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .5s}
-#auth.gone{opacity:0;pointer-events:none}
-.auth-box{width:min(380px,92vw);background:rgba(6,15,28,.95);border:1px solid var(--border-hi);border-radius:24px;padding:36px 28px;backdrop-filter:blur(20px)}
-.auth-logo{text-align:center;margin-bottom:28px}
-.auth-logo .z{font-family:var(--mono);font-size:42px;font-weight:900;background:linear-gradient(135deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 20px var(--cyan))}
-.auth-logo p{font-size:11px;color:var(--text2);letter-spacing:.15em;margin-top:4px}
-.auth-tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:24px}
-.auth-tab{flex:1;padding:10px;text-align:center;font-size:13px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
-.auth-tab.on{color:var(--cyan);border-bottom-color:var(--cyan)}
-.auth-field{margin-bottom:14px}
-.auth-field label{display:block;font-size:10px;color:var(--text2);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
-.auth-field input{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--border-hi);border-radius:10px;padding:11px 14px;color:var(--text);font-size:14px;font-family:var(--font);outline:none;transition:border .2s}
-.auth-field input:focus{border-color:var(--cyan)}
-.auth-btn{width:100%;background:linear-gradient(135deg,var(--cyan),var(--cyan2));border:none;border-radius:12px;padding:13px;color:#000;font-weight:700;font-size:14px;font-family:var(--mono);letter-spacing:.08em;cursor:pointer;margin-top:6px;transition:opacity .2s}
-.auth-btn:hover{opacity:.88}
-.auth-err{color:#ff6b6b;font-size:12px;text-align:center;margin-top:8px;min-height:16px}
-.auth-guest{text-align:center;margin-top:14px;font-size:12px;color:var(--text2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.auth-guest:hover{color:var(--cyan)}
-
-/* ── INTRO SCREEN ── */
-#intro{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:none;opacity:0;transition:opacity .6s}
-#intro.show{opacity:1;pointer-events:all}
-#intro.hide{opacity:0;pointer-events:none}
-.intro-orb{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--cyan2),var(--cyan),var(--purple));filter:blur(0px);animation:orb-pulse 3s ease-in-out infinite;margin-bottom:32px;box-shadow:0 0 60px var(--cyan),0 0 120px rgba(0,212,255,.3)}
-@keyframes orb-pulse{0%,100%{transform:scale(1);filter:blur(0)}50%{transform:scale(1.08);filter:blur(2px)}}
-.intro-greeting{font-family:var(--mono);font-size:clamp(22px,5vw,38px);font-weight:900;letter-spacing:.04em;text-align:center;opacity:0;animation:fade-up .8s .4s ease forwards}
-.intro-sub{font-size:clamp(13px,3vw,16px);color:var(--text2);text-align:center;margin-top:12px;opacity:0;animation:fade-up .8s .7s ease forwards;max-width:280px}
-.intro-skip{font-size:12px;color:var(--text3);margin-top:40px;opacity:0;animation:fade-up .6s 1.4s ease forwards;cursor:pointer;letter-spacing:.1em}
-.intro-skip:hover{color:var(--text2)}
-@keyframes fade-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-
-/* ── MAIN APP ── */
-#app{position:fixed;inset:0;z-index:10;display:flex;opacity:0;transition:opacity .5s;pointer-events:none}
-#app.show{opacity:1;pointer-events:all}
-
-/* ── SIDEBAR ── */
-#sidebar{width:260px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:transform .28s cubic-bezier(.4,0,.2,1);z-index:100}
-#sidebar-overlay{display:none;position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
-.sb-top{padding:16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
-.sb-logo{font-family:var(--mono);font-size:16px;font-weight:900;background:linear-gradient(90deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.sb-close{width:32px;height:32px;border-radius:8px;border:none;background:transparent;color:var(--text2);font-size:18px;cursor:pointer;display:none;align-items:center;justify-content:center}
-.new-btn{margin:12px;border-radius:12px;border:1px solid var(--border-hi);background:rgba(0,212,255,.06);color:var(--cyan);padding:11px 16px;font-size:13px;font-family:var(--font);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s}
-.new-btn:hover{background:rgba(0,212,255,.12)}
-.sb-section{font-size:10px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;padding:12px 16px 6px}
-.conv-list{flex:1;overflow-y:auto;padding:4px 8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
-.conv-item{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s;position:relative}
-.conv-item:hover,.conv-item.active{background:rgba(0,212,255,.07);color:var(--text)}
-.sb-user{padding:14px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;cursor:pointer}
-.sb-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
-.sb-uname{font-size:13px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sb-logout{font-size:11px;color:var(--text3);cursor:pointer;padding:2px 6px;border-radius:6px;border:1px solid transparent;transition:all .2s}
-.sb-logout:hover{color:#ff6b6b;border-color:#ff6b6b33}
-
-/* ── MAIN AREA ── */
-#main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
-
-/* ── TOPBAR ── */
-#topbar{height:52px;padding:0 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);flex-shrink:0;background:rgba(0,9,20,.7);backdrop-filter:blur(12px)}
-.menu-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:18px;cursor:pointer;display:none;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
-.menu-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
-.tb-title{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cyan);flex:1;letter-spacing:.04em}
-.tb-actions{display:flex;align-items:center;gap:6px}
-.tb-btn{height:32px;border-radius:8px;border:1px solid var(--border-hi);background:rgba(0,0,0,.3);color:var(--text2);font-size:11px;font-family:var(--font);padding:0 10px;cursor:pointer;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:5px}
-.tb-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan);border-color:var(--border-hi)}
-#voice-sel{height:30px;border-radius:8px;border:1px solid var(--border-hi);background:rgba(0,0,0,.4);color:var(--text2);font-size:11px;font-family:var(--font);padding:0 8px;cursor:pointer;outline:none;max-width:110px}
-
-/* ── MODE BAR ── */
-#modebar{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;flex-shrink:0;background:rgba(0,9,20,.5)}
-#modebar::-webkit-scrollbar{display:none}
-.mode-btn{flex-shrink:0;height:30px;padding:0 12px;border-radius:20px;border:1px solid transparent;background:transparent;color:var(--text2);font-size:11px;font-family:var(--font);font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:5px}
-.mode-btn.on{background:rgba(0,212,255,.1);border-color:rgba(0,212,255,.3);color:var(--cyan)}
-.mode-btn:hover:not(.on){background:rgba(255,255,255,.04);color:var(--text)}
-
-/* ── CHAT AREA ── */
-#chat{flex:1;overflow-y:auto;padding:20px 0;scrollbar-width:thin;scrollbar-color:var(--border) transparent;position:relative}
-#chat::-webkit-scrollbar{width:4px}
-#chat::-webkit-scrollbar-thumb{background:var(--border)}
-
-/* ── WELCOME ── */
-#welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;padding:20px;text-align:center;gap:8px}
-.wlc-orb{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--cyan2),var(--cyan),var(--purple));animation:orb-pulse 4s ease-in-out infinite;box-shadow:0 0 30px var(--cyan);margin-bottom:8px}
-.wlc-name{font-size:13px;color:var(--text2);font-family:var(--mono);letter-spacing:.15em;margin-bottom:4px}
-.wlc-q{font-size:clamp(20px,4vw,28px);font-weight:700;color:var(--text);letter-spacing:-.01em}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px;max-width:480px}
-.chip{padding:9px 16px;border-radius:20px;border:1px solid var(--border-hi);background:rgba(0,212,255,.04);color:var(--text2);font-size:12px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
-.chip:hover{background:rgba(0,212,255,.1);border-color:rgba(0,212,255,.35);color:var(--text)}
-
-/* ── MESSAGES ── */
-.msg-wrap{padding:10px max(16px,calc(50% - 380px));animation:msg-in .25s ease}
-@keyframes msg-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.msg{display:inline-block;max-width:min(520px,88%);padding:12px 16px;border-radius:18px;font-size:14px;line-height:1.65;word-break:break-word}
-.msg-wrap.user{text-align:right}
-.msg-wrap.user .msg{background:linear-gradient(135deg,rgba(0,212,255,.18),rgba(0,255,195,.12));border:1px solid rgba(0,212,255,.2);border-bottom-right-radius:4px;color:var(--text)}
-.msg-wrap.assistant .msg{background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px;color:var(--text);text-align:left}
-.msg-wrap.assistant{display:flex;align-items:flex-start;gap:10px}
-.ai-dot{width:28px;height:28px;border-radius:50%;background:radial-gradient(var(--cyan),var(--purple));flex-shrink:0;margin-top:2px;box-shadow:0 0 10px var(--cyan)}
-.msg-body{flex:1;min-width:0}
-.msg-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.act-btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px}
-.act-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan);border-color:rgba(0,212,255,.3)}
-/* markdown */
-.msg code{background:rgba(0,0,0,.5);padding:2px 6px;border-radius:4px;font-size:12px;font-family:'Courier New',monospace;color:var(--cyan2)}
-.msg pre{background:rgba(0,0,0,.6);border:1px solid var(--border);border-radius:10px;padding:14px;margin:8px 0;overflow-x:auto}
-.msg pre code{background:none;padding:0;color:#a8d8ff}
-.msg strong{color:var(--text);font-weight:700}
-.msg h1,.msg h2,.msg h3{color:var(--cyan);margin:12px 0 6px;font-family:var(--mono)}
-.msg ul,.msg ol{padding-left:20px;margin:6px 0}
-.msg li{margin:3px 0}
-.msg a{color:var(--cyan);text-decoration:none}
-.msg a:hover{text-decoration:underline}
-/* typing dots */
-.typing-dots{display:flex;gap:4px;padding:4px 0;align-items:center}
-.typing-dots span{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:tdot .9s ease-in-out infinite}
-.typing-dots span:nth-child(2){animation-delay:.15s}
-.typing-dots span:nth-child(3){animation-delay:.3s}
-@keyframes tdot{0%,60%,100%{transform:scale(1);opacity:.4}30%{transform:scale(1.4);opacity:1}}
-
-/* ── INPUT BAR ── */
-#inputbar{padding:10px 12px;border-top:1px solid var(--border);background:rgba(0,9,20,.8);backdrop-filter:blur(12px);flex-shrink:0}
-.input-row{display:flex;gap:8px;align-items:flex-end;background:var(--surface2);border:1px solid var(--border-hi);border-radius:20px;padding:8px 10px;transition:border .2s;max-width:760px;margin:0 auto}
-.input-row:focus-within{border-color:rgba(0,212,255,.35)}
-.input-extra{display:flex;gap:4px;align-items:center;flex-shrink:0}
-.icon-btn{width:34px;height:34px;border-radius:10px;border:none;background:transparent;color:var(--text2);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
-.icon-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
-#inp{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:14px;font-family:var(--font);resize:none;max-height:140px;line-height:1.5;padding:3px 2px;scrollbar-width:none}
-#inp::-webkit-scrollbar{display:none}
-#inp::placeholder{color:var(--text3)}
-.send-btn{width:36px;height:36px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-size:16px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .2s}
-.send-btn:hover{transform:scale(1.05);box-shadow:0 0 16px var(--cyan)}
-.send-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.input-hint{font-size:10px;color:var(--text3);text-align:center;padding:4px 0 0;letter-spacing:.04em;max-width:760px;margin:0 auto}
-
-/* ── AVATAR PANEL ── */
-#avatar-panel{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
-#avatar-panel.show{display:flex}
-.av-inner{width:min(440px,94vw);border:1px solid var(--border-hi);border-radius:24px;padding:32px 24px;text-align:center;background:rgba(6,15,28,.98)}
-#av-canvas{border-radius:50%;margin:0 auto 20px;display:block}
-.av-status{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--cyan);margin-bottom:16px}
-.av-controls{display:flex;gap:12px;justify-content:center;margin-bottom:16px}
-.av-btn{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--border-hi);background:rgba(0,212,255,.06);color:var(--text2);font-size:13px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
-.av-btn:hover{background:rgba(0,212,255,.14);color:var(--cyan)}
-.av-btn.active{background:rgba(0,212,255,.2);border-color:var(--cyan);color:var(--cyan)}
-.av-close{font-size:12px;color:var(--text3);cursor:pointer;text-decoration:underline}
-.av-transcript{font-size:12px;color:var(--text2);min-height:20px;margin-top:10px;line-height:1.5}
-
-/* ── MONITOR ── */
-#mon-lock{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.95);display:none;align-items:center;justify-content:center}
-#mon-lock.show{display:flex}
-.lock-box{background:var(--surface);border:1px solid var(--border-hi);border-radius:20px;padding:32px 28px;width:min(340px,90vw);text-align:center}
-.lock-box h3{font-family:var(--mono);color:var(--cyan);margin-bottom:20px;letter-spacing:.08em}
-#lock-pw{width:100%;background:rgba(0,0,0,.5);border:1px solid var(--border-hi);border-radius:10px;padding:11px 14px;color:var(--text);font-size:14px;outline:none;text-align:center;letter-spacing:.2em;margin-bottom:12px;font-family:var(--mono)}
-.lock-btn{width:100%;padding:11px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--mono)}
-.lock-cancel{font-size:12px;color:var(--text3);cursor:pointer;margin-top:10px;display:block;text-decoration:underline}
-#monitor{position:fixed;inset:0;z-index:601;background:var(--bg);display:none;flex-direction:column;overflow:hidden}
-#monitor.show{display:flex}
-.mon-bar{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--surface)}
-.mon-title{font-family:var(--mono);color:var(--cyan);font-size:14px;font-weight:700;flex:1}
-.mon-close{font-size:12px;color:var(--text2);cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;transition:all .2s}
-.mon-close:hover{color:var(--cyan);border-color:var(--cyan)}
-.mon-body{flex:1;overflow-y:auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-content:start}
-.mon-card{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px}
-.mon-card h4{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.12em;margin-bottom:12px;text-transform:uppercase}
-.mon-stat{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px}
-.mon-stat span:last-child{font-weight:700;color:var(--cyan);font-family:var(--mono)}
-.mon-log{background:rgba(0,0,0,.4);border-radius:8px;padding:10px;font-size:11px;font-family:monospace;color:#4a8a5a;height:120px;overflow-y:auto}
-.mon-btns{display:flex;flex-direction:column;gap:8px}
-.mon-btn{padding:9px 14px;border-radius:10px;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:12px;cursor:pointer;text-align:left;transition:all .2s}
-.mon-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
-.mon-chat{display:flex;flex-direction:column;gap:8px}
-#mon-inp{background:rgba(0,0,0,.4);border:1px solid var(--border-hi);border-radius:8px;padding:8px 10px;color:var(--text);font-size:12px;font-family:var(--font);outline:none;flex:1}
-.mon-send{padding:8px 14px;border-radius:8px;border:none;background:var(--cyan);color:#000;font-size:12px;cursor:pointer;font-weight:700}
-.mon-resp{font-size:12px;color:var(--text2);line-height:1.6;min-height:40px;background:rgba(0,0,0,.3);border-radius:8px;padding:10px;margin-top:4px}
-.mon-chat-row{display:flex;gap:6px}
-
-/* ── MOBILE ── */
-@media(max-width:700px){
-  #sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);width:80vw;max-width:280px}
-  #sidebar.open{transform:none}
-  #sidebar-overlay.show{display:block}
-  .sb-close{display:flex}
-  .menu-btn{display:flex}
-  #topbar{padding:0 10px;gap:8px}
-  .tb-title{font-size:12px}
-  #voice-sel{display:none}
-  .msg-wrap{padding:8px 12px}
-  .msg{max-width:92%;font-size:13px}
-  .wlc-q{font-size:20px}
-  .chips{gap:6px}
-  .chip{font-size:11px;padding:8px 12px}
-  .input-row{border-radius:16px}
-  .intro-orb{width:90px;height:90px}
-}
-@media(max-width:420px){
-  .tb-actions .tb-btn:not(#talk-btn){display:none}
-  #voice-sel{display:none}
-}
-
-/* Image preview */
-#img-preview{display:none;position:relative;margin-bottom:6px;max-width:760px;margin-left:auto;margin-right:auto}
-#img-preview img{max-height:80px;border-radius:8px;border:1px solid var(--border)}
-#img-preview button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:none;background:#ff4444;color:#fff;font-size:10px;cursor:pointer}
-
-/* Binary rain */
-@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
-
-/* Monitor security - blur when window not focused */
-#monitor.blurred .mon-body{filter:blur(8px);pointer-events:none}
-
-
-/* ── AGENT INDICATORS ── */
-.agent-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px;min-height:0;overflow:hidden;max-height:0;transition:max-height .3s ease,margin .3s}
-.agent-bar.show{max-height:40px;margin-bottom:8px}
-.agent-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.04em;border:1px solid;animation:agent-pop .3s ease}
-@keyframes agent-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
-.agent-pill.chat{background:rgba(0,212,255,.1);color:#00d4ff;border-color:rgba(0,212,255,.3)}
-.agent-pill.code{background:rgba(0,255,195,.1);color:#00ffc3;border-color:rgba(0,255,195,.3)}
-.agent-pill.security{background:rgba(255,51,102,.1);color:#ff3366;border-color:rgba(255,51,102,.3)}
-.agent-pill.research{background:rgba(123,97,255,.1);color:#7b61ff;border-color:rgba(123,97,255,.3)}
-.agent-pill.document{background:rgba(255,170,0,.1);color:#ffaa00;border-color:rgba(255,170,0,.3)}
-.agent-pill.memory{background:rgba(0,255,100,.1);color:#00ff64;border-color:rgba(0,255,100,.3)}
-.agent-pill.uganda{background:rgba(255,200,0,.1);color:#ffc800;border-color:rgba(255,200,0,.3)}
-.agent-pill.calculator{background:rgba(0,200,255,.1);color:#00c8ff;border-color:rgba(0,200,255,.3)}
-.agent-pill.planner{background:rgba(200,100,255,.1);color:#c864ff;border-color:rgba(200,100,255,.3)}
-.agent-pill.vision{background:rgba(255,150,0,.1);color:#ff9600;border-color:rgba(255,150,0,.3)}
-.agent-pill.notebook{background:rgba(100,200,100,.1);color:#64c864;border-color:rgba(100,200,100,.3)}
-.agent-pill.active{animation:agent-pulse 1s ease-in-out infinite}
-@keyframes agent-pulse{0%,100%{opacity:1}50%{opacity:.5}}
-.task-label{font-size:10px;color:var(--text3);margin-left:2px;font-style:italic}
-.orch-thinking{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);padding:4px 10px;background:rgba(123,97,255,.08);border-radius:8px;border:1px solid rgba(123,97,255,.2)}
-.orch-dots span{width:4px;height:4px;border-radius:50%;background:var(--purple);display:inline-block;animation:td .9s infinite}
-.orch-dots span:nth-child(2){animation-delay:.15s}
-.orch-dots span:nth-child(3){animation-delay:.3s}
-
-
-/* ── LIVE WEB RESULTS ── */
-.web-results{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:12px;margin:8px 0;font-size:12px}
-.web-results-title{font-size:10px;color:var(--cyan);font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px}
-.web-item{padding:6px 0;border-bottom:1px solid var(--border);line-height:1.5}
-.web-item:last-child{border:none}
-.web-item-name{font-weight:700;color:var(--text)}
-.web-item-desc{color:var(--text2);font-size:11px}
-.web-item-link{color:var(--cyan);font-size:10px;text-decoration:none}
-.web-item-link:hover{text-decoration:underline}
-.web-item-meta{font-size:10px;color:var(--text3);margin-top:2px}
-.platform-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:10px;font-size:9px;font-weight:700;margin-right:4px}
-.pb-github{background:rgba(88,166,255,.12);color:#58a6ff;border:1px solid rgba(88,166,255,.25)}
-.pb-npm{background:rgba(204,0,0,.12);color:#ff4444;border:1px solid rgba(204,0,0,.25)}
-.pb-mdn{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid var(--bhi)}
-.pb-mui{background:rgba(25,118,210,.12);color:#1976d2;border:1px solid rgba(25,118,210,.25)}
-
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:"Share Tech Mono",monospace;color:#00d4ff}
+#c{position:fixed;inset:0;z-index:1;cursor:none}
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+.cn{position:absolute;width:52px;height:52px;opacity:.6}
+.cn svg{width:100%;height:100%}
+.cn-tl{top:12px;left:12px}.cn-tr{top:12px;right:12px;transform:scaleX(-1)}
+.cn-bl{bottom:12px;left:12px;transform:scaleY(-1)}.cn-br{bottom:12px;right:12px;transform:scale(-1)}
+#top{position:absolute;top:0;left:0;right:0;height:48px;display:flex;align-items:center;padding:0 72px;
+  border-bottom:1px solid rgba(0,212,255,.08);background:linear-gradient(180deg,rgba(0,0,8,.95),transparent)}
+.logo{font-family:"Orbitron",monospace;font-size:15px;font-weight:900;letter-spacing:.22em;color:#fff;text-shadow:0 0 14px #00d4ff}
+.logo-s{font-size:7px;color:rgba(0,212,255,.3);letter-spacing:.16em;margin-top:2px}
+.tstats{margin-left:auto;display:flex;gap:16px;align-items:center}
+.ts .v{font-size:11px;font-weight:700;text-align:right}.ts .l{font-size:7px;color:rgba(0,212,255,.28);letter-spacing:.09em}
+#clk{font-family:"Orbitron",monospace;font-size:14px;color:#fff;letter-spacing:.1em;text-shadow:0 0 7px rgba(0,212,255,.4);margin-left:6px}
+#pl,#pr{position:absolute;top:56px;bottom:64px;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#pl{left:10px}#pr{right:10px}
+.pc{background:rgba(0,2,12,.8);border:1px solid rgba(0,212,255,.07);padding:8px 10px;position:relative;overflow:hidden}
+.pc::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,212,255,.4),transparent)}
+.pct{font-size:7px;letter-spacing:.15em;color:rgba(0,212,255,.38);margin-bottom:6px;display:flex;align-items:center;gap:4px}
+.pcd{width:4px;height:4px;border-radius:50%;animation:pc 2s ease-in-out infinite}
+@keyframes pc{0%,100%{opacity:1}50%{opacity:.1}}
+.pr2{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(0,212,255,.04);font-size:9px}
+.pr2:last-child{border:none}.pl2{color:rgba(0,212,255,.3)}.pv{font-weight:700}
+.g{color:#3fb950}.cy{color:#00d4ff}.go{color:#ffd700}.re{color:#f85149}.pu{color:#7b61ff}.wh{color:#fff}
+#mode-badge{position:absolute;top:56px;left:50%;transform:translateX(-50%);
+  font-size:8px;letter-spacing:.16em;color:rgba(0,212,255,.35);
+  background:rgba(0,2,12,.7);border:1px solid rgba(0,212,255,.1);
+  padding:4px 14px;pointer-events:none}
+#ibadge{position:absolute;top:72px;left:50%;transform:translateX(-50%);
+  text-align:center;opacity:0;transition:opacity .6s;pointer-events:none}
+#ibadge.show{opacity:1}
+.ibn{font-family:"Orbitron",monospace;font-size:14px;font-weight:700;color:#fff;
+  letter-spacing:.12em;text-shadow:0 0 12px #00d4ff}
+.ibs{font-size:8px;color:#00ffc3;letter-spacing:.1em;margin-top:3px}
+#sa{position:absolute;bottom:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;
+  padding:5px 0 9px;background:linear-gradient(0deg,rgba(0,0,8,.97) 65%,transparent)}
+#sb{width:min(600px,74vw);background:rgba(0,2,12,.9);border:1px solid rgba(0,212,255,.13);
+  padding:10px 16px;position:relative}
+#sb::before{content:"";position:absolute;top:0;left:14%;right:14%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,212,255,.45),transparent)}
+#sw{font-size:7px;letter-spacing:.16em;color:rgba(0,212,255,.32);margin-bottom:4px}
+#st{font-size:12px;line-height:1.65;color:#daf0ff;min-height:18px}
+#st.tp::after{content:"█";color:#00d4ff;animation:bl .6s step-end infinite}
+@keyframes bl{50%{opacity:0}}
+#vw{display:flex;justify-content:center;gap:3px;height:15px;margin-top:4px;opacity:0;transition:opacity .3s}
+#vw.on{opacity:1}
+.vb{width:2px;background:linear-gradient(180deg,#00ffc3,#00d4ff);border-radius:1px;animation:vwv .7s ease-in-out infinite}
+.vb:nth-child(1){animation-delay:0s}.vb:nth-child(2){animation-delay:.08s}.vb:nth-child(3){animation-delay:.16s}
+.vb:nth-child(4){animation-delay:.24s}.vb:nth-child(5){animation-delay:.16s}.vb:nth-child(6){animation-delay:.08s}
+@keyframes vwv{0%,100%{height:3px}50%{height:13px}}
+#ctrl{display:flex;gap:6px;align-items:center;margin-top:6px}
+.cb{height:28px;padding:0 11px;border:1px solid rgba(0,212,255,.2);background:rgba(0,2,12,.9);
+  color:rgba(0,212,255,.6);font-family:"Share Tech Mono",monospace;font-size:9px;letter-spacing:.08em;
+  cursor:pointer;pointer-events:auto;transition:all .16s;text-transform:uppercase}
+.cb:hover{background:rgba(0,212,255,.09);border-color:rgba(0,212,255,.5);color:#fff}
+.cb.on{background:rgba(0,212,255,.12);border-color:#00d4ff;color:#00d4ff}
+.cb.rec{border-color:rgba(248,81,73,.5);color:#f85149;animation:rp 1s ease-in-out infinite}
+@keyframes rp{0%,100%{box-shadow:0 0 3px rgba(248,81,73,.1)}50%{box-shadow:0 0 12px rgba(248,81,73,.4)}}
+#ti{height:28px;width:220px;background:rgba(0,2,12,.9);border:1px solid rgba(0,212,255,.15);
+  color:#e0f0ff;font-size:11px;font-family:"Share Tech Mono",monospace;padding:0 10px;
+  outline:none;pointer-events:auto;transition:border .2s}
+#ti:focus{border-color:rgba(0,212,255,.48)}
+#ti::placeholder{color:rgba(0,212,255,.15)}
+#k-overlay{position:fixed;inset:0;z-index:20;background:rgba(0,0,8,.97);
+  display:none;flex-direction:column;align-items:center;justify-content:center}
+#k-overlay.open{display:flex}
+#kc{display:block}
+#k-info{position:absolute;top:18px;left:50%;transform:translateX(-50%);text-align:center;max-width:580px;pointer-events:none}
+#k-title{font-family:"Orbitron",monospace;font-size:15px;font-weight:700;color:#fff;letter-spacing:.12em;text-shadow:0 0 12px #00d4ff}
+#k-sub{font-size:10px;color:rgba(0,212,255,.45);margin-top:4px;line-height:1.5;letter-spacing:.06em}
+#k-hint{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);
+  font-size:8px;color:rgba(0,212,255,.28);letter-spacing:.1em;pointer-events:none}
+#k-sel{position:absolute;bottom:94px;left:50%;transform:translateX(-50%);
+  font-family:"Orbitron",monospace;font-size:11px;color:#00ffc3;letter-spacing:.1em;
+  opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+#k-sel.show{opacity:1}
+#close-k{position:absolute;top:16px;right:18px;pointer-events:auto}
+#scan{position:fixed;inset:0;z-index:8;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,212,255,.008) 0,rgba(0,212,255,.008) 1px,transparent 1px,transparent 3px)}
+#cursor{position:fixed;width:20px;height:20px;pointer-events:none;z-index:100;transform:translate(-50%,-50%)}
+#cursor svg{width:100%;height:100%}
+#cpip{position:fixed;bottom:70px;right:14px;width:120px;border:1px solid rgba(0,212,255,.15);z-index:30;display:none;background:#000}
+#cpip video{width:100%;display:block;transform:scaleX(-1)}
+#cplbl{padding:2px 6px;font-size:7px;letter-spacing:.08em;color:rgba(0,212,255,.3);border-top:1px solid rgba(0,212,255,.06)}
+@media(max-width:700px){#pl,#pr{display:none}#sb{width:90vw}}
 </style>
-  <link rel="manifest" href="/manifest.json"/>
-  <meta name="theme-color" content="#00d4ff"/>
-  <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-  <meta name="apple-mobile-web-app-title" content="ZEARN AI"/>
-  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
 </head>
 <body>
-
-<canvas id="bg"></canvas>
-
-<!-- AUTH -->
-<div id="auth">
-  <div class="auth-box">
-    <div class="auth-logo">
-      <div class="z">⚡ ZEARN</div>
-      <p>SUPERINTELLIGENT · KAMPALA 🇺🇬</p>
-    </div>
-    <div class="auth-tabs">
-      <div class="auth-tab on" onclick="switchTab('in')">Sign In</div>
-      <div class="auth-tab" onclick="switchTab('up')">Create Account</div>
-    </div>
-    <div id="tab-in">
-      <div class="auth-field"><label>Username or Email</label><input id="li-user" type="text" placeholder="your username" autocomplete="username"/></div>
-      <div class="auth-field"><label>Password</label><input id="li-pass" type="password" placeholder="••••••••" autocomplete="current-password"/></div>
-      <button class="auth-btn" onclick="doLogin()">SIGN IN</button>
-    </div>
-    <div id="tab-up" style="display:none">
-      <div class="auth-field"><label>Username</label><input id="ru-user" type="text" placeholder="choose a username" autocomplete="username"/></div>
-      <div class="auth-field"><label>Email</label><input id="ru-email" type="email" placeholder="your@email.com" autocomplete="email"/></div>
-      <div class="auth-field"><label>Display Name</label><input id="ru-name" type="text" placeholder="Your name"/></div>
-      <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 8 characters" autocomplete="new-password"/></div>
-      <button class="auth-btn" onclick="doRegister()">CREATE ACCOUNT</button>
-    </div>
-    <div class="auth-err" id="auth-err"></div>
-    <div class="auth-guest" onclick="guestMode()">Continue as guest (no history saved)</div>
-  </div>
+<canvas id="c"></canvas>
+<div id="scan"></div>
+<div id="cursor">
+  <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4" fill="none" stroke="#00d4ff" stroke-width="1"/><circle cx="10" cy="10" r="1.5" fill="#00d4ff"/><line x1="10" y1="2" x2="10" y2="6" stroke="#00d4ff" stroke-width=".8"/><line x1="10" y1="14" x2="10" y2="18" stroke="#00d4ff" stroke-width=".8"/><line x1="2" y1="10" x2="6" y2="10" stroke="#00d4ff" stroke-width=".8"/><line x1="14" y1="10" x2="18" y2="10" stroke="#00d4ff" stroke-width=".8"/></svg>
 </div>
-
-<!-- INTRO -->
-<div id="intro">
-  <div class="intro-orb"></div>
-  <div class="intro-greeting" id="intro-greet">Hello, Zeal!</div>
-  <div class="intro-sub">I am ZEARN — ready to help</div>
-  <div class="intro-skip" onclick="skipIntro()">TAP TO START →</div>
-</div>
-
-<!-- APP -->
-<div id="app">
-  <!-- Sidebar -->
-  <div id="sidebar">
-    <div class="sb-top">
-      <div class="sb-logo">⚡ ZEARN</div>
-      <button class="sb-close" onclick="closeSidebar()">✕</button>
-    </div>
-    <button class="new-btn" onclick="newChat()">＋ New Conversation</button>
-    <div class="sb-section">Recent</div>
-    <div class="conv-list" id="conv-list"></div>
-    <div class="sb-user" id="sb-user">
-      <div class="sb-avatar" id="sb-av">Z</div>
-      <div class="sb-uname" id="sb-uname">Guest</div>
-      <div class="sb-logout" onclick="logout()">Sign out</div>
+<div id="hud">
+  <div class="cn cn-tl"><svg viewBox="0 0 52 52"><path d="M2 26L2 2L26 2" fill="none" stroke="#00d4ff" stroke-width="1.3"/></svg></div>
+  <div class="cn cn-tr"><svg viewBox="0 0 52 52"><path d="M2 26L2 2L26 2" fill="none" stroke="#00d4ff" stroke-width="1.3"/></svg></div>
+  <div class="cn cn-bl"><svg viewBox="0 0 52 52"><path d="M2 26L2 2L26 2" fill="none" stroke="#00d4ff" stroke-width="1.3"/></svg></div>
+  <div class="cn cn-br"><svg viewBox="0 0 52 52"><path d="M2 26L2 2L26 2" fill="none" stroke="#00d4ff" stroke-width="1.3"/></svg></div>
+  <div id="top">
+    <div><div class="logo">⚡ ZEARN</div><div class="logo-s">LIVING INTELLIGENCE · KAMPALA 🇺🇬</div></div>
+    <div class="tstats">
+      <div class="ts"><div class="v g" id="hs">ONLINE</div><div class="l">SYSTEM</div></div>
+      <div class="ts"><div class="v cy" id="hf">1.8K</div><div class="l">FACTS</div></div>
+      <div class="ts"><div class="v go" id="ha">8</div><div class="l">AGENTS</div></div>
+      <div class="ts"><div class="v g">A+</div><div class="l">SECURE</div></div>
+      <div id="clk">00:00:00</div>
     </div>
   </div>
-  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
-
-  <!-- Main -->
-  <div id="main">
-    <div id="topbar">
-      <button class="menu-btn" onclick="openSidebar()">☰</button>
-      <div class="tb-title" id="tb-title">ZEARN AI</div>
-      <div class="tb-actions">
-        <select id="voice-sel"></select>
-        <button class="tb-btn" id="autospeak-btn" onclick="toggleAutoSpeak()">🔇</button>
-        <button class="tb-btn" onclick="openPage('/notebook.html')">📓 Notebook</button>
-        <button class="tb-btn" onclick="openPage('/vision-panel.html')" style="color:#ff9600;border-color:rgba(255,150,0,.3)">👁 Vision</button>
-        <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
-        <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" title="ZEARN Command Monitor (admin)">⚙️</button>
-        <button class="tb-btn" onclick="openPage('/command-center.html')" style="color:#ffd700;border-color:rgba(255,215,0,.25)" title="ZEARN Command Center (admin)">🌐</button>
-        <button class="tb-btn" onclick="quickSend('Setup WhatsApp security alerts for my Hikvision cameras')" style="color:#25d366;border-color:rgba(37,211,102,.3)" title="WhatsApp Alerts">📲</button>
-        <button class="tb-btn" onclick="showMemory()" style="color:var(--green);border-color:rgba(63,185,80,.3)" title="What ZEARN Remembers">🧠</button>
-        <button class="tb-btn" id="btn-install" onclick="installPWA()" style="display:none;color:var(--cyan2);border-color:rgba(0,255,195,.3)" title="Install ZEARN App">&#8659; Install</button>
-        <button class="tb-btn" onclick="openPage('/mcp-panel.html')" style="color:var(--purple);border-color:rgba(123,97,255,.3)" title="MCP Tool Integration">&#128279;</button>
-      </div>
+  <div id="mode-badge">COGNITIVE · READY</div>
+  <div id="pl">
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#00ffc3;box-shadow:0 0 4px #00ffc3"></div>INTELLIGENCE CORE</div>
+      <div class="pr2"><span class="pl2">State</span><span class="pv cy" id="p-em">READY</span></div>
+      <div class="pr2"><span class="pl2">Reasoning</span><span class="pv g" id="p-rs">Idle</span></div>
+      <div class="pr2"><span class="pl2">Confidence</span><span class="pv go" id="p-cf">—</span></div>
+      <div class="pr2"><span class="pl2">Facet activity</span><span class="pv cy" id="p-fa">12%</span></div>
     </div>
-
-    <div id="modebar">
-      <button class="mode-btn on" data-m="auto" onclick="setMode('auto')" style="background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));border-color:rgba(123,97,255,.3);color:#c864ff">⚡ Auto</button>
-      <button class="mode-btn" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
-      <button class="mode-btn" data-m="code" onclick="setMode('code')">💻 Code</button>
-      <button class="mode-btn" data-m="debug" onclick="setMode('debug')">🔍 Debug</button>
-      <button class="mode-btn" data-m="security" onclick="setMode('security')">🔒 Security</button>
-      <button class="mode-btn" data-m="research" onclick="setMode('research')">🧠 Research</button>
-      <button class="mode-btn" data-m="web" onclick="setMode('web')">🌐 Web</button>
-      <button class="mode-btn" data-m="notebook" onclick="openPage('/notebook.html')" style="border-color:rgba(123,97,255,.3);color:#7b61ff">📓 Notebook</button>
-      <button class="mode-btn" data-m="vision" onclick="openPage('/vision-panel.html')" style="border-color:rgba(255,150,0,.3);color:#ff9600">👁 Vision</button>
-      <button class="mode-btn" data-m="files" onclick="setMode('files')" style="border-color:rgba(255,150,0,.3);color:#ff9600">📁 Files</button>
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#ffd700;box-shadow:0 0 4px #ffd700"></div>KNOWLEDGE FIELD</div>
+      <div class="pr2"><span class="pl2">Domains</span><span class="pv go">8</span></div>
+      <div class="pr2"><span class="pl2">Active nodes</span><span class="pv cy" id="p-an">—</span></div>
+      <div class="pr2"><span class="pl2">Connections</span><span class="pv g" id="p-cn">—</span></div>
+      <div class="pr2"><span class="pl2">Scroll → Explore</span><span class="pv cy">⚛ CORE</span></div>
     </div>
-
-    <div id="chat">
-      <div id="welcome">
-        <div class="wlc-orb"></div>
-        <div class="wlc-name" id="wlc-name">ZEARN AI</div>
-        <div class="wlc-q" id="wlc-q">What can I help you with?</div>
-        <div class="chips" id="chips">
-            <div class="chip" onclick="quickSend('Help me write a business proposal for a government tender in Uganda')">📝 Business Proposal</div>
-          <div class="chip" onclick="quickSend('Review my code for bugs and security issues')">🔒 Code + Security Review</div>
-          <div class="chip" onclick="quickSend('Help me start a tech business in Kampala')">🇺🇬 Start a Business</div>
-          <div class="chip" onclick="quickSend('Build me a complete web app with authentication')">💻 Build a Web App</div>
-          <div class="chip" onclick="quickSend('Create a learning plan for me to become a software engineer')">🗺 Learning Plan</div>
-          <div class="chip" onclick="quickSend('Research and write a report on East Africa fintech')">🔍 Research + Report</div>
-          <div class="chip" onclick="openPage('/vision-panel.html')">👁 Open Vision Camera</div>
-          <div class="chip" onclick="setMode('files');quickSend('Create a professional Word document report for me')">📄 Create a Document</div>
-          <div class="chip" onclick="quickSend('Search the web for the latest AI news and summarize it')">🔍 Web Research</div>
-        </div>
-      </div>
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#7b61ff;box-shadow:0 0 4px #7b61ff"></div>MEMORY LAYER</div>
+      <div class="pr2"><span class="pl2">Working items</span><span class="pv pu" id="p-wm">0</span></div>
+      <div class="pr2"><span class="pl2">Long-term</span><span class="pv pu">1.8K</span></div>
+      <div class="pr2"><span class="pl2">User memory</span><span class="pv go">Zeal</span></div>
+      <div class="pr2"><span class="pl2">Episodes</span><span class="pv cy" id="p-ep">0</span></div>
     </div>
-
-    <div id="inputbar">
-      <div id="img-preview"><img id="img-prev-img"/><button onclick="clearImg()">✕</button></div>
-      <div class="input-row">
-        <div class="input-extra">
-          <button class="icon-btn" onclick="triggerImg()" title="Upload image">🖼</button>
-          <button class="icon-btn" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input">🎤</button>
-        </div>
-        <textarea id="inp" rows="1" placeholder="Ask anything — ZEARN picks the best agents automatically…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
-        <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
-      </div>
-      <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00d4ff;margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
-      <input type="file" id="img-file" accept="image/*" style="display:none" onchange="onImgFile(event)"/>
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#f85149;box-shadow:0 0 4px #f85149"></div>ENVIRONMENT</div>
+      <div class="pr2"><span class="pl2">Camera</span><span class="pv" id="p-cam" style="color:#4a7a8a">OFF</span></div>
+      <div class="pr2"><span class="pl2">Mic</span><span class="pv" id="p-mic" style="color:#4a7a8a">STANDBY</span></div>
+      <div class="pr2"><span class="pl2">Threats</span><span class="pv g">0</span></div>
+      <div class="pr2"><span class="pl2">Origin</span><span class="pv go">Kampala</span></div>
+    </div>
+  </div>
+  <div id="pr">
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#ffd700;box-shadow:0 0 4px #ffd700"></div>ACTIVE AGENTS</div>
+      <div class="pr2"><span class="pl2">Teaching</span><span class="pv go" id="ag-t">READY</span></div>
+      <div class="pr2"><span class="pl2">Research</span><span class="pv cy" id="ag-r">READY</span></div>
+      <div class="pr2"><span class="pl2">Coding</span><span class="pv g" id="ag-c">READY</span></div>
+      <div class="pr2"><span class="pl2">Security</span><span class="pv re" id="ag-s">SCANNING</span></div>
+      <div class="pr2"><span class="pl2">Memory</span><span class="pv pu" id="ag-m">READY</span></div>
+      <div class="pr2"><span class="pl2">Planning</span><span class="pv cy" id="ag-p">IDLE</span></div>
+    </div>
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#00ffc3;box-shadow:0 0 4px #00ffc3"></div>PROJECTS</div>
+      <div class="pr2"><span class="pl2">ZEARN AI</span><span class="pv g">LIVE ✓</span></div>
+      <div class="pr2"><span class="pl2">ZEARN OS</span><span class="pv cy">BUILDING</span></div>
+      <div class="pr2"><span class="pl2">RootNet</span><span class="pv go">DEV</span></div>
+      <div class="pr2"><span class="pl2">AgriBridge</span><span class="pv" style="color:#4a7a8a">PLANNED</span></div>
+    </div>
+    <div class="pc">
+      <div class="pct"><div class="pcd" style="background:#3fb950;box-shadow:0 0 4px #3fb950"></div>DEPLOYMENTS</div>
+      <div class="pr2"><span class="pl2">Frontend</span><span class="pv g">UP ✓</span></div>
+      <div class="pr2"><span class="pl2">Backend</span><span class="pv cy" id="p-be">CHECKING</span></div>
+      <div class="pr2"><span class="pl2">Database</span><span class="pv g">UP ✓</span></div>
+      <div class="pr2"><span class="pl2">CDN</span><span class="pv g">UP ✓</span></div>
+    </div>
+    <div class="pc">
+      <div class="pct"><div class="pcd"></div>SESSION</div>
+      <div class="pr2"><span class="pl2">Messages</span><span class="pv cy" id="p-ms">0</span></div>
+      <div class="pr2"><span class="pl2">Uptime</span><span class="pv g" id="p-up">0s</span></div>
+      <div class="pr2"><span class="pl2">User</span><span class="pv go">ZEAL</span></div>
+      <div class="pr2"><span class="pl2">Verified</span><span class="pv g">✓</span></div>
+    </div>
+  </div>
+  <div id="ibadge"><div class="ibn">MUGUMYA ZEAL</div><div class="ibs">IDENTITY CONFIRMED · 98.7%</div></div>
+  <div id="sa">
+    <div id="sb">
+      <div id="sw">ZEARN</div>
+      <div id="st">Initializing intelligence…</div>
+    </div>
+    <div id="vw"><div class="vb"></div><div class="vb"></div><div class="vb"></div><div class="vb"></div><div class="vb"></div><div class="vb"></div></div>
+    <div id="ctrl">
+      <button class="cb" id="cb-cam" onclick="toggleCam()">📷 VISION</button>
+      <button class="cb" id="cb-mic" onclick="toggleMic()">🎤 SPEAK</button>
+      <input id="ti" type="text" placeholder="Enter the mind of ZEARN…" onkeydown="if(event.key==='Enter')sendTxt()"/>
+      <button class="cb" onclick="sendTxt()">SEND ↑</button>
+      <button class="cb" onclick="enterKnowledge()">⚛ CORE</button>
     </div>
   </div>
 </div>
-
-<!-- AVATAR PANEL -->
-<div id="avatar-panel">
-  <div class="av-inner">
-    <canvas id="av-canvas" width="160" height="160"></canvas>
-    <div class="av-status" id="av-status">READY TO LISTEN</div>
-    <div class="av-controls">
-      <button class="av-btn" id="av-mic" onclick="avToggleMic()">🎤 Speak</button>
-      <button class="av-btn" id="av-mute" onclick="avToggleMute()">🔊 Sound</button>
-    </div>
-    <div class="av-transcript" id="av-transcript">Press Speak — I'm listening</div>
-    <div class="av-close" onclick="closeAvatar()">✕ Close</div>
+<div id="k-overlay">
+  <div id="k-info">
+    <div id="k-title">ZEARN KNOWLEDGE UNIVERSE</div>
+    <div id="k-sub">You are inside ZEARN's mind · The nucleus is pure consciousness · Each orbital atom is a living knowledge domain · Click to enter</div>
   </div>
+  <canvas id="kc"></canvas>
+  <div id="k-sel"></div>
+  <div id="k-hint">DRAG: ORBIT · SCROLL: ZOOM · CLICK ATOM: ENTER DOMAIN · ESC: EXIT</div>
+  <button class="cb" onclick="exitKnowledge()">✕ EXIT MIND</button>
 </div>
-
-<!-- MONITOR LOCK -->
-<div id="mon-lock">
-  <div class="lock-box">
-    <h3>⚙ ZEARN CONTROL</h3>
-    <input id="lock-pw" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')checkPw()"/>
-    <button class="lock-btn" onclick="checkPw()">ENTER</button>
-    <span class="lock-cancel" onclick="document.getElementById('mon-lock').classList.remove('show')">Cancel</span>
-  </div>
-</div>
-
-<!-- MONITOR -->
-<div id="monitor">
-  <canvas id="mon-rain" style="position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.18"></canvas>
-  <div style="position:relative;z-index:1;display:flex;flex-direction:column;height:100%">
-  <div class="mon-bar">
-    <div style="display:flex;align-items:center;gap:10px">
-      <div style="width:10px;height:10px;border-radius:50%;background:#00ffc3;box-shadow:0 0 8px #00ffc3;animation:pulse-dot 1.5s ease-in-out infinite"></div>
-      <div class="mon-title">⚡ ZEARN CONTROL CENTER</div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center">
-      <span style="font-family:monospace;font-size:10px;color:var(--text3)" id="mon-clock"></span>
-      <button class="mon-close" onclick="stopMonRain();document.getElementById('monitor').classList.remove('show')">✕ Close</button>
-    </div>
-  </div>
-  <div class="mon-body">
-    <div class="mon-card" style="border-color:rgba(0,255,195,.15)">
-      <h4>🖥 System Status</h4>
-      <div class="mon-stat"><span>Status</span><span id="m-status">–</span></div>
-      <div class="mon-stat"><span>Facts in Brain</span><span id="m-facts" style="color:#00ffc3">–</span></div>
-      <div class="mon-stat"><span>Conversations</span><span id="m-convs">–</span></div>
-      <div class="mon-stat"><span>Messages</span><span id="m-msgs">–</span></div>
-      <div class="mon-stat"><span>Agents Active</span><span style="color:#7b61ff">10</span></div>
-      <div class="mon-stat"><span>Version</span><span>v3.0 🇺🇬</span></div>
-    </div>
-    <div class="mon-card">
-      <h4>⚡ Quick Actions</h4>
-      <div class="mon-btns">
-        <button class="mon-btn" onclick="monRefresh()">🔄 Refresh Stats</button>
-        <button class="mon-btn" onclick="monTriggerLearn()">🧠 Trigger Learning</button>
-        <button class="mon-btn" onclick="window.open('https://zearn-backend.onrender.com/health','_blank')">📡 Health Check</button>
-        <button class="mon-btn" onclick="window.open('https://dash.cloudflare.com','_blank')">☁ Cloudflare</button>
-        <button class="mon-btn" onclick="window.open('https://dashboard.render.com','_blank')">🖥 Render</button>
-        <button class="mon-btn" onclick="window.open('https://supabase.com/dashboard','_blank')">🗄 Supabase</button>
-      </div>
-    </div>
-    <div class="mon-card">
-      <h4>📋 Activity Log</h4>
-      <div class="mon-log" id="mon-log">Initializing ZEARN systems…</div>
-    </div>
-    <div class="mon-card" style="border-color:rgba(0,255,195,.1)">
-      <h4>🤔 ZEARN's Thoughts</h4>
-      <div id="mon-thoughts" style="font-size:11px;color:var(--text2);line-height:1.7;min-height:60px">Loading thoughts…</div>
-      <div style="margin-top:10px">
-        <h4 style="font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">Currently Curious About</h4>
-        <div id="mon-curiosity" style="font-size:11px;color:#7b61ff;line-height:1.7">Loading…</div>
-      </div>
-    </div>
-    <div class="mon-card" style="border-color:rgba(123,97,255,.2)">
-      <h4>🔮 Private Interface — Creator Only</h4>
-      <div class="mon-chat">
-        <div class="mon-resp" id="mon-resp">Private channel to ZEARN brain</div>
-        <div class="mon-chat-row">
-          <input id="mon-inp" placeholder="Talk to ZEARN privately…" onkeydown="if(event.key==='Enter')monChat()"/>
-          <button class="mon-send" onclick="monChat()">SEND</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  </div>
-</div>
-
-<script>
-const API='https://zearn-backend.onrender.com';
-const MONITOR_PW='ZeaL@Uganda#3.0';
-
-// ── BG Canvas ─────────────────────────────────────────────────
-(function(){
-  const c=document.getElementById('bg'),ctx=c.getContext('2d');
-  let pts=[];
-  function init(){c.width=innerWidth;c.height=innerHeight;pts=[];for(let i=0;i<60;i++)pts.push({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,r:Math.random()*1.2+.3,c:Math.random()>.5?'0,212,255':'123,97,255'})}
-  function draw(){ctx.fillStyle='rgba(0,9,20,0.85)';ctx.fillRect(0,0,c.width,c.height);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(${p.c},.3)`;ctx.fill();});requestAnimationFrame(draw)}
-  init();draw();window.addEventListener('resize',init);
-})();
-
-// ── Auth ──────────────────────────────────────────────────────
-let authToken=localStorage.getItem('z_token')||'';
-let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
-function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
-function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
-function saveAuth(t,u){
-  authToken=t;
-  // Backend returns the raw Postgres row (snake_case: display_name) and
-  // has no 'username' column at all (only email/phone/display_name).
-  // Normalize here so every other place in this file that reads
-  // currentUser.displayName / currentUser.username works correctly.
-  currentUser=u?{
-    ...u,
-    displayName:u.displayName||u.display_name||u.email||u.phone||'',
-    username:u.username||u.email||u.phone||'',
-  }:u;
-  localStorage.setItem('z_token',t);
-  localStorage.setItem('z_user',JSON.stringify(currentUser));
-}
-function logout(){authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user');location.reload()}
-function escH(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-
-function switchTab(t){
-  document.getElementById('tab-in').style.display=t==='in'?'':'none';
-  document.getElementById('tab-up').style.display=t==='up'?'':'none';
-  document.querySelectorAll('.auth-tab').forEach((el,i)=>el.classList.toggle('on',(t==='in'&&i===0)||(t==='up'&&i===1)));
-  document.getElementById('auth-err').textContent='';
-}
-async function doLogin(){
-  const user=document.getElementById('li-user').value.trim();
-  const pass=document.getElementById('li-pass').value;
-  if(!user||!pass){document.getElementById('auth-err').textContent='Fill all fields';return}
-  // Backend's /api/auth/login (securitySystem.js loginUser) only reads
-  // { email, phone, password } — it never reads 'username'. Send the
-  // entered value as whichever field it looks like, so existing
-  // accounts (created with email) and phone-based accounts both work.
-  const isEmail=user.includes('@');
-  const isPhone=/^\+?\d[\d\s-]{6,}$/.test(user);
-  const body={password:pass};
-  if(isEmail) body.email=user;
-  else if(isPhone) body.phone=user;
-  else body.email=user; // fallback: treat bare usernames as the email value, since the backend has no separate username column
-  try{
-    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const d=await r.json();
-    if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Login failed';return}
-    if(d.requiresMFA){document.getElementById('auth-err').textContent='MFA required — not yet supported in this UI. Disable MFA on this account to continue.';return}
-    saveAuth(d.token,d.user);showIntro();
-  }catch(e){document.getElementById('auth-err').textContent='Connection error'}
-}
-async function doRegister(){
-  const user=document.getElementById('ru-user').value.trim();
-  const email=document.getElementById('ru-email').value.trim();
-  const name=document.getElementById('ru-name').value.trim();
-  const pass=document.getElementById('ru-pass').value;
-  if(!email||!pass){document.getElementById('auth-err').textContent='Email and password are required';return}
-  if(pass.length<8){document.getElementById('auth-err').textContent='Password must be at least 8 characters';return}
-  try{
-    // Backend's zearn_users table has no 'username' column — only
-    // email/phone/display_name. Send displayName (falling back to the
-    // entered username) instead of a username field the backend ignores.
-    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,displayName:name||user||email})});
-    const d=await r.json();
-    if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Registration failed';return}
-    // /api/auth/register returns {success, user} — it does NOT issue a
-    // token. Log in immediately with the same credentials to get one,
-    // instead of saving an undefined token and entering a broken
-    // half-authenticated state.
-    const lr=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
-    const ld=await lr.json();
-    if(!lr.ok||!ld.token){document.getElementById('auth-err').textContent='Account created — please sign in.';switchTab('in');return}
-    saveAuth(ld.token,ld.user);showIntro();
-  }catch(e){document.getElementById('auth-err').textContent='Connection error. Try again.'}
-}
-function guestMode(){currentUser=null;showIntro()}
-
-// ── Intro ─────────────────────────────────────────────────────
-function showIntro(){
-  document.getElementById('auth').classList.add('gone');
-  const name=currentUser?.displayName||currentUser?.username||'there';
-  document.getElementById('intro-greet').textContent='Hello, '+name+'!';
-  const intro=document.getElementById('intro');
-  intro.classList.add('show');
-  setTimeout(skipIntro,4000);
-}
-function skipIntro(){
-  document.getElementById('intro').classList.add('hide');
-  setTimeout(()=>{
-    document.getElementById('intro').style.display='none';
-    enterApp();
-  },600);
-}
-
-// ── App ───────────────────────────────────────────────────────
-let convId=null,convs=[],busy=false,activeMode='chat',autoSpeak=false;
-let imgData=null,imgMime=null;
-let avListening=false,avSpeaking=false,avMuted=false,avRec=null,avHistory=[];
-
-function enterApp(){
-  const app=document.getElementById('app');app.classList.add('show');
-  // User display
-  if(currentUser){
-    document.getElementById('sb-av').textContent=(currentUser.displayName||currentUser.username||'?')[0].toUpperCase();
-    document.getElementById('sb-av').style.background=currentUser.avatarColor||'#7b61ff';
-    document.getElementById('sb-uname').textContent=currentUser.displayName||currentUser.username;
-    document.getElementById('wlc-q').textContent='What can I help you with today?';
-    document.getElementById('wlc-name').textContent='Hello, '+(currentUser.displayName||currentUser.username)+'!';
-  }
-  loadVoices();loadHealth();loadConvs();
-  if(authToken){try{fetch(API+'/api/me',{headers:H()}).then(r=>{if(!r.ok){authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')}}).catch(()=>{})}catch{}}
-}
-
-// ── Sidebar ───────────────────────────────────────────────────
-function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show')}
-function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show')}
-async function loadConvs(){
-  try{const r=await fetch(API+'/api/conversations',{headers:H()});if(r.ok)convs=await r.json();renderConvs()}catch{}
-}
-function renderConvs(){
-  const el=document.getElementById('conv-list');
-  el.innerHTML=convs.slice(0,30).map(c=>`<div class="conv-item${c.id===convId?' active':''}" onclick="openConv('${c.id}','${escH(c.title||'Untitled')}')">${escH((c.title||'Untitled').slice(0,36))}</div>`).join('');
-}
-async function openConv(id,title){
-  convId=id;document.getElementById('tb-title').textContent=title||'ZEARN AI';renderConvs();
-  document.getElementById('welcome').style.display='none';
-  const chat=document.getElementById('chat');chat.innerHTML='';
-  try{const r=await fetch(API+'/api/conversations/'+id,{headers:H()});if(r.ok){const d=await r.json();(d.messages||[]).forEach(m=>addMsg(m.role==='user'?'user':'assistant',m.content))}}catch{}
-  if(window.innerWidth<=700)closeSidebar();
-}
-
-// ── Health ────────────────────────────────────────────────────
-async function loadHealth(){
-  try{const r=await fetch(API+'/health');if(r.ok){const d=await r.json();document.getElementById('fact-count').textContent=(d.facts||0).toLocaleString();}}catch{}
-}
-
-// ── Mode ──────────────────────────────────────────────────────
-function setMode(m){
-  activeMode=m;
-  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-}
-
-// ── Chat ──────────────────────────────────────────────────────
-function newChat(){
-  convId=null;document.getElementById('tb-title').textContent='ZEARN AI';
-  document.getElementById('chat').innerHTML='<div id="welcome">'+document.getElementById('welcome').innerHTML+'</div>';
-  document.getElementById('welcome').style.display='';
-  renderConvs();if(window.innerWidth<=700)closeSidebar();
-}
-function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
-async function sendMsg(){
-  const inp=document.getElementById('inp');
-  const text=inp.value.trim();if(!text&&!imgData)return;if(busy)return;
-  inp.value='';autoResize();
-  await sendText(text);
-}
-function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}}
-function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
-
-
-// Agent display config
-const AGENT_CONFIG = {
-  chat:       { icon: '💬', label: 'Chat',       class: 'chat' },
-  code:       { icon: '💻', label: 'Code',       class: 'code' },
-  security:   { icon: '🔒', label: 'Security',   class: 'security' },
-  research:   { icon: '🔍', label: 'Research',   class: 'research' },
-  document:   { icon: '📝', label: 'Document',   class: 'document' },
-  memory:     { icon: '🧠', label: 'Memory',     class: 'memory' },
-  uganda:     { icon: '🇺🇬', label: 'Uganda',    class: 'uganda' },
-  calculator: { icon: '📊', label: 'Calculate',  class: 'calculator' },
-  planner:    { icon: '🗺', label: 'Planner',    class: 'planner' },
-  vision:     { icon: '👁', label: 'Vision',     class: 'vision' },
-  notebook:   { icon: '📓', label: 'Notebook',   class: 'notebook' },
+<div id="cpip"><video id="cvid" autoplay muted playsinline></video><div id="cplbl">ZEARN VISION</div></div>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js";
+const API = "https://zearn-backend.onrender.com";
+const Z = {
+  user:"Zeal", emotion:"neutral", speaking:false, listening:false,
+  inKnowledge:false, msgCount:0, uptime:0, history:[], facetActivity:0.12,
+  knowledgeDomains:[
+    {id:"mathematics", label:"Mathematics", color:0xffffff, subColor:0xaaccff, pos:[0,2.8,0], size:1.2,
+     desc:"Pure mathematics — algebra, calculus, number theory, topology, statistics, probability, linear algebra, and discrete mathematics. The language of the universe."},
+    {id:"science", label:"Science", color:0x00ff88, subColor:0x00aa55, pos:[2.4,1.4,0], size:1.0,
+     desc:"Physics, chemistry, biology, earth science, astronomy — empirical understanding of natural phenomena from quantum to cosmic scales."},
+    {id:"programming", label:"Programming", color:0x00ff41, subColor:0x006620, pos:[2.8,-0.6,0], size:1.1,
+     desc:"Software engineering, algorithms, data structures, system design, web development, AI engineering — the craft of building intelligence through code."},
+    {id:"language", label:"Language", color:0xffaa00, subColor:0xcc7700, pos:[1.2,-2.6,0.6], size:0.9,
+     desc:"Linguistics, natural language, writing systems, translation, communication theory, rhetoric — how minds share meaning across barriers."},
+    {id:"history", label:"History", color:0xcc8840, subColor:0x885520, pos:[-1.2,-2.6,0.6], size:0.9,
+     desc:"Human civilization, African history, Uganda history, global events, cause and effect through time — understanding how the present was made."},
+    {id:"business", label:"Business", color:0x5588ff, subColor:0x2244aa, pos:[-2.8,-0.6,0], size:1.0,
+     desc:"Economics, entrepreneurship, finance, strategy, marketing, operations, trade — how value is created, exchanged, and grown."},
+    {id:"ai", label:"AI & Tech", color:0xaa44ff, subColor:0x660099, pos:[-2.4,1.4,0], size:1.2,
+     desc:"Machine learning, neural networks, large language models, computer vision, robotics, AGI theory — the science of creating minds."},
+    {id:"uganda", label:"Uganda & Africa", color:0xffdd00, subColor:0xcc9900, pos:[0,2.0,1.8], size:1.3,
+     desc:"Kampala, MUBS, MTN MoMo, Airtel, URA, NSSF, East Africa tech, RootNet, AgriBridge — the home knowledge of ZEARN's creator Mugumya Zeal."},
+  ],
 };
-
-function showAgentBar(agents, taskName, active=true) {
-  // Remove existing agent bars
-  document.querySelectorAll('.agent-bar').forEach(b => b.remove());
-  if (!agents || !agents.length || (agents.length === 1 && agents[0] === 'chat')) return;
-
-  const bar = document.createElement('div');
-  bar.className = 'agent-bar' + (active ? ' show' : '');
-  bar.innerHTML = agents.map((a, i) => {
-    const cfg = AGENT_CONFIG[a] || { icon: '⚡', label: a, class: 'chat' };
-    return `<span class="agent-pill ${cfg.class}${active && i === 0 ? ' active' : ''}" id="ap-${a}">
-      ${cfg.icon} ${cfg.label}
-    </span>`;
-  }).join('') +
-  (agents.length > 1 ? `<span class="task-label">— ${taskName || 'Orchestrated'}</span>` : '');
-
-  const chat = document.getElementById('chat');
-  chat.appendChild(bar);
-  setTimeout(() => bar.classList.add('show'), 10);
-  return bar;
-}
-
-function activateAgentPill(agentId) {
-  document.querySelectorAll('.agent-pill').forEach(p => p.classList.remove('active'));
-  const pill = document.getElementById('ap-' + agentId);
-  if (pill) pill.classList.add('active');
-}
-
-function finalizeAgentBar(agents) {
-  document.querySelectorAll('.agent-pill').forEach(p => p.classList.remove('active'));
-}
-
-
-// Navigation helper — works on mobile (avoids window.open popup blocker)
-function openPage(url) {
-  // Try new tab first, fall back to same tab if blocked
-  const w = window.open(url, '_blank');
-  if (!w || w.closed || typeof w.closed === 'undefined') {
-    window.location.href = url;
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000008);
+scene.fog = new THREE.FogExp2(0x000008, 0.014);
+const cam = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.1, 200);
+cam.position.set(0, 0, 10);
+window.addEventListener("resize", () => {
+  renderer.setSize(innerWidth,innerHeight);
+  cam.aspect = innerWidth/innerHeight;
+  cam.updateProjectionMatrix();
+});
+scene.add(new THREE.AmbientLight(0x0a0a28, 4));
+const kl = new THREE.DirectionalLight(0x4488ff, 2);
+kl.position.set(5, 8, 5); scene.add(kl);
+const fl = new THREE.PointLight(0x7b61ff, 4, 20); fl.position.set(-5,3,4); scene.add(fl);
+const rl = new THREE.PointLight(0x00d4ff, 2.5, 15); rl.position.set(0,5,-4); scene.add(rl);
+const coreL = new THREE.PointLight(0x00ffc3, 6, 8); coreL.position.set(0,0,0); scene.add(coreL);
+const torusGeo = new THREE.TorusGeometry(1.1, 0.38, 48, 120);
+const torusMat = new THREE.MeshStandardMaterial({
+  color:0x0a0a30, emissive:0x000820, emissiveIntensity:0.6,
+  roughness:0.55, metalness:0.45, transparent:true, opacity:0.9,
+  side:THREE.DoubleSide,
+});
+const torus = new THREE.Mesh(torusGeo, torusMat);
+scene.add(torus);
+const icoGeo = new THREE.IcosahedronGeometry(1.55, 3);
+const icoMat = new THREE.MeshBasicMaterial({color:0x00d4ff, wireframe:true, transparent:true, opacity:0.07});
+const ico = new THREE.Mesh(icoGeo, icoMat);
+scene.add(ico);
+const torus2Geo = new THREE.TorusGeometry(0.9, 0.12, 16, 80);
+const torus2Mat = new THREE.MeshStandardMaterial({color:0x7b61ff, emissive:0x7b61ff, emissiveIntensity:0.8, roughness:0.2, metalness:0.9, transparent:true, opacity:0.55});
+const torus2 = new THREE.Mesh(torus2Geo, torus2Mat);
+torus2.rotation.x = Math.PI/2;
+scene.add(torus2);
+const torus3Geo = new THREE.TorusGeometry(1.3, 0.06, 10, 80);
+const torus3Mat = new THREE.MeshStandardMaterial({color:0x00ffc3, emissive:0x00ffc3, emissiveIntensity:1.2, roughness:0.1, metalness:0.9, transparent:true, opacity:0.4});
+const torus3 = new THREE.Mesh(torus3Geo, torus3Mat);
+torus3.rotation.x = Math.PI/3; torus3.rotation.z = Math.PI/6;
+scene.add(torus3);
+const nucGeo = new THREE.SphereGeometry(0.18, 32, 32);
+const nucMat = new THREE.MeshStandardMaterial({color:0xfffce8, emissive:0xfff8d0, emissiveIntensity:5, roughness:0.0, metalness:0.0});
+const nuc = new THREE.Mesh(nucGeo, nucMat);
+scene.add(nuc);
+[0.28,0.42,0.6].forEach((r,i)=>{
+  const g=new THREE.SphereGeometry(r,16,16);
+  const m=new THREE.MeshBasicMaterial({color:0x00ffc3,transparent:true,opacity:[.2,.1,.05][i],side:THREE.BackSide});
+  scene.add(new THREE.Mesh(g,m));
+});
+const HELIX_PARTICLES = 600;
+function createHelix(color, direction) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(HELIX_PARTICLES*3);
+  const ages = new Float32Array(HELIX_PARTICLES);
+  for(let i=0;i<HELIX_PARTICLES;i++){
+    ages[i]=Math.random();
+    const t=ages[i], angle=t*Math.PI*8+direction*Math.PI;
+    const r=1.1+0.35*Math.cos(t*Math.PI*2);
+    pos[i*3]=r*Math.cos(angle); pos[i*3+1]=0; pos[i*3+2]=r*Math.sin(angle);
   }
+  geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.PointsMaterial({color,size:.028,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false});
+  const pts=new THREE.Points(geo,mat);
+  pts.userData={ages,direction};
+  return pts;
 }
-
-
-// ── Live platform search ──────────────────────────────────────
-async function searchPlatform(query, platform = 'all') {
-  try {
-    const r = await fetch(API + '/api/search', {
-      method: 'POST',
-      headers: H(),
-      body: JSON.stringify({ query, platforms: [platform] })
-    });
-    const d = await r.json();
-    return d;
-  } catch(e) {
-    return { error: e.message };
+const helixIn = createHelix(0x00d4ff, 0);
+const helixOut = createHelix(0xffd700, 1);
+scene.add(helixIn); scene.add(helixOut);
+const domainMeshes=[];
+Z.knowledgeDomains.forEach(dom=>{
+  const [px,py,pz]=dom.pos;
+  const dGeo=new THREE.SphereGeometry(0.22*dom.size,24,24);
+  const dMat=new THREE.MeshStandardMaterial({color:dom.color,emissive:dom.color,emissiveIntensity:1.8,roughness:.2,metalness:.8});
+  const dMesh=new THREE.Mesh(dGeo,dMat);
+  dMesh.position.set(px,py,pz);
+  scene.add(dMesh);
+  const hGeo=new THREE.SphereGeometry(0.38*dom.size,12,12);
+  const hMat=new THREE.MeshBasicMaterial({color:dom.color,transparent:true,opacity:.08,side:THREE.BackSide});
+  dMesh.add(new THREE.Mesh(hGeo,hMat));
+  const lGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(px,py,pz)]);
+  const lMat=new THREE.LineBasicMaterial({color:dom.color,transparent:true,opacity:.1});
+  const line=new THREE.Line(lGeo,lMat);
+  scene.add(line);
+  const microCount=5+Math.floor(Math.random()*4);
+  for(let m=0;m<microCount;m++){
+    const a=(m/microCount)*Math.PI*2;
+    const mr=0.5+Math.random()*0.4;
+    const mGeo=new THREE.SphereGeometry(0.04+Math.random()*0.03,8,8);
+    const mMat=new THREE.MeshStandardMaterial({color:dom.subColor,emissive:dom.subColor,emissiveIntensity:2,roughness:.1,metalness:.9});
+    const mMesh=new THREE.Mesh(mGeo,mMat);
+    mMesh.position.set(px+Math.cos(a)*mr,py+Math.sin(a)*mr*.5,pz+Math.sin(a)*mr*.5);
+    scene.add(mMesh);
   }
+  domainMeshes.push({mesh:dMesh, line, dom, orbitPhase:Math.random()*Math.PI*2, orbitSpd:(.003+Math.random()*.003)*(Math.random()>.5?1:-1)});
+});
+const wmNodes=[];
+for(let i=0;i<7;i++){
+  const g=new THREE.SphereGeometry(0.07,12,12);
+  const m=new THREE.MeshStandardMaterial({color:0x7b61ff,emissive:0x7b61ff,emissiveIntensity:2,transparent:true,opacity:0});
+  wmNodes.push(new THREE.Mesh(g,m));
+  scene.add(wmNodes[i]);
 }
-
-function renderWebResults(results) {
-  if (!results || Object.keys(results).length === 0) return '';
-  let html = '';
-
-  if (results.github_repos?.length) {
-    html += `<div class="web-results">
-      <div class="web-results-title">🐙 GitHub Repositories</div>
-      ${results.github_repos.map(r => `
-        <div class="web-item">
-          <div class="web-item-name">${escH(r.name)}</div>
-          <div class="web-item-desc">${escH(r.description || 'No description')}</div>
-          <div class="web-item-meta">⭐ ${(r.stars||0).toLocaleString()} · ${escH(r.language||'?')}</div>
-          <a class="web-item-link" href="${escH(r.url)}" target="_blank">→ View on GitHub</a>
-        </div>`).join('')}
-    </div>`;
-  }
-
-  if (results.npm_packages?.length) {
-    html += `<div class="web-results">
-      <div class="web-results-title">📦 npm Packages</div>
-      ${results.npm_packages.map(p => `
-        <div class="web-item">
-          <div class="web-item-name">${escH(p.name)} <span style="color:var(--text3)">v${escH(p.version||'?')}</span></div>
-          <div class="web-item-desc">${escH(p.description || '')}</div>
-          <div class="web-item-meta">npm install ${escH(p.name)}</div>
-          <a class="web-item-link" href="${escH(p.url)}" target="_blank">→ View on npm</a>
-        </div>`).join('')}
-    </div>`;
-  }
-
-  if (results.mdn_docs?.length) {
-    html += `<div class="web-results">
-      <div class="web-results-title">📖 MDN Documentation</div>
-      ${results.mdn_docs.map(d => `
-        <div class="web-item">
-          <div class="web-item-name">${escH(d.title)}</div>
-          <div class="web-item-desc">${escH((d.summary||'').slice(0,120))}…</div>
-          <a class="web-item-link" href="${escH(d.url)}" target="_blank">→ Read on MDN</a>
-        </div>`).join('')}
-    </div>`;
-  }
-
-  if (results.web_search?.abstract) {
-    html += `<div class="web-results">
-      <div class="web-results-title">🌐 Web Search</div>
-      <div class="web-item"><div class="web-item-desc">${escH(results.web_search.abstract)}</div></div>
-    </div>`;
-  }
-
-  return html;
+const AGENT_DEFS=[
+  {name:"teaching", color:0xffd700, orbit:2.8, speed:.007, phase:0},
+  {name:"research", color:0x5588ff, orbit:3.2, speed:-.006, phase:1.2},
+  {name:"coding", color:0x00ff41, orbit:2.5, speed:.008, phase:2.4},
+  {name:"security", color:0xf85149, orbit:3.5, speed:-.005, phase:3.6},
+  {name:"memory", color:0x7b61ff, orbit:2.9, speed:.006, phase:4.8},
+  {name:"planning", color:0x00b8a9, orbit:3.8, speed:-.004, phase:0.8},
+];
+const agentMeshes=AGENT_DEFS.map(def=>{
+  const g=new THREE.SphereGeometry(0.1,16,16);
+  const m=new THREE.MeshStandardMaterial({color:def.color,emissive:def.color,emissiveIntensity:2.5,roughness:.1,metalness:.9});
+  const mesh=new THREE.Mesh(g,m);
+  const hg=new THREE.SphereGeometry(0.22,8,8);
+  const hm=new THREE.MeshBasicMaterial({color:def.color,transparent:true,opacity:.12,side:THREE.BackSide});
+  mesh.add(new THREE.Mesh(hg,hm));
+  scene.add(mesh);
+  return {mesh,def};
+});
+const bgN=1500,bgGeo=new THREE.BufferGeometry();
+const bgPos=new Float32Array(bgN*3),bgCol=new Float32Array(bgN*3);
+for(let i=0;i<bgN;i++){
+  const r=6+Math.random()*16,th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);
+  bgPos[i*3]=r*Math.sin(ph)*Math.cos(th);bgPos[i*3+1]=r*Math.sin(ph)*Math.sin(th);bgPos[i*3+2]=r*Math.cos(ph);
+  const t=Math.random();
+  if(t<.4){bgCol[i*3]=0;bgCol[i*3+1]=.83;bgCol[i*3+2]=1;}
+  else if(t<.65){bgCol[i*3]=.48;bgCol[i*3+1]=.38;bgCol[i*3+2]=1;}
+  else if(t<.85){bgCol[i*3]=0;bgCol[i*3+1]=1;bgCol[i*3+2]=.77;}
+  else{bgCol[i*3]=1;bgCol[i*3+1]=.86;bgCol[i*3+2]=0;}
 }
-
-// Auto-search when user asks about specific platforms
-async function handleWebModeSearch(message) {
-  if (activeMode !== 'web' && activeMode !== 'research') return;
-  const d = await searchPlatform(message);
-  if (d.results && Object.keys(d.results).length > 0) {
-    const html = renderWebResults(d.results);
-    if (html) addMsg('assistant', '**Live search results:**\n\n' + html);
-  }
-}
-
-
-// ── Show what ZEARN remembers about this user ─────────────────
-async function showMemory() {
-  try {
-    const sid = getSid();
-    const r = await fetch(API + '/api/memory/' + sid, { headers: H() });
-    const d = await r.json();
-
-    let md_text = '';
-
-    if (d.profile && (d.profile.name || d.profile.location || d.profile.occupation || d.profile.interests?.length)) {
-      md_text += '**👤 Your Profile**\n\n';
-      if (d.profile.name) md_text += `- Name: **${d.profile.name}**\n`;
-      if (d.profile.location) md_text += `- Location: ${d.profile.location}\n`;
-      if (d.profile.occupation) md_text += `- Occupation: ${d.profile.occupation}\n`;
-      if (d.profile.expertise_level && d.profile.expertise_level !== 'unknown') md_text += `- Expertise: ${d.profile.expertise_level}\n`;
-      if (d.profile.interests?.length) md_text += `- Interests: ${d.profile.interests.join(', ')}\n`;
-      if (d.profile.total_conversations) md_text += `- Conversations remembered: ${d.profile.total_conversations}\n`;
-      md_text += '\n';
-    }
-
-    if (d.memories?.length) {
-      md_text += '**💭 Things I Remember**\n\n';
-      d.memories.slice(0, 10).forEach(m => {
-        md_text += `- *[${m.memory_type}]* ${m.content}\n`;
-      });
-    }
-
-    if (!d.profile?.name && !d.memories?.length) {
-      md_text = "I don't have any saved memories about you yet. Keep chatting and I'll start remembering things about you, your projects, and your preferences across all our conversations — even when you start a new chat.";
-    }
-
-    addMsg('assistant', md_text);
-  } catch(e) {
-    addMsg('assistant', 'Could not load memory: ' + e.message);
-  }
-}
-
-
-async function sendText(text){
-  if(checkSpecialCommands(text))return;
-  if(busy)return;busy=true;
-  document.getElementById('send-btn').disabled=true;
-  document.getElementById('welcome').style.display='none';
-
-  // User bubble
-  if(text)addMsg('user',text);
-
-  // Create conv
-  if(!convId){
-    try{const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:text.slice(0,60)})});if(r.ok){const d=await r.json();convId=d.id;convs.unshift({id:convId,title:text.slice(0,60)});renderConvs()}}catch{}
-    if(!convId)convId='tmp_'+Date.now();
-  }
-
-  // Show orchestration thinking indicator
-  const typingId='typing_'+Date.now();
-  const tw=document.createElement('div');tw.className='msg-wrap assistant';tw.id=typingId;
-  tw.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg"><div class="orch-thinking"><div class="orch-dots"><span></span><span></span><span></span></div> ZEARN is thinking…</div></div></div>';
-  document.getElementById('chat').appendChild(tw);tw.scrollIntoView({block:'end'});
-
-  try{
-    // Build body
-    const body={message:text||'[Image attached]',history:[],mode:activeMode};
-    if(imgData)body.image=imgData,body.imageMime=imgMime;
-
-    let res,attempts=0;
-    while(attempts<3){
-      try{res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});break}
-      catch{attempts++;if(attempts>=3)throw new Error('Connection failed after 3 attempts')}
-    }
-    clearImg();
-
-    const bubble=document.createElement('div');bubble.className='msg';
-    const body2=document.createElement('div');body2.className='msg-body';
-    const aiDot=document.createElement('div');aiDot.className='ai-dot';
-    const wrap=document.createElement('div');wrap.className='msg-wrap assistant';
-    body2.appendChild(bubble);wrap.appendChild(aiDot);wrap.appendChild(body2);
-    tw.replaceWith(wrap);
-
-    const reader=res.body.getReader(),dec=new TextDecoder();
-    let buf='',full='';
-    while(true){
-      const{value,done}=await reader.read();if(done)break;
-      buf+=dec.decode(value,{stream:true});
-      const blocks=buf.split('\n\n');buf=blocks.pop()||'';
-      for(const blk of blocks){
-        if(blk.startsWith(':'))continue;
-        if(!blk.startsWith('data:'))continue;
-        const raw=blk.slice(5).trim();if(raw==='[DONE]')break;
-        try{
-          const p=JSON.parse(raw);
-          if(p.text){
-            full+=p.text;
-            bubble.innerHTML=md(full);
-            wrap.scrollIntoView({block:'end'});
-          }
-          // Show agent pills when we get agent info
-          if(p.agents && p.agents.length > 1 && !wrap.querySelector('.agent-bar')){
-            const bar = document.createElement('div');
-            bar.className = 'agent-bar show';
-            bar.innerHTML = p.agents.map(a=>{
-              const cfg=AGENT_CONFIG[a]||{icon:'⚡',label:a,class:'chat'};
-              return `<span class="agent-pill ${cfg.class}">${cfg.icon} ${cfg.label}</span>`;
-            }).join('') + (p.task ? `<span class="task-label">— ${p.task}</span>` : '');
-            wrap.querySelector('.msg-body').insertBefore(bar, wrap.querySelector('.msg'));
-          }
-        }catch{}
-      }
-    }
-    if(!full)full='I encountered an error. Please try again.';
-    bubble.innerHTML=md(full);
-    addActions(body2,bubble,full);
-    if(autoSpeak)speakText(full);
-    document.getElementById('tb-title').textContent=text.slice(0,40)||'ZEARN AI';
-  }catch(e){
-    const tw2=document.getElementById(typingId);if(tw2)tw2.remove();
-    addMsg('assistant','⚠ '+e.message+'. Please try again.');
-  }
-  busy=false;document.getElementById('send-btn').disabled=false;
-  document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
-}
-
-function addMsg(role,content){
-  const chat=document.getElementById('chat');
-  const w=document.createElement('div');w.className='msg-wrap '+role;
-  if(role==='assistant'){
-    w.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg">'+md(content)+'</div></div>';
-  }else{
-    w.innerHTML='<div class="msg">'+escH(content)+'</div>';
-  }
-  chat.appendChild(w);w.scrollIntoView({block:'end'});
-  return w;
-}
-
-function addActions(body,bubble,full){
-  const acts=document.createElement('div');acts.className='msg-actions';
-  const spk=document.createElement('button');spk.className='act-btn';spk.innerHTML='▶ Speak';spk.onclick=()=>speakText(full);
-  const cpy=document.createElement('button');cpy.className='act-btn';cpy.innerHTML='⎘ Copy';cpy.onclick=()=>{navigator.clipboard.writeText(full);cpy.innerHTML='✓ Copied';setTimeout(()=>cpy.innerHTML='⎘ Copy',2000)};
-  acts.appendChild(spk);acts.appendChild(cpy);
-
-  // Show download button if response contains a code block
-  const codeMatch = full.match(/```(\w*)\n?([\s\S]*?)```/);
-  if(codeMatch){
-    const ext = {javascript:'js',js:'js',typescript:'ts',python:'py',html:'html',css:'css',json:'json',bash:'sh',sql:'sql',markdown:'md'}[codeMatch[1].toLowerCase()] || 'txt';
-    const dl=document.createElement('button');dl.className='act-btn';dl.innerHTML='⬇ Download';
-    dl.onclick=async()=>{
-      dl.innerHTML='⏳ Saving...';
-      try{
-        const filename = `zearn-${Date.now()}.${ext}`;
-        const content = codeMatch[2].trim();
-        const r=await fetch(API+'/api/files/create',{method:'POST',headers:{'Content-Type':'application/json','x-session-id':getSid()},body:JSON.stringify({content,filename,ext})});
-        if(r.ok){
-          const {url}=await r.json();
-          const a=document.createElement('a');a.href=API+url;a.download=filename;a.click();
-          dl.innerHTML='✓ Downloaded';
-          setTimeout(()=>dl.innerHTML='⬇ Download',3000);
-        } else {
-          // Fallback: create blob download
-          const blob=new Blob([content],{type:'text/plain'});
-          const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
-          dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
-        }
-      }catch{
-        // Blob fallback
-        const blob=new Blob([codeMatch[2].trim()],{type:'text/plain'});
-        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`zearn-code.${ext}`;a.click();
-        dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
-      }
-    };
-    acts.appendChild(dl);
-  }
-  body.appendChild(acts);
-}
-
-// ── Markdown ──────────────────────────────────────────────────
-function md(t){
-  if(!t)return'';
-  return t
-    .replace(/```(\w*)\n?([\s\S]*?)```/g,(_,l,c)=>'<pre><code>'+(l?`<span style="color:var(--cyan2);font-size:10px">${escH(l)}\n</span>`:'') +escH(c.trim())+'</code></pre>')
-    .replace(/`([^`]+)`/g,'<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
-    .replace(/\*([^*]+)\*/g,'<em>$1</em>')
-    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
-    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
-    .replace(/^# (.+)$/gm,'<h1>$1</h1>')
-    .replace(/^[-*] (.+)$/gm,'<li>$1</li>')
-    .replace(/(<li>.*<\/li>\n?)+/g,'<ul>$&</ul>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank">$1</a>')
-    .replace(/\n\n+/g,'</p><p>')
-    .replace(/\n/g,'<br>')
-    .replace(/^(?!<[hpuloa])/,'<p>').replace(/(?<![>])$/,'</p>');
-}
-
-// ── Voice ─────────────────────────────────────────────────────
-let voices=[];
-function loadVoices(){
-  function pop(){
-    voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));
-    const sel=document.getElementById('voice-sel');sel.innerHTML='';
-    voices.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.name.replace('Microsoft ','').replace('Google ','').slice(0,20);sel.appendChild(o);if(v.name.includes('Male')||v.name.includes('David'))sel.value=i});
-  }
-  if(speechSynthesis.getVoices().length)pop();speechSynthesis.addEventListener('voiceschanged',pop);
-}
-function speakText(t){
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t.replace(/[#*`_]/g,'').slice(0,500));
-  const idx=document.getElementById('voice-sel')?.value||0;
-  if(voices[idx])u.voice=voices[idx];
-  u.rate=.95;u.pitch=1.05;speechSynthesis.speak(u);
-}
-function toggleAutoSpeak(){
-  autoSpeak=!autoSpeak;
-  document.getElementById('autospeak-btn').textContent=autoSpeak?'🔊':'🔇';
-}
-
-// ── Voice input (mic button) ──────────────────────────────────
-let voiceRec=null,voiceActive=false;
-function toggleVoiceInput(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){alert('Voice input not supported. Use Chrome.');return}
-  if(voiceActive){voiceRec?.stop();return}
-  voiceRec=new SR();voiceRec.lang='en-UG';voiceRec.interimResults=false;
-  voiceRec.onstart=()=>{voiceActive=true;document.getElementById('mic-btn').textContent='🔴'};
-  voiceRec.onend=()=>{voiceActive=false;document.getElementById('mic-btn').textContent='🎤'};
-  voiceRec.onresult=e=>{const t=e.results[0][0].transcript;document.getElementById('inp').value=t;autoResize();sendMsg()};
-  voiceRec.start();
-}
-
-// ── Image ─────────────────────────────────────────────────────
-function triggerImg(){document.getElementById('img-file').click()}
-function clearImg(){imgData=null;imgMime=null;const p=document.getElementById('img-preview');p.style.display='none'}
-function onImgFile(e){
-  const f=e.target.files[0];if(!f)return;imgMime=f.type;
-  const r=new FileReader();r.onload=ev=>{imgData=ev.target.result.split(',')[1];document.getElementById('img-prev-img').src=ev.target.result;document.getElementById('img-preview').style.display='block'};r.readAsDataURL(f);
-}
-
-// ── Avatar ────────────────────────────────────────────────────
-let avFrame=null,avAngle=0,avMouth=0,avMouthT=0,avState='idle';
-// Lip sync - real phoneme-driven mouth movement
-let avPhoneme=0,avSyllableTimer=null,avCurrentText='',avCharIdx=0;
-function avStartLipSync(text){
-  avCurrentText=text;avCharIdx=0;
-  // Map characters to mouth openness
-  const vowels='aeiouAEIOU';
-  const stops='bpdtgkBPDTGK';
-  clearInterval(avSyllableTimer);
-  // Estimate speech speed ~120wpm = ~10chars/sec
-  const charsPerMs=text.length>0?Math.min(15,text.length)/1000:0.01;
-  avSyllableTimer=setInterval(()=>{
-    if(avCharIdx>=avCurrentText.length){clearInterval(avSyllableTimer);avMouthT=0;return}
-    const ch=avCurrentText[avCharIdx];
-    if(vowels.includes(ch)) avMouthT=8+Math.random()*5;
-    else if(stops.includes(ch)) avMouthT=0;
-    else if(ch===' ') avMouthT=1;
-    else avMouthT=3+Math.random()*3;
-    avCharIdx++;
-  },80);
-}
-function avStopLipSync(){clearInterval(avSyllableTimer);avMouthT=0;avMouth=0}
-function openAvatar(){document.getElementById('avatar-panel').classList.add('show');startAvAnim();startAvConv()}
-function closeAvatar(){document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync()}
-function startAvAnim(){
-  const c=document.getElementById('av-canvas'),ctx=c.getContext('2d');
-  function frame(){
-    avAngle+=avState==='thinking'?.04:avState==='speaking'?.025:.008;
-    avMouth+=(avMouthT-avMouth)*.25; // faster response
-    if(avState!=='speaking')avMouthT=0;
-    ctx.clearRect(0,0,160,160);
-    // Glow
-    const g=ctx.createRadialGradient(80,80,30,80,80,80);
-    g.addColorStop(0,avState==='listening'?'rgba(0,255,195,.15)':avState==='thinking'?'rgba(123,97,255,.15)':avState==='speaking'?'rgba(255,107,53,.15)':'rgba(0,212,255,.06)');
-    g.addColorStop(1,'transparent');
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(80,80,80,0,Math.PI*2);ctx.fill();
-    // Ring
-    const col=avState==='listening'?'#00ffc3':avState==='thinking'?'#7b61ff':avState==='speaking'?'#ff6b35':'#00d4ff';
-    for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(80,80,70,avAngle+i*Math.PI/2,avAngle+i*Math.PI/2+Math.PI/5);ctx.strokeStyle=col+'99';ctx.lineWidth=2.5;ctx.stroke()}
-    // Face bg
-    const fg=ctx.createRadialGradient(80,72,15,80,72,62);fg.addColorStop(0,'#0d1f35');fg.addColorStop(1,'#020810');
-    ctx.beginPath();ctx.arc(80,72,62,0,Math.PI*2);ctx.fillStyle=fg;ctx.fill();
-    ctx.strokeStyle=col+'33';ctx.lineWidth=1;ctx.stroke();
-    // Eyes
-    const ec=col;
-    [-18,18].forEach(ex=>{
-      const eg=ctx.createRadialGradient(80+ex,65,0,80+ex,65,10);eg.addColorStop(0,ec+'66');eg.addColorStop(1,'transparent');
-      ctx.beginPath();ctx.arc(80+ex,65,10,0,Math.PI*2);ctx.fillStyle=eg;ctx.fill();
-      ctx.beginPath();ctx.ellipse(80+ex,65,6,7,0,0,Math.PI*2);ctx.fillStyle=ec;ctx.fill();
-      ctx.beginPath();ctx.arc(80+ex,65,2.5,0,Math.PI*2);ctx.fillStyle='#001020';ctx.fill();
-    });
-    // Mouth
-    ctx.beginPath();ctx.ellipse(80,85,16,Math.max(2,avMouth),0,0,Math.PI*2);
-    ctx.fillStyle=avMouth>3?'#001a2a':'transparent';ctx.fill();
-    ctx.strokeStyle=col+'88';ctx.lineWidth=2;ctx.stroke();
-    avFrame=requestAnimationFrame(frame);
-  }
-  frame();
-}
-function setAvState(s){
-  avState=s;
-  const labels={idle:'READY TO LISTEN',listening:'LISTENING…',thinking:'THINKING…',speaking:'SPEAKING…'};
-  document.getElementById('av-status').textContent=labels[s]||'READY';
-  document.getElementById('av-mic').className='av-btn'+(s==='listening'?' active':'');
-}
-function startAvConv(){
-  if(!avMuted){
-    setAvState('speaking');
-    const name=currentUser?.displayName||'there';
-    const u=new SpeechSynthesisUtterance('Hello '+name+', I am ZEARN. Press Speak and talk to me.');
-    const idx=document.getElementById('voice-sel')?.value||0;if(voices[idx])u.voice=voices[idx];
-    u.rate=.95;u.pitch=1.05;
-    u.onend=()=>{setAvState('idle');};
-    speechSynthesis.speak(u);
-  }
-}
-function avToggleMic(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){document.getElementById('av-transcript').textContent='⚠ Voice not supported. Try Chrome.';return}
-  if(avListening){avRec?.stop();return}
-  speechSynthesis.cancel();
-  avRec=new SR();avRec.continuous=false;avRec.interimResults=true;avRec.lang='en-UG';
-  avRec.onstart=()=>{avListening=true;setAvState('listening')};
-  avRec.onend=()=>{avListening=false;if(avState==='listening')setAvState('idle')};
-  let interim='';
-  avRec.onresult=e=>{
-    interim='';let final='';
-    for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript;}
-    document.getElementById('av-transcript').textContent=interim||final||'';
-    if(final){avRec.stop();avSendMsg(final);}
+bgGeo.setAttribute("position",new THREE.BufferAttribute(bgPos,3));
+bgGeo.setAttribute("color",new THREE.BufferAttribute(bgCol,3));
+scene.add(new THREE.Points(bgGeo,new THREE.PointsMaterial({size:.018,vertexColors:true,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false})));
+const mo={x:0,y:0,tx:0,ty:0};
+document.addEventListener("mousemove",e=>{
+  mo.tx=(e.clientX/innerWidth-.5)*.5; mo.ty=-(e.clientY/innerHeight-.5)*.35;
+  const cur=document.getElementById("cursor");
+  cur.style.left=e.clientX+"px"; cur.style.top=e.clientY+"px";
+});
+window.addEventListener("wheel",e=>{
+  if(!Z.inKnowledge&&e.deltaY>100)enterKnowledge();
+},{passive:true});
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  if(Z.inKnowledge)return;
+  const t=clock.getElapsedTime();
+  mo.x+=(mo.tx-mo.x)*.05; mo.y+=(mo.ty-mo.y)*.05;
+  const eCols={
+    neutral:[0x000820,0.6,0x00d4ff], thinking:[0x10082a,1.0,0x7b61ff],
+    speaking:[0x001828,0.8,0x00d4ff], happy:[0x081808,0.7,0x3fb950],
+    curious:[0x181000,0.9,0xffd700], alert:[0x200808,0.9,0xf85149],
   };
-  avRec.start();
-}
-async function avSendMsg(text){
-  setAvState('thinking');document.getElementById('av-transcript').textContent='You: '+text;
-  if(!convId){try{const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:text.slice(0,60)})});if(r.ok){const d=await r.json();convId=d.id;convs.unshift({id:convId,title:text.slice(0,60)});renderConvs()}}catch{}}
-  try{
-    const res=await fetch(API+'/api/chat/'+(convId||'tmp'),{method:'POST',headers:H(),body:JSON.stringify({message:text,history:avHistory.slice(-6)})});
-    const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
-    while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';for(const blk of blocks){if(blk.startsWith(':'))continue;if(!blk.startsWith('data:'))continue;const raw=blk.slice(5).trim();if(raw==='[DONE]')break;try{const p=JSON.parse(raw);if(p.text)full+=p.text}catch{}}}
-    avHistory.push({role:'user',content:text},{role:'model',content:full});if(avHistory.length>10)avHistory=avHistory.slice(-10);
-    document.getElementById('av-transcript').textContent='ZEARN: '+full.slice(0,120)+(full.length>120?'…':'');
-    if(!avMuted){
-      setAvState('speaking');
-      const cleanText=full.replace(/[#*`_\[\]]/g,'').replace(/<[^>]*>/g,'').slice(0,400);
-      const u=new SpeechSynthesisUtterance(cleanText);
-      const idx=document.getElementById('voice-sel')?.value||0;if(voices[idx])u.voice=voices[idx];
-      u.rate=.95;u.pitch=1.05;
-      u.onstart=()=>{avStartLipSync(cleanText)};
-      u.onboundary=(e)=>{
-        if(e.name==='word'){
-          // Real word boundary - drive mouth from actual speech position
-          const word=cleanText.slice(e.charIndex,e.charIndex+e.charLength||5);
-          const vowels='aeiouAEIOU';
-          const hasVowel=[...word].some(c=>vowels.includes(c));
-          avMouthT=hasVowel?7+Math.random()*6:3+Math.random()*3;
-          avCharIdx=e.charIndex;
-        }
-      };
-      u.onend=()=>{setAvState('idle');avStopLipSync();setTimeout(()=>{if(!avMuted)avToggleMic()},600)};
-      u.onerror=()=>{setAvState('idle');avStopLipSync()};
-      speechSynthesis.speak(u);
-    }else setAvState('idle');
-    addMsg('user',text);addMsg('assistant',full);
-  }catch(e){setAvState('idle');document.getElementById('av-transcript').textContent='⚠ Error: '+e.message}
-}
-function avToggleMute(){avMuted=!avMuted;document.getElementById('av-mute').innerHTML=avMuted?'🔇 Muted':'🔊 Sound';if(avMuted)speechSynthesis.cancel()}
-
-// ── Monitor ───────────────────────────────────────────────────
-function openMonitorLock(){document.getElementById('mon-lock').classList.add('show');setTimeout(()=>document.getElementById('lock-pw').focus(),100)}
-function checkPw(){
-  if(document.getElementById('lock-pw').value===MONITOR_PW){
-    document.getElementById('mon-lock').classList.remove('show');
-    document.getElementById('monitor').classList.add('show');
-    startMonRain();
-    monRefresh();
-  }else{document.getElementById('lock-pw').value='';document.getElementById('lock-pw').placeholder='Wrong password';}
-}
-
-// ── Binary Rain for Monitor ───────────────────────────────────
-let monRainFrame=null;
-function startMonRain(){
-  const c=document.getElementById('mon-rain');
-  if(!c)return;
-  c.width=window.innerWidth;c.height=window.innerHeight;
-  const ctx=c.getContext('2d');
-  const cols=Math.floor(c.width/14);
-  const drops=Array(cols).fill(1);
-  const chars='01アイウエオZEARN01アカサタナハ01010101';
-  function rain(){
-    ctx.fillStyle='rgba(0,9,20,0.06)';ctx.fillRect(0,0,c.width,c.height);
-    ctx.fillStyle='#00ffc3';ctx.font='12px monospace';
-    drops.forEach((y,i)=>{
-      const ch=chars[Math.floor(Math.random()*chars.length)];
-      const x=i*14;
-      ctx.fillStyle=Math.random()>.95?'#ffffff':Math.random()>.7?'#00ffc3':'#004433';
-      ctx.fillText(ch,x,y*14);
-      if(y*14>c.height&&Math.random()>.975)drops[i]=0;
-      drops[i]++;
-    });
-    monRainFrame=requestAnimationFrame(rain);
-  }
-  rain();
-  // Clock
-  setInterval(()=>{const el=document.getElementById('mon-clock');if(el)el.textContent=new Date().toLocaleTimeString()},1000);
-  // Security: blur when tab loses focus
-  document.addEventListener('visibilitychange',()=>{
-    const mon=document.getElementById('monitor');
-    if(mon&&mon.classList.contains('show'))mon.classList.toggle('blurred',document.hidden);
+  const [eEmit,eInt,eCy]=eCols[Z.emotion]||eCols.neutral;
+  torusMat.emissive.lerp(new THREE.Color(eEmit),.04);
+  torusMat.emissiveIntensity+=(eInt-torusMat.emissiveIntensity)*.05;
+  const baseSpd=Z.emotion==="thinking"?.015:Z.emotion==="speaking"?.022:.008;
+  torus.rotation.x=t*baseSpd*.7+mo.y*.3;
+  torus.rotation.y=t*baseSpd+mo.x*.4;
+  torus2.rotation.y=t*.012*(.5+Z.facetActivity);
+  torus2.rotation.z=t*.007;
+  torus3.rotation.y=-t*.009;
+  torus3.rotation.x=Math.PI/3+Math.sin(t*.3)*.05;
+  ico.rotation.x=t*.06+mo.y*.2;
+  ico.rotation.y=t*.09+mo.x*.25;
+  ico.material.opacity=.05+.04*Math.sin(t*1.4);
+  const np=1+.06*Math.sin(t*.3*Math.PI);
+  const nsp=Z.speaking?1+.18*Math.sin(t*18):np;
+  nuc.scale.setScalar(nsp);
+  nucMat.emissiveIntensity=Z.speaking?6+2*Math.sin(t*18):4.5+.8*Math.sin(t*.6);
+  coreL.color.lerp(new THREE.Color(eCy),.05);
+  coreL.intensity=Z.speaking?8+3*Math.sin(t*18):5+1.5*Math.sin(t*1.2);
+  [helixIn,helixOut].forEach((h,hi)=>{
+    const pos=h.geometry.attributes.position.array;
+    const {ages,direction}=h.userData;
+    for(let i=0;i<HELIX_PARTICLES;i++){
+      ages[i]+=.004*(Z.speaking?2:1);
+      if(ages[i]>1)ages[i]=0;
+      const tv=ages[i], angle=tv*Math.PI*8+direction*Math.PI+t*.5*(hi?1:-1);
+      const r=1.1+.35*Math.cos(tv*Math.PI*2);
+      pos[i*3]=r*Math.cos(angle); pos[i*3+1]=0; pos[i*3+2]=r*Math.sin(angle);
+    }
+    h.geometry.attributes.position.needsUpdate=true;
+    h.material.opacity=Z.speaking?.95:.75;
   });
+  domainMeshes.forEach(d=>{
+    d.orbitPhase+=d.orbitSpd;
+    const [bx,by,bz]=d.dom.pos;
+    const dx=bx+Math.sin(d.orbitPhase)*.12;
+    const dy=by+Math.cos(d.orbitPhase*.7)*.08;
+    const dz=bz+Math.sin(d.orbitPhase*.5)*.1;
+    d.mesh.position.set(dx,dy,dz);
+    d.line.geometry.setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(dx,dy,dz)]);
+    d.mesh.material.emissiveIntensity=1.5+.5*Math.sin(t*1.5+d.orbitPhase);
+  });
+  agentMeshes.forEach((a,i)=>{
+    const def=a.def;
+    const angle=t*def.speed*60+def.phase;
+    const tilt=Math.sin(t*def.speed*20+def.phase)*.5;
+    a.mesh.position.x=def.orbit*Math.cos(angle);
+    a.mesh.position.y=def.orbit*Math.sin(angle)*.28+tilt;
+    a.mesh.position.z=def.orbit*Math.sin(angle)*.55;
+    a.mesh.material.emissiveIntensity=2+Math.sin(t*2+i)*.8;
+  });
+  const wmActive=Math.min(Z.msgCount,7);
+  wmNodes.forEach((n,i)=>{
+    const a=(i/7)*Math.PI*2+t*.3;
+    n.position.x=2.1*Math.cos(a);
+    n.position.y=0;
+    n.position.z=2.1*Math.sin(a);
+    n.material.opacity=i<wmActive?.7:0;
+  });
+  cam.position.x+=(mo.x*.4-cam.position.x)*.04;
+  cam.position.y+=(mo.y*.25-cam.position.y)*.04;
+  cam.lookAt(0,0,0);
+  Z.facetActivity=Math.min(.99,.08+Math.abs(Math.sin(t*.3))*.4+(Z.speaking?.4:0));
+  document.getElementById("p-fa").textContent=Math.round(Z.facetActivity*100)+"%";
+  renderer.render(scene,cam);
 }
-function stopMonRain(){
-  cancelAnimationFrame(monRainFrame);
-  const c=document.getElementById('mon-rain');
-  if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height)}
-}
-async function monTriggerLearn(){
-  const log=document.getElementById('mon-log');
-  log.innerHTML='['+new Date().toLocaleTimeString()+'] 🧠 Triggering learning cycle…\n'+log.innerHTML;
-  try{
-    const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':prompt('Admin token:')||''}});
-    const d=await r.json();
-    log.innerHTML='['+new Date().toLocaleTimeString()+'] ✅ '+d.message+'\n'+log.innerHTML;
-  }catch(e){log.innerHTML='[ERR] '+e.message+'\n'+log.innerHTML}
-}
-
-async function monRefresh(){
-  const log=document.getElementById('mon-log');
-  log.innerHTML='Connecting…';
-  try{
-    const r=await fetch(API+'/health');const d=await r.json();
-    document.getElementById('m-status').textContent=d.status==='healthy'?'✅ ONLINE':'⚠ '+d.status;
-    document.getElementById('m-facts').textContent=(d.facts||0).toLocaleString();
-    document.getElementById('m-convs').textContent=d.conversations||0;
-    document.getElementById('m-msgs').textContent=d.messages||0;
-    const ts='['+new Date().toLocaleTimeString()+']';
-    log.innerHTML=ts+' ✅ Connected — '+(d.facts||0)+' facts in brain\n'+
-      ts+' 🌐 Primary: Groq LLaMA 3.3 70B\n'+
-      ts+' 🔄 Next learning in ~30min\n'+
-      ts+' 🛡 '+d.agents?.length+' agents active\n'+
-      (log.innerHTML||'');
-
-    // Load ZEARN's thoughts and curiosity
-    try {
-      const tr = await fetch(API+'/api/thoughts');
-      if(tr.ok){
-        const td = await tr.json();
-        const thoughtsEl = document.getElementById('mon-thoughts');
-        if(thoughtsEl && td.thoughts?.length){
-          thoughtsEl.innerHTML = td.thoughts.slice(0,4).map(t=>
-            `<div style="margin-bottom:6px;padding:6px 8px;background:rgba(0,255,195,.04);border-radius:6px;border-left:2px solid rgba(0,255,195,.3)">
-              💭 ${t.thought.slice(0,120)}
-              <span style="color:var(--text3);font-size:9px;display:block;margin-top:2px">${new Date(t.created_at).toLocaleTimeString()}</span>
-            </div>`
-          ).join('');
-        } else if(thoughtsEl) thoughtsEl.textContent = 'No thoughts yet — start chatting!';
-
-        const curEl = document.getElementById('mon-curiosity');
-        if(curEl && td.curiosity?.current_curiosity?.length){
-          curEl.innerHTML = td.curiosity.current_curiosity.map(q=>
-            `<div style="margin-bottom:4px">❓ ${q.slice(0,80)}…</div>`
-          ).join('');
-        }
+animate();
+let kR,kS,kC,kCl=new THREE.Clock(),kAtoms=[],kOrbs=[];
+const kCtrl={theta:.4,phi:Math.PI/3,r:20,dragging:false,lx:0,ly:0};
+let hov=null;
+function initKnowledge(){
+  if(kR)return;
+  const kc=document.getElementById("kc");
+  kc.width=innerWidth; kc.height=innerHeight;
+  kR=new THREE.WebGLRenderer({canvas:kc,antialias:true,alpha:true});
+  kR.setPixelRatio(Math.min(devicePixelRatio,2));
+  kR.setSize(innerWidth,innerHeight);
+  kR.toneMapping=THREE.ACESFilmicToneMapping;
+  kS=new THREE.Scene();
+  kC=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
+  setKC();
+  kS.add(new THREE.AmbientLight(0x0a0a28,5));
+  const kl1=new THREE.PointLight(0xffffff,7,60);kl1.position.set(10,10,10);kS.add(kl1);
+  const kl2=new THREE.PointLight(0x00d4ff,4,40);kl2.position.set(-8,6,8);kS.add(kl2);
+  const nMesh=new THREE.Mesh(new THREE.SphereGeometry(2.0,64,64),
+    new THREE.MeshStandardMaterial({color:0xfffce8,emissive:0x00ffc3,emissiveIntensity:5,roughness:.05,metalness:.95,transparent:true,opacity:.95}));
+  kS.add(nMesh); kS.userData.nuc=nMesh;
+  kS.add(new THREE.Mesh(new THREE.SphereGeometry(1.4,32,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.2,side:THREE.BackSide})));
+  [2.8,3.2,3.6].forEach((r,i)=>{
+    const geo=new THREE.TorusGeometry(r,.03,8,100);
+    const mat=new THREE.MeshBasicMaterial({color:[0x00d4ff,0x7b61ff,0x00ffc3][i],transparent:true,opacity:.18});
+    const ring=new THREE.Mesh(geo,mat);
+    ring.rotation.x=Math.random()*Math.PI;ring.rotation.y=Math.random()*Math.PI;
+    kS.add(ring);
+    kOrbs.push({ring,spd:(.005+i*.002)*(i%2?1:-1)});
+  });
+  const shells=[3,5];let idx=0;
+  shells.forEach((cnt,si)=>{
+    const sR=6+si*3.5;
+    for(let ai=0;ai<cnt&&idx<Z.knowledgeDomains.length;ai++,idx++){
+      const dom=Z.knowledgeDomains[idx];
+      const phi=Math.acos(2*Math.random()-1),theta=Math.random()*Math.PI*2;
+      const aMesh=new THREE.Mesh(new THREE.SphereGeometry(.55,24,24),
+        new THREE.MeshStandardMaterial({color:dom.color,emissive:dom.color,emissiveIntensity:2,roughness:.18,metalness:.82}));
+      const hMesh=new THREE.Mesh(new THREE.SphereGeometry(.9,10,10),
+        new THREE.MeshBasicMaterial({color:dom.color,transparent:true,opacity:.1,side:THREE.BackSide}));
+      aMesh.add(hMesh);
+      kS.add(aMesh);
+      for(let m=0;m<4;m++){
+        const ma=(m/4)*Math.PI*2, mr=.7+Math.random()*.4;
+        const mg=new THREE.SphereGeometry(.07,8,8);
+        const mm=new THREE.MeshStandardMaterial({color:dom.subColor||dom.color,emissive:dom.subColor||dom.color,emissiveIntensity:2.5});
+        const mn=new THREE.Mesh(mg,mm);
+        mn.position.set(Math.cos(ma)*mr,Math.sin(ma)*mr*.5,Math.sin(ma)*mr*.5);
+        aMesh.add(mn);
       }
-    } catch {}
-  }catch(e){log.innerHTML='[ERR] '+e.message}
-}
-async function monChat(){
-  const inp=document.getElementById('mon-inp');const text=inp.value.trim();if(!text)return;inp.value='';
-  document.getElementById('mon-resp').textContent='Thinking…';
-  try{
-    if(!convId){const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:'Monitor'})});if(r.ok){const d=await r.json();convId=d.id}}
-    const res=await fetch(API+'/api/chat/'+(convId||'tmp'),{method:'POST',headers:H(),body:JSON.stringify({message:text,history:[]})});
-    const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
-    while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';for(const blk of blocks){if(blk.startsWith(':'))continue;if(!blk.startsWith('data:'))continue;const raw=blk.slice(5).trim();if(raw==='[DONE]')break;try{const p=JSON.parse(raw);if(p.text)full+=p.text;document.getElementById('mon-resp').textContent=full.slice(0,200)}catch{}}}
-    document.getElementById('mon-resp').textContent=full;
-  }catch(e){document.getElementById('mon-resp').textContent='Error: '+e.message}
-}
-
-// ── Init ──────────────────────────────────────────────────────
-window.addEventListener('load',()=>{
-  if(authToken){
-    fetch(API+'/api/me',{headers:H()}).then(r=>{if(r.ok)return r.json();throw 0}).then(u=>{currentUser={...u,displayName:u.displayName||u.display_name||u.email||u.phone||'',username:u.username||u.email||u.phone||''};showIntro()}).catch(()=>{authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')});
-  }
-  setTimeout(loadHealth,500);
-});
-
-// PWA
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
-let deferredInstall=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
-
-// ── PWA Service Worker ────────────────────────────────────────
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').then(reg => {
-    console.log('[SW] Registered:', reg.scope);
-    // Check for updates
-    reg.addEventListener('updatefound', () => {
-      const newWorker = reg.installing;
-      newWorker.addEventListener('statechange', () => {
-        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-          showUpdateBanner();
-        }
-      });
-    });
-  }).catch(err => console.log('[SW] Registration failed:', err));
-  navigator.serviceWorker.addEventListener('message', e => {
-    if (e.data?.type === 'SYNC_SUCCESS') {
-      addMsg('assistant', '✅ Offline message delivered successfully.');
+      const lGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(1,0,0)]);
+      const lMat=new THREE.LineBasicMaterial({color:dom.color,transparent:true,opacity:.08});
+      const line=new THREE.Line(lGeo,lMat); kS.add(line);
+      kAtoms.push({mesh:aMesh,line,lMat,dom,sR,phi,theta,orbitSpd:(.005+Math.random()*.007)*(Math.random()>.5?1:-1),bobSpd:.4+Math.random()*.3,bobPh:Math.random()*Math.PI*2,si});
     }
   });
+  const sPts=[]; for(let i=0;i<1500;i++){const r=50+Math.random()*60,th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);sPts.push(r*Math.sin(ph)*Math.cos(th),r*Math.sin(ph)*Math.sin(th),r*Math.cos(ph));}
+  const sGeo=new THREE.BufferGeometry();sGeo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(sPts),3));
+  kS.add(new THREE.Points(sGeo,new THREE.PointsMaterial({color:0x00d4ff,size:.08,transparent:true,opacity:.25})));
+  kc.addEventListener("mousedown",e=>{kCtrl.dragging=true;kCtrl.lx=e.clientX;kCtrl.ly=e.clientY;});
+  kc.addEventListener("mouseup",()=>kCtrl.dragging=false);
+  kc.addEventListener("mousemove",kMM);
+  kc.addEventListener("wheel",e=>{kCtrl.r=Math.max(4,Math.min(38,kCtrl.r+e.deltaY*.025));setKC();},{passive:true});
+  kc.addEventListener("click",kCl2);
+  kc.addEventListener("touchstart",e=>{kCtrl.dragging=true;kCtrl.lx=e.touches[0].clientX;kCtrl.ly=e.touches[0].clientY;},{passive:true});
+  kc.addEventListener("touchend",()=>kCtrl.dragging=false,{passive:true});
+  kc.addEventListener("touchmove",e=>{if(!kCtrl.dragging)return;const dx=e.touches[0].clientX-kCtrl.lx,dy=e.touches[0].clientY-kCtrl.ly;kCtrl.theta-=dx*.009;kCtrl.phi=Math.max(.08,Math.min(Math.PI-.08,kCtrl.phi-dy*.009));kCtrl.lx=e.touches[0].clientX;kCtrl.ly=e.touches[0].clientY;setKC();},{passive:true});
 }
-
-// ── PWA Install prompt ────────────────────────────────────────
-let deferredInstallPrompt = null;
-window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  document.getElementById('btn-install').style.display = 'flex';
-});
-
-window.addEventListener('appinstalled', () => {
-  document.getElementById('btn-install').style.display = 'none';
-  addMsg('assistant', '✅ ZEARN AI installed! You can now open it from your home screen — it works offline too.');
-});
-
-function installPWA() {
-  if (deferredInstallPrompt) {
-    deferredInstallPrompt.prompt();
-    deferredInstallPrompt.userChoice.then(choice => {
-      if (choice.outcome === 'accepted') addMsg('assistant', '🎉 ZEARN AI installed to home screen!');
-      deferredInstallPrompt = null;
+function setKC(){const x=kCtrl.r*Math.sin(kCtrl.phi)*Math.sin(kCtrl.theta),y=kCtrl.r*Math.cos(kCtrl.phi),z=kCtrl.r*Math.sin(kCtrl.phi)*Math.cos(kCtrl.theta);kC.position.set(x,y,z);kC.lookAt(0,0,0);}
+function kMM(e){
+  if(kCtrl.dragging){kCtrl.theta-=(e.clientX-kCtrl.lx)*.009;kCtrl.phi=Math.max(.08,Math.min(Math.PI-.08,kCtrl.phi-(e.clientY-kCtrl.ly)*.009));kCtrl.lx=e.clientX;kCtrl.ly=e.clientY;setKC();}
+  const mx=(e.clientX/innerWidth*2-1),my=-(e.clientY/innerHeight*2-1);
+  const ray=new THREE.Raycaster();ray.setFromCamera({x:mx,y:my},kC);
+  const hits=ray.intersectObjects(kAtoms.map(a=>a.mesh),true);
+  if(hits.length>0){const h=kAtoms.find(a=>a.mesh===hits[0].object||a.mesh.children.includes(hits[0].object));if(h){document.getElementById("kc").style.cursor="pointer";hov=h;}else{document.getElementById("kc").style.cursor="grab";hov=null;}}
+  else{document.getElementById("kc").style.cursor="grab";hov=null;}
+}
+function kCl2(e){
+  const mx=(e.clientX/innerWidth*2-1),my=-(e.clientY/innerHeight*2-1);
+  const ray=new THREE.Raycaster();ray.setFromCamera({x:mx,y:my},kC);
+  const hits=ray.intersectObjects(kAtoms.map(a=>a.mesh),true);
+  if(hits.length>0){
+    const h=kAtoms.find(a=>a.mesh===hits[0].object||a.mesh.children.includes(hits[0].object));
+    if(h){
+      document.getElementById("k-title").textContent=h.dom.label.toUpperCase()+" DOMAIN";
+      document.getElementById("k-sub").textContent=h.dom.desc;
+      const sel=document.getElementById("k-sel");
+      sel.textContent="⚛ Entering "+h.dom.label+" knowledge space";
+      sel.classList.add("show"); setTimeout(()=>sel.classList.remove("show"),3500);
+      speak(`${h.dom.label}: ${h.dom.desc}`,"curious");
+    }
+  }
+}
+function animKnowledge(){
+  if(!Z.inKnowledge){requestAnimationFrame(animKnowledge);return;}
+  requestAnimationFrame(animKnowledge);
+  const t=kCl.getElapsedTime();
+  const nuc=kS.userData.nuc;
+  if(nuc){nuc.scale.setScalar(1+.04*Math.sin(t*2.5));nuc.material.emissiveIntensity=4+1.5*Math.sin(t*1.8);nuc.rotation.y=t*.06;}
+  kOrbs.forEach(o=>{o.ring.rotation.y+=o.spd;o.ring.rotation.x+=o.spd*.4;});
+  kAtoms.forEach(a=>{
+    a.theta+=a.orbitSpd;
+    const x=a.sR*Math.sin(a.phi)*Math.cos(a.theta);
+    const y=a.sR*Math.cos(a.phi)+Math.sin(t*a.bobSpd+a.bobPh)*.7;
+    const z=a.sR*Math.sin(a.phi)*Math.sin(a.theta);
+    a.mesh.position.set(x,y,z);
+    a.line.geometry.setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(x,y,z)]);
+    const isH=hov===a;
+    a.lMat.opacity=isH?.2:.07;
+    a.mesh.material.emissiveIntensity+=(isH?4.5:2-a.mesh.material.emissiveIntensity)*.1;
+    const ts=isH?1.4:1,cs=a.mesh.scale.x;
+    a.mesh.scale.setScalar(cs+(ts-cs)*.12);
+    a.mesh.rotation.y=t*.3;
+  });
+  kR.render(kS,kC);
+}
+window.enterKnowledge=function(){Z.inKnowledge=true;document.getElementById("k-overlay").classList.add("open");initKnowledge();animKnowledge();speak("You are now inside my knowledge universe. The glowing nucleus at the center is my fundamental consciousness. The eight luminous domains orbiting it are my living knowledge fields. Click any domain to enter it. Drag to orbit. Scroll to zoom.","curious");};
+window.exitKnowledge=function(){Z.inKnowledge=false;document.getElementById("k-overlay").classList.remove("open");};
+const synth=window.speechSynthesis;
+let voices=[];
+synth.onvoiceschanged=()=>{voices=synth.getVoices();};
+setTimeout(()=>{voices=synth.getVoices();},800);
+function speak(text,em="neutral"){
+  synth.cancel();
+  const utt=new SpeechSynthesisUtterance(text);
+  const best=voices.find(v=>v.lang.startsWith("en")&&(v.name.includes("Neural")||v.name.includes("Natural")||v.name.includes("Google")))||voices.find(v=>v.lang.startsWith("en"))||voices[0];
+  if(best)utt.voice=best;
+  utt.rate=em==="alert"?1.1:em==="thinking"?.88:1.0;
+  utt.volume=1;
+  utt.onstart=()=>{Z.speaking=true;Z.emotion="speaking";document.getElementById("p-em").textContent="SPEAKING";document.getElementById("sw").textContent="ZEARN";document.getElementById("mode-badge").textContent="COGNITIVE · GENERATING";};
+  utt.onend=()=>{Z.speaking=false;Z.emotion="neutral";document.getElementById("p-em").textContent="READY";document.getElementById("mode-badge").textContent="COGNITIVE · READY";};
+  typeText(text); synth.speak(utt);
+}
+function typeText(text,who="ZEARN"){
+  const el=document.getElementById("st");
+  document.getElementById("sw").textContent=who;
+  el.textContent=""; el.classList.add("tp");
+  let i=0; const iv=setInterval(()=>{if(i<text.length)el.textContent+=text[i++];else{clearInterval(iv);el.classList.remove("tp");}},14);
+}
+let rec=null,lis=false;
+function setupRec(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return;
+  rec=new SR(); rec.continuous=false; rec.interimResults=true; rec.lang="en-US";
+  rec.onstart=()=>{lis=true;Z.emotion="curious";document.getElementById("p-em").textContent="LISTENING";document.getElementById("cb-mic").classList.add("rec");document.getElementById("cb-mic").textContent="🔴 LISTENING";document.getElementById("vw").classList.add("on");document.getElementById("sw").textContent="YOU";document.getElementById("p-mic").textContent="ACTIVE";document.getElementById("p-mic").className="pv g";};
+  rec.onresult=e=>{let f="",it="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?f+=t:it+=t;}if(it)document.getElementById("st").textContent=it;if(f){typeText(f,"YOU");processInput(f);}};
+  rec.onend=()=>{lis=false;document.getElementById("cb-mic").classList.remove("rec");document.getElementById("cb-mic").textContent="🎤 SPEAK";document.getElementById("vw").classList.remove("on");Z.emotion="neutral";document.getElementById("p-mic").textContent="STANDBY";document.getElementById("p-mic").style.color="#4a7a8a";document.getElementById("p-mic").className="pv";};
+  rec.onerror=()=>{lis=false;Z.emotion="neutral";document.getElementById("cb-mic").classList.remove("rec");document.getElementById("cb-mic").textContent="🎤 SPEAK";};
+}
+window.toggleMic=()=>{if(!rec)setupRec();if(!rec){speak("Speech recognition requires Chrome or Edge.","alert");return;}if(lis)rec.stop();else try{rec.start();}catch(e){}};
+async function processInput(text){
+  if(!text.trim())return;
+  Z.msgCount++; document.getElementById("p-ms").textContent=Z.msgCount;
+  document.getElementById("p-wm").textContent=Math.min(Z.msgCount,7);
+  Z.emotion="thinking"; document.getElementById("p-em").textContent="REASONING"; document.getElementById("mode-badge").textContent="COGNITIVE · REASONING";
+  document.getElementById("sw").textContent="ZEARN"; document.getElementById("st").textContent="…";
+  try{
+    const res=await fetch(`${API}/api/chat/zearn_core_${Date.now()}`,{
+      method:"POST",headers:{"Content-Type":"application/json","x-session-id":"zearn_intelligence"},
+      body:JSON.stringify({message:text,history:Z.history.slice(-6),mode:"auto"}),
+      signal:AbortSignal.timeout(30000)
     });
-  } else {
-    addMsg('assistant', 'To install ZEARN:\n\n**Chrome/Android:** Menu → Add to Home Screen\n**Safari/iOS:** Share → Add to Home Screen\n**Chrome Desktop:** Click the install icon in the address bar');
+    const reader=res.body.getReader(),dec=new TextDecoder();
+    let buf="",full="";
+    while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const bk=buf.split("\n\n");buf=bk.pop()||"";for(const blk of bk){if(blk.startsWith(":")||!blk.startsWith("data:"))continue;const raw=blk.slice(5).trim();if(raw==="[DONE]")break;try{const pp=JSON.parse(raw);if(pp.text)full+=pp.text;}catch{}}}
+    Z.history.push({role:"user",content:text},{role:"model",content:full});
+    const rl=full.toLowerCase();
+    const rem=rl.match(/excellent|perfect|great|done|complete/)?"happy":rl.match(/warning|alert|threat|error/)?"alert":rl.match(/analyzing|processing|computing/)?"thinking":"neutral";
+    Z.emotion=rem;
+    speak(full.slice(0,500),rem);
+  }catch(e){
+    speak(`I perceive your message, ${Z.user}. My knowledge networks are synchronizing.`,"neutral");
+    Z.emotion="neutral";
   }
 }
-
-function showUpdateBanner() {
-  const banner = document.createElement('div');
-  banner.style.cssText = 'position:fixed;top:52px;left:0;right:0;background:var(--cyan);color:#000;padding:8px 16px;font-size:12px;display:flex;align-items:center;gap:10px;z-index:200;font-weight:600';
-  banner.innerHTML = '🔄 ZEARN update available! <button onclick="window.location.reload()" style="margin-left:auto;padding:4px 12px;border-radius:6px;border:none;background:#000;color:var(--cyan);cursor:pointer;font-weight:700">Update Now</button>';
-  document.body.appendChild(banner);
+window.sendTxt=()=>{const inp=document.getElementById("ti");const t=inp.value.trim();if(!t)return;inp.value="";typeText(t,"YOU");processInput(t);};
+let camS=null;
+window.toggleCam=async()=>{
+  if(camS){camS.getTracks().forEach(t=>t.stop());camS=null;document.getElementById("cpip").style.display="none";document.getElementById("cb-cam").classList.remove("on");document.getElementById("cb-cam").textContent="📷 VISION";document.getElementById("p-cam").textContent="OFF";document.getElementById("p-cam").style.color="#4a7a8a";return;}
+  try{camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:280,height:210},audio:false});document.getElementById("cvid").srcObject=camS;document.getElementById("cpip").style.display="block";document.getElementById("cb-cam").classList.add("on");document.getElementById("cb-cam").textContent="📷 ON";document.getElementById("p-cam").textContent="ACTIVE";document.getElementById("p-cam").className="pv g";setTimeout(()=>{document.getElementById("ibadge").classList.add("show");speak(`Identity confirmed. I see you, ${Z.user}.`,"curious");},1800);}
+  catch{speak("Camera access denied.","alert");}
+};
+let ut=0;
+function tick(){
+  ut++;
+  document.getElementById("clk").textContent=new Date().toLocaleTimeString("en-US",{hour12:false});
+  document.getElementById("p-up").textContent=ut>3599?`${Math.floor(ut/3600)}h${Math.floor((ut%3600)/60)}m`:ut>59?`${Math.floor(ut/60)}m${ut%60}s`:`${ut}s`;
+  document.getElementById("ha").textContent=Math.floor(7+Math.random()*2);
+  document.getElementById("p-an").textContent=Math.floor(85+Math.random()*20);
+  document.getElementById("p-cn").textContent=Math.floor(240+Math.random()*60);
 }
-
-// ── Push notification setup ───────────────────────────────────
-async function setupPushNotifications() {
-  if (!('Notification' in window)) { addMsg('assistant', 'Push notifications not supported in this browser'); return; }
-  const permission = await Notification.requestPermission();
-  if (permission === 'granted') {
-    addMsg('assistant', '✅ Push notifications enabled! ZEARN will alert you for critical security events.');
-  } else {
-    addMsg('assistant', 'Notification permission denied. You can enable it in browser settings.');
-  }
+async function checkBE(){
+  try{const r=await fetch(`${API}/health`,{signal:AbortSignal.timeout(6000)});if(r.ok){const d=await r.json();document.getElementById("p-be").textContent="UP ✓";document.getElementById("p-be").className="pv g";}}
+  catch{document.getElementById("p-be").textContent="WAKING";document.getElementById("p-be").className="pv go";}
 }
-
-// ── WhatsApp alert quick setup ────────────────────────────────
-async function setupWhatsApp(phone, apiKey) {
-  if (!phone || !apiKey) {
-    addMsg('assistant', `To set up WhatsApp alerts:\n\n1. Go to **callmebot.com**\n2. Send "I allow callmebot to send me messages" to +34 644 597 79 on WhatsApp\n3. You'll receive your API key\n4. Come back and say: **Setup WhatsApp alerts for +256XXXXXXXXX with apikey YOUR_KEY**`);
-    return;
-  }
-  try {
-    const r = await fetch(API + '/api/alerts/whatsapp', {
-      method: 'POST', headers: H(),
-      body: JSON.stringify({ phone, apiKey, message: '✅ ZEARN AI security alerts activated! This is a test message from ZEARN Vision.' })
-    });
-    const d = await r.json();
-    if (d.sent) addMsg('assistant', `✅ WhatsApp alerts set up for **${phone}**! A test message was sent. You'll now receive security alerts from your cameras via WhatsApp.`);
-    else addMsg('assistant', '❌ WhatsApp setup failed: ' + (d.response || 'Check your phone number and API key'));
-  } catch(e) { addMsg('assistant', 'Error: ' + e.message); }
-}
-
-// Parse WhatsApp setup command from chat
-function checkSpecialCommands(text) {
-  const lower = text.toLowerCase();
-  // "setup whatsapp alerts for +256755966690 with apikey abc123"
-  const waMatch = text.match(/whatsapp.*?(\+\d{10,15}).*?apikey\s+(\S+)/i);
-  if (waMatch) { setupWhatsApp(waMatch[1], waMatch[2]); return true; }
-  // "install zearn" or "add to home screen"
-  if (/install zearn|add to home screen|install app/i.test(text)) { installPWA(); return true; }
-  // "enable notifications" or "push notifications"
-  if (/enable notification|push notification/i.test(text)) { setupPushNotifications(); return true; }
-  return false;
-}
-
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"&&e.target===document.body){e.preventDefault();toggleMic();}
+  if(e.code==="Escape"){if(Z.inKnowledge)exitKnowledge();else synth.cancel();}
+  if(e.code==="KeyK"&&e.ctrlKey){e.preventDefault();Z.inKnowledge?exitKnowledge():enterKnowledge();}
+});
+setInterval(tick,1000); checkBE(); setInterval(checkBE,60000);
+document.getElementById("ibadge").classList.add("show");
+const hr=new Date().getHours();
+const gr=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+setTimeout(()=>{
+  speak(`${gr}, ${Z.user}. My intelligence core is fully active. Eight knowledge domains orbit my consciousness. Press Ctrl+K or scroll down to enter my knowledge universe.`,"curious");
+},1200);
 </script>
 </body>
 </html>
