@@ -73,6 +73,10 @@ function getTemperature(userMessage, systemPrompt = '') {
 // ── PROVIDER TABLE ────────────────────────────────────────────
 // Multi-key providers handled specially above
 const SINGLE_PROVIDERS = [
+  // ── FREE & FAST — always try first ──────────────────────────
+  { name: 'Groq',       key: () => e('GROQ_API_KEY') || e('GROQ_API_KEY_1'),       fn: (k, s, u, h, t) => groq(k, s, u, h, t) },
+  { name: 'Gemini',     key: () => e('GEMINI_API_KEY') || e('GEMINI_API_KEY_1'),   fn: (k, s, u, h, t) => gemini(k, s, u, h, t) },
+  // ── PAID FALLBACKS ───────────────────────────────────────────
   { name: 'Together',   key: () => e('TOGETHER_API_KEY'),   fn: (k, s, u, h, t) => together(k, s, u, h, t) },
   { name: 'Mistral',    key: () => e('MISTRAL_API_KEY'),    fn: (k, s, u, h, t) => mistral(k, s, u, h, t) },
   { name: 'Cohere',     key: () => e('COHERE_API_KEY'),     fn: (k, s, u, h, t) => cohere(k, s, u, h, t) },
@@ -299,7 +303,7 @@ async function mistral(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.mistral.ai', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
     // FIX: upgraded from mistral-small to mistral-large for better code quality
-    { model: 'mistral-large-latest', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 4096 });
+    { model: 'mistral-small-latest', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 4096 });
   if (j.error || j.message) throw new Error(j.error?.message || j.message);
   return j.choices[0].message.content;
 }
@@ -309,7 +313,7 @@ async function cohere(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.cohere.com', '/v1/chat',
     { Authorization: `Bearer ${key}` },
     {
-      model: 'command-r-plus',
+      model: 'command-r-08-2024',
       message: user,
       preamble: sys || undefined,
       chat_history: hist.slice(-6).map(h => ({ role: h.role === 'user' ? 'USER' : 'CHATBOT', message: h.content })),
