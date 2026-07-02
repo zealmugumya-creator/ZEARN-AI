@@ -279,6 +279,71 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .pb-mdn{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid var(--bhi)}
 .pb-mui{background:rgba(25,118,210,.12);color:#1976d2;border:1px solid rgba(25,118,210,.25)}
 
+
+/* ── DocAgent File Card ─────────────────────────────────── */
+.file-card{
+  background:rgba(0,212,255,.06);
+  border:1px solid rgba(0,212,255,.2);
+  border-radius:10px;
+  padding:14px;
+  margin-top:10px;
+  max-width:420px;
+}
+.file-card-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:8px;
+}
+.file-icon{font-size:26px;line-height:1}
+.file-card-name{
+  font-weight:700;
+  font-size:13px;
+  color:#e0f0ff;
+  word-break:break-all;
+}
+.file-card-meta{
+  font-size:10px;
+  color:rgba(0,212,255,.5);
+  margin-top:2px;
+  letter-spacing:.04em;
+}
+.file-card-preview{
+  background:rgba(0,0,0,.3);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:6px;
+  padding:8px 10px;
+  font-size:10px;
+  color:rgba(255,255,255,.5);
+  font-family:monospace;
+  max-height:60px;
+  overflow:hidden;
+  margin-bottom:10px;
+  line-height:1.5;
+  white-space:pre-wrap;
+  transition:max-height .3s ease;
+}
+.file-card-preview.expanded{max-height:200px;overflow:auto}
+.file-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.file-dl-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  background:linear-gradient(135deg,#00d4ff,#0088cc);
+  color:#fff;font-weight:700;font-size:11px;
+  padding:8px 16px;border-radius:20px;
+  text-decoration:none;border:none;cursor:pointer;
+  letter-spacing:.04em;transition:opacity .15s;
+}
+.file-dl-btn:hover{opacity:.85}
+.file-preview-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(255,255,255,.07);
+  color:rgba(255,255,255,.7);font-size:11px;
+  padding:8px 14px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.12);cursor:pointer;
+  transition:background .15s;
+}
+.file-preview-btn:hover{background:rgba(255,255,255,.12)}
+/* ── End DocAgent File Card ─────────────────────────────── */
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="theme-color" content="#00d4ff"/>
@@ -910,6 +975,35 @@ async function sendText(text){
               return `<span class="agent-pill ${cfg.class}">${cfg.icon} ${cfg.label}</span>`;
             }).join('') + (p.task ? `<span class="task-label">— ${p.task}</span>` : '');
             wrap.querySelector('.msg-body').insertBefore(bar, wrap.querySelector('.msg'));
+          }
+
+          // ── DocAgent file card ─────────────────────────────────
+          if(p.type === 'file_generated'){
+            const ICONS = {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦'};
+            const icon  = ICONS[p.format] || '📄';
+            const kb    = (p.size_bytes/1024).toFixed(1);
+            const card  = document.createElement('div');
+            card.className = 'file-card';
+            card.innerHTML = `
+              <div class="file-card-header">
+                <span class="file-icon">${icon}</span>
+                <div class="file-card-info">
+                  <div class="file-card-name">${p.filename}</div>
+                  <div class="file-card-meta">${p.format.toUpperCase()}  ·  ${kb} KB  ·  expires in 72h</div>
+                </div>
+              </div>
+              ${p.preview_text ? `<div class="file-card-preview">${p.preview_text.slice(0,300).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>` : ''}
+              <div class="file-card-actions">
+                <a class="file-dl-btn" href="${API}${p.download_url}" download="${p.filename}" target="_blank">
+                  ⬇ Download ${p.format.toUpperCase()}
+                </a>
+                <button class="file-preview-btn" onclick="this.closest('.file-card').querySelector('.file-card-preview').classList.toggle('expanded')">
+                  👁 Preview
+                </button>
+              </div>
+            `;
+            wrap.querySelector('.msg-body').appendChild(card);
+            wrap.scrollIntoView({block:'end'});
           }
         }catch{}
       }
