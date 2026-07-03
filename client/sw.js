@@ -7,7 +7,7 @@
  */
 
 // SW_VERSION is injected by fix.cjs on every build — forces SW update
-const SW_VERSION = 'zearn-v4-mr46vvar';
+const SW_VERSION = 'zearn-v4-mr47dccu';
 const CACHE_NAME = SW_VERSION;
 
 // ── Install: skip waiting immediately so new SW activates right away ──
