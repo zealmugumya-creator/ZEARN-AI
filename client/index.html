@@ -681,6 +681,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 
 <script>
 const API='https://zearn-backend.onrender.com';
+// Safe URL builder — prevents double-protocol concatenation
+function apiUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http')) return path;
+  return API + (path.startsWith('/') ? path : '/' + path);
+}
 const MONITOR_PW='ZeaL@Uganda#3.0';
 
 // ── BG Canvas ─────────────────────────────────────────────────
@@ -1109,7 +1115,7 @@ async function sendText(text){
               </div>
               ${p.preview_text ? `<div class="file-card-preview">${p.preview_text.slice(0,300).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>` : ''}
               <div class="file-card-actions">
-                <a class="file-dl-btn" href="${API}${p.download_url}" download="${p.filename}" target="_blank">
+                <a class="file-dl-btn" href="${apiUrl(p.download_url)}" download="${p.filename}" target="_blank">
                   ⬇ Download ${p.format.toUpperCase()}
                 </a>
                 <button class="file-preview-btn" onclick="this.closest('.file-card').querySelector('.file-card-preview').classList.toggle('expanded')">
@@ -1689,7 +1695,9 @@ function apSetContent(data) {
   if (data.download_url) {
     foot.style.display = 'flex';
     const link = document.getElementById('ap-dl-link');
-    link.href     = (window.API||'') + data.download_url;
+    // Fix: ensure we don't double-concatenate if download_url already has a full URL
+    const dlUrl = data.download_url || '';
+    link.href = apiUrl(dlUrl);
     link.download = data.filename || 'zearn_file';
     link.textContent = '⬇ Download ' + (data.format||'File').toUpperCase();
     document.getElementById('ap-dl-info').textContent = (data.filename||'') + (data.size_bytes?' · '+((data.size_bytes/1024).toFixed(1))+' KB':'');
