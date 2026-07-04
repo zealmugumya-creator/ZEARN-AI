@@ -331,7 +331,21 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     let fullResponse = '';
 
     // ── RAG: retrieve relevant knowledge ─────────────────────
-    // ── Dynamic context assembly (replaces static system prompt) ───
+    const histSlice = (history || []).slice(-12);
+    let profile = {};
+    let ragContext = [];
+    try {
+      const [mem, rag] = await Promise.all([
+        pool ? pool.query(`SELECT profile_data FROM user_profiles WHERE session_id=$1 LIMIT 1`, [sid]).catch(()=>({rows:[]})) : {rows:[]},
+        retrieveKnowledge(trimmedMsg, 6).catch(()=>[]),
+      ]);
+      profile = mem.rows[0]?.profile_data || {};
+      ragContext = rag || [];
+    } catch(ragErr) {
+      console.warn('[RAG] retrieval error:', ragErr.message);
+    }
+
+    // ── Dynamic context assembly ──────────────────────────────
     const ctxResult = await assembleContext({
       message: trimmedMsg,
       mode: activeMode,
