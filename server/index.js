@@ -133,6 +133,9 @@ import {
   dispatch as dispatchAlert, sendWhatsApp,
   registerDashboardClient, pushToDashboard, startReAlertLoop,
 } from './alertDispatcher.js';
+import docAgent from './docAgent.js';
+import { assembleContext, analyzeIntent, parseEvaluationResult } from './contextEngine.js';
+import { classifyTask, getRouterStats } from './modelRouter.js';
 
 const __dirname   = path.dirname(fileURLToPath(import.meta.url));
 const PORT        = Number(process.env.PORT || 3001);
@@ -328,16 +331,28 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     let fullResponse = '';
 
     // ── RAG: retrieve relevant knowledge ─────────────────────
-    let systemPrompt = `You are ZEARN AI — a superintelligent assistant built in Kampala, Uganda 🇺🇬 by Mugumya Zeal. You are v4.0, running since 2026. You are deployed at zearn-frontend.pages.dev.\n\nBe direct, helpful, and precise. For Uganda/Africa topics use local context. Current date: ${new Date().toDateString()}.\n\nIMPORTANT CAPABILITIES:\n- You CAN search the web for current information (use web/research mode)\n- You CAN analyze images when one is attached (requires Gemini key)\n- You CAN create downloadable files (code files, documents)\n- You know about AgriBridge Uganda (farm-to-market platform), RootNet (mesh networking), MUBS, PUJAB, HESFB, and Uganda's education/business ecosystem\n- When asked to research something, ALWAYS share what you find — never say you can't access the web if you're in web/research mode`;
-
+    // ── Dynamic context assembly (replaces static system prompt) ───
+    const ctxResult = await assembleContext({
+      message: trimmedMsg,
+      mode: activeMode,
+      sessionId: sid,
+      history: histSlice,
+      userProfile: profile,
+      knowledge: ragContext,
+    });
+    systemPrompt = ctxResult.systemPrompt;
+    // Log context stats for observability
+    console.log(`[ContextEngine] Assembled: ${ctxResult.contextLength}chars | knowledge=${ctxResult.knowledgeUsed} | intents=${ctxResult.intents.join(',')}`);
     // Mode-specific instructions
     const modeInstructions = {
-      research: '\n[MODE: DEEP RESEARCH] Search thoroughly. Structure your response with: Summary, Key Findings, Sources/Context, and Recommendations.',
-      web: '\n[MODE: WEB SEARCH] Use web search results provided. Cite sources. Be current and factual.',
-      code: '\n[MODE: CODE] Write production-quality code. Include error handling. Use markdown code blocks with language tags.',
-      debug: '\n[MODE: DEBUG] Diagnose systematically. Show the bug, explain why it happens, provide the fix with explanation.',
-      security: '\n[MODE: SECURITY] Apply OWASP standards. Check for common vulnerabilities. Provide specific, actionable fixes.',
-      files: '\n[MODE: FILES] When creating files, put the COMPLETE content in a single markdown code block with the appropriate language tag (html, js, py, etc.) so the user can download it.',
+      research: '\n\n[MODE: DEEP RESEARCH] You must search thoroughly and return a COMPLETE, STRUCTURED research report. Include: Executive Summary, Key Findings (minimum 5), Detailed Analysis, Data/Statistics, Sources, and Actionable Recommendations. Do not truncate. Write the full report.',
+      web: '\n\n[MODE: WEB SEARCH] Use all web search results. Synthesize into a complete, factual, cited response. Never say you cannot access the web.',
+      code: '\n\n[MODE: CODE — CRITICAL] You MUST write the COMPLETE, FULL, WORKING code. This is non-negotiable:\n- Output every single file needed\n- Every function fully implemented — no stubs, no TODOs, no placeholders\n- Every import included\n- Full error handling\n- Complete authentication, database, API — everything the user asked for\n- If it is a web app, write ALL pages completely\n- Use markdown code blocks with correct language tags\n- After the code, briefly explain how to run it\nNEVER stop partway through. If the code is long, keep writing until 100% complete.',
+      debug: '\n\n[MODE: DEBUG] Diagnose the exact root cause. Show: (1) The bug identified, (2) Why it happens, (3) The complete fixed code, (4) How to prevent it. Always provide the full corrected file, not just the changed lines.',
+      security: '\n\n[MODE: SECURITY] Apply OWASP Top 10. For each vulnerability found: explain the risk, show the vulnerable code, provide the complete fixed code. Give a security score. Write actionable remediation steps.',
+      notebook: '\n\n[MODE: NOTEBOOK] Create structured, well-formatted notes with clear headings, examples, and key takeaways. Format for easy reference.',
+      files: '\n\n[MODE: FILES — CRITICAL] Generate the COMPLETE file content right now. Put 100% of the content inside a single markdown code block with the correct language tag. No truncation. No "continued in next message". The entire file, complete, ready to download.',
+      auto: '\n\n[MODE: AUTO] Intelligently detect what the user needs and deliver the COMPLETE result. If they want code — write all of it. If they want a document — write all of it. Never give a partial answer.',
     };
     if (modeInstructions[activeMode]) systemPrompt += modeInstructions[activeMode];
 
@@ -431,6 +446,40 @@ app.post('/api/chat/:conversationId', async (req, res) => {
       }
     } catch {}
 
+    // ── DocAgent: auto-generate file if requested ────────────
+    try {
+      const detectedFmt = docAgent.detectFormat(trimmedMsg);
+      if (detectedFmt && !docAgent.detectInjection(trimmedMsg)) {
+        const fileTitle = trimmedMsg
+          .replace(/^(create|generate|make|build|write|produce)\s+(a|an|the)?\s*/i, '')
+          .replace(/(pdf|docx|word|excel|xlsx|spreadsheet|powerpoint|pptx|slides?|deck|csv|json|xml|markdown|zip|document|file|report|proposal|invoice|business plan)\s*/gi, '')
+          .trim()
+          .slice(0, 80) || 'ZEARN Document';
+
+        const fileResult = await docAgent.generate({
+          fmt:     detectedFmt,
+          title:   fileTitle,
+          content: fullResponse || trimmedMsg,
+          userId:  sid,
+        });
+
+        // Send file metadata as a special SSE event the frontend can render
+        res.write(`data: ${JSON.stringify({
+          type:         'file_generated',
+          file_id:      fileResult.file_id,
+          filename:     fileResult.filename,
+          format:       fileResult.format,
+          size_bytes:   fileResult.size_bytes,
+          download_url: fileResult.download_url,
+          expires_at:   fileResult.expires_at,
+          preview_text: (fullResponse || trimmedMsg).slice(0, 600),
+          message:      `✅ ${detectedFmt.toUpperCase()} ready — ${(fileResult.size_bytes/1024).toFixed(1)}KB`,
+        })}\n\n`);
+      }
+    } catch (fileErr) {
+      console.warn('[DocAgent] Auto-gen failed:', fileErr.message);
+    }
+
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -476,6 +525,40 @@ app.post('/api/chat/:conversationId', async (req, res) => {
   } catch (e) {
     console.error('[Chat]', e.message);
     res.write(`data: ${JSON.stringify({ text: `Error: ${e.message}` })}\n\n`);
+    // ── DocAgent: auto-generate file if requested ────────────
+    try {
+      const detectedFmt = docAgent.detectFormat(trimmedMsg);
+      if (detectedFmt && !docAgent.detectInjection(trimmedMsg)) {
+        const fileTitle = trimmedMsg
+          .replace(/^(create|generate|make|build|write|produce)\s+(a|an|the)?\s*/i, '')
+          .replace(/(pdf|docx|word|excel|xlsx|spreadsheet|powerpoint|pptx|slides?|deck|csv|json|xml|markdown|zip|document|file|report|proposal|invoice|business plan)\s*/gi, '')
+          .trim()
+          .slice(0, 80) || 'ZEARN Document';
+
+        const fileResult = await docAgent.generate({
+          fmt:     detectedFmt,
+          title:   fileTitle,
+          content: fullResponse || trimmedMsg,
+          userId:  sid,
+        });
+
+        // Send file metadata as a special SSE event the frontend can render
+        res.write(`data: ${JSON.stringify({
+          type:         'file_generated',
+          file_id:      fileResult.file_id,
+          filename:     fileResult.filename,
+          format:       fileResult.format,
+          size_bytes:   fileResult.size_bytes,
+          download_url: fileResult.download_url,
+          expires_at:   fileResult.expires_at,
+          preview_text: (fullResponse || trimmedMsg).slice(0, 600),
+          message:      `✅ ${detectedFmt.toUpperCase()} ready — ${(fileResult.size_bytes/1024).toFixed(1)}KB`,
+        })}\n\n`);
+      }
+    } catch (fileErr) {
+      console.warn('[DocAgent] Auto-gen failed:', fileErr.message);
+    }
+
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -1305,6 +1388,72 @@ function detectEducationLevel(text) {
 // END UGANDA EDUCATION INTELLIGENCE
 // ════════════════════════════════════════════════════════════════
 
+
+
+// ════════════════════════════════════════════════════════════════
+// DOC AGENT FILE ROUTES — PDF/DOCX/XLSX/PPTX/CSV/JSON/XML/MD/TXT/ZIP
+// ════════════════════════════════════════════════════════════════
+
+// POST /api/files/generate
+app.post('/api/files/generate', async (req, res) => {
+  try {
+    const { format, title, content, metadata } = req.body;
+    if (!format || !title || !content) {
+      return res.status(400).json({ error: 'format, title, and content are required' });
+    }
+    if (docAgent.detectInjection(content)) {
+      return res.status(422).json({ error: 'Content contains disallowed patterns' });
+    }
+    const result = await docAgent.generate({
+      fmt: format, title, content,
+      metadata: metadata || {},
+      userId: req.headers['x-user-id'] || 'anonymous',
+    });
+    res.json({ success: true, ...result, message: `✅ ${format.toUpperCase()} generated — ${result.size_bytes.toLocaleString()} bytes` });
+  } catch (err) {
+    console.error('[DocAgent] generate error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/files/list
+app.get('/api/files/list', (req, res) => {
+  try {
+    const files = docAgent.listFiles();
+    res.json({ files, total: files.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/files/download/:filename
+app.get('/api/files/download/:filename', (req, res) => {
+  try {
+    const fp   = docAgent.getFilePath(req.params.filename);
+    const mime = docAgent.getMimeType(req.params.filename);
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Disposition', `attachment; filename="${req.params.filename}"`);
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    fs.createReadStream(fp).pipe(res);
+  } catch (err) {
+    res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════════════
+// END DOC AGENT FILE ROUTES
+// ════════════════════════════════════════════════════════════════
+
+
+// GET /api/router/stats — model router performance stats
+app.get('/api/router/stats', async (req, res) => {
+  try {
+    const { getRouterStats } = await import('./modelRouter.js');
+    res.json({ stats: getRouterStats(), timestamp: new Date().toISOString() });
+  } catch(e) {
+    res.json({ stats: {}, error: e.message });
+  }
+});
 
 process.on('SIGTERM', async () => {
   console.log('[SIGTERM] Shutting down gracefully...');
