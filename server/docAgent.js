@@ -710,3 +710,7 @@ export {
   SUPPORTED_FORMATS,
   DOCS_DIR,
 };
+
+// Default export for: import docAgent from './docAgent.js'
+const docAgent = { generate, listFiles, getFilePath, detectFormat, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
+export default docAgent;
