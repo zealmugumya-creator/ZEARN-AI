@@ -32,6 +32,7 @@ const files = [
   ['admin.html',          '../client/admin.html'],
   ['network.html',        '../client/network.html'],
   ['zearn-living.html',   '../client/zearn-living.html'],
+  ['zearn-home.html',     '../client/zearn-home.html'],
   ['manifest.json',       '../client/manifest.json'],
   // sw.js already written above with build stamp — skip here
 ];
@@ -74,6 +75,7 @@ const checks = {
   'admin.html':          'loadDashboard',
   'network.html':        'loadTopology',
   'zearn-living.html':   'enterKnowledge',
+  'zearn-home.html':     'openSettings',
   'sw.js':               'SW_VERSION',
 };
 
