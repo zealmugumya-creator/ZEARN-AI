@@ -331,6 +331,7 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     let fullResponse = '';
 
     // ── RAG: retrieve relevant knowledge ─────────────────────
+    let systemPrompt = '';  // declared here — set by context engine below
     const histSlice = (history || []).slice(-12);
     let profile = {};
     let ragContext = [];
@@ -340,7 +341,7 @@ app.post('/api/chat/:conversationId', async (req, res) => {
         retrieveKnowledge(trimmedMsg, 6).catch(()=>[]),
       ]);
       profile = mem.rows[0]?.profile_data || {};
-      ragContext = rag || [];
+      ragContext = Array.isArray(rag) ? rag : [];
     } catch(ragErr) {
       console.warn('[RAG] retrieval error:', ragErr.message);
     }
@@ -371,8 +372,8 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     if (modeInstructions[activeMode]) systemPrompt += modeInstructions[activeMode];
 
     try {
-      const knowledge = await retrieveKnowledge(trimmedMsg, 6);
-      if (knowledge) systemPrompt += '\n\n[KNOWLEDGE BASE]\n' + knowledge;
+      // Knowledge is now injected via contextEngine.assembleContext above
+      // No need to append raw knowledge string here
     } catch {}
 
     // ── Memory context ────────────────────────────────────────
