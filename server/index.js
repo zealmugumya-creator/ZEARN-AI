@@ -1443,12 +1443,16 @@ app.get('/api/files/list', (req, res) => {
 
 // GET /api/files/download/:filename
 app.get('/api/files/download/:filename', (req, res) => {
+  // CORS preflight
+  res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGINS?.split(',')[0] || 'https://zearn-frontend.pages.dev');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
   try {
     const fp   = docAgent.getFilePath(req.params.filename);
     const mime = docAgent.getMimeType(req.params.filename);
     res.setHeader('Content-Type', mime);
     res.setHeader('Content-Disposition', `attachment; filename="${req.params.filename}"`);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    try { const st = fs.statSync(fp); res.setHeader('Content-Length', st.size); } catch {}
     fs.createReadStream(fp).pipe(res);
   } catch (err) {
     res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
