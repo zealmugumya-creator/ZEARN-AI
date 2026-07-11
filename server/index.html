@@ -454,74 +454,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 }
 .msg-ctx-btn:hover { background:rgba(0,212,255,.15); color:#00d4ff; }
 /* ═══════════════════════════════════════════════════════════ */
-
-/* ══ CLAUDE-STYLE FILE CARD ═══════════════════════════════════════ */
-.zearn-file-card {
-  background: rgba(0,212,255,.05);
-  border: 1px solid rgba(0,212,255,.18);
-  border-radius: 12px;
-  overflow: hidden;
-  margin-top: 12px;
-  max-width: 480px;
-  box-shadow: 0 2px 12px rgba(0,0,0,.3);
-}
-.zfc-topbar {
-  background: rgba(0,0,0,.3);
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-bottom: 1px solid rgba(0,212,255,.1);
-}
-.zfc-icon { font-size: 24px; flex-shrink: 0; }
-.zfc-info { flex: 1; overflow: hidden; }
-.zfc-name {
-  font-weight: 700; font-size: 12px; color: #e0f0ff;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.zfc-meta { font-size: 10px; color: rgba(0,212,255,.45); margin-top: 2px; }
-.zfc-preview-area {
-  padding: 10px 14px;
-  background: rgba(0,0,0,.2);
-  border-bottom: 1px solid rgba(0,212,255,.06);
-  max-height: 120px;
-  overflow: hidden;
-  font-size: 11px;
-  color: rgba(255,255,255,.5);
-  font-family: monospace;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  transition: max-height .3s;
-}
-.zfc-preview-area.expanded { max-height: 280px; overflow: auto; }
-.zfc-preview-area.hidden { display: none; }
-.zfc-actions {
-  display: flex;
-  gap: 8px;
-  padding: 10px 14px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.zfc-dl {
-  background: linear-gradient(135deg, #00d4ff, #0077bb);
-  color: #fff; font-weight: 700; font-size: 11px;
-  padding: 7px 18px; border-radius: 18px;
-  border: none; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 5px;
-  transition: opacity .15s; letter-spacing: .04em;
-}
-.zfc-dl:hover { opacity: .85; }
-.zfc-dl:disabled { opacity: .5; cursor: wait; }
-.zfc-sec {
-  background: rgba(255,255,255,.07);
-  color: rgba(255,255,255,.65); font-size: 11px;
-  padding: 7px 14px; border-radius: 18px;
-  border: 1px solid rgba(255,255,255,.1);
-  cursor: pointer; transition: background .15s;
-}
-.zfc-sec:hover { background: rgba(255,255,255,.12); color: #fff; }
-/* ══ END CLAUDE-STYLE FILE CARD ════════════════════════════════════ */
-
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="theme-color" content="#00d4ff"/>
@@ -770,6 +702,15 @@ const MONITOR_PW='ZeaL@Uganda#3.0';
 // ── Auth ──────────────────────────────────────────────────────
 let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
+
+// ── AUTO GUEST: if no token, skip login and enter as guest ────
+if (!authToken) {
+  // Don't show login wall — jump straight to guestMode()
+  window.addEventListener('DOMContentLoaded', () => {
+    if (typeof guestMode === 'function') guestMode();
+    else { document.getElementById('auth')?.classList.add('gone'); }
+  });
+}
 function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
 function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
 function saveAuth(t,u){
@@ -1172,27 +1113,24 @@ async function sendText(text){
             const ICONS = {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦'};
             const icon  = ICONS[p.format] || '📄';
             const kb    = (p.size_bytes/1024).toFixed(1);
-            const card = document.createElement('div');
-            card.className = 'zearn-file-card';
-            const prevTxt = (p.preview_text || '').replace(/<[^>]+>/g, '').trim().slice(0, 400);
-            const dlUrl = apiUrl(p.download_url);
-            const ext = (p.format || '').toUpperCase();
-            const kb  = p.size_bytes ? (p.size_bytes/1024).toFixed(1)+' KB' : '';
-            const FICONS = {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦'};
-            const ficon = FICONS[p.format] || '📄';
+            const card  = document.createElement('div');
+            card.className = 'file-card';
             card.innerHTML = `
-              <div class="zfc-topbar">
-                <span class="zfc-icon">${ficon}</span>
-                <div class="zfc-info">
-                  <div class="zfc-name">${p.filename}</div>
-                  <div class="zfc-meta">${ext}${kb ? ' · '+kb : ''} · expires in 72h</div>
+              <div class="file-card-header">
+                <span class="file-icon">${icon}</span>
+                <div class="file-card-info">
+                  <div class="file-card-name">${p.filename}</div>
+                  <div class="file-card-meta">${p.format.toUpperCase()}  ·  ${kb} KB  ·  expires in 72h</div>
                 </div>
               </div>
-              ${prevTxt ? `<div class="zfc-preview-area" id="prev-${p.file_id}">${prevTxt}</div>` : ''}
-              <div class="zfc-actions">
-                <button class="zfc-dl" onclick="zearnDownload('${dlUrl}','${p.filename}')">⬇ Download ${ext}</button>
-                ${prevTxt ? `<button class="zfc-sec" onclick="document.getElementById('prev-${p.file_id}').classList.toggle('expanded')">👁 Preview</button>` : ''}
-                <button class="zfc-sec" onclick="apSetContent({title:'${p.filename}',content:prevTxt,type:'${p.format}',format:'${p.format}',filename:'${p.filename}',download_url:'${p.download_url}',size_bytes:${p.size_bytes||0}})">📋 Workspace</button>
+              ${p.preview_text ? `<div class="file-card-preview">${p.preview_text.slice(0,300).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>` : ''}
+              <div class="file-card-actions">
+                <a class="file-dl-btn" href="${apiUrl(p.download_url)}" download="${p.filename}" target="_blank">
+                  ⬇ Download ${p.format.toUpperCase()}
+                </a>
+                <button class="file-preview-btn" onclick="this.closest('.file-card').querySelector('.file-card-preview').classList.toggle('expanded')">
+                  👁 Preview
+                </button>
               </div>
             `;
             wrap.querySelector('.msg-body').appendChild(card);
@@ -1837,10 +1775,7 @@ function apCopy() {
 
 function apDownload() {
   const link = document.getElementById('ap-dl-link');
-  if (!link) return;
-  const cur = AP && AP.history && AP.history[AP.current || 0];
-  const fname = (cur && cur.filename) || link.download || 'zearn_file';
-  zearnDownload(link.href, fname);
+  if (link?.href) link.click();
 }
 
 function apEdit() {
@@ -1893,34 +1828,6 @@ function apCheckResponse(text, container) {
   return true;
 }
 // ═══════════════════════════════════════════════════════════
-
-
-/* ══ ZEARN BLOB DOWNLOAD ══════════════════════════════════════════ */
-async function zearnDownload(url, filename) {
-  const btn = event && event.currentTarget;
-  const origText = btn ? btn.textContent : '';
-  try {
-    if (btn) { btn.textContent = '⏳ Downloading...'; btn.disabled = true; }
-    const resp = await fetch(url, { method: 'GET', mode: 'cors' });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const blob = await resp.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl; a.download = filename;
-    document.body.appendChild(a); a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-    if (btn) {
-      btn.textContent = '✅ Downloaded!';
-      setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2500);
-    }
-  } catch(e) {
-    console.error('[zearnDownload]', e);
-    if (btn) { btn.textContent = '❌ Retry'; btn.disabled = false; }
-    window.open(url, '_blank');
-  }
-}
-/* ══ END ZEARN BLOB DOWNLOAD ══════════════════════════════════════ */
 
 </script>
 
