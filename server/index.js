@@ -39,6 +39,7 @@ import express       from 'express';
 import cors          from 'cors';
 import https         from 'https';
 import path          from 'path';
+import fs            from 'fs';
 import { fileURLToPath } from 'url';
 
 // ── Core DB & Storage ─────────────────────────────────────────
@@ -134,7 +135,7 @@ import {
   registerDashboardClient, pushToDashboard, startReAlertLoop,
 } from './alertDispatcher.js';
 import docAgent from './docAgent.js';
-import { assembleContext, analyzeIntent, parseEvaluationResult } from './contextEngine.js';
+import { assembleContext, analyzeIntent, buildCritiquePrompt, parseEvaluationResult } from './contextEngine.js';
 import { classifyTask, getRouterStats } from './modelRouter.js';
 
 const __dirname   = path.dirname(fileURLToPath(import.meta.url));
@@ -433,12 +434,34 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     // agentRouter.js (imported above) where needed.
 
     // ── AI call with SSE streaming ────────────────────────────
-    const { response, provider } = await callAI(systemPrompt, trimmedMsg, history, {
+    const { response: rawResponse, provider } = await callAI(systemPrompt, trimmedMsg, history, {
       temperature: activeMode === 'code' ? 0.15 : activeMode === 'creative' ? 0.85 : 0.65,
       image: image || null,
       imageMime: imageMime || 'image/jpeg',
     });
     usedProvider = provider;
+    let response = rawResponse;
+
+    // ── Self-critique pass (previously built in contextEngine.js but never wired in) ──
+    // Only for modes where truncation/incompleteness actually matters — avoids doubling
+    // latency/cost on casual chat.
+    const CRITIQUE_MODES = { code: 'coding', debug: 'coding', security: 'coding', files: 'coding', research: 'research', web: 'research' };
+    if (CRITIQUE_MODES[activeMode]) {
+      try {
+        const critiquePrompt = buildCritiquePrompt(response, CRITIQUE_MODES[activeMode]);
+        const { response: evalResponse } = await callAI(
+          'You are a strict quality reviewer. Be concise.',
+          critiquePrompt, [], { temperature: 0.1 }
+        );
+        const evalResult = parseEvaluationResult(evalResponse);
+        if (!evalResult.approved && evalResult.improved) {
+          console.log(`[Critique] mode=${activeMode} — response improved (was: "${evalResult.critique?.slice(0,120)}")`);
+          response = evalResult.improved;
+        }
+      } catch (critErr) {
+        console.warn('[Critique] evaluation skipped, using original response:', critErr.message);
+      }
+    }
     fullResponse = response;
 
     // Stream response
@@ -1443,16 +1466,19 @@ app.get('/api/files/list', (req, res) => {
 
 // GET /api/files/download/:filename
 app.get('/api/files/download/:filename', (req, res) => {
-  // CORS preflight
-  res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGINS?.split(',')[0] || 'https://zearn-frontend.pages.dev');
-  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Type');
   try {
+    if (!/^[a-zA-Z0-9_\-\.]+$/.test(req.params.filename)) {
+      return res.status(400).json({ error: 'Invalid filename' });
+    }
     const fp   = docAgent.getFilePath(req.params.filename);
     const mime = docAgent.getMimeType(req.params.filename);
+    const stat = fs.statSync(fp);
     res.setHeader('Content-Type', mime);
     res.setHeader('Content-Disposition', `attachment; filename="${req.params.filename}"`);
+    res.setHeader('Content-Length', stat.size);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    try { const st = fs.statSync(fp); res.setHeader('Content-Length', st.size); } catch {}
+    res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGINS?.split(',')[0] || '*');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
     fs.createReadStream(fp).pipe(res);
   } catch (err) {
     res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });
