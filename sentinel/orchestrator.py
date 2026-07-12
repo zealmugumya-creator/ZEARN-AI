@@ -1,21 +1,21 @@
 """
-ZEARN SENTINEL — Orchestrator
+ZEARN SENTINEL â€” Orchestrator
 core/orchestrator.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Single entry point. Every runner layer (GitHub Actions, Oracle VM,
-Render backup) calls this same file — they all run identical logic,
+Render backup) calls this same file â€” they all run identical logic,
 just on different schedules/triggers. This is what makes the three
 layers genuinely redundant rather than three implementations that
 could drift apart.
 
 Order matters here:
-  1. Dependency watch FIRST — surface breaking changes before trusting
+  1. Dependency watch FIRST â€” surface breaking changes before trusting
      other results this cycle
-  2. Knowledge crawls (technical + general) — the actual "learning"
-  3. Canary tests — verify nothing regressed
-  4. Security sweep — independent check
-  5. Cost audit — adjusts provider order based on real performance
-  6. Knowledge pruning — runs last, lowest urgency
+  2. Knowledge crawls (technical + general) â€” the actual "learning"
+  3. Canary tests â€” verify nothing regressed
+  4. Security sweep â€” independent check
+  5. Cost audit â€” adjusts provider order based on real performance
+  6. Knowledge pruning â€” runs last, lowest urgency
 
 Each step is wrapped so one failure doesn't stop the rest.
 
@@ -24,7 +24,7 @@ Usage:
     python core/orchestrator.py --runner oracle_vm --continuous
     python core/orchestrator.py --runner render_backup
     python core/orchestrator.py --runner manual --status
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -37,14 +37,14 @@ import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core.circuit_breaker import CircuitBreaker, heartbeat, get_runner_health
-from core.canary_tester import run_canaries
-from core.security_sweep import run_security_sweep
-from core.cost_auditor import run_cost_audit
-from core.knowledge_pruner import run_pruning_pass
-from crawlers.dependency_watcher import run_dependency_watch
-from crawlers.technical_crawler import run_technical_crawl
-from crawlers.general_crawler import run_general_crawl
+from circuit_breaker import CircuitBreaker, heartbeat, get_runner_health
+from canary_tester import run_canaries
+from security_sweep import run_security_sweep
+from cost_auditor import run_cost_audit
+from knowledge_pruner import run_pruning_pass
+from dependency_watcher import run_dependency_watch
+from technical_crawler import run_technical_crawl
+from general_crawler import run_general_crawl
 
 
 async def safe_run(name: str, coro) -> dict:

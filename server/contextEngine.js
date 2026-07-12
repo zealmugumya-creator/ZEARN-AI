@@ -103,15 +103,17 @@ FILE GENERATION: After responding, ZEARN will automatically generate the request
   }
 
   // ── RETRIEVED KNOWLEDGE ───────────────────────────────────────
-  if (knowledge.length > 0) {
-    const relevantFacts = knowledge.slice(0, 6).map(k => `• ${k.fact || k.content || k}`).join('\n');
+  const knowledgeArr = Array.isArray(knowledge) ? knowledge : [];
+  if (knowledgeArr.length > 0) {
+    const relevantFacts = knowledgeArr.slice(0, 6).map(k => `• ${k.fact || k.content || String(k)}`).join('\n');
     parts.push(`
 RELEVANT KNOWLEDGE FROM BRAIN:\n${relevantFacts}`);
   }
 
   // ── MEMORY CONTEXT ────────────────────────────────────────────
-  if (retrievedMemories.length > 0) {
-    const memCtx = retrievedMemories.slice(0, 3).map(m => `• ${m}`).join('\n');
+  const memoriesArr = Array.isArray(retrievedMemories) ? retrievedMemories : [];
+  if (memoriesArr.length > 0) {
+    const memCtx = memoriesArr.slice(0, 3).map(m => `• ${m}`).join('\n');
     parts.push(`\nUSER CONTEXT:\n${memCtx}`);
   }
 

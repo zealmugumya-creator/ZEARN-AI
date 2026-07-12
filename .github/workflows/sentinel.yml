@@ -26,15 +26,15 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: zearn-sentinel/requirements.txt
+          cache-dependency-path: sentinel/requirements.txt
 
       - name: Install Sentinel Dependencies
-        working-directory: zearn-sentinel
+        working-directory: sentinel
         run: pip install -r requirements.txt
 
       - name: Run Sentinel Cycle
-        working-directory: zearn-sentinel
-        run: python core/orchestrator.py
+        working-directory: sentinel
+        run: python orchestrator.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AGENT_URL: ${{ secrets.AGENT_URL }}
@@ -67,19 +67,19 @@ jobs:
           python-version: '3.12'
 
       - name: Install Dependencies
-        working-directory: zearn-sentinel
+        working-directory: sentinel
         run: pip install -r requirements.txt
 
       - name: Run Dependency Watcher
-        working-directory: zearn-sentinel
-        run: python core/dependency_watcher.py
+        working-directory: sentinel
+        run: python dependency_watcher.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run Security Sweep
-        working-directory: zearn-sentinel
-        run: python core/security_sweep.py
+        working-directory: sentinel
+        run: python security_sweep.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 

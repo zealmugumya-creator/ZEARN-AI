@@ -1,8 +1,8 @@
 """
-ZEARN SENTINEL — Oracle Free VM Runner
+ZEARN SENTINEL â€” Oracle Free VM Runner
 runners/oracle_vm_runner.py
-══════════════════════════════════════════════════════════════════
-RUNNER LAYER 2 — true continuous monitoring.
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+RUNNER LAYER 2 â€” true continuous monitoring.
 
 GitHub Actions (layer 1) wakes every 20 minutes. That's fine for
 knowledge crawling and dependency checks, but security anomaly
@@ -13,10 +13,10 @@ gives genuinely 24/7 uptime at $0/month.
 This script runs as a systemd service so it survives VM reboots
 and restarts automatically on crash.
 
-═══ SETUP ON YOUR ORACLE VM (one-time) ═══
+â•â•â• SETUP ON YOUR ORACLE VM (one-time) â•â•â•
 
 1. Create an Oracle Cloud account, spin up an "Always Free" VM
-   (Ampere A1 or VM.Standard.E2.1.Micro — both free forever)
+   (Ampere A1 or VM.Standard.E2.1.Micro â€” both free forever)
 
 2. SSH in, then:
      sudo apt update && sudo apt install -y python3-pip python3-venv
@@ -41,7 +41,7 @@ and restarts automatically on crash.
 
 This wrapper never dies. If the database connection drops, it
 backs off and reconnects rather than crashing the service.
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -51,7 +51,7 @@ import sys
 import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.orchestrator import run_full_cycle
+from orchestrator import run_full_cycle
 
 RUNNER_ID = "oracle_vm"
 CYCLE_INTERVAL_SECONDS = int(os.getenv("SENTINEL_INTERVAL", "300"))

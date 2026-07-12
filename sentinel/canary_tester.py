@@ -1,11 +1,11 @@
 """
-ZEARN SENTINEL — Canary Tester
+ZEARN SENTINEL â€” Canary Tester
 core/canary_tester.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Runs a fixed set of test questions against Zearn's actual chat
 endpoint at regular intervals, and compares results against a
 known-good baseline. This is how you find out the background
-system silently degraded Zearn — without it, you have no signal
+system silently degraded Zearn â€” without it, you have no signal
 until a real user complains.
 
 A canary "fails" if:
@@ -16,7 +16,7 @@ A canary "fails" if:
 
 Run standalone:
     python core/canary_tester.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -28,7 +28,7 @@ import json
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "canary_runner"
 ZEARN_AGENT_URL = os.getenv("ZEARN_AGENT_URL", "http://localhost:10000")
@@ -200,7 +200,7 @@ async def run_canaries(pool: asyncpg.Pool, runner_id: str = "unknown") -> dict:
                     )
 
         if len(failed) == len(results) and len(results) > 0:
-            await breaker.record_failure(f"ALL {len(results)} canaries failed — Zearn agent likely down")
+            await breaker.record_failure(f"ALL {len(results)} canaries failed â€” Zearn agent likely down")
         else:
             await breaker.record_success()
 

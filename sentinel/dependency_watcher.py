@@ -1,16 +1,16 @@
 """
-ZEARN SENTINEL — Dependency Watcher
+ZEARN SENTINEL â€” Dependency Watcher
 crawlers/dependency_watcher.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Tracks the EXACT libraries Zearn depends on across three sources:
 
-  1. PyPI    — Python packages (fastapi, asyncpg, pydantic, etc.)
-  2. npm     — Node packages (express, pg, etc.)
-  3. AI provider changelogs — Grok, Gemini, OpenAI, Groq
+  1. PyPI    â€” Python packages (fastapi, asyncpg, pydantic, etc.)
+  2. npm     â€” Node packages (express, pg, etc.)
+  3. AI provider changelogs â€” Grok, Gemini, OpenAI, Groq
 
 This is the bounded, high-signal version of "crawl code libraries."
 It does NOT try to learn "best practices" from arbitrary GitHub
-repos — that produces noise. It checks: did a library Zearn
+repos â€” that produces noise. It checks: did a library Zearn
 actually uses just release a new version? Is it a breaking change?
 
 When a breaking change is found, this NEVER auto-patches code.
@@ -21,9 +21,9 @@ Run standalone:
     python crawlers/dependency_watcher.py
 
 Or imported by the orchestrator:
-    from crawlers.dependency_watcher import run_dependency_watch
+    from dependency_watcher import run_dependency_watch
     await run_dependency_watch(pool, runner_id="github_actions")
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -36,15 +36,15 @@ import datetime
 from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "dependency_watcher"
 USER_AGENT = "ZearnSentinel/1.0 (+https://github.com/zealmugumya-creator/zearn-os)"
 
 
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # SOURCE-SPECIFIC FETCHERS
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 async def fetch_pypi_latest(client: httpx.AsyncClient, package: str) -> Optional[dict]:
     """Check PyPI's JSON API for the latest version of a package."""
@@ -114,8 +114,8 @@ async def fetch_github_releases(client: httpx.AsyncClient, repo_url: str) -> Opt
         return None
 
 
-# ── AI Provider changelogs — these don't have a clean API, so we ──
-# ── fetch the page and let the AI agent summarize what changed.  ──
+# â”€â”€ AI Provider changelogs â€” these don't have a clean API, so we â”€â”€
+# â”€â”€ fetch the page and let the AI agent summarize what changed.  â”€â”€
 
 API_PROVIDER_URLS = {
     "xai-grok": "https://docs.x.ai/docs/changelog",
@@ -133,7 +133,7 @@ async def fetch_provider_changelog_page(client: httpx.AsyncClient, provider: str
         resp = await client.get(url, headers={"User-Agent": USER_AGENT}, timeout=20,
                                 follow_redirects=True)
         resp.raise_for_status()
-        # Strip HTML tags crudely — good enough for change detection,
+        # Strip HTML tags crudely â€” good enough for change detection,
         # a proper diff doesn't need clean formatting
         text = re.sub(r'<script[\s\S]*?</script>', '', resp.text)
         text = re.sub(r'<style[\s\S]*?</style>', '', text)
@@ -144,9 +144,9 @@ async def fetch_provider_changelog_page(client: httpx.AsyncClient, provider: str
         return None
 
 
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # VERSION COMPARISON
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 def is_likely_breaking(old_version: str, new_version: str) -> bool:
     """
@@ -164,9 +164,9 @@ def is_likely_breaking(old_version: str, new_version: str) -> bool:
         return False
 
 
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # MAIN WATCHER LOGIC
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 async def check_one_dependency(pool: asyncpg.Pool, client: httpx.AsyncClient,
                                 dep: dict, runner_id: str) -> dict:
@@ -211,7 +211,7 @@ async def check_one_dependency(pool: asyncpg.Pool, client: httpx.AsyncClient,
         result["changed"] = False
         return result
 
-    # Something changed — record it
+    # Something changed â€” record it
     breaking = is_likely_breaking(old_version, new_version) if ecosystem != "api_provider" else None
     summary = info.get("summary", "")[:500]
 
@@ -256,7 +256,7 @@ async def generate_pr_body(pool: asyncpg.Pool, change_events: list) -> str:
     """
     Build a human-readable PR description summarizing every change
     found this cycle. This is what gets opened as a GitHub PR for
-    you to review — Sentinel never merges this itself.
+    you to review â€” Sentinel never merges this itself.
     """
     if not change_events:
         return ""
@@ -271,10 +271,10 @@ async def generate_pr_body(pool: asyncpg.Pool, change_events: list) -> str:
     ]
     breaking = [e for e in change_events if e.get("breaking")]
     if breaking:
-        lines.append("### ⚠️ Likely Breaking Changes — review before merging anything")
+        lines.append("### âš ï¸ Likely Breaking Changes â€” review before merging anything")
         for e in breaking:
             lines.append(f"- **{e['package']}** ({e['ecosystem']}): "
-                         f"`{e.get('old_version','?')}` → `{e['new_version']}`")
+                         f"`{e.get('old_version','?')}` â†’ `{e['new_version']}`")
         lines.append("")
 
     minor = [e for e in change_events if e.get("changed") and not e.get("breaking")]
@@ -282,7 +282,7 @@ async def generate_pr_body(pool: asyncpg.Pool, change_events: list) -> str:
         lines.append("### Minor / routine updates")
         for e in minor:
             lines.append(f"- {e['package']} ({e['ecosystem']}): "
-                         f"`{e.get('old_version','?')}` → `{e['new_version']}`")
+                         f"`{e.get('old_version','?')}` â†’ `{e['new_version']}`")
         lines.append("")
 
     errors = [e for e in change_events if e.get("error")]

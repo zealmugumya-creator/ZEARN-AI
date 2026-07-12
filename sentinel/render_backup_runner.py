@@ -1,16 +1,16 @@
 """
-ZEARN SENTINEL — Render Backup Runner
+ZEARN SENTINEL â€” Render Backup Runner
 runners/render_backup_runner.py
-══════════════════════════════════════════════════════════════════
-RUNNER LAYER 3 — Render, explicitly as BACKUP, not backbone.
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+RUNNER LAYER 3 â€” Render, explicitly as BACKUP, not backbone.
 
 Per your instruction: Render should help productivity, but the
 system must keep running even if Render is down. This is why this
 file is structured as a tiny FastAPI app rather than a background
-worker — Render's free tier sleeps after inactivity, so a worker
+worker â€” Render's free tier sleeps after inactivity, so a worker
 process there would just die silently. Instead, this exposes a
 single endpoint that GitHub Actions or the Oracle VM can call as
-an EXTRA pass when convenient — if Render is asleep or removed
+an EXTRA pass when convenient â€” if Render is asleep or removed
 entirely, layers 1 and 2 above are completely unaffected.
 
 Think of this as: "if Render happens to be awake, let it also do
@@ -24,9 +24,9 @@ Deploy on Render:
   5. Add environment variable: DATABASE_URL, ZEARN_AGENT_URL
 
 Optional: add a Render Cron Job (separate paid feature) pointing at
-/api/sentinel/run on a schedule — but GitHub Actions already covers
+/api/sentinel/run on a schedule â€” but GitHub Actions already covers
 scheduling for free, so this is genuinely optional.
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -43,8 +43,8 @@ except ImportError:
     print("Install fastapi + uvicorn: pip install fastapi uvicorn")
     raise
 
-from core.orchestrator import run_full_cycle
-from core.circuit_breaker import get_runner_health
+from orchestrator import run_full_cycle
+from circuit_breaker import get_runner_health
 
 RUNNER_ID = "render_backup"
 

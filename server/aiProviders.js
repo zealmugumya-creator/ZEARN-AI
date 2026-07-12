@@ -12,6 +12,7 @@
  */
 
 import https from 'https';
+import { classifyTask, selectOptimalModel, recordModelSuccess, recordModelFailure } from './modelRouter.js';
 
 const e = k => process.env[k];
 const SYS_MAX = 3200;
@@ -86,6 +87,13 @@ const SINGLE_PROVIDERS = [
 
 // ── MAIN EXPORT ───────────────────────────────────────────────
 export async function callAI(systemPrompt, userMessage, history = [], options = {}) {
+  // ── Intelligent task analysis and model selection ─────────────
+  const taskType = classifyTask(userMessage, options);
+  const rankedModels = selectOptimalModel(taskType, { requireSpeed: options.stream });
+  if (rankedModels.length > 0) {
+    const top = rankedModels[0];
+    console.log(`[ModelRouter] Task: ${taskType} → Top model: ${top.modelId} (score: ${top.score.toFixed(2)}, health: ${Math.round(top.healthScore * 100)}%)`);
+  }
   const sys  = trim(systemPrompt);
   const temp = options.temperature ?? getTemperature(userMessage, systemPrompt);
   const tried = [];
@@ -127,13 +135,16 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
   // ── Try Groq (multi-key) ──────────────────────────────────
   const groqSlot = getGroqKey();
   if (groqSlot) {
+    const t0 = Date.now();
     try {
       console.log(`🤖 Trying ${groqSlot.slot} (temp=${temp})...`);
       const text = await groq(groqSlot.key, sys, userMessage, history, temp);
       console.log(`✅ ${groqSlot.slot} OK`);
+      recordModelSuccess(groqSlot.slot, Date.now() - t0);
       return { response: text, provider: `Groq (${groqSlot.slot})` };
     } catch (err) {
       tried.push(groqSlot.slot);
+      recordModelFailure(groqSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(err.message);
       cooldown(groqSlot.slot, isRate ? RATE_CD : ERR_CD);
       console.error(`❌ ${groqSlot.slot}: ${String(err.message).slice(0, 100)}`);
@@ -143,13 +154,16 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
   // ── Try Gemini (multi-key) ────────────────────────────────
   const geminiSlot = getGeminiKey();
   if (geminiSlot) {
+    const t0 = Date.now();
     try {
       console.log(`🤖 Trying ${geminiSlot.slot} (temp=${temp})...`);
       const text = await gemini(geminiSlot.key, sys, userMessage, history, temp);
       console.log(`✅ ${geminiSlot.slot} OK`);
+      recordModelSuccess(geminiSlot.slot, Date.now() - t0);
       return { response: text, provider: `Gemini (${geminiSlot.slot})` };
     } catch (err) {
       tried.push(geminiSlot.slot);
+      recordModelFailure(geminiSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
       cooldown(geminiSlot.slot, isRate ? RATE_CD : ERR_CD);
       console.error(`❌ ${geminiSlot.slot}: ${String(err.message).slice(0, 100)}`);
@@ -161,13 +175,16 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const key = p.key();
     if (!key) continue;
     if (!ready(p.name)) { console.log(`⏭  Skip ${p.name}`); continue; }
+    const t0 = Date.now();
     try {
       console.log(`🤖 Trying ${p.name} (temp=${temp})...`);
       const text = await p.fn(key, sys, userMessage, history, temp);
       console.log(`✅ ${p.name} OK`);
+      recordModelSuccess(p.name, Date.now() - t0);
       return { response: text, provider: p.name };
     } catch (err) {
       tried.push(p.name);
+      recordModelFailure(p.name);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
       cooldown(p.name, isRate ? RATE_CD : ERR_CD);
       console.error(`❌ ${p.name}: ${String(err.message).slice(0, 100)}`);
@@ -240,7 +257,7 @@ function post(host, path, headers, body) {
 async function groq(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.groq.com', '/openai/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'llama-3.3-70b-versatile', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 8192 });
+    { model: 'llama-3.3-70b-versatile', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }
@@ -293,7 +310,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime) 
 async function together(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 4096 });
+    { model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }
@@ -303,7 +320,7 @@ async function mistral(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.mistral.ai', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
     // FIX: upgraded from mistral-small to mistral-large for better code quality
-    { model: 'mistral-small-latest', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 4096 });
+    { model: 'mistral-small-latest', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error || j.message) throw new Error(j.error?.message || j.message);
   return j.choices[0].message.content;
 }
@@ -318,7 +335,7 @@ async function cohere(key, sys, user, hist, temp = 0.65) {
       preamble: sys || undefined,
       chat_history: hist.slice(-6).map(h => ({ role: h.role === 'user' ? 'USER' : 'CHATBOT', message: h.content })),
       temperature: temp,
-      max_tokens: 4096,
+      max_tokens: 16000,
     });
   if (!j.text) throw new Error(j.message || 'Cohere: no text');
   return j.text;
@@ -333,7 +350,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65) {
       'X-Title': 'ZEARN AI',
     },
     // FIX: upgraded from 3B → 70B free model (23x more capable, still free)
-    { model: 'meta-llama/llama-3.3-70b-instruct:free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 4096 });
+    { model: 'meta-llama/llama-3.3-70b-instruct:free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(JSON.stringify(j.error));
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter: empty response');
@@ -344,7 +361,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65) {
 async function openai(key, sys, user, hist, temp = 0.65) {
   const j = await post('api.openai.com', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'gpt-4o-mini', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 4096 });
+    { model: 'gpt-4o-mini', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }

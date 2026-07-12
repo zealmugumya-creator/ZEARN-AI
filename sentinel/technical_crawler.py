@@ -1,9 +1,9 @@
 """
-ZEARN SENTINEL — Technical Knowledge Crawler
+ZEARN SENTINEL â€” Technical Knowledge Crawler
 crawlers/technical_crawler.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Crawls for TECHNICAL/CODING knowledge only. Writes exclusively to
-technical_knowledge table — never mixes with general_knowledge.
+technical_knowledge table â€” never mixes with general_knowledge.
 
 Sources covered:
   - GitHub: trending repos in languages Zearn uses (read README +
@@ -12,17 +12,17 @@ Sources covered:
 
 Design principle from the brainstorm: open-ended "learn from GitHub"
 produces noise because most code is mediocre or context-specific.
-This crawler stays bounded — it looks for SPECIFIC, CITABLE technical
+This crawler stays bounded â€” it looks for SPECIFIC, CITABLE technical
 facts (a documented gotcha, a confirmed pattern, an official
 recommendation) rather than vibes from skimming arbitrary repos.
 
 Every fact stored includes its source_url so you can verify it later.
 This crawler uses official APIs (GitHub API) or official docs pages
-only — it does not scrape disallowed content.
+only â€” it does not scrape disallowed content.
 
 Run standalone:
     python crawlers/technical_crawler.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -36,7 +36,7 @@ import datetime
 from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "knowledge_crawler_technical"
 USER_AGENT = "ZearnSentinel/1.0 (+https://github.com/zealmugumya-creator/zearn-os)"
@@ -56,9 +56,9 @@ TECHNICAL_TOPICS = [
 GITHUB_SEARCH_LANGUAGES = ["python", "javascript", "typescript"]
 
 
-# ════════════════════════════════════════════════════════════════
-# GITHUB — official API only, repository metadata + READMEs
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# GITHUB â€” official API only, repository metadata + READMEs
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 async def search_github_repos(client: httpx.AsyncClient, query: str,
                                 language: str = None, limit: int = 5) -> list:
@@ -78,7 +78,7 @@ async def search_github_repos(client: httpx.AsyncClient, query: str,
             timeout=15
         )
         if resp.status_code == 403:
-            return []  # rate limited — skip gracefully, not an error
+            return []  # rate limited â€” skip gracefully, not an error
         resp.raise_for_status()
         data = resp.json()
         return data.get("items", [])
@@ -143,9 +143,9 @@ async def crawl_github_for_topic(pool: asyncpg.Pool, client: httpx.AsyncClient,
     return stored
 
 
-# ════════════════════════════════════════════════════════════════
-# OFFICIAL DOCS — fetch and store key facts from framework docs
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# OFFICIAL DOCS â€” fetch and store key facts from framework docs
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 DOCS_SOURCES = {
     "fastapi":      "https://fastapi.tiangolo.com/advanced/",
@@ -179,9 +179,9 @@ async def crawl_docs_page(pool: asyncpg.Pool, client: httpx.AsyncClient,
         return 0
 
 
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # MAIN CRAWL CYCLE
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 async def run_technical_crawl(pool: asyncpg.Pool, runner_id: str = "unknown",
                               topics_per_run: int = 3) -> dict:

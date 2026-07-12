@@ -1,17 +1,17 @@
 """
-ZEARN SENTINEL — Knowledge Decay Pruner
+ZEARN SENTINEL â€” Knowledge Decay Pruner
 core/knowledge_pruner.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Knowledge bases rot silently. A fact about an exchange rate, a
 political office holder, or a current price is true today and
-false in six months — but nothing naturally flags that decay.
+false in six months â€” but nothing naturally flags that decay.
 
 This component does three things, ALL non-destructive:
 
   1. Flags general_knowledge facts past their freshness_days as
      needing re-verification (lowers confidence, never deletes)
   2. Identifies facts NEVER referenced by any chat conversation in
-     90+ days — candidates for archival review
+     90+ days â€” candidates for archival review
   3. Detects potential contradictions between similar stored facts
      using a word-overlap heuristic worth a human glance
 
@@ -19,7 +19,7 @@ Nothing is ever auto-deleted. You decide what to archive.
 
 Run standalone:
     python core/knowledge_pruner.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -29,7 +29,7 @@ import sys
 import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "knowledge_pruner"
 

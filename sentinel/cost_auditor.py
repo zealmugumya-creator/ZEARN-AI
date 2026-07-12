@@ -1,22 +1,22 @@
 """
-ZEARN SENTINEL — Cost & Performance Auditor
+ZEARN SENTINEL â€” Cost & Performance Auditor
 core/cost_auditor.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Reads provider_performance_log (your agent service inserts a row
-here on every AI call — see the hook snippet at the bottom of this
+here on every AI call â€” see the hook snippet at the bottom of this
 file for the one-line addition to your Node.js agent service).
 
 Computes, per provider over the last 24h: success rate, average
 response time, error rate.
 
 If a provider is underperforming, this DOES NOT touch code. It only
-updates provider_cascade_config — a config table your agent service
+updates provider_cascade_config â€” a config table your agent service
 reads to decide call order. Changing a config value is reversible
 and low-risk, unlike patching code.
 
 Run standalone:
     python core/cost_auditor.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -26,7 +26,7 @@ import sys
 import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "cost_auditor"
 
@@ -151,7 +151,7 @@ if __name__ == "__main__":
 
     asyncio.run(main())
 
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 # HOOK FOR YOUR EXISTING NODE.JS AGENT SERVICE
 # Add this after every callAI() call in services/agent/server.js
 # so this auditor has real data to work with:
@@ -171,4 +171,4 @@ if __name__ == "__main__":
 #      estimateTokens(message), estimateTokens(response || ''), errorMsg]
 #   ).catch(() => {});
 # }
-# ════════════════════════════════════════════════════════════════
+# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

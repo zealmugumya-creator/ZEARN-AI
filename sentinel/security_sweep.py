@@ -1,22 +1,22 @@
 """
-ZEARN SENTINEL — Security Sweep
+ZEARN SENTINEL â€” Security Sweep
 core/security_sweep.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 Three checks, each bounded and specific:
 
-  1. CVE check — for every tracked dependency, query OSV.dev (the
+  1. CVE check â€” for every tracked dependency, query OSV.dev (the
      free, open vulnerability database run by Google/OpenSSF) for
      known CVEs in the current version.
 
-  2. Leaked secret pattern check — scans recent activity logs for
+  2. Leaked secret pattern check â€” scans recent activity logs for
      accidental secret leakage (API key patterns, connection strings).
 
-  3. Auth anomaly check — queries audit_logs for spikes in failed
+  3. Auth anomaly check â€” queries audit_logs for spikes in failed
      logins in the last hour.
 
 All findings go to security_findings. Run standalone:
     python core/security_sweep.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -28,7 +28,7 @@ import re
 import json
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "security_sweep"
 USER_AGENT = "ZearnSentinel/1.0"
@@ -160,7 +160,7 @@ async def run_auth_anomaly_check(pool: asyncpg.Pool, runner_id: str) -> dict:
                        (finding_type, severity, description, remediation, detected_by)
                        VALUES ('anomaly','high',$1,$2,$3)""",
                     f"{row['attempts']} failed login attempts from {row['ip_address']} "
-                    f"in the last hour — possible brute-force attempt.",
+                    f"in the last hour â€” possible brute-force attempt.",
                     "Consider temporarily blocking this IP and reviewing affected accounts.",
                     runner_id
                 )

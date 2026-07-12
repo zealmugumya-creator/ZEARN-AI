@@ -1,13 +1,13 @@
 """
-ZEARN SENTINEL — General Knowledge Crawler
+ZEARN SENTINEL â€” General Knowledge Crawler
 crawlers/general_crawler.py
-══════════════════════════════════════════════════════════════════
-Crawls for GENERAL knowledge — Uganda/Africa context, world events,
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+Crawls for GENERAL knowledge â€” Uganda/Africa context, world events,
 science, economics. Writes exclusively to general_knowledge table.
-Never touches technical_knowledge — the separation is enforced at
+Never touches technical_knowledge â€” the separation is enforced at
 the storage layer, not just by convention.
 
-Unlike the technical crawler, general knowledge DECAYS — exchange
+Unlike the technical crawler, general knowledge DECAYS â€” exchange
 rates, who holds what political office, current prices, are true
 today and false in six months. Every fact here gets a freshness_days
 value. A separate knowledge_pruner component flags stale facts.
@@ -17,7 +17,7 @@ the primary source rather than arbitrary web scraping.
 
 Run standalone:
     python crawlers/general_crawler.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncio
@@ -30,7 +30,7 @@ import re
 import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core.circuit_breaker import CircuitBreaker, heartbeat
+from circuit_breaker import CircuitBreaker, heartbeat
 
 COMPONENT = "knowledge_crawler_general"
 USER_AGENT = "ZearnSentinel/1.0 (+https://github.com/zealmugumya-creator/zearn-os)"

@@ -1,28 +1,28 @@
 """
-ZEARN SENTINEL — Circuit Breaker
+ZEARN SENTINEL â€” Circuit Breaker
 core/circuit_breaker.py
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 This is the single most important file in the Sentinel system.
 
 Every background component MUST check the breaker before acting,
 and MUST report errors back to it. Without this, a buggy crawler
-or self-repair loop can spiral silently — re-"fixing" the same
+or self-repair loop can spiral silently â€” re-"fixing" the same
 false positive 500 times, burning your API budget while you sleep,
 or worse, repeatedly applying a bad patch.
 
 States:
-  CLOSED    — normal operation, component runs
-  OPEN      — too many errors recently, component is DISABLED
-  HALF_OPEN — cooldown expired, allow ONE test run to see if it's safe
+  CLOSED    â€” normal operation, component runs
+  OPEN      â€” too many errors recently, component is DISABLED
+  HALF_OPEN â€” cooldown expired, allow ONE test run to see if it's safe
 
 Usage pattern every crawler/component follows:
 
-    from core.circuit_breaker import CircuitBreaker
+    from circuit_breaker import CircuitBreaker
 
     breaker = CircuitBreaker(db_pool, "knowledge_crawler_technical")
 
     if not await breaker.allow_run():
-        print("Breaker open — skipping this cycle")
+        print("Breaker open â€” skipping this cycle")
         return
 
     try:
@@ -30,7 +30,7 @@ Usage pattern every crawler/component follows:
         await breaker.record_success()
     except Exception as e:
         await breaker.record_failure(str(e))
-══════════════════════════════════════════════════════════════════
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 """
 
 import asyncpg
@@ -41,7 +41,7 @@ from typing import Optional
 class CircuitBreaker:
     """
     Database-backed circuit breaker. State persists across runner
-    restarts — if GitHub Actions trips the breaker, the Oracle VM
+    restarts â€” if GitHub Actions trips the breaker, the Oracle VM
     runner will also see it's open and won't run either. This is
     why it lives in the shared database, not in memory.
     """
@@ -59,9 +59,9 @@ class CircuitBreaker:
                 self.component
             )
             if not row:
-                # Unknown component — fail safe, don't run
+                # Unknown component â€” fail safe, don't run
                 await self._log("breaker_missing",
-                    f"No breaker registered for {self.component} — refusing to run", conn)
+                    f"No breaker registered for {self.component} â€” refusing to run", conn)
                 return False
 
             if row["status"] == "closed":
@@ -72,18 +72,18 @@ class CircuitBreaker:
                 reset_after = row["auto_reset_after_minutes"]
                 if opened_at and datetime.datetime.now(datetime.timezone.utc) > \
                    opened_at + datetime.timedelta(minutes=reset_after):
-                    # Cooldown expired — allow one test run
+                    # Cooldown expired â€” allow one test run
                     await conn.execute(
                         "UPDATE sentinel_circuit_breaker SET status='half_open', updated_at=NOW() WHERE component=$1",
                         self.component
                     )
                     await self._log("breaker_half_open",
-                        f"{self.component} cooldown expired — allowing test run", conn)
+                        f"{self.component} cooldown expired â€” allowing test run", conn)
                     return True
                 return False  # Still in cooldown
 
             if row["status"] == "half_open":
-                # Already testing — let it through, the result determines next state
+                # Already testing â€” let it through, the result determines next state
                 return True
 
         return False
@@ -98,7 +98,7 @@ class CircuitBreaker:
             new_status = "closed"
             if row and row["status"] == "half_open":
                 await self._log("breaker_closed",
-                    f"{self.component} test run succeeded — breaker closed, resuming normal operation", conn)
+                    f"{self.component} test run succeeded â€” breaker closed, resuming normal operation", conn)
 
             await conn.execute(
                 """UPDATE sentinel_circuit_breaker
@@ -127,7 +127,7 @@ class CircuitBreaker:
                     self.component, error_message[:2000]
                 )
                 await self._log("breaker_retripped",
-                    f"{self.component} failed test run after cooldown — breaker re-opened. "
+                    f"{self.component} failed test run after cooldown â€” breaker re-opened. "
                     f"This needs human attention.", conn, severity="high")
                 return
 
@@ -143,7 +143,7 @@ class CircuitBreaker:
                     self.component, new_count, error_message[:2000]
                 )
                 await self._log("breaker_tripped",
-                    f"{self.component} exceeded {row['error_threshold']} errors — "
+                    f"{self.component} exceeded {row['error_threshold']} errors â€” "
                     f"BREAKER OPEN. Component disabled for {row['auto_reset_after_minutes']} min. "
                     f"Last error: {error_message[:300]}", conn, severity="critical")
             else:
@@ -155,7 +155,7 @@ class CircuitBreaker:
                 )
 
     async def force_open(self, reason: str):
-        """Manually disable a component — for emergencies or maintenance."""
+        """Manually disable a component â€” for emergencies or maintenance."""
         async with self.pool.acquire() as conn:
             await conn.execute(
                 """UPDATE sentinel_circuit_breaker
@@ -187,7 +187,7 @@ class CircuitBreaker:
 
     @staticmethod
     async def get_all_statuses(pool: asyncpg.Pool) -> list:
-        """Dashboard helper — see every breaker's state at a glance."""
+        """Dashboard helper â€” see every breaker's state at a glance."""
         async with pool.acquire() as conn:
             rows = await conn.fetch(
                 "SELECT component, status, error_count_window, error_threshold, "
@@ -201,7 +201,7 @@ async def heartbeat(pool: asyncpg.Pool, runner_id: str, task: str = ""):
     """
     Every runner calls this on every cycle, regardless of success/failure.
     This is how you know GitHub Actions is alive vs the Oracle VM is alive
-    vs Render is alive — three independent signals.
+    vs Render is alive â€” three independent signals.
     """
     async with pool.acquire() as conn:
         await conn.execute(
