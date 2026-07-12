@@ -258,8 +258,11 @@ async function setupConversationTables() {
       created_at TIMESTAMPTZ DEFAULT NOW(),
       updated_at TIMESTAMPTZ DEFAULT NOW()
     )`);
+  // Named conversation_messages (not "messages") — a legacy messages table
+  // with an incompatible shape may already exist, and CREATE IF NOT EXISTS
+  // silently keeps the old columns, making inserts fail.
   await query(`
-    CREATE TABLE IF NOT EXISTS messages (
+    CREATE TABLE IF NOT EXISTS conversation_messages (
       id BIGSERIAL PRIMARY KEY,
       conversation_id TEXT NOT NULL,
       role TEXT NOT NULL,
@@ -267,7 +270,7 @@ async function setupConversationTables() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     )`);
   await query(`CREATE INDEX IF NOT EXISTS idx_conversations_session ON conversations(session_id, updated_at DESC)`);
-  await query(`CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id)`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_convmsgs_conversation ON conversation_messages(conversation_id, id)`);
 }
 
 async function startupFast() {
@@ -558,7 +561,7 @@ app.post('/api/chat/:conversationId', async (req, res) => {
           );
           if (touched.rowCount > 0) {
             await query(
-              'INSERT INTO messages (conversation_id, role, content) VALUES ($1, $2, $3), ($1, $4, $5)',
+              'INSERT INTO conversation_messages (conversation_id, role, content) VALUES ($1, $2, $3), ($1, $4, $5)',
               [conversationId, 'user', trimmedMsg.slice(0, 32000), 'assistant', (fullResponse || '').slice(0, 64000)]
             );
           }
@@ -826,7 +829,7 @@ app.get('/api/conversations', async (req, res) => {
 app.get('/api/conversations/:id', async (req, res) => {
   try {
     const r = await query(
-      'SELECT role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY id ASC LIMIT 500',
+      'SELECT role, content, created_at FROM conversation_messages WHERE conversation_id = $1 ORDER BY id ASC LIMIT 500',
       [req.params.id]
     );
     res.json({ id: req.params.id, messages: r.rows });
@@ -837,7 +840,7 @@ app.get('/api/conversations/:id', async (req, res) => {
 app.delete('/api/conversations/:id', async (req, res) => {
   try {
     const sid = req.headers['x-session-id'] || 'anonymous';
-    await query('DELETE FROM messages WHERE conversation_id = $1', [req.params.id]);
+    await query('DELETE FROM conversation_messages WHERE conversation_id = $1', [req.params.id]);
     await query('DELETE FROM conversations WHERE id = $1 AND session_id = $2', [req.params.id, sid]);
     res.json({ deleted: true });
   } catch(e) { res.status(500).json({ error: e.message }); }

@@ -676,6 +676,11 @@ const FORMAT_TRIGGERS = [
 ];
 
 function detectFormat(message) {
+  // Require explicit creation intent — bare keyword matches meant casual
+  // phrases ("say hello in one word", "the report said...") auto-generated
+  // files on normal chat messages.
+  const intent = /\b(create|generate|make|build|write|produce|export|download|draft|prepare|convert|give\s+me|i\s+(?:need|want))\b/i;
+  if (!intent.test(message)) return null;
   for (const [pattern, fmt] of FORMAT_TRIGGERS) {
     if (pattern.test(message)) return fmt;
   }
