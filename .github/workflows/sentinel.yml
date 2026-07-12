@@ -34,7 +34,7 @@ jobs:
 
       - name: Run Sentinel Cycle
         working-directory: sentinel
-        run: python orchestrator.py
+        run: python orchestrator.py --runner github_actions
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AGENT_URL: ${{ secrets.AGENT_URL }}

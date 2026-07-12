@@ -42,17 +42,17 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: services/agent/package.json
+          cache-dependency-path: server/package-lock.json
 
       - name: Apply DB Schema
         run: psql $DATABASE_URL -f services/database/schema.sql
 
       - name: Install Agent Dependencies
-        working-directory: services/agent
+        working-directory: server
         run: npm install
 
       - name: Syntax Check — All JS Files
-        working-directory: services/agent
+        working-directory: server
         run: |
           FAILED=0
           for f in *.js; do
@@ -61,7 +61,7 @@ jobs:
           exit $FAILED
 
       - name: Cross-Module Import Audit
-        working-directory: services/agent
+        working-directory: server
         run: |
           python3 -c "
           import re, os, sys
@@ -93,21 +93,24 @@ jobs:
           "
 
       - name: Agent Health Check
-        working-directory: services/agent
+        working-directory: server
         run: |
           node index.js &
           SERVER_PID=$!
-          sleep 5
-          curl -f http://localhost:8002/health || { kill $SERVER_PID; exit 1; }
-          echo "✅ Agent /health responded"
+          for i in $(seq 1 12); do
+            sleep 5
+            curl -fs http://localhost:8002/health && { echo "✅ Agent /health responded"; kill $SERVER_PID; exit 0; }
+          done
+          echo "❌ /health never responded"
           kill $SERVER_PID
+          exit 1
         env:
           DATABASE_URL: ${{ env.DATABASE_URL }}
           PORT: 8002
           ADMIN_TOKEN: ${{ env.ADMIN_TOKEN }}
 
       - name: Build SW Version Stamp
-        working-directory: services/agent
+        working-directory: server
         run: node fix.cjs
 
   # ─── Deploy (main branch only) ─────────────────────────────────────────────
