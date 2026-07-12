@@ -1100,13 +1100,9 @@ app.get('/health', async (req, res) => {
   });
 });
 
-// SPA fallback
-app.get('*', (req, res) => {
-  const indexPath = path.join(CLIENT_DIR, 'index.html');
-  res.sendFile(indexPath, err => {
-    if (err) res.status(404).json({ error: 'Not found' });
-  });
-});
+// SPA fallback moved to the END of route registration — it was here,
+// before ~30 later GET routes (files/download, business, staff, brain,
+// alerts/stream...), so Express served index.html for all of them.
 
 // ═══════════════════════════════════════════════════════════════
 // GRACEFUL SHUTDOWN
@@ -1498,6 +1494,20 @@ app.get('/api/router/stats', async (req, res) => {
   } catch(e) {
     res.json({ stats: {}, error: e.message });
   }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// SPA FALLBACK — MUST be the last route registered. Any route added
+// after this line is unreachable for GET requests.
+// ═══════════════════════════════════════════════════════════════
+app.get('*', (req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: `No such API route: ${req.method} ${req.path}` });
+  }
+  const indexPath = path.join(CLIENT_DIR, 'index.html');
+  res.sendFile(indexPath, err => {
+    if (err) res.status(404).json({ error: 'Not found' });
+  });
 });
 
 process.on('SIGTERM', async () => {
