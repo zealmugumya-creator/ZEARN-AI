@@ -25,9 +25,12 @@ export function getPool() {
     return null;
   }
 
+  // SSL only for remote/hosted databases — local Postgres (CI, dev) has no SSL
+  const url = process.env.DATABASE_URL;
+  const isLocal = /localhost|127\.0\.0\.1|@postgres[:/]/.test(url);
   _pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    connectionString: url,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
     max: 8,                    // Leave 2 connections headroom on free tier
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
