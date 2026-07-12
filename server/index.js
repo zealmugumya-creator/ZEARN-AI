@@ -716,7 +716,12 @@ app.post('/api/auth/oauth/:provider', async (req, res) => {
 // KNOWLEDGE ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.post('/api/knowledge', async (req, res) => {
+// SECURITY (RAG poisoning): these write directly into the knowledge base
+// the model retrieves from at inference time. Left public, anyone could
+// inject facts to manipulate ZEARN's answers. The main chat app never
+// calls them (facts arrive via self-reflection + the admin seeder), so
+// they are now admin-gated.
+app.post('/api/knowledge', requireAdmin, async (req, res) => {
   try {
     const { fact, source, category, confidence } = req.body;
     if (!fact) return res.status(400).json({ error: 'fact required' });
@@ -726,7 +731,7 @@ app.post('/api/knowledge', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/knowledge/batch', async (req, res) => {
+app.post('/api/knowledge/batch', requireAdmin, async (req, res) => {
   try {
     const { facts = [] } = req.body;
     let count = 0;
@@ -1319,7 +1324,7 @@ app.post('/api/incident/:id/review', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/incident/staff/:name/report', async (req, res) => {
+app.get('/api/incident/staff/:name/report', requireAdmin, async (req, res) => {
   try {
     const report = await getStaffConfrontationReport(req.params.name, Number(req.query.days) || 30);
     res.json({ report, staffName: req.params.name });
@@ -1339,7 +1344,11 @@ app.get('/api/alerts/stream', (req, res) => {
 });
 
 // ── Business Intelligence: Shift Reports ─────────────────────────
-app.get('/api/business/shift-report', async (req, res) => {
+// SECURITY (OWASP A01): these expose executive briefings, shift reports,
+// the goods ledger, and staff confrontation reports — owner-only data
+// that was reachable by anyone who knew the URL. Now admin-gated. The
+// command-center / admin dashboards already send x-admin-token.
+app.get('/api/business/shift-report', requireAdmin, async (req, res) => {
   try {
     const hoursBack = Number(req.query.hours) || 8;
     const report = await generateShiftReport(hoursBack);
@@ -1347,7 +1356,7 @@ app.get('/api/business/shift-report', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/business/briefing', async (req, res) => {
+app.get('/api/business/briefing', requireAdmin, async (req, res) => {
   try {
     const briefing = await generateExecutiveBriefing();
     res.json(briefing);
@@ -1355,14 +1364,14 @@ app.get('/api/business/briefing', async (req, res) => {
 });
 
 // ── Goods Ledger ──────────────────────────────────────────────────
-app.post('/api/business/goods', async (req, res) => {
+app.post('/api/business/goods', requireAdmin, async (req, res) => {
   try {
     const entry = await logGoodsMovement(req.body);
     res.json({ success: true, entry });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
-app.get('/api/business/goods', async (req, res) => {
+app.get('/api/business/goods', requireAdmin, async (req, res) => {
   try {
     const hours = Number(req.query.hours) || 24;
     const summary = await getGoodsSummary(hours);
@@ -1371,7 +1380,9 @@ app.get('/api/business/goods', async (req, res) => {
 });
 
 // ── Knowledge Graph: Staff Profiles ──────────────────────────────
-app.get('/api/staff/:name', async (req, res) => {
+// SECURITY (OWASP A01): returns a named staff member's profile and
+// 30-day confrontation/incident report — sensitive PII, now admin-gated.
+app.get('/api/staff/:name', requireAdmin, async (req, res) => {
   try {
     const [profile, incidentReport] = await Promise.allSettled([
       getStaffProfile(req.params.name),
