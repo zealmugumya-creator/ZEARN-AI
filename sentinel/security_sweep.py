@@ -219,6 +219,11 @@ async def run_security_sweep(pool: asyncpg.Pool, runner_id: str = "unknown") -> 
 
 
 if __name__ == "__main__":
+    if not os.getenv("DATABASE_URL"):
+        print("SECURITY SWEEP SKIPPED: DATABASE_URL secret is not set "
+              "(GitHub repo -> Settings -> Secrets and variables -> Actions).")
+        raise SystemExit(0)
+
     async def main():
         pool = await asyncpg.create_pool(os.getenv("DATABASE_URL"))
         result = await run_security_sweep(pool, runner_id=os.getenv("RUNNER_ID", "manual"))

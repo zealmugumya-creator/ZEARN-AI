@@ -344,6 +344,11 @@ async def run_dependency_watch(pool: asyncpg.Pool, runner_id: str = "unknown") -
 
 
 if __name__ == "__main__":
+    if not os.getenv("DATABASE_URL"):
+        print("DEPENDENCY WATCH SKIPPED: DATABASE_URL secret is not set "
+              "(GitHub repo -> Settings -> Secrets and variables -> Actions).")
+        raise SystemExit(0)
+
     async def main():
         pool = await asyncpg.create_pool(os.getenv("DATABASE_URL"))
         result = await run_dependency_watch(pool, runner_id=os.getenv("RUNNER_ID", "manual"))
