@@ -173,6 +173,16 @@ if __name__ == "__main__":
                         help="Component names to skip this run")
     args = parser.parse_args()
 
+    if not os.getenv("DATABASE_URL"):
+        print("=" * 60)
+        print("SENTINEL SKIPPED: DATABASE_URL is not set.")
+        print("Add it as a repository secret:")
+        print("  GitHub repo -> Settings -> Secrets and variables -> Actions")
+        print("  -> New repository secret -> Name: DATABASE_URL")
+        print("(AGENT_URL, GEMINI_API_KEY, BRAVE_API_KEY also recommended.)")
+        print("=" * 60)
+        sys.exit(0)
+
     async def main():
         pool = await asyncpg.create_pool(os.getenv("DATABASE_URL"), min_size=1, max_size=5)
 
