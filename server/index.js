@@ -246,6 +246,30 @@ app.use(express.static(CLIENT_DIR, {
 //           ("No open ports detected") even though the server was
 //           about to come up fine. Now runs in the background AFTER
 //           the port is already bound and serving traffic.
+// Conversation persistence tables — the frontend has always called
+// /api/conversations but the routes and tables never existed, so the
+// sidebar history stayed empty and chats were lost on refresh.
+async function setupConversationTables() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS conversations (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      title TEXT NOT NULL DEFAULT 'New conversation',
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )`);
+  await query(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id BIGSERIAL PRIMARY KEY,
+      conversation_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_conversations_session ON conversations(session_id, updated_at DESC)`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id)`);
+}
+
 async function startupFast() {
   console.log('🚀 ZEARN OS v4.0 starting...');
 
@@ -269,6 +293,7 @@ async function startupFast() {
     setupSecurityTables(),
     setupAnalyticsTables(),
     setupNetworkTables(),
+    setupConversationTables(),
   ]);
 
   // Load local store (offline fallback) — fast, in-memory/file based
@@ -525,6 +550,22 @@ app.post('/api/chat/:conversationId', async (req, res) => {
     // ── Background tasks (non-blocking) ──────────────────────
     setImmediate(async () => {
       try {
+        // Persist the exchange when this is a real (created) conversation
+        if (conversationId && !conversationId.startsWith('tmp')) {
+          const touched = await query(
+            'UPDATE conversations SET updated_at = NOW() WHERE id = $1',
+            [conversationId]
+          );
+          if (touched.rowCount > 0) {
+            await query(
+              'INSERT INTO messages (conversation_id, role, content) VALUES ($1, $2, $3), ($1, $4, $5)',
+              [conversationId, 'user', trimmedMsg.slice(0, 32000), 'assistant', (fullResponse || '').slice(0, 64000)]
+            );
+          }
+        }
+      } catch {}
+
+      try {
         // Extract memories from this conversation
         await extractMemoriesFromConversation(sid, trimmedMsg, fullResponse, callAI);
       } catch {}
@@ -698,6 +739,121 @@ app.get('/api/knowledge/stats', async (req, res) => {
     const db = await countFacts();
     const local = localCountFacts();
     res.json({ database: db, local, total: db + local });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN LEARNING ROUTES — called by the GitHub Actions workflows
+// (zearn-seed.yml → /api/admin/knowledge/batch, zearn-learn.yml →
+// /api/admin/learn + /genesis/status). These endpoints did not exist,
+// so both workflows "succeeded" without ever seeding or learning.
+// ═══════════════════════════════════════════════════════════════
+
+function checkAdminKey(req, res) {
+  const key = req.headers['x-admin-key'] || req.headers['x-admin-token'] || req.body?.key;
+  if (!ADMIN_TOKEN || key !== ADMIN_TOKEN) {
+    res.status(401).json({ error: 'Invalid admin key' });
+    return false;
+  }
+  return true;
+}
+
+// POST /api/admin/knowledge/batch — bulk seed from the knowledge repo
+app.post('/api/admin/knowledge/batch', async (req, res) => {
+  if (!checkAdminKey(req, res)) return;
+  try {
+    const { facts = [] } = req.body;
+    let count = 0;
+    for (const f of facts) {
+      if (f.fact) {
+        await storeFact(f.fact, f.source || 'github-knowledge', f.confidence || 0.9, f.category || 'general');
+        count++;
+      }
+    }
+    res.json({ stored: count });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/admin/learn — trigger a knowledge reload cycle
+app.post('/api/admin/learn', async (req, res) => {
+  if (!checkAdminKey(req, res)) return;
+  try {
+    const loaded = await loadKnowledgeFiles();
+    const total = await countFacts();
+    res.json({ triggered: true, loaded: loaded ?? 'ok', total_facts: total });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /api/admin/trigger-learning — alias used by the monitor page
+app.post('/api/admin/trigger-learning', async (req, res) => {
+  if (!checkAdminKey(req, res)) return;
+  try {
+    const loaded = await loadKnowledgeFiles();
+    const total = await countFacts();
+    res.json({ triggered: true, message: `Learning cycle complete — ${total} facts in brain`, loaded: loaded ?? 'ok' });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// CONVERSATION ROUTES — the frontend sidebar has always called these
+// but they never existed; chats now persist across refreshes.
+// ═══════════════════════════════════════════════════════════════
+
+// POST /api/conversations — create a conversation
+app.post('/api/conversations', async (req, res) => {
+  try {
+    const sid = req.headers['x-session-id'] || 'anonymous';
+    const title = String(req.body?.title || 'New conversation').slice(0, 120);
+    const id = crypto.randomUUID();
+    await query('INSERT INTO conversations (id, session_id, title) VALUES ($1, $2, $3)', [id, sid, title]);
+    res.json({ id, title });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /api/conversations — list this session's conversations
+app.get('/api/conversations', async (req, res) => {
+  try {
+    const sid = req.headers['x-session-id'] || 'anonymous';
+    const r = await query(
+      'SELECT id, title, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
+      [sid]
+    );
+    res.json(r.rows);
+  } catch(e) { res.json([]); }
+});
+
+// GET /api/conversations/:id — full message history
+app.get('/api/conversations/:id', async (req, res) => {
+  try {
+    const r = await query(
+      'SELECT role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY id ASC LIMIT 500',
+      [req.params.id]
+    );
+    res.json({ id: req.params.id, messages: r.rows });
+  } catch(e) { res.json({ id: req.params.id, messages: [] }); }
+});
+
+// DELETE /api/conversations/:id — remove a conversation and its messages
+app.delete('/api/conversations/:id', async (req, res) => {
+  try {
+    const sid = req.headers['x-session-id'] || 'anonymous';
+    await query('DELETE FROM messages WHERE conversation_id = $1', [req.params.id]);
+    await query('DELETE FROM conversations WHERE id = $1 AND session_id = $2', [req.params.id, sid]);
+    res.json({ deleted: true });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /genesis/status — public summary consumed by zearn-learn.yml
+app.get('/genesis/status', async (req, res) => {
+  try {
+    const facts = await countFacts();
+    res.json({
+      version: '4.0.0',
+      self_sufficiency_score: { score: Math.min(100, Math.round(facts / 200)), facts },
+      knowledge_domains: localCountFacts(),
+      reasoning_modes: 6,
+      timestamp: new Date().toISOString(),
+    });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
