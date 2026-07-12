@@ -358,7 +358,10 @@ Content: ${content.slice(0, 6000)}`,
   });
 
   // ── GET /api/files/:id — download created file ───────────────────────────────
-  app.get('/api/files/:id', (req, res) => {
+  // Reserved sub-paths belong to the docAgent routes in index.js — pass through,
+  // otherwise this wildcard (registered first) swallows /api/files/list etc.
+  app.get('/api/files/:id', (req, res, next) => {
+    if (['list', 'download', 'generate', 'create'].includes(req.params.id)) return next();
     const entry = fileStore.get(req.params.id);
     if (!entry) return res.status(404).json({ error: 'File not found or expired' });
     res.setHeader('Content-Type', entry.mime);
