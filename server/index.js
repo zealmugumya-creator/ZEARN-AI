@@ -40,6 +40,7 @@ import cors          from 'cors';
 import https         from 'https';
 import path          from 'path';
 import fs            from 'fs';
+import os            from 'os';
 import { fileURLToPath } from 'url';
 
 // ── Core DB & Storage ─────────────────────────────────────────
@@ -829,6 +830,40 @@ app.get('/api/knowledge/stats', async (req, res) => {
     const local = localCountFacts();
     res.json({ database: db, local, total: db + local, vectors: vectorEnabled() ? 'active' : 'lexical' });
   } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /api/system/metrics — REAL server metrics for the home dashboard's
+// System Monitor (was faked with Math.random on the frontend).
+app.get('/api/system/metrics', async (req, res) => {
+  try {
+    const cpus = os.cpus().length || 1;
+    const load1 = os.loadavg()[0] || 0;
+    const cpuPct = Math.min(100, Math.round((load1 / cpus) * 100));
+    const sysMemPct = Math.round((1 - os.freemem() / os.totalmem()) * 100);
+    const rssMB = Math.round(process.memoryUsage().rss / 1048576);
+    let diskPct = null;
+    try {
+      if (typeof fs.statfsSync === 'function') {
+        const st = fs.statfsSync('/');
+        diskPct = Math.round((1 - st.bavail / st.blocks) * 100);
+      }
+    } catch {}
+    const facts = await countFacts().catch(() => 0);
+    let providers = [];
+    try { providers = getProviderStatus(); } catch {}
+    const dbOk = await healthCheck().catch(() => false);
+    res.json({
+      cpuPct, sysMemPct, diskPct, processMemMB: rssMB,
+      uptimeSec: Math.floor(process.uptime()),
+      facts,
+      db: dbOk ? 'ok' : 'error',
+      providersReady: providers.filter(p => p.status === 'ready').length,
+      providersTotal: providers.length,
+      vectors: vectorEnabled() ? 'active' : 'lexical',
+      node: process.version, platform: process.platform,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ═══════════════════════════════════════════════════════════════

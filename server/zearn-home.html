@@ -212,10 +212,10 @@ body{min-height:100vh;position:relative}
 
       <div class="card">
         <div class="card-title">SYSTEM OVERVIEW</div>
-        <div class="row"><span class="row-l"><span class="ic">💚</span>Health</span><span class="v-g">100%</span></div>
+        <div class="row"><span class="row-l"><span class="ic">💚</span>Health</span><span class="v-g" id="ov-health">…</span></div>
         <div class="row"><span class="row-l"><span class="ic">🔒</span>Security</span><span class="v-g">Secure</span></div>
-        <div class="row"><span class="row-l"><span class="ic">⚡</span>Performance</span><span class="v-g">Optimal</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🤖</span>AI Agents</span><span class="v-g">Active</span></div>
+        <div class="row"><span class="row-l"><span class="ic">📚</span>Knowledge</span><span class="v-g" id="ov-facts">…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🤖</span>Models ready</span><span class="v-g" id="ov-models">…</span></div>
       </div>
 
       <div class="card">
@@ -534,28 +534,50 @@ function drawSpark(){
 }
 drawSpark();
 
-function jitterMetrics(){
-  const cpu = 12+Math.round(Math.random()*14);
-  const ram = 36+Math.round(Math.random()*12);
-  const disk = 33+Math.round(Math.random()*6);
-  const net = 8+Math.round(Math.random()*10);
-  document.getElementById('m-cpu').textContent=cpu+'%'; document.getElementById('b-cpu').style.width=cpu+'%';
-  document.getElementById('m-ram').textContent=ram+'%'; document.getElementById('b-ram').style.width=ram+'%';
-  document.getElementById('m-disk').textContent=disk+'%'; document.getElementById('b-disk').style.width=disk+'%';
-  document.getElementById('m-net').textContent=net+'%'; document.getElementById('b-net').style.width=net+'%';
-  sparkData.shift(); sparkData.push(10+net*0.8+Math.random()*4);
-  drawSpark();
+// REAL system metrics from the backend (was faked with Math.random).
+// "NET" gauge now shows real backend round-trip latency.
+async function jitterMetrics(){
+  const set=(m,b,v)=>{const e=document.getElementById(m);if(e)e.textContent=v;const f=document.getElementById(b);if(f)f.style.width=(parseInt(v)||0)+'%';};
+  const t0=performance.now();
+  try{
+    const r=await fetch(`${API}/api/system/metrics`,{signal:AbortSignal.timeout(8000)});
+    const latency=Math.round(performance.now()-t0);
+    if(!r.ok)throw new Error('metrics '+r.status);
+    const m=await r.json();
+    set('m-cpu','b-cpu',(m.cpuPct??0)+'%');
+    set('m-ram','b-ram',(m.sysMemPct??0)+'%');
+    set('m-disk','b-disk',(m.diskPct!=null?m.diskPct:0)+'%');
+    // NET gauge → real latency (ms shown; bar scaled so <200ms reads healthy)
+    const netEl=document.getElementById('m-net');if(netEl)netEl.textContent=latency+'ms';
+    const netBar=document.getElementById('b-net');if(netBar)netBar.style.width=Math.min(100,Math.round(latency/5))+'%';
+    sparkData.shift(); sparkData.push(Math.max(4,Math.min(60,m.cpuPct||10)));
+    drawSpark();
+  }catch{
+    // backend unreachable — show dashes rather than fake numbers
+    ['m-cpu','m-ram','m-disk','m-net'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='—';});
+  }
 }
-setInterval(jitterMetrics, 4000);
+jitterMetrics(); setInterval(jitterMetrics, 8000);
 
 async function checkBackend(){
+  const set=(id,txt,cls)=>{const e=document.getElementById(id);if(e){e.textContent=txt;if(cls)e.className=cls;}};
   try{
-    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(6000) });
-    document.getElementById('be-status').textContent = r.ok ? 'Online' : 'Waking';
-    document.getElementById('be-status').className = r.ok ? 'v-g' : 'v-m';
-  }catch{ document.getElementById('be-status').textContent='Waking'; document.getElementById('be-status').className='v-m'; }
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(8000) });
+    const h = r.ok ? await r.json() : {};
+    set('be-status', r.ok ? 'Online' : 'Waking', r.ok ? 'v-g' : 'v-m');
+    set('ov-health', h.status === 'healthy' ? 'Healthy' : (h.status || 'degraded'), h.status === 'healthy' ? 'v-g' : 'v-m');
+    if (h.facts != null) set('ov-facts', Number(h.facts).toLocaleString() + ' facts', 'v-g');
+  }catch{
+    set('be-status','Waking','v-m'); set('ov-health','offline','v-m');
+  }
+  // Models ready — real provider availability
+  try{
+    const p = await (await fetch(`${API}/api/providers`,{signal:AbortSignal.timeout(8000)})).json();
+    const ready = p.filter(x=>x.status==='ready').length;
+    set('ov-models', ready + '/' + p.length + ' ready', ready>0 ? 'v-g' : 'v-m');
+  }catch{}
 }
-checkBackend(); setInterval(checkBackend, 60000);
+checkBackend(); setInterval(checkBackend, 30000);
 
 /* boot greeting */
 const hr = new Date().getHours();

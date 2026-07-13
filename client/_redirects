@@ -1,7 +1,7 @@
-# Merged operator dashboards → unified ZEARN Console (2026-07)
-# The monitor, command center, and home pages are consolidated into one
-# clean console. 302 (temporary) so this is easily reversible.
-/zearn-monitor.html    /zearn-console.html   302
-/command-center.html   /zearn-console.html   302
-/zearn-home.html       /zearn-console.html   302
-/console               /zearn-console.html   302
+# Unified dashboard = the green "Intelligent AI Partner" home.
+# Command center and monitor are merged into it. 302 (reversible).
+/command-center.html   /zearn-home.html   302
+/zearn-monitor.html    /zearn-home.html   302
+/zearn-console.html    /zearn-home.html   302
+/console               /zearn-home.html   302
+/dashboard             /zearn-home.html   302
