@@ -13,6 +13,7 @@
     "dev": "node --watch index.js",
     "fix": "node fix.cjs",
     "seed:force": "node forceReseed.js",
+    "test": "node test/smoke.mjs",
     "check": "node --check index.js && node --check aiProviders.js && node --check db.js && node --check knowledgeLoader.js && node --check agentRouter.js && node --check orchestrator.js && node --check mcpGateway.js && node --check webCrawler.js && node --check securitySystem.js && node --check analyticsEngine.js && node --check networkMonitor.js && echo '\u2705 All 11 files pass syntax check'",
     "deploy": "node fix.cjs && git add -A && git commit -m 'deploy: zearn-os v4.0' && git push origin main"
   },
