@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ZEARN Console</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --panel:#ffffff; --panel-2:#faf9f7; --line:#e8e6e1;
+    --ink:#1a1a19; --ink-2:#54524d; --ink-3:#8a877f;
+    --accent:#0a8fa8; --accent-ink:#fff;
+    --ok:#0a8f5b; --warn:#c0791f; --bad:#c23a49;
+    --ok-bg:#e7f4ee; --warn-bg:#faf0e0; --bad-bg:#f8e8ea;
+    --radius:12px;
+    --sans:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --bg:#111312; --panel:#1a1d1c; --panel-2:#171a19; --line:#2a2e2c;
+    --ink:#ecebe6; --ink-2:#a8a69e; --ink-3:#726f68;
+    --accent:#3bc4dc; --ok:#37c98a; --warn:#e0a94a; --bad:#e86b78;
+    --ok-bg:#12271f; --warn-bg:#2a2113; --bad-bg:#2a1518;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#111312; --panel:#1a1d1c; --panel-2:#171a19; --line:#2a2e2c;
+    --ink:#ecebe6; --ink-2:#a8a69e; --ink-3:#726f68;
+    --accent:#3bc4dc; --ok:#37c98a; --warn:#e0a94a; --bad:#e86b78;
+    --ok-bg:#12271f; --warn-bg:#2a2113; --bad-bg:#2a1518;
+  }
+  :root[data-theme="light"]{
+    --bg:#f7f7f5; --panel:#ffffff; --panel-2:#faf9f7; --line:#e8e6e1;
+    --ink:#1a1a19; --ink-2:#54524d; --ink-3:#8a877f;
+    --accent:#0a8fa8; --ok:#0a8f5b; --warn:#c0791f; --bad:#c23a49;
+    --ok-bg:#e7f4ee; --warn-bg:#faf0e0; --bad-bg:#f8e8ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  a{color:var(--accent);text-decoration:none}
+  button{font-family:inherit;cursor:pointer}
+
+  header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .head{display:flex;align-items:center;gap:14px;padding:14px 0}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
+  .logo .dot{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7effe0,var(--accent));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+  .head .sp{flex:1}
+  .status-pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+  .status-pill .led{width:8px;height:8px;border-radius:50%}
+  .led.ok{background:var(--ok)} .led.bad{background:var(--bad)} .led.warn{background:var(--warn)}
+  .icon-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);font-size:15px;display:grid;place-items:center}
+  .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+  nav.tabs{display:flex;gap:4px;padding:6px 0 0;overflow-x:auto}
+  nav.tabs button{border:none;background:none;color:var(--ink-2);font-size:13.5px;font-weight:600;padding:9px 13px;border-radius:8px;white-space:nowrap}
+  nav.tabs button.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  nav.tabs button:hover:not(.on){background:var(--panel-2);color:var(--ink)}
+
+  main{padding:22px 0 60px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:0 0 12px}
+  section{display:none}
+  section.on{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .grid{display:grid;gap:14px}
+  .cards{grid-template-columns:repeat(4,1fr)}
+  .two{grid-template-columns:1fr 1fr}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .stat .n{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+  .stat .l{font-size:12.5px;color:var(--ink-2);margin-top:6px}
+  .card h3{margin:0 0 14px;font-size:14px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+  .card h3 .badge{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);font-weight:500}
+
+  .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .row:last-child{border-bottom:0}
+  .row .name{flex:1;color:var(--ink)}
+  .row .tag{font-size:11px;font-weight:600;padding:3px 9px;border-radius:6px;font-family:var(--mono)}
+  .tag.ok{color:var(--ok);background:var(--ok-bg)} .tag.warn{color:var(--warn);background:var(--warn-bg)} .tag.bad{color:var(--bad);background:var(--bad-bg)}
+  .tag.muted{color:var(--ink-3);background:var(--panel-2)}
+
+  .btn{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:9px 15px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .btn.primary:hover{filter:brightness(1.06);color:var(--accent-ink)}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+
+  .quick{grid-template-columns:repeat(3,1fr)}
+  .quick a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;color:var(--ink);transition:border-color .15s,transform .15s}
+  .quick a:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .quick .qi{font-size:22px;margin-bottom:10px}
+  .quick .qt{font-weight:650;font-size:14.5px}
+  .quick .qd{font-size:12.5px;color:var(--ink-2);margin-top:3px}
+
+  .thought{padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--ink-2)}
+  .thought:last-child{border-bottom:0}
+  .thought .t{color:var(--ink)}
+  .thought .when{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:3px}
+
+  input.tok{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font-family:var(--mono);font-size:13px}
+  input.tok:focus{outline:none;border-color:var(--accent)}
+  .muted{color:var(--ink-3);font-size:12.5px}
+  pre.out{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:12px;font-family:var(--mono);font-size:12px;color:var(--ink-2);overflow-x:auto;white-space:pre-wrap;margin:12px 0 0;max-height:280px;overflow-y:auto}
+  .empty{color:var(--ink-3);font-size:13px;padding:8px 0}
+  h2.page{font-size:19px;font-weight:700;letter-spacing:-.015em;margin:0 0 4px}
+  p.sub{color:var(--ink-2);font-size:13.5px;margin:0 0 20px}
+  @media (max-width:820px){.cards{grid-template-columns:repeat(2,1fr)}.two,.quick{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="head">
+      <div class="logo"><span class="dot"></span> ZEARN Console</div>
+      <span class="status-pill" id="hpill"><span class="led warn" id="hled"></span><span id="htext">connecting…</span></span>
+      <div class="sp"></div>
+      <button class="icon-btn" id="refresh" title="Refresh">↻</button>
+      <button class="icon-btn" id="theme" title="Toggle theme">◐</button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="on" data-t="overview">Overview</button>
+      <button data-t="system">System</button>
+      <button data-t="brain">Brain</button>
+      <button data-t="admin">Admin</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- OVERVIEW -->
+  <section class="on" id="s-overview">
+    <h2 class="page">System overview</h2>
+    <p class="sub">Live status of the ZEARN backend, models, and knowledge — refreshed every 20 seconds.</p>
+    <div class="grid cards" id="stat-cards"></div>
+    <div style="height:20px"></div>
+    <p class="eyebrow">Jump to</p>
+    <div class="grid quick">
+      <a href="/index.html"><div class="qi">💬</div><div class="qt">Chat</div><div class="qd">Talk to ZEARN, generate files</div></a>
+      <a href="/notebook.html"><div class="qi">📓</div><div class="qt">Notebook</div><div class="qd">Grounded research on your sources</div></a>
+      <a href="/vision-panel.html"><div class="qi">👁</div><div class="qt">Vision</div><div class="qd">Camera & image analysis</div></a>
+    </div>
+  </section>
+
+  <!-- SYSTEM -->
+  <section id="s-system">
+    <h2 class="page">System &amp; models</h2>
+    <p class="sub">Backend health and every AI provider's live availability.</p>
+    <div class="grid two">
+      <div class="card">
+        <h3>Health <span class="badge" id="health-when"></span></h3>
+        <div id="health-rows"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h3>AI providers <span class="badge" id="prov-count"></span></h3>
+        <div id="prov-rows"><div class="empty">Loading…</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BRAIN -->
+  <section id="s-brain">
+    <h2 class="page">Knowledge brain</h2>
+    <p class="sub">Facts stored, retrieval routing, and ZEARN's autonomous thoughts.</p>
+    <div class="grid two">
+      <div class="card">
+        <h3>Knowledge &amp; routing</h3>
+        <div id="brain-rows"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h3>Recent thoughts <span class="badge">autonomous</span></h3>
+        <div id="thoughts"><div class="empty">Loading…</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="s-admin">
+    <h2 class="page">Admin controls</h2>
+    <p class="sub">Protected actions and dashboards. Your admin token is stored only in this browser.</p>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Admin token</h3>
+      <input class="tok" id="admin-token" type="password" placeholder="Paste your ADMIN_TOKEN to unlock protected data"/>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn" id="save-token">Save token</button>
+        <button class="btn primary" id="run-learn">🧠 Trigger learning cycle</button>
+      </div>
+      <pre class="out" id="admin-out" style="display:none"></pre>
+    </div>
+    <div class="grid two">
+      <div class="card"><h3>Analytics</h3><div id="analytics-rows"><div class="empty">Unlock with an admin token.</div></div></div>
+      <div class="card"><h3>Security &amp; network</h3><div id="secnet-rows"><div class="empty">Unlock with an admin token.</div></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+const $ = s => document.querySelector(s);
+const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+const esc = s => String(s ?? '').replace(/[<>&]/g, m => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[m]));
+
+// ── Theme (authoritative over the media query) ──
+(function(){ try { const t = localStorage.getItem('zc-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch{} })();
+$('#theme').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme')
+    || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('zc-theme', next); } catch{}
+};
+
+// ── Tabs ──
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 's-' + b.dataset.t));
+});
+
+async function getJSON(path, opts) {
+  const r = await fetch(API + path, opts);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const tagClass = s => s === 'ready' || s === 'ok' || s === 'healthy' ? 'ok'
+  : s === 'cooldown' || s === 'degraded' ? 'warn'
+  : s === 'not configured' ? 'muted' : 'bad';
+
+// ── Overview + system ──
+async function loadHealth() {
+  try {
+    const h = await getJSON('/health');
+    const ok = h.status === 'healthy';
+    $('#hled').className = 'led ' + (ok ? 'ok' : 'warn');
+    $('#htext').textContent = ok ? 'Operational' : (h.status || 'degraded');
+    $('#health-when').textContent = new Date().toLocaleTimeString();
+    const up = h.uptime ? (h.uptime >= 3600 ? (h.uptime/3600).toFixed(1)+'h' : Math.round(h.uptime/60)+'m') : '—';
+    $('#stat-cards').innerHTML = '';
+    [['Facts', (h.facts ?? 0).toLocaleString()], ['Database', h.db === 'ok' ? 'OK' : 'error'],
+     ['Uptime', up], ['Version', 'v' + (h.version || '?')]].forEach(([l, n]) => {
+      $('#stat-cards').appendChild(el('div', 'card stat', `<div class="n">${esc(n)}</div><div class="l">${l}</div>`));
+    });
+    const rows = [['Status', h.status, tagClass(h.status)], ['Database', h.db, tagClass(h.db)],
+      ['Node', h.node || '—', 'muted'], ['Uptime', up, 'muted'], ['Version', 'v'+(h.version||'?'), 'muted']];
+    $('#health-rows').innerHTML = rows.map(([n, v, c]) =>
+      `<div class="row"><span class="name">${n}</span><span class="tag ${c}">${esc(v)}</span></div>`).join('');
+  } catch {
+    $('#hled').className = 'led bad'; $('#htext').textContent = 'Unreachable';
+    $('#health-rows').innerHTML = '<div class="empty">Backend unreachable.</div>';
+  }
+}
+async function loadProviders() {
+  try {
+    const p = await getJSON('/api/providers');
+    const ready = p.filter(x => x.status === 'ready').length;
+    $('#prov-count').textContent = ready + '/' + p.length + ' ready';
+    $('#prov-rows').innerHTML = p.map(x =>
+      `<div class="row"><span class="name">${esc(x.name)}</span><span class="tag ${tagClass(x.status)}">${esc(x.status)}</span></div>`).join('');
+  } catch { $('#prov-rows').innerHTML = '<div class="empty">Could not load providers.</div>'; }
+}
+async function loadBrain() {
+  try {
+    const k = await getJSON('/api/knowledge/stats');
+    let routing = {};
+    try { routing = (await getJSON('/api/router/stats')).stats || {}; } catch {}
+    const modelCount = Object.keys(routing).length;
+    $('#brain-rows').innerHTML = [
+      ['Facts in database', (k.database ?? 0).toLocaleString(), 'ok'],
+      ['Local facts', (k.local ?? 0).toLocaleString(), 'muted'],
+      ['Total knowledge', (k.total ?? 0).toLocaleString(), 'ok'],
+      ['Models tracked', modelCount, 'muted'],
+    ].map(([n, v, c]) => `<div class="row"><span class="name">${n}</span><span class="tag ${c}">${esc(v)}</span></div>`).join('');
+  } catch { $('#brain-rows').innerHTML = '<div class="empty">Could not load knowledge stats.</div>'; }
+}
+async function loadThoughts() {
+  try {
+    const t = await getJSON('/api/thoughts');
+    const list = Array.isArray(t) ? t : (t.thoughts || []);
+    $('#thoughts').innerHTML = list.length ? list.slice(0, 8).map(x => {
+      const txt = typeof x === 'string' ? x : (x.thought || x.text || x.content || JSON.stringify(x));
+      const when = x.created_at || x.timestamp;
+      return `<div class="thought"><div class="t">${esc(txt).slice(0, 220)}</div>${when ? `<div class="when">${new Date(when).toLocaleString()}</div>` : ''}</div>`;
+    }).join('') : '<div class="empty">No thoughts yet — trigger a learning cycle.</div>';
+  } catch { $('#thoughts').innerHTML = '<div class="empty">Thoughts unavailable.</div>'; }
+}
+
+// ── Admin ──
+const tokenKey = 'zc-admin-token';
+$('#admin-token').value = (()=>{ try { return localStorage.getItem(tokenKey) || ''; } catch { return ''; } })();
+$('#save-token').onclick = () => { try { localStorage.setItem(tokenKey, $('#admin-token').value.trim()); } catch{}; loadAdmin(); showOut('Token saved.'); };
+function adminHeaders() { const t = $('#admin-token').value.trim(); return t ? { 'x-admin-token': t, 'x-admin-key': t } : {}; }
+function showOut(msg) { const o = $('#admin-out'); o.style.display = 'block'; o.textContent = msg; }
+
+$('#run-learn').onclick = async () => {
+  const t = $('#admin-token').value.trim();
+  if (!t) return showOut('Enter your admin token first.');
+  showOut('Triggering learning cycle…');
+  try {
+    const r = await fetch(API + '/api/admin/learn', { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders() }, body: JSON.stringify({ key: t }) });
+    const j = await r.json();
+    showOut(r.ok ? '✅ ' + JSON.stringify(j, null, 2) : '❌ ' + (j.error || r.status));
+    if (r.ok) { loadBrain(); loadThoughts(); }
+  } catch (e) { showOut('❌ ' + e.message); }
+};
+
+async function loadAdmin() {
+  const t = $('#admin-token').value.trim();
+  if (!t) return;
+  try {
+    const a = await getJSON('/api/analytics/dashboard', { headers: adminHeaders() });
+    $('#analytics-rows').innerHTML = Object.entries(a).slice(0, 8).map(([k, v]) =>
+      `<div class="row"><span class="name">${esc(k)}</span><span class="tag muted">${esc(typeof v === 'object' ? JSON.stringify(v).slice(0,40) : v)}</span></div>`).join('') || '<div class="empty">No analytics data.</div>';
+  } catch (e) { $('#analytics-rows').innerHTML = `<div class="empty">${e.message === 'HTTP 403' || e.message === 'HTTP 401' ? 'Invalid admin token.' : 'Unavailable.'}</div>`; }
+  try {
+    const s = await getJSON('/api/security/summary', { headers: adminHeaders() });
+    $('#secnet-rows').innerHTML = Object.entries(s).slice(0, 8).map(([k, v]) =>
+      `<div class="row"><span class="name">${esc(k)}</span><span class="tag muted">${esc(typeof v === 'object' ? JSON.stringify(v).slice(0,40) : v)}</span></div>`).join('') || '<div class="empty">No security data.</div>';
+  } catch { $('#secnet-rows').innerHTML = '<div class="empty">Unavailable (needs admin token).</div>'; }
+}
+
+// ── Refresh loop ──
+function refreshAll() { loadHealth(); loadProviders(); loadBrain(); loadThoughts(); loadAdmin(); }
+$('#refresh').onclick = refreshAll;
+refreshAll();
+setInterval(refreshAll, 20000);
+</script>
+</body>
+</html>

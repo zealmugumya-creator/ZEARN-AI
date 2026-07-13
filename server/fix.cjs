@@ -33,6 +33,7 @@ const files = [
   ['network.html',        '../client/network.html'],
   ['zearn-living.html',   '../client/zearn-living.html'],
   ['zearn-home.html',     '../client/zearn-home.html'],
+  ['zearn-console.html',  '../client/zearn-console.html'],
   ['manifest.json',       '../client/manifest.json'],
   // sw.js already written above with build stamp — skip here
 ];
