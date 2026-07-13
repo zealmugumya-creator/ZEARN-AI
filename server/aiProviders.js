@@ -109,27 +109,54 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
   // straight to Gemini rather than falling through to a provider that
   // would silently ignore the image and answer as if it weren't there.
   if (options.image) {
+    const mime = options.imageMime || 'image/jpeg';
+    const visionTried = [];
+
+    // Build an ordered list of vision attempts. Gemini first (best free
+    // vision), then OpenRouter and Together as fallbacks so a Gemini quota
+    // (429) no longer kills image analysis entirely.
+    const attempts = [];
     const geminiSlot = getGeminiKey();
-    if (!geminiSlot) {
+    if (geminiSlot) attempts.push({
+      name: `Gemini (${geminiSlot.slot}, vision)`, slot: geminiSlot.slot,
+      run: () => geminiVision(geminiSlot.key, sys, userMessage, history, temp, options.image, mime),
+    });
+    const orKey = e('OPENROUTER_API_KEY');
+    if (orKey && ready('OpenRouterVision')) attempts.push({
+      name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
+      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime),
+    });
+    const togKey = e('TOGETHER_API_KEY');
+    if (togKey && ready('TogetherVision')) attempts.push({
+      name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
+      run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime),
+    });
+
+    if (attempts.length === 0) {
       return {
-        response: '⚠️ I can see you attached an image, but image analysis requires a Gemini API key, which is not currently configured on this server. Add GEMINI_API_KEY in the environment to enable vision.',
+        response: '⚠️ I can see you attached an image, but no vision-capable API key is configured. Add a GEMINI_API_KEY (or OPENROUTER_API_KEY / TOGETHER_API_KEY) in the environment to enable image analysis.',
         provider: 'offline',
       };
     }
-    try {
-      console.log(`🤖 Trying ${geminiSlot.slot} (vision, temp=${temp})...`);
-      const text = await geminiVision(geminiSlot.key, sys, userMessage, history, temp, options.image, options.imageMime || 'image/jpeg');
-      console.log(`✅ ${geminiSlot.slot} (vision) OK`);
-      return { response: text, provider: `Gemini (${geminiSlot.slot}, vision)` };
-    } catch (err) {
-      const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
-      cooldown(geminiSlot.slot, isRate ? RATE_CD : ERR_CD);
-      console.error(`❌ ${geminiSlot.slot} (vision): ${String(err.message).slice(0, 100)}`);
-      return {
-        response: `⚠️ I see you attached an image, but couldn't analyze it right now (${err.message.slice(0, 150)}). Please try again in a moment.`,
-        provider: 'offline',
-      };
+
+    for (const a of attempts) {
+      try {
+        console.log(`🤖 Trying ${a.name} (temp=${temp})...`);
+        const text = await a.run();
+        console.log(`✅ ${a.name} OK`);
+        return { response: text, provider: a.name };
+      } catch (err) {
+        visionTried.push(a.name);
+        const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+        cooldown(a.slot, isRate ? RATE_CD : ERR_CD);
+        console.error(`❌ ${a.name}: ${String(err.message).slice(0, 120)}`);
+      }
     }
+
+    return {
+      response: `⚠️ I can see your image, but every vision provider is temporarily unavailable (tried: ${visionTried.join(', ')}). This is usually a quota limit — please try again in a few minutes, or add another vision API key.`,
+      provider: 'offline',
+    };
   }
 
   // ── Try Groq (multi-key) ──────────────────────────────────
@@ -303,6 +330,51 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime) 
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Gemini vision: empty response');
+  return text;
+}
+
+// ── OPENROUTER (VISION) — free multimodal fallback when Gemini is out of quota ──
+// OpenRouter uses the OpenAI chat-completions shape with an image_url part,
+// and it wants the FULL data URI, not raw base64.
+async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime) {
+  const dataUri = `data:${imageMime};base64,${imageBase64}`;
+  const messages = [];
+  if (sys) messages.push({ role: 'system', content: sys });
+  for (const h of hist.slice(-4)) messages.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content });
+  messages.push({
+    role: 'user',
+    content: [
+      { type: 'text', text: user || 'Describe what you see in this image in detail.' },
+      { type: 'image_url', image_url: { url: dataUri } },
+    ],
+  });
+  const j = await post('openrouter.ai', '/api/v1/chat/completions',
+    { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://zearn-frontend.pages.dev', 'X-Title': 'ZEARN AI' },
+    { model: 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 });
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+  const text = j.choices?.[0]?.message?.content;
+  if (!text) throw new Error('OpenRouter vision: empty response');
+  return text;
+}
+
+// ── TOGETHER (VISION) — second free multimodal fallback ──
+async function togetherVision(key, sys, user, hist, temp, imageBase64, imageMime) {
+  const dataUri = `data:${imageMime};base64,${imageBase64}`;
+  const messages = [];
+  if (sys) messages.push({ role: 'system', content: sys });
+  messages.push({
+    role: 'user',
+    content: [
+      { type: 'text', text: user || 'Describe what you see in this image in detail.' },
+      { type: 'image_url', image_url: { url: dataUri } },
+    ],
+  });
+  const j = await post('api.together.xyz', '/v1/chat/completions',
+    { Authorization: `Bearer ${key}` },
+    { model: 'meta-llama/Llama-3.2-11B-Vision-Instruct-Turbo', messages, temperature: temp, max_tokens: 4096 });
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+  const text = j.choices?.[0]?.message?.content;
+  if (!text) throw new Error('Together vision: empty response');
   return text;
 }
 
