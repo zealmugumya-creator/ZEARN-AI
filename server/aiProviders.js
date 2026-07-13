@@ -112,36 +112,39 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const mime = options.imageMime || 'image/jpeg';
     const visionTried = [];
 
-    // Build an ordered list of vision attempts. Gemini first (best free
-    // vision), then OpenRouter and Together as fallbacks so a Gemini quota
-    // (429) no longer kills image analysis entirely.
-    const attempts = [];
-    const geminiSlot = getGeminiKey();
-    if (geminiSlot) attempts.push({
-      name: `Gemini (${geminiSlot.slot}, vision)`, slot: geminiSlot.slot,
-      run: () => geminiVision(geminiSlot.key, sys, userMessage, history, temp, options.image, mime),
-    });
+    // Every CONFIGURED vision provider, regardless of cooldown. Unlike text
+    // chat (which has 7 interchangeable providers), an attached image has no
+    // fallback path — so if every vision provider is cooling down we still
+    // attempt them rather than refuse, trying ready ones first.
+    const firstGeminiKey = () => {
+      for (let i = 1; i <= 7; i++) { const k = e(`GEMINI_API_KEY_${i}`); if (k) return { k, slot: `Gemini_${i}` }; }
+      const k = e('GEMINI_API_KEY'); return k ? { k, slot: 'Gemini' } : null;
+    };
+    const gem = firstGeminiKey();
     const orKey = e('OPENROUTER_API_KEY');
-    if (orKey && ready('OpenRouterVision')) attempts.push({
-      name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
-      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime),
-    });
     const togKey = e('TOGETHER_API_KEY');
-    if (togKey && ready('TogetherVision')) attempts.push({
-      name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
-      run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime),
-    });
 
-    if (attempts.length === 0) {
+    const providers = [];
+    if (gem) providers.push({ name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
+      run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime) });
+    if (orKey) providers.push({ name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
+      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime) });
+    if (togKey) providers.push({ name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
+      run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime) });
+
+    if (providers.length === 0) {
       return {
-        response: '⚠️ I can see you attached an image, but no vision-capable API key is configured. Add a GEMINI_API_KEY (or OPENROUTER_API_KEY / TOGETHER_API_KEY) in the environment to enable image analysis.',
+        response: '⚠️ I can see you attached an image, but no vision-capable API key is configured on the server. Add GEMINI_API_KEY (or OPENROUTER_API_KEY / TOGETHER_API_KEY) to enable image analysis.',
         provider: 'offline',
       };
     }
 
-    for (const a of attempts) {
+    // Ready providers first, then cooled-down ones as a last resort.
+    providers.sort((a, b) => (ready(b.slot) ? 1 : 0) - (ready(a.slot) ? 1 : 0));
+
+    for (const a of providers) {
       try {
-        console.log(`🤖 Trying ${a.name} (temp=${temp})...`);
+        console.log(`🤖 Trying ${a.name} (vision, temp=${temp})...`);
         const text = await a.run();
         console.log(`✅ ${a.name} OK`);
         return { response: text, provider: a.name };
@@ -154,7 +157,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     }
 
     return {
-      response: `⚠️ I can see your image, but every vision provider is temporarily unavailable (tried: ${visionTried.join(', ')}). This is usually a quota limit — please try again in a few minutes, or add another vision API key.`,
+      response: `⚠️ I can see your image, but all ${providers.length} vision provider(s) are rate-limited right now (tried: ${visionTried.join(', ')}). Free-tier image quotas reset over time — please try again in a few minutes, or ask your admin to add a fresh vision API key.`,
       provider: 'offline',
     };
   }
