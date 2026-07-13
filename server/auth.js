@@ -15,7 +15,18 @@ import { getPool } from './db.js';
 // below this line works unchanged.
 const pool = getPool();
 
-const JWT_SECRET  = process.env.JWT_SECRET  || process.env.ADMIN_TOKEN || 'zearn-secret-change-me';
+// SECURITY (SEC-05): never let the signing key silently fall back to a
+// public hardcoded string in production — any token would be forgeable.
+// Prefer an explicit JWT_SECRET; ADMIN_TOKEN is a fallback; the dev-only
+// literal is used only outside production.
+const JWT_SECRET = process.env.JWT_SECRET
+  || process.env.ADMIN_TOKEN
+  || (process.env.NODE_ENV === 'production'
+        ? (() => { throw new Error('[FATAL] JWT_SECRET or ADMIN_TOKEN must be set in production'); })()
+        : 'zearn-dev-secret-not-for-production');
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  console.warn('[Auth] JWT_SECRET not set — falling back to ADMIN_TOKEN as the signing key. Set a distinct JWT_SECRET on Render for stronger separation.');
+}
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 
 // ── Setup auth tables ─────────────────────────────────────────
