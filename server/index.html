@@ -1268,6 +1268,21 @@ function addActions(body,bubble,full){
       }
     };
     acts.appendChild(dl);
+
+    // ── Preview button — see the code rendered (HTML runs live in a
+    // sandboxed iframe; other languages show highlighted source). Opens
+    // the artifact/workspace panel. This is the "show preview" for vibe coding.
+    const lang = (codeMatch[1]||'').toLowerCase();
+    const code = codeMatch[2].trim();
+    const looksHtml = /<!doctype html|<html|<body|<div|<svg|<style|<script/i.test(code);
+    const type = ({html:'html',htm:'html',xml:'html',svg:'html',jsx:'html',vue:'html',
+      js:'js',javascript:'js',ts:'ts',typescript:'ts',css:'css',json:'json',
+      md:'md',markdown:'md',csv:'csv',py:'py',python:'py',sql:'sql',bash:'bash'})[lang]
+      || (looksHtml ? 'html' : 'txt');
+    const pv=document.createElement('button');pv.className='act-btn';pv.innerHTML='▶ Preview';
+    pv.onclick=()=>{ try{ apSetContent({title:'Preview', content:code, format:type}); }
+      catch(e){ console.error('preview',e); } };
+    acts.appendChild(pv);
   }
   // ── Contextual action suggestions ──────────────────────────
   const suggestions = [];
