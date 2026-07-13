@@ -62,6 +62,21 @@ files.forEach(([src, dst]) => {
   }
 });
 
+// Sync PWA icons (server/icons is source of truth) → client/icons so the
+// installable app always ships its icon set. Without these the manifest's
+// 192/512 icons 404 and browsers refuse to show the Install prompt.
+const iconSrc = path.join(__dirname, 'icons');
+if (fs.existsSync(iconSrc)) {
+  const iconDst = path.join(__dirname, '../client/icons');
+  fs.mkdirSync(iconDst, { recursive: true });
+  let icons = 0;
+  for (const f of fs.readdirSync(iconSrc)) {
+    if (f.endsWith('.png')) { fs.copyFileSync(path.join(iconSrc, f), path.join(iconDst, f)); icons++; }
+  }
+  console.log(`✅ ${icons} PWA icons → client/icons/`);
+  ok += icons;
+}
+
 console.log(`\n✅ ${ok} files written to client/`);
 
 // ── Quick verification ────────────────────────────────────────
