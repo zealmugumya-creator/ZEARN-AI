@@ -273,18 +273,32 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
     if (words.length === 0) return [];
     let result;
     try {
+      // Rank by TEXTUAL RELEVANCE (ts_rank_cd), not just static confidence.
+      // Previously this ordered by confidence DESC, so a barely-related fact
+      // with high confidence outranked the fact that actually answered the
+      // query. ts_rank_cd scores how well each fact matches the query terms;
+      // we then bias slightly by confidence. This is a real relevance upgrade
+      // with no embedding API required (Postgres tsvector = lexical vectors).
       const tsQuery = words.map(w => w + ':*').join(' | ');
       result = await pool.query(
-        `SELECT fact, category, confidence FROM knowledge
+        `SELECT fact, category, confidence,
+                ts_rank_cd(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
+         FROM knowledge
          WHERE to_tsvector('english', fact) @@ to_tsquery('english', $1)
-         ORDER BY confidence DESC LIMIT $2`,
+         ORDER BY rank * (0.5 + confidence) DESC
+         LIMIT $2`,
         [tsQuery, limit]
       );
     } catch {
+      // Fallback: rank by how many query words each fact contains (ILIKE),
+      // so multi-term matches beat single-term ones.
+      const scoreExpr = words.map((w, i) => `(CASE WHEN fact ILIKE $${i+1} THEN 1 ELSE 0 END)`).join(' + ');
       const conditions = words.map((w, i) => `fact ILIKE $${i+1}`).join(' OR ');
       const params = words.map(w => `%${w}%`);
       result = await pool.query(
-        `SELECT fact, category, confidence FROM knowledge WHERE ${conditions} ORDER BY confidence DESC LIMIT ${limit}`,
+        `SELECT fact, category, confidence, (${scoreExpr}) AS rank
+         FROM knowledge WHERE ${conditions}
+         ORDER BY rank DESC, confidence DESC LIMIT ${limit}`,
         params
       );
     }

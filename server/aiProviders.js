@@ -162,6 +162,21 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     };
   }
 
+  // ── Try local/self-hosted model FIRST (free, private, no quota) ──
+  if (e('LOCAL_LLM_URL')) {
+    const t0 = Date.now();
+    try {
+      console.log(`🤖 Trying Local LLM (${e('LOCAL_LLM_MODEL') || 'self-hosted'})...`);
+      const text = await localLLM(sys, userMessage, history, temp);
+      console.log('✅ Local LLM OK');
+      recordModelSuccess('LocalLLM', Date.now() - t0);
+      return { response: text, provider: `Local (${e('LOCAL_LLM_MODEL') || 'self-hosted'})` };
+    } catch (err) {
+      recordModelFailure('LocalLLM');
+      console.error(`❌ Local LLM: ${String(err.message).slice(0, 120)} — falling back to cloud`);
+    }
+  }
+
   // ── Try Groq (multi-key) ──────────────────────────────────
   const groqSlot = getGroqKey();
   if (groqSlot) {
@@ -229,6 +244,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
 
 export function getProviderStatus() {
   const rows = [];
+  if (e('LOCAL_LLM_URL')) rows.push({ name: `Local (${e('LOCAL_LLM_MODEL') || 'self-hosted'})`, configured: true, status: ready('LocalLLM') ? 'ready' : 'cooldown' });
   for (let i = 1; i <= 4; i++) {
     const k = e(`GROQ_API_KEY_${i}`);
     if (k) rows.push({ name: `Groq_${i}`, configured: true, status: ready(`Groq_${i}`) ? 'ready' : 'cooldown' });
@@ -281,6 +297,31 @@ function post(host, path, headers, body) {
     req.write(b);
     req.end();
   });
+}
+
+// ── LOCAL / SELF-HOSTED MODEL (zero API keys) ─────────────────
+// Works with any OpenAI-compatible local server: Ollama, LM Studio,
+// llama.cpp, vLLM, text-generation-webui. Set LOCAL_LLM_URL (e.g.
+// http://localhost:11434/v1 for Ollama) and LOCAL_LLM_MODEL. Uses Node's
+// built-in fetch. This is the answer to "tired of API keys" — run your
+// own model and ZEARN never touches a cloud provider.
+async function localLLM(sys, user, hist, temp = 0.5) {
+  const base = e('LOCAL_LLM_URL').replace(/\/+$/, '');
+  const model = e('LOCAL_LLM_MODEL') || 'llama3.2';
+  const headers = { 'Content-Type': 'application/json' };
+  const lk = e('LOCAL_LLM_KEY');
+  if (lk) headers.Authorization = `Bearer ${lk}`;
+  const resp = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000, stream: false }),
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!resp.ok) throw new Error(`Local LLM HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+  const j = await resp.json();
+  const text = j.choices?.[0]?.message?.content || j.message?.content;
+  if (!text) throw new Error('Local LLM: empty response');
+  return text;
 }
 
 // ── GROQ ──────────────────────────────────────────────────────

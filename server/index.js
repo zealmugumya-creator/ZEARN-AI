@@ -378,6 +378,36 @@ async function startupSlow() {
 // MAIN CHAT ROUTE
 // ═══════════════════════════════════════════════════════════════
 
+// Derive a clean document title from the user's request. Prefers an
+// explicit quoted title ("titled/called 'X'"); otherwise strips the
+// command verbs and format words. Fixes filenames like
+// "titled__test___with_two_paragraphs_about".
+function deriveDocTitle(msg) {
+  const quoted = msg.match(/\b(?:titled|called|named|title[:]?)\s*["“']([^"”']{2,80})["”']/i)
+              || msg.match(/["“']([^"”']{3,80})["”']/);
+  if (quoted) return quoted[1].trim();
+  const cleaned = msg
+    .replace(/^\s*(please\s+)?(create|generate|make|build|write|produce|draft|prepare|give me|i (?:need|want))\s+(me\s+)?(a|an|the)?\s*/i, '')
+    .replace(/\b(pdf|docx|word|excel|xlsx|spreadsheet|powerpoint|pptx|slides?|deck|csv|json|xml|markdown|md|zip|document|file|report|proposal|invoice|business\s+plan)\b/gi, '')
+    .replace(/\b(titled|called|named|about|on|for|with|regarding)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (cleaned.slice(0, 70) || 'ZEARN Document').replace(/^\w/, c => c.toUpperCase());
+}
+
+// Strip the model's conversational wrapper so the generated document
+// contains only the substantive content, not "Sure! Here's the PDF…".
+function cleanDocContent(text) {
+  let t = String(text || '');
+  // Drop a leading chatty preamble line ending in a colon
+  t = t.replace(/^\s*(sure|certainly|absolutely|of course|okay|ok|here(?:'s| is)|i'?ll?|i will|i have|below is|as requested)[^\n]{0,160}:\s*\n+/i, '');
+  // Drop a leading markdown horizontal rule the model adds after the preamble
+  t = t.replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*\n+/, '');
+  // Drop a trailing "Let me know if…" style sign-off
+  t = t.replace(/\n+\s*(let me know|feel free|i hope this|would you like|do you want)[^\n]*$/i, '');
+  return t.trim() || text;
+}
+
 app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   const { conversationId } = req.params;
   const { message, history = [], mode = 'auto', image, imageMime } = req.body;
@@ -442,7 +472,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
       security: '\n\n[MODE: SECURITY] Apply OWASP Top 10. For each vulnerability found: explain the risk, show the vulnerable code, provide the complete fixed code. Give a security score. Write actionable remediation steps.',
       notebook: '\n\n[MODE: NOTEBOOK] Create structured, well-formatted notes with clear headings, examples, and key takeaways. Format for easy reference.',
       files: '\n\n[MODE: FILES — CRITICAL] Generate the COMPLETE file content right now. Put 100% of the content inside a single markdown code block with the correct language tag. No truncation. No "continued in next message". The entire file, complete, ready to download.',
-      auto: '\n\n[MODE: AUTO] Intelligently detect what the user needs and deliver the COMPLETE result. If they want code — write all of it. If they want a document — write all of it. Never give a partial answer.',
+      auto: '\n\n[MODE: AUTO] Match the response to the request: a quick question gets a short, direct answer (1–3 sentences, no padding); a request to build code or a document gets the complete artifact. Never inflate a simple answer.',
     };
     if (modeInstructions[activeMode]) systemPrompt += modeInstructions[activeMode];
 
@@ -562,16 +592,12 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     try {
       const detectedFmt = docAgent.detectFormat(trimmedMsg);
       if (detectedFmt && !docAgent.detectInjection(trimmedMsg)) {
-        const fileTitle = trimmedMsg
-          .replace(/^(create|generate|make|build|write|produce)\s+(a|an|the)?\s*/i, '')
-          .replace(/(pdf|docx|word|excel|xlsx|spreadsheet|powerpoint|pptx|slides?|deck|csv|json|xml|markdown|zip|document|file|report|proposal|invoice|business plan)\s*/gi, '')
-          .trim()
-          .slice(0, 80) || 'ZEARN Document';
+        const fileTitle = deriveDocTitle(trimmedMsg);
 
         const fileResult = await docAgent.generate({
           fmt:     detectedFmt,
           title:   fileTitle,
-          content: fullResponse || trimmedMsg,
+          content: cleanDocContent(fullResponse || trimmedMsg),
           userId:  sid,
         });
 
@@ -657,16 +683,12 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     try {
       const detectedFmt = docAgent.detectFormat(trimmedMsg);
       if (detectedFmt && !docAgent.detectInjection(trimmedMsg)) {
-        const fileTitle = trimmedMsg
-          .replace(/^(create|generate|make|build|write|produce)\s+(a|an|the)?\s*/i, '')
-          .replace(/(pdf|docx|word|excel|xlsx|spreadsheet|powerpoint|pptx|slides?|deck|csv|json|xml|markdown|zip|document|file|report|proposal|invoice|business plan)\s*/gi, '')
-          .trim()
-          .slice(0, 80) || 'ZEARN Document';
+        const fileTitle = deriveDocTitle(trimmedMsg);
 
         const fileResult = await docAgent.generate({
           fmt:     detectedFmt,
           title:   fileTitle,
-          content: fullResponse || trimmedMsg,
+          content: cleanDocContent(fullResponse || trimmedMsg),
           userId:  sid,
         });
 
