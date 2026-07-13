@@ -204,6 +204,52 @@ app.use((req, res, next) => {
   next();
 });
 
+// ── Targeted rate limiters ────────────────────────────────────
+// The global 200/15min bucket is far too generous for two abuse-prone
+// surfaces: auth (credential stuffing) and chat (each request fans out
+// to paid AI providers, so a flood drains every key). These stricter,
+// per-key limiters sit in front of those routes. Same in-memory pattern
+// as above — swap for a Redis store when the app runs multiple instances.
+function makeLimiter({ windowMs, max, keyFn, message }) {
+  const buckets = new Map();
+  // periodic sweep so the map can't grow unbounded
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, e] of buckets) if (now - e.start > windowMs) buckets.delete(k);
+  }, windowMs).unref?.();
+  return (req, res, next) => {
+    const key = keyFn(req);
+    const now = Date.now();
+    const e = buckets.get(key) || { count: 0, start: now };
+    if (now - e.start > windowMs) { e.count = 0; e.start = now; }
+    e.count++;
+    buckets.set(key, e);
+    if (e.count > max) {
+      const retry = Math.ceil((e.start + windowMs - now) / 1000);
+      res.setHeader('Retry-After', retry);
+      return res.status(429).json({ error: message, retryAfterSeconds: retry });
+    }
+    next();
+  };
+}
+
+const ipKey = req => req.ip || req.connection?.remoteAddress || 'unknown';
+
+// Auth: 8 attempts / 10 min / IP — stops credential stuffing while
+// leaving room for a real user's typos.
+const authLimiter = makeLimiter({
+  windowMs: 10 * 60 * 1000, max: 8, keyFn: ipKey,
+  message: 'Too many attempts. Please wait a few minutes and try again.',
+});
+
+// Chat: 30 messages / min, keyed by session (falls back to IP) — a real
+// conversation never needs more; a cost-drain attack does.
+const chatLimiter = makeLimiter({
+  windowMs: 60 * 1000, max: 30,
+  keyFn: req => req.headers['x-session-id'] || ipKey(req),
+  message: 'You are sending messages too quickly. Please slow down.',
+});
+
 // Sensitive operator pages must require an admin token before the page
 // shell is even served — previously these were served unconditionally
 // by express.static() below, so anyone who found/guessed the URL could
@@ -332,7 +378,7 @@ async function startupSlow() {
 // MAIN CHAT ROUTE
 // ═══════════════════════════════════════════════════════════════
 
-app.post('/api/chat/:conversationId', async (req, res) => {
+app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   const { conversationId } = req.params;
   const { message, history = [], mode = 'auto', image, imageMime } = req.body;
 
@@ -660,7 +706,7 @@ app.post('/api/auth/register', async (req, res) => {
   } catch(e) { res.status(400).json({ error: e.message }); }
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const threats = await analyzeThreats(req);
     const critical = threats.find(t => t.severity === 'critical');
@@ -697,12 +743,12 @@ app.post('/api/auth/logout', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/auth/mfa/send', async (req, res) => {
+app.post('/api/auth/mfa/send', authLimiter, async (req, res) => {
   try { res.json(await sendMFACode(req.body.userId, req.body.method || 'sms')); }
   catch(e) { res.status(400).json({ error: e.message }); }
 });
 
-app.post('/api/auth/mfa/verify', async (req, res) => {
+app.post('/api/auth/mfa/verify', authLimiter, async (req, res) => {
   try { res.json(await verifyMFACode(req.body.userId, req.body.code)); }
   catch(e) { res.status(400).json({ error: e.message }); }
 });
