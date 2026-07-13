@@ -41,6 +41,107 @@ const LEARNING_TOPICS = [
 
 let topicIndex = 0;
 
+// ═══════════════════════════════════════════════════════════════════════════
+// VECTOR RAG (optional) — real neural embeddings with ZERO API keys via a
+// local Ollama server. Activates only when EMBED_URL is set (e.g.
+// http://localhost:11434 for Ollama) with EMBED_MODEL (default
+// nomic-embed-text). Falls back cleanly to lexical ts_rank search when
+// embeddings or the pgvector extension aren't available — so the cloud
+// deploy is never broken by this.
+// ═══════════════════════════════════════════════════════════════════════════
+const EMBED_URL = process.env.EMBED_URL || '';           // e.g. http://localhost:11434
+const EMBED_MODEL = process.env.EMBED_MODEL || 'nomic-embed-text';
+const EMBED_DIM = Number(process.env.EMBED_DIM || 768);  // nomic-embed-text = 768
+let vectorReady = false;   // becomes true once pgvector + column exist
+
+export function vectorEnabled() { return !!EMBED_URL && vectorReady; }
+
+// Embed one string via the local Ollama embeddings endpoint. Ollama exposes
+// both /api/embeddings and the OpenAI-style /v1/embeddings; we try the native
+// one first.
+export async function embedText(text) {
+  if (!EMBED_URL) return null;
+  const base = EMBED_URL.replace(/\/+$/, '');
+  const input = String(text || '').slice(0, 8000);
+  try {
+    const r = await fetch(`${base}/api/embeddings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: EMBED_MODEL, prompt: input }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.ok) { const j = await r.json(); if (Array.isArray(j.embedding)) return j.embedding; }
+  } catch {}
+  // OpenAI-compatible fallback (LM Studio, llama.cpp, vLLM)
+  try {
+    const r = await fetch(`${base}/v1/embeddings`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: EMBED_MODEL, input }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.ok) { const j = await r.json(); return j.data?.[0]?.embedding || null; }
+  } catch {}
+  return null;
+}
+
+const toVectorLiteral = arr => '[' + arr.map(x => (+x).toFixed(6)).join(',') + ']';
+
+// Set up pgvector: extension, embedding column, and an IVFFlat index.
+export async function setupVectorStore() {
+  if (!EMBED_URL) return;
+  const p = await ensurePool();
+  if (!p) return;
+  try {
+    await p.query('CREATE EXTENSION IF NOT EXISTS vector');
+    await p.query(`ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS embedding vector(${EMBED_DIM})`);
+    await p.query(`CREATE INDEX IF NOT EXISTS idx_knowledge_embedding ON knowledge USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)`);
+    vectorReady = true;
+    console.log(`[Vectors] pgvector ready (dim=${EMBED_DIM}, model=${EMBED_MODEL} via ${EMBED_URL})`);
+  } catch (e) {
+    vectorReady = false;
+    console.warn('[Vectors] pgvector unavailable — using lexical search:', e.message);
+  }
+}
+
+// Embed any facts that don't yet have an embedding (call in batches).
+export async function backfillEmbeddings(batch = 100) {
+  if (!vectorEnabled()) return 0;
+  const p = await ensurePool();
+  if (!p) return 0;
+  const rows = (await p.query('SELECT id, fact FROM knowledge WHERE embedding IS NULL LIMIT $1', [batch])).rows;
+  let done = 0;
+  for (const r of rows) {
+    const vec = await embedText(r.fact);
+    if (vec && vec.length === EMBED_DIM) {
+      await p.query('UPDATE knowledge SET embedding = $1 WHERE id = $2', [toVectorLiteral(vec), r.id]).catch(() => {});
+      done++;
+    }
+  }
+  if (done) console.log(`[Vectors] embedded ${done} facts (batch)`);
+  return done;
+}
+
+// Semantic search by cosine distance. Returns [] if unavailable so the
+// caller can fall back to lexical search.
+async function vectorSearch(query, limit) {
+  if (!vectorEnabled()) return [];
+  const p = await ensurePool();
+  if (!p) return [];
+  const vec = await embedText(query);
+  if (!vec || vec.length !== EMBED_DIM) return [];
+  try {
+    const r = await p.query(
+      `SELECT fact, category, confidence, 1 - (embedding <=> $1) AS rank
+       FROM knowledge WHERE embedding IS NOT NULL
+       ORDER BY embedding <=> $1 LIMIT $2`,
+      [toVectorLiteral(vec), limit]
+    );
+    return r.rows;
+  } catch (e) {
+    console.warn('[Vectors] search error, falling back:', e.message);
+    return [];
+  }
+}
+
 // ── Initialize with database pool ────────────────────────────────────────────
 export function initKnowledgeLoader(dbPool) {
   pool = dbPool;
@@ -264,6 +365,17 @@ export async function loadKnowledgeFiles() {
 async function retrieveRelevantKnowledge(query, limit = 15) {
   await ensurePool();
   if (!pool) return [];
+
+  // Prefer semantic vector search when a local embedding model is configured.
+  // Understands meaning/paraphrase, not just keyword overlap. Falls through to
+  // lexical ts_rank below if vectors aren't available or return nothing.
+  if (vectorEnabled()) {
+    try {
+      const vr = await vectorSearch(query, limit);
+      if (vr.length > 0) return vr;
+    } catch {}
+  }
+
   try {
     const words = query.toLowerCase()
       .replace(/[^\w\s]/g, ' ')

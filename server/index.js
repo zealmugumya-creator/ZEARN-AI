@@ -57,6 +57,7 @@ import { callAI, getProviderStatus } from './aiProviders.js';
 import {
   setupKnowledgeTables, loadKnowledgeFiles, seedBuiltinFacts,
   retrieveKnowledge, storeFact, countFacts,
+  setupVectorStore, backfillEmbeddings, vectorEnabled,
 } from './knowledgeLoader.js';
 import {
   setupMemoryTables, buildMemoryContext,
@@ -343,6 +344,7 @@ async function startupFast() {
     setupAnalyticsTables(),
     setupNetworkTables(),
     setupConversationTables(),
+    setupVectorStore(),   // no-op unless EMBED_URL is set + pgvector available
   ]);
 
   // Load local store (offline fallback) — fast, in-memory/file based
@@ -364,6 +366,17 @@ async function startupSlow() {
   // a while with 500+ files, each doing a real DB round-trip per fact.
   try { await loadKnowledgeFiles(); } catch(e) { console.error('[Knowledge]', e.message); }
   try { await seedBuiltinFacts(); } catch(e) { console.error('[Knowledge] seed:', e.message); }
+
+  // Embed knowledge for vector search — incrementally, in the background,
+  // so a big backfill never blocks startup. No-op unless vectors are enabled.
+  if (vectorEnabled()) {
+    (async () => {
+      let total = 0, n;
+      do { n = await backfillEmbeddings(100).catch(() => 0); total += n; await new Promise(r => setTimeout(r, 500)); }
+      while (n > 0);
+      if (total) console.log(`[Vectors] backfill complete — ${total} facts embedded`);
+    })();
+  }
 
   // Start curiosity loop (background learning)
   setImmediate(() => runCuriosityLoop().catch(() => {}));
@@ -814,7 +827,7 @@ app.get('/api/knowledge/stats', async (req, res) => {
   try {
     const db = await countFacts();
     const local = localCountFacts();
-    res.json({ database: db, local, total: db + local });
+    res.json({ database: db, local, total: db + local, vectors: vectorEnabled() ? 'active' : 'lexical' });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 

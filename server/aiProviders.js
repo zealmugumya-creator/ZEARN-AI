@@ -125,6 +125,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const togKey = e('TOGETHER_API_KEY');
 
     const providers = [];
+    // Local Ollama vision FIRST — free, private, no quota.
+    if (e('LOCAL_LLM_URL')) providers.push({ name: `Local (${e('LOCAL_VISION_MODEL') || 'llama3.2-vision'})`, slot: 'LocalVision',
+      run: () => localVision(sys, userMessage, history, temp, options.image, mime) });
     if (gem) providers.push({ name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
       run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime) });
     if (orKey) providers.push({ name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
@@ -321,6 +324,38 @@ async function localLLM(sys, user, hist, temp = 0.5) {
   const j = await resp.json();
   const text = j.choices?.[0]?.message?.content || j.message?.content;
   if (!text) throw new Error('Local LLM: empty response');
+  return text;
+}
+
+// ── LOCAL / OLLAMA VISION (zero API keys) ─────────────────────
+// Sends an image to a local vision model (Ollama llama3.2-vision / llava,
+// or any OpenAI-compatible local server). Set LOCAL_LLM_URL and
+// LOCAL_VISION_MODEL. This is how "my Ollama can see images" works.
+async function localVision(sys, user, hist, temp, imageBase64, imageMime) {
+  const base = e('LOCAL_LLM_URL').replace(/\/+$/, '');
+  const model = e('LOCAL_VISION_MODEL') || 'llama3.2-vision';
+  const dataUri = `data:${imageMime};base64,${imageBase64}`;
+  const messages = [];
+  if (sys) messages.push({ role: 'system', content: sys });
+  messages.push({
+    role: 'user',
+    content: [
+      { type: 'text', text: user || 'Describe what you see in this image in detail.' },
+      { type: 'image_url', image_url: { url: dataUri } },
+    ],
+  });
+  const headers = { 'Content-Type': 'application/json' };
+  const lk = e('LOCAL_LLM_KEY');
+  if (lk) headers.Authorization = `Bearer ${lk}`;
+  const resp = await fetch(`${base}/chat/completions`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096, stream: false }),
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!resp.ok) throw new Error(`Local vision HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+  const j = await resp.json();
+  const text = j.choices?.[0]?.message?.content || j.message?.content;
+  if (!text) throw new Error('Local vision: empty response');
   return text;
 }
 
