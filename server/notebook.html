@@ -546,24 +546,27 @@ function buildContext() {
 
 // ── API call ───────────────────────────────────────────────────────────────
 async function callZearn(userMsg) {
-  const ctx = buildContext();
-  if (!ctx && !userMsg.includes('general')) {
-    return 'Please upload at least one source document first, then ask your question.';
+  if (!sources.length) {
+    return 'Please add at least one source (document or URL) first, then ask your question. The notebook answers strictly from your sources.';
   }
-  
-  // Embed sources in the user message for the ZEARN backend
-  const fullMsg = ctx
-    ? `[NOTEBOOK TASK — Answer using ONLY the sources below. Cite sources as [Source N].]\n\nQUESTION: ${userMsg}\n\n${ctx}`
-    : userMsg;
 
-  const convId = 'notebook_' + (localStorage.getItem('z_sid') || 'guest');
-  const res = await fetch(`${API}/api/chat/${convId}`, {
+  // Grounded endpoint: answers ONLY from the uploaded sources with [Source N]
+  // citations — no web search, no outside knowledge (unlike /api/chat).
+  const res = await fetch(`${API}/api/notebook/ask`, {
     method: 'POST',
     headers: H(),
-    body: JSON.stringify({ message: fullMsg, history: chatHistory.slice(-4), mode: 'research' }),
-    signal: AbortSignal.timeout(60000)
+    body: JSON.stringify({
+      question: userMsg,
+      sources: sources.map(s => ({ name: s.name, content: s.content })),
+      history: chatHistory.slice(-4),
+    }),
+    signal: AbortSignal.timeout(90000)
   });
-  if (!res.ok) throw new Error('API error ' + res.status);
+  if (!res.ok) {
+    let msg = 'API error ' + res.status;
+    try { const j = await res.json(); if (j.error) msg = j.error; } catch {}
+    throw new Error(msg);
+  }
 
   const reader = res.body.getReader(), dec = new TextDecoder();
   let buf = '', full = '';

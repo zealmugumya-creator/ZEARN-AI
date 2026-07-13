@@ -853,6 +853,90 @@ app.post('/api/admin/trigger-learning', async (req, res) => {
 // but they never existed; chats now persist across refreshes.
 // ═══════════════════════════════════════════════════════════════
 
+// ═══════════════════════════════════════════════════════════════
+// NOTEBOOK ROUTES — NotebookLM-style grounded research.
+// Unlike /api/chat (which pulls in RAG + live web search), these answer
+// STRICTLY from the user's uploaded sources with inline [Source N]
+// citations, and never contaminate the answer with outside knowledge.
+// ═══════════════════════════════════════════════════════════════
+
+function buildSourceBlock(sources) {
+  return (sources || [])
+    .map((s, i) => `[SOURCE ${i + 1}: ${String(s.name || 'Untitled').slice(0, 120)}]\n${String(s.content || '').slice(0, 15000)}`)
+    .join('\n\n---\n\n')
+    .slice(0, 60000);
+}
+
+const NOTEBOOK_RULES = `You are ZEARN Notebook, a grounded research assistant modeled on NotebookLM.
+STRICT RULES:
+- Answer using ONLY the information in the provided sources. Do NOT use outside or prior knowledge.
+- Cite every factual claim with [Source N] pointing to the source it came from.
+- If the sources do not contain the answer, say plainly: "The sources provided don't cover that." Do not guess or invent.
+- Prefer specific facts, figures, and short quotes from the sources over generalities.
+- Be clear and well-structured.`;
+
+// POST /api/notebook/ask — grounded Q&A over the provided sources (SSE stream)
+app.post('/api/notebook/ask', chatLimiter, async (req, res) => {
+  const { question, sources = [], history = [] } = req.body || {};
+  if (!question?.trim()) return res.status(400).json({ error: 'question required' });
+  if (!Array.isArray(sources) || sources.length === 0) {
+    return res.status(400).json({ error: 'At least one source is required. Add a document or URL first.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.flushHeaders();
+  const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 20000);
+
+  try {
+    const srcBlock = buildSourceBlock(sources);
+    const userMsg = `SOURCES:\n${srcBlock}\n\nQUESTION: ${String(question).slice(0, 4000)}`;
+    const { response, provider } = await callAI(NOTEBOOK_RULES, userMsg, (history || []).slice(-4), { temperature: 0.2 });
+    const CHUNK = 150;
+    for (let i = 0; i < response.length; i += CHUNK) {
+      res.write(`data: ${JSON.stringify({ text: response.slice(i, i + CHUNK) })}\n\n`);
+    }
+    res.write(`data: ${JSON.stringify({ type: 'meta', provider, sources: sources.length })}\n\n`);
+    res.write('data: [DONE]\n\n');
+  } catch (e) {
+    res.write(`data: ${JSON.stringify({ text: `Error: ${e.message}` })}\n\n`);
+    res.write('data: [DONE]\n\n');
+  } finally {
+    clearInterval(heartbeat);
+    res.end();
+  }
+});
+
+// POST /api/notebook/studio — generate a grounded artifact from the sources
+// kind ∈ summary | study_guide | faq | briefing | timeline
+app.post('/api/notebook/studio', chatLimiter, async (req, res) => {
+  const { kind = 'summary', sources = [] } = req.body || {};
+  if (!Array.isArray(sources) || sources.length === 0) {
+    return res.status(400).json({ error: 'At least one source is required.' });
+  }
+  const prompts = {
+    summary:     'Write a clear, structured SUMMARY of the sources: a one-paragraph overview, then the key points as a bullet list. Cite [Source N].',
+    study_guide: 'Create a STUDY GUIDE from the sources: key concepts with definitions, 5-8 short-answer study questions, and 3 essay prompts. Cite [Source N].',
+    faq:         'Generate a FAQ of 6-10 question/answer pairs that the sources directly answer. Each answer cites [Source N].',
+    briefing:    'Write an executive BRIEFING DOCUMENT: purpose, key findings, implications, and recommended next steps — grounded only in the sources, with [Source N] citations.',
+    timeline:    'Extract a chronological TIMELINE of events, dates, or milestones mentioned in the sources, oldest first. Cite [Source N] for each entry. If there are no dates, say so.',
+  };
+  const instruction = prompts[kind] || prompts.summary;
+  try {
+    const srcBlock = buildSourceBlock(sources);
+    const { response, provider } = await callAI(
+      NOTEBOOK_RULES,
+      `SOURCES:\n${srcBlock}\n\nTASK: ${instruction}`,
+      [], { temperature: 0.3 }
+    );
+    res.json({ kind, content: response, provider, sources: sources.length });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // POST /api/conversations — create a conversation
 app.post('/api/conversations', async (req, res) => {
   try {
