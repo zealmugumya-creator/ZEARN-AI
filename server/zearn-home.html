@@ -318,7 +318,7 @@ body{min-height:100vh;position:relative}
 
       <div class="card">
         <div class="card-title">QUICK ACTIONS</div>
-        <div class="row" style="cursor:pointer" onclick="openPage('/zearn-monitor.html')"><span class="row-l"><span class="ic">🛡️</span>Run Security Scan</span><span class="v-m">›</span></div>
+        <div class="row" style="cursor:pointer" onclick="processInput('Run a security scan and report findings')"><span class="row-l"><span class="ic">🛡️</span>Run Security Scan</span><span class="v-m">›</span></div>
         <div class="row" style="cursor:pointer" onclick="openPage('/mcp-panel.html')"><span class="row-l"><span class="ic">🚀</span>Deploy Project</span><span class="v-m">›</span></div>
         <div class="row" style="cursor:pointer" onclick="processInput('Optimize the system')"><span class="row-l"><span class="ic">⚙️</span>Optimize System</span><span class="v-m">›</span></div>
         <div class="row" style="cursor:pointer" onclick="processInput('Back up my data')"><span class="row-l"><span class="ic">💾</span>Backup Data</span><span class="v-m">›</span></div>
@@ -332,19 +332,35 @@ body{min-height:100vh;position:relative}
         <div class="row"><span class="row-l"><span class="ic">🗄️</span>Zearn Server</span><span class="v-g" id="be-status">Online</span></div>
         <div class="row"><span class="row-l"><span class="ic">☁️</span>Cloud Instance</span><span class="v-g">Online</span></div>
       </div>
+
+      <!-- Merged from the old Command Center — intelligence & controls -->
+      <div class="card" id="card-intel">
+        <div class="card-title">INTELLIGENCE</div>
+        <div class="row"><span class="row-l"><span class="ic">📚</span>Knowledge</span><span class="v-g" id="intel-facts">…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🧬</span>Vector RAG</span><span class="v-g" id="intel-vectors">…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🤖</span>Models ready</span><span class="v-g" id="intel-models">…</span></div>
+        <div class="row" style="cursor:pointer" onclick="triggerLearning()"><span class="row-l"><span class="ic">🧠</span>Trigger Learning</span><span class="v-m">›</span></div>
+        <div id="intel-msg" class="v-m" style="font-size:11px;margin-top:4px;min-height:14px"></div>
+      </div>
+
+      <!-- Merged from the old Monitor — ZEARN's autonomous thoughts -->
+      <div class="card" id="card-thoughts">
+        <div class="card-title">ZEARN THOUGHTS</div>
+        <div id="home-thoughts"><div class="row"><span class="v-m">Loading…</span></div></div>
+      </div>
     </div>
   </div>
 
   <!-- NAV -->
   <div id="navbar">
     <button class="nav-item"><span class="ic">🏠</span>HOME</button>
-    <button class="nav-item" onclick="openPage('/command-center.html')"><span class="ic">📁</span>PROJECTS</button>
+    <button class="nav-item" onclick="openPage('/notebook.html')"><span class="ic">📁</span>NOTEBOOK</button>
     <button class="nav-item" onclick="document.getElementById('left').scrollIntoView({behavior:'smooth'})"><span class="ic">🤖</span>AGENTS</button>
-    <button class="nav-item" onclick="openPage('/notebook.html')"><span class="ic">🧠</span>MEMORY</button>
+    <button class="nav-item" onclick="document.getElementById('card-thoughts').scrollIntoView({behavior:'smooth'})"><span class="ic">🧠</span>MEMORY</button>
     <div class="nav-center" onclick="openPage('/zearn-living.html')"><svg viewBox="0 0 48 48"><polygon points="6,8 42,8 42,16 18,16 42,32 42,40 6,40 6,32 30,32 6,16" fill="none" stroke="#00ffa3" stroke-width="3"/></svg></div>
-    <button class="nav-item" onclick="openPage('/vision-panel.html')"><span class="ic">🖥️</span>DEVICES</button>
-    <button class="nav-item" onclick="openPage('/zearn-monitor.html')"><span class="ic">✅</span>SECURITY</button>
-    <button class="nav-item" onclick="openPage('/command-center.html')"><span class="ic">📈</span>ANALYTICS</button>
+    <button class="nav-item" onclick="openPage('/vision-panel.html')"><span class="ic">🖥️</span>VISION</button>
+    <button class="nav-item" onclick="document.getElementById('card-thoughts').scrollIntoView({behavior:'smooth'})"><span class="ic">✅</span>MONITOR</button>
+    <button class="nav-item" onclick="document.getElementById('card-intel').scrollIntoView({behavior:'smooth'})"><span class="ic">📈</span>ANALYTICS</button>
     <button class="nav-item" onclick="openSettings()"><span class="ic">⚙️</span>SETTINGS</button>
   </div>
 
@@ -578,6 +594,42 @@ async function checkBackend(){
   }catch{}
 }
 checkBackend(); setInterval(checkBackend, 30000);
+
+// ── Merged Command Center + Monitor features ──────────────────────
+async function loadHomeIntel(){
+  const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t;};
+  try{
+    const k=await (await fetch(`${API}/api/knowledge/stats`,{signal:AbortSignal.timeout(8000)})).json();
+    set('intel-facts', Number(k.total||k.database||0).toLocaleString());
+    set('intel-vectors', k.vectors==='active'?'Active':'Lexical');
+  }catch{ set('intel-facts','—'); }
+  try{
+    const p=await (await fetch(`${API}/api/providers`,{signal:AbortSignal.timeout(8000)})).json();
+    set('intel-models', p.filter(x=>x.status==='ready').length+'/'+p.length+' ready');
+  }catch{}
+  try{
+    const t=await (await fetch(`${API}/api/thoughts`,{signal:AbortSignal.timeout(8000)})).json();
+    const list=Array.isArray(t)?t:(t.thoughts||[]);
+    const box=document.getElementById('home-thoughts');
+    if(box) box.innerHTML = list.length
+      ? list.slice(0,5).map(x=>{const txt=(typeof x==='string'?x:(x.thought||x.text||x.content||'')).toString().replace(/[<>]/g,'');
+          return `<div class="row" style="align-items:flex-start"><span class="v-m" style="text-align:left;font-size:11px;line-height:1.5">${txt.slice(0,130)}</span></div>`;}).join('')
+      : '<div class="row"><span class="v-m">No thoughts yet — trigger learning.</span></div>';
+  }catch{ const box=document.getElementById('home-thoughts'); if(box) box.innerHTML='<div class="row"><span class="v-m">Unavailable.</span></div>'; }
+}
+loadHomeIntel(); setInterval(loadHomeIntel, 30000);
+
+async function triggerLearning(){
+  const tok=prompt('Enter your admin token to trigger a learning cycle:');
+  if(!tok)return;
+  const msg=document.getElementById('intel-msg'); if(msg)msg.textContent='Triggering…';
+  try{
+    const r=await fetch(`${API}/api/admin/learn`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-token':tok},body:JSON.stringify({key:tok})});
+    const j=await r.json();
+    if(msg)msg.textContent = r.ok ? ('✓ '+(j.total_facts?Number(j.total_facts).toLocaleString()+' facts':'done')) : ('✗ '+(j.error||('HTTP '+r.status)));
+    if(r.ok) loadHomeIntel();
+  }catch(e){ if(msg)msg.textContent='✗ '+e.message; }
+}
 
 /* boot greeting */
 const hr = new Date().getHours();
