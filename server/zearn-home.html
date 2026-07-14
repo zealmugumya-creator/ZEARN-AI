@@ -90,7 +90,10 @@ body{min-height:100vh;position:relative}
 #center{display:flex;flex-direction:column;gap:14px}
 #viewport{position:relative;background:radial-gradient(ellipse at 50% 20%,rgba(0,255,163,.06),transparent 65%);
   border:1px solid var(--panel-b);border-radius:12px;height:600px;overflow:hidden;perspective:900px}
-#hero-wrap{position:absolute;inset:0;z-index:2;will-change:transform;transform-style:preserve-3d}
+#hero-wrap{position:absolute;inset:0;z-index:2;will-change:transform;transform-style:preserve-3d;
+  animation:floatBob 6.5s ease-in-out infinite}
+@keyframes floatBob{0%,100%{transform:translateY(0) rotateZ(0deg)}
+  50%{transform:translateY(-14px) rotateZ(.4deg)}}
 #hero-img{position:absolute;inset:0;margin:auto;height:104%;width:auto;object-fit:contain;
   filter:drop-shadow(0 0 34px rgba(0,255,163,.35)) brightness(1);
   animation:breathe 4.5s ease-in-out infinite;transition:opacity .7s,filter .35s}
@@ -102,8 +105,9 @@ body{min-height:100vh;position:relative}
   50%{filter:drop-shadow(0 0 60px rgba(80,255,190,.62)) brightness(1.08)}}
 #scan-sweep{position:absolute;left:8%;right:8%;height:120px;z-index:4;pointer-events:none;
   background:linear-gradient(180deg,transparent,rgba(0,255,163,.16) 45%,rgba(0,255,163,.28) 50%,rgba(0,255,163,.16) 55%,transparent);
-  top:-140px;animation:sweep 7s linear infinite;mix-blend-mode:screen;opacity:0}
+  top:-140px;animation:sweep 7s linear infinite;mix-blend-mode:screen;opacity:.55}
 #scan-sweep.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#hero-wrap{animation:none}#scan-sweep{opacity:0}}
 @keyframes sweep{0%{top:-140px}100%{top:100%}}
 #sparkle{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;transition:opacity .7s}
 #sparkle.off{opacity:0}
