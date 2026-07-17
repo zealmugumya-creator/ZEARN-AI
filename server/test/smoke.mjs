@@ -104,6 +104,39 @@ async function main() {
     }
   }
 
+  // ── Notebook grounding (NotebookLM-style) ───────────────────
+  {
+    // no sources → 400
+    const empty = await fetch(`${BASE}/api/notebook/ask`, {
+      method: 'POST', headers: J, body: JSON.stringify({ question: 'hi', sources: [] }),
+    });
+    check('notebook/ask rejects zero sources', empty.status === 400);
+
+    // grounded answer must use the source and cite it
+    const uniqueFact = 'The Zephyr-9 reactor outputs exactly 4271 kilowatts.';
+    const r = await fetch(`${BASE}/api/notebook/ask`, {
+      method: 'POST', headers: J,
+      body: JSON.stringify({
+        question: 'What is the Zephyr-9 reactor output?',
+        sources: [{ name: 'spec.txt', content: uniqueFact }],
+      }),
+    });
+    const text = await r.text();
+    check('notebook/ask answers from the source', /4271/.test(text), text.slice(0, 120));
+    check('notebook/ask cites [Source 1]', /Source\s*1/i.test(text));
+
+    // question the sources cannot answer → refusal, not invention
+    const r2 = await fetch(`${BASE}/api/notebook/ask`, {
+      method: 'POST', headers: J,
+      body: JSON.stringify({
+        question: 'What is the capital of France?',
+        sources: [{ name: 'spec.txt', content: uniqueFact }],
+      }),
+    });
+    const t2 = (await r2.text()).toLowerCase();
+    check("notebook refuses what sources don't cover", t2.includes("don't cover") || t2.includes('do not cover') || t2.includes('not covered') || !t2.includes('paris'), t2.slice(0, 120));
+  }
+
   // ── Rate limiting on auth (SEC-06) ──────────────────────────
   {
     let got429 = false;

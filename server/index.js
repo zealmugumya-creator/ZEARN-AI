@@ -206,6 +206,38 @@ app.use((req, res, next) => {
   next();
 });
 
+// ── Login gate ────────────────────────────────────────────────
+// When REQUIRE_LOGIN=true, every /api route demands a valid session
+// token except the auth endpoints themselves. This is what makes the
+// server safe to expose beyond localhost (LAN/Tailscale/Render): without
+// it, anyone who can reach the port gets the full AI, the conversation
+// memory, and the paid-provider fallback chain. /health stays open for
+// the watchdog and uptime probes; static files stay open so the login
+// page itself can load.
+const REQUIRE_LOGIN = String(process.env.REQUIRE_LOGIN || '').toLowerCase() === 'true';
+const OPEN_API_PATHS = [/^\/api\/auth\//, /^\/api\/me$/];
+if (REQUIRE_LOGIN) {
+  app.use(async (req, res, next) => {
+    if (!req.path.startsWith('/api/')) return next();
+    if (OPEN_API_PATHS.some(rx => rx.test(req.path))) return next();
+    const auth = req.headers.authorization;
+    const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : null)
+      || req.headers['x-zearn-token']
+      || req.query.token; // EventSource/SSE and <a> downloads cannot set headers
+    if (!token) return res.status(401).json({ error: 'Login required' });
+    if (ADMIN_TOKEN && token === ADMIN_TOKEN) { req.isAdmin = true; return next(); }
+    try {
+      const session = await validateSession(token, req);
+      if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
+      req.user = session;
+      req.userId = session.uid;
+      return next();
+    } catch {
+      return res.status(401).json({ error: 'Session check failed' });
+    }
+  });
+}
+
 // ── Targeted rate limiters ────────────────────────────────────
 // The global 200/15min bucket is far too generous for two abuse-prone
 // surfaces: auth (credential stuffing) and chat (each request fans out
@@ -737,6 +769,13 @@ app.post('/api/auth/register', async (req, res) => {
   try {
     const rl = await checkRateLimit(`register:${req.ip}`, 3, 3600);
     if (!rl.allowed) return res.status(429).json({ error: 'Too many registrations' });
+    // With an open register route, the login gate is pointless — a
+    // stranger just creates an account. INVITE_CODE closes that: only
+    // people the owner gave the code to can register. Unset = open.
+    const INVITE_CODE = process.env.INVITE_CODE || '';
+    if (INVITE_CODE && (req.body.inviteCode || '') !== INVITE_CODE) {
+      return res.status(403).json({ error: 'A valid invite code is required to register' });
+    }
     const user = await registerUser(req.body);
     res.json({ success: true, user });
   } catch(e) { res.status(400).json({ error: e.message }); }
@@ -1457,6 +1496,8 @@ app.get('/health', async (req, res) => {
     status: dbOk ? 'healthy' : 'degraded',
     db: dbOk ? 'ok' : 'error',
     facts: factCount,
+    requireLogin: REQUIRE_LOGIN,
+    inviteRequired: Boolean(process.env.INVITE_CODE),
     version: '4.0.0',
     uptime: Math.floor(process.uptime()),
     node: process.version,

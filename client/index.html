@@ -559,6 +559,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="auth-field"><label>Email</label><input id="ru-email" type="email" placeholder="your@email.com" autocomplete="email"/></div>
       <div class="auth-field"><label>Display Name</label><input id="ru-name" type="text" placeholder="Your name"/></div>
       <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 8 characters" autocomplete="new-password"/></div>
+      <div class="auth-field" id="ru-invite-wrap" style="display:none"><label>Invite Code</label><input id="ru-invite" type="text" placeholder="code from the owner" autocomplete="off"/></div>
       <button class="auth-btn" onclick="doRegister()">CREATE ACCOUNT</button>
     </div>
     <div class="auth-err" id="auth-err"></div>
@@ -776,9 +777,16 @@ let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
 
 // ── AUTO GUEST: if no token, skip login and enter as guest ────
+// Unless the server enforces login (REQUIRE_LOGIN): then guests would
+// only collect 401s, so keep the login wall up and hide the guest link.
 if (!authToken) {
-  // Don't show login wall — jump straight to guestMode()
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
+    let requireLogin=false;
+    try{const r=await fetch(API+'/health');if(r.ok){const d=await r.json();requireLogin=!!d.requireLogin;if(d.inviteRequired){const w=document.getElementById('ru-invite-wrap');if(w)w.style.display=''}}}catch{}
+    if (requireLogin) {
+      document.querySelectorAll('.auth-guest').forEach(el=>el.style.display='none');
+      return; // stay on the login wall
+    }
     if (typeof guestMode === 'function') guestMode();
     else { document.getElementById('auth')?.classList.add('gone'); }
   });
@@ -841,7 +849,8 @@ async function doRegister(){
     // Backend's zearn_users table has no 'username' column — only
     // email/phone/display_name. Send displayName (falling back to the
     // entered username) instead of a username field the backend ignores.
-    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,displayName:name||user||email})});
+    const invite=document.getElementById('ru-invite')?.value.trim()||'';
+    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,displayName:name||user||email,inviteCode:invite})});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Registration failed';return}
     // /api/auth/register returns {success, user} — it does NOT issue a
@@ -1143,6 +1152,7 @@ async function sendText(text){
       try{res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});break}
       catch{attempts++;if(attempts>=3)throw new Error('Connection failed after 3 attempts')}
     }
+    if(res&&res.status===401){logout();return}
     clearImg();
 
     const bubble=document.createElement('div');bubble.className='msg';
