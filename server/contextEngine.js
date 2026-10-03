@@ -169,7 +169,7 @@ APPROVED`;
 }
 
 export function parseEvaluationResult(evalResponse) {
-  if (evalResponse.includes('APPROVED')) {
+  if (/^\s*APPROVED\b/i.test(String(evalResponse || ''))) {
     return { approved: true, critique: null, improved: null };
   }
   const critiqueMatch = evalResponse.match(/CRITIQUE: (.+?)(?=IMPROVED:|$)/s);

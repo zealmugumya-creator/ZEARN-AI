@@ -12,7 +12,8 @@
  */
 
 import https from 'https';
-import { classifyTask, getConfiguredModel } from './taskRouter.js';
+import { createHash } from 'crypto';
+import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins } from './taskRouter.js';
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
 
 const e = k => process.env[k];
@@ -81,7 +82,10 @@ const SINGLE_PROVIDERS = [
   { name: 'Together',   key: () => e('TOGETHER_API_KEY'),   fn: (k, s, u, h, t) => together(k, s, u, h, t) },
   { name: 'Mistral',    key: () => e('MISTRAL_API_KEY'),    fn: (k, s, u, h, t) => mistral(k, s, u, h, t) },
   { name: 'Cohere',     key: () => e('COHERE_API_KEY'),     fn: (k, s, u, h, t) => cohere(k, s, u, h, t) },
-  { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t) => openrouter(k, s, u, h, t, getConfiguredModel('openrouter', classifyTask(u))) },
+  { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t, opts = {}) => {
+    const task = opts.taskType || classifyTask(u);
+    return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId);
+  } },
   { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t) => openai(k, s, u, h, t) },
 ];
 
@@ -161,6 +165,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     };
   }
 
+  const preferred = await tryPrimaryProvider(taskType, sys, userMessage, history, temp, options, tried);
+  if (preferred) return preferred;
+
   // ── Try local/self-hosted model FIRST (free, private, no quota) ──
   if (e('LOCAL_LLM_URL')) {
     const t0 = Date.now();
@@ -222,7 +229,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const t0 = Date.now();
     try {
       console.log(`🤖 Trying ${p.name} (temp=${temp})...`);
-      const text = await p.fn(key, sys, userMessage, history, temp);
+      const text = await p.fn(key, sys, userMessage, history, temp, options);
       console.log(`✅ ${p.name} OK`);
       recordModelSuccess(p.name, Date.now() - t0);
       return { response: text, provider: p.name };
@@ -345,6 +352,40 @@ async function compatibleLLM(sys, user, hist, temp = 0.65) {
   const text = payload.choices?.[0]?.message?.content;
   if (typeof text !== 'string' || !text.trim()) throw new Error('Compatible model returned an empty response');
   return text;
+}
+
+async function tryPrimaryProvider(taskType, sys, user, history, temp, options, tried) {
+  const provider = getPrimaryProvider(taskType);
+  if (!provider) return null;
+
+  let candidate;
+  if (provider === 'groq') {
+    const slot = getGroqKey();
+    if (slot) candidate = { name: slot.slot, run: () => groq(slot.key, sys, user, history, temp, getConfiguredModel('groq', taskType)) };
+  } else if (provider === 'gemini') {
+    const slot = getGeminiKey();
+    if (slot) candidate = { name: slot.slot, run: () => gemini(slot.key, sys, user, history, temp, getConfiguredModel('gemini', taskType)) };
+  } else {
+    const tableName = ({ custom_llm: 'CompatibleLLM', openai: 'OpenAI' })[provider] || provider[0].toUpperCase() + provider.slice(1);
+    const entry = SINGLE_PROVIDERS.find(item => item.name === tableName);
+    if (entry && entry.key()) candidate = { name: entry.name, run: () => entry.fn(entry.key(), sys, user, history, temp, options) };
+  }
+  if (!candidate || !ready(candidate.name)) return null;
+
+  const started = Date.now();
+  try {
+    console.log(`[ModelRouter] Preferred ${provider} for ${taskType}`);
+    const text = await candidate.run();
+    recordModelSuccess(candidate.name, Date.now() - started);
+    return { response: text, provider: candidate.name };
+  } catch (error) {
+    tried.push(candidate.name);
+    recordModelFailure(candidate.name);
+    const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
+    cooldown(candidate.name, isRate ? RATE_CD : ERR_CD);
+    console.warn(`[ModelRouter] Preferred ${provider} failed; using fallback chain: ${String(error.message).slice(0, 120)}`);
+    return null;
+  }
 }
 
 // ── LOCAL / OLLAMA VISION (zero API keys) ─────────────────────
@@ -513,7 +554,17 @@ async function cohere(key, sys, user, hist, temp = 0.65) {
 }
 
 // ── OPENROUTER ────────────────────────────────────────────────
-async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel) {
+async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, taskType = 'general', sessionId) {
+  const model = configuredModel || 'meta-llama/llama-3.3-70b-instruct:free';
+  const plugins = getOpenRouterPlugins(model, taskType);
+  const payload = {
+    model,
+    messages: msgs(sys, user, hist, 6),
+    temperature: temp,
+    max_tokens: 16000,
+    ...(plugins.length ? { plugins } : {}),
+    ...(plugins.length && sessionId ? { session_id: createHash('sha256').update(String(sessionId)).digest('hex') } : {}),
+  };
   const j = await post('openrouter.ai', '/api/v1/chat/completions',
     {
       Authorization: `Bearer ${key}`,
@@ -521,7 +572,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel) {
       'X-Title': 'ZEARN AI',
     },
     // FIX: upgraded from 3B → 70B free model (23x more capable, still free)
-    { model: configuredModel || 'meta-llama/llama-3.3-70b-instruct:free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
+    payload);
   if (j.error) throw new Error(JSON.stringify(j.error));
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter: empty response');

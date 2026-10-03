@@ -53,6 +53,7 @@ import {
 
 // ── AI Providers ──────────────────────────────────────────────
 import { callAI, getProviderStatus } from './aiProviders.js';
+import { classifyTask, getOfficeGuidance } from './taskRouter.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -139,7 +140,6 @@ import {
 } from './alertDispatcher.js';
 import docAgent from './docAgent.js';
 import { assembleContext, analyzeIntent, buildCritiquePrompt, parseEvaluationResult } from './contextEngine.js';
-import { classifyTask } from './taskRouter.js';
 import { getRouterStats } from './modelRouter.js';
 
 const __dirname   = path.dirname(fileURLToPath(import.meta.url));
@@ -482,6 +482,13 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   try {
     const trimmedMsg = String(message || '').slice(0, 32000).trim();
     const activeMode = String(mode).toLowerCase();
+    const detectedFormat = docAgent.detectFormat(trimmedMsg);
+    const taskType = ['code', 'debug', 'security', 'files'].includes(activeMode) ? 'coding'
+      : ['research', 'web'].includes(activeMode) ? 'research'
+      : detectedFormat === 'xlsx' || detectedFormat === 'csv' ? 'spreadsheet'
+      : detectedFormat === 'pptx' ? 'presentation'
+      : detectedFormat ? 'document'
+      : classifyTask(trimmedMsg, { image: Boolean(image) });
     let usedProvider = 'unknown';
     let fullResponse = '';
 
@@ -525,6 +532,10 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
       auto: '\n\n[MODE: AUTO] Match the response to the request: a quick question gets a short, direct answer (1–3 sentences, no padding); a request to build code or a document gets the complete artifact. Never inflate a simple answer.',
     };
     if (modeInstructions[activeMode]) systemPrompt += modeInstructions[activeMode];
+    if (taskType === 'coding' && activeMode !== 'code') {
+      systemPrompt += '\n\n[PROFESSIONAL ENGINEERING] Give a correct, maintainable answer scoped to the request. For implementation requests, provide complete runnable code for the requested scope, safe input/error handling, and concise setup/test instructions. State assumptions and unverified points; never claim code was run unless it was.';
+    }
+    if (detectedFormat) systemPrompt += getOfficeGuidance(detectedFormat);
 
     try {
       // Knowledge is now injected via contextEngine.assembleContext above
@@ -592,6 +603,8 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
       temperature: activeMode === 'code' ? 0.15 : activeMode === 'creative' ? 0.85 : 0.65,
       image: image || null,
       imageMime: imageMime || 'image/jpeg',
+      taskType,
+      sessionId: sid,
     });
     usedProvider = provider;
     let response = rawResponse;
@@ -605,7 +618,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
         const critiquePrompt = buildCritiquePrompt(response, CRITIQUE_MODES[activeMode]);
         const { response: evalResponse } = await callAI(
           'You are a strict quality reviewer. Be concise.',
-          critiquePrompt, [], { temperature: 0.1 }
+          critiquePrompt, [], { temperature: 0.1, taskType: 'review', sessionId: `${sid}:review` }
         );
         const evalResult = parseEvaluationResult(evalResponse);
         if (!evalResult.approved && evalResult.improved) {
@@ -1753,8 +1766,14 @@ app.get('/api/brain/state', async (req, res) => {
 });
 
 // Agent build endpoint — produces a complete project from one sentence
-app.post('/api/agent/build', async (req, res) => {
+app.post('/api/agent/build', chatLimiter, async (req, res) => {
   const { task, language = 'javascript', framework = '' } = req.body;
+  if (typeof task !== 'string' || !task.trim() || task.length > 8000) {
+    return res.status(400).json({ error: 'task must be a non-empty string up to 8000 characters' });
+  }
+  if (typeof language !== 'string' || language.length > 50 || typeof framework !== 'string' || framework.length > 120) {
+    return res.status(400).json({ error: 'language or framework is invalid or too long' });
+  }
   const sid = req.headers['x-session-id'] || 'anon';
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -1766,19 +1785,32 @@ app.post('/api/agent/build', async (req, res) => {
   try {
     res.write(`data: ${JSON.stringify({ phase: 'Planning', text: '📋 Planning the project...\n' })}\n\n`);
     const plan = await callAI(
-      'You are a senior software architect. Create a concise implementation plan with file structure and key components.',
+      'You are a senior software architect. First clarify implicit requirements from the request, then provide a concise architecture, file tree, acceptance criteria, and test plan. Prefer secure, maintainable, accessible, production-appropriate defaults. Do not claim files have been executed or tested.',
       `Task: ${task}\nLanguage: ${language}\nFramework: ${framework}`,
-      []
+      [], { taskType: 'planning', sessionId: `${sid}:plan`, temperature: 0.2 }
     );
     const planText = typeof plan === 'string' ? plan : (plan?.response || String(plan));
     res.write(`data: ${JSON.stringify({ phase: 'Planning', text: planText + '\n\n' })}\n\n`);
     res.write(`data: ${JSON.stringify({ phase: 'Building', text: '\n💻 Building complete implementation...\n\n' })}\n\n`);
     const code = await callAI(
-      `Write COMPLETE, PRODUCTION-READY ${language} code. Include ALL imports, ALL error handling. Never truncate. Working code only.`,
-      `Task: ${task}\nPlan: ${planText.slice(0, 400)}\n\nWrite the complete implementation:`,
-      []
+      `You are a senior ${language} engineer. Implement a coherent, professional, maintainable solution for the requested scope. Include all required imports and files, input validation, safe error handling, and accessibility/security best practices where relevant. Avoid TODOs, pseudocode, fabricated test results, and unnecessary dependencies. Output a file tree, then each file as "### FILE: relative/path" followed by a correctly tagged fenced code block; finish with setup/run/test commands and any real limitations.`,
+      `Task: ${task}\nLanguage: ${language}\nFramework: ${framework || '(choose only if needed)'}\nPlan:\n${planText.slice(0, 4000)}\n\nBuild the complete implementation.`,
+      [], { taskType: 'coding', sessionId: `${sid}:code`, temperature: 0.15 }
     );
-    const codeText = typeof code === 'string' ? code : (code?.response || String(code));
+    let codeText = typeof code === 'string' ? code : (code?.response || String(code));
+    res.write(`data: ${JSON.stringify({ phase: 'Review', text: '\n\n🔎 Reviewing completeness and correctness...\n' })}\n\n`);
+    try {
+      const review = await callAI(
+        'You are an independent senior engineer performing a strict implementation review. Preserve the requested scope. Fix only concrete omissions, safety bugs, broken consistency, or incomplete files. Return APPROVED if sound; otherwise return CRITIQUE: [specific issues] followed by IMPROVED: [the entire corrected implementation in the original requested format]. Do not claim execution or tests.',
+        `Review the complete generated project for missing files, inconsistent imports/routes, unsafe defaults, obvious syntax/logic errors, and unmet requirements. Do not claim execution. If it is sound, reply exactly APPROVED. Otherwise reply exactly in this format:\nCRITIQUE: [specific issues]\nIMPROVED: [the entire corrected project, preserving the file tree and file markers]\n\nPROJECT TO REVIEW:\n${codeText}`,
+        [], { taskType: 'review', sessionId: `${sid}:review`, temperature: 0.1 }
+      );
+      const reviewText = typeof review === 'string' ? review : (review?.response || String(review));
+      const evaluation = parseEvaluationResult(reviewText);
+      if (!evaluation.approved && evaluation.improved) codeText = evaluation.improved;
+    } catch (reviewError) {
+      console.warn('[AgentBuild] review skipped; returning generated implementation:', reviewError.message);
+    }
     res.write(`data: ${JSON.stringify({ phase: 'Complete', text: codeText })}\n\n`);
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
   } catch (e) {

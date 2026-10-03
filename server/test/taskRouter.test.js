@@ -4,7 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyTask, getConfiguredModel } from '../taskRouter.js';
+import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance } from '../taskRouter.js';
+import { parseEvaluationResult } from '../contextEngine.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -13,6 +14,10 @@ test('classifies task intents without treating generic requests as coding', () =
   assert.equal(classifyTask('find recent sources about solar power'), 'research');
   assert.equal(classifyTask('what is in this screenshot'), 'vision');
   assert.equal(classifyTask('please help', { image: 'base64' }), 'vision');
+  assert.equal(classifyTask('make a workbook and formulas'), 'spreadsheet');
+  assert.equal(classifyTask('prepare a pitch deck'), 'presentation');
+  assert.equal(classifyTask('write a formal letter'), 'document');
+  assert.equal(classifyTask('a presentation', { taskType: 'coding' }), 'coding');
 });
 
 test('selects a task-specific configured model, then provider default', () => {
@@ -20,4 +25,29 @@ test('selects a task-specific configured model, then provider default', () => {
   assert.equal(getConfiguredModel('openrouter', 'coding', env), 'coding-model');
   assert.equal(getConfiguredModel('openrouter', 'general', env), 'provider-default');
   assert.equal(getConfiguredModel('unknown', 'general', {}), null);
+  assert.equal(getConfiguredModel('openrouter', 'coding', { OPENROUTER_AUTO_ROUTING: 'true' }), 'openrouter/auto');
+});
+
+test('selects only explicitly allowed primary providers', () => {
+  assert.equal(getPrimaryProvider('coding', { AI_PRIMARY_PROVIDER_CODING: 'openrouter' }), 'openrouter');
+  assert.equal(getPrimaryProvider('coding', { AI_PRIMARY_PROVIDER_CODING: 'not-a-provider' }), null);
+});
+
+test('constrains OpenRouter auto-routing and validates cost tier', () => {
+  const plugins = getOpenRouterPlugins('openrouter/auto', 'coding', { OPENROUTER_COST_TIER_CODING: 'unknown' });
+  assert.equal(plugins[0].id, 'auto-router');
+  assert.equal(plugins[0].cost_tier, 'high');
+  assert.ok(plugins[0].allowed_models.some(model => model.startsWith('qwen/')));
+  assert.deepEqual(getOpenRouterPlugins('provider/model', 'coding'), []);
+});
+
+test('formats office output guidance for workbook and slide generation', () => {
+  assert.match(getOfficeGuidance('xlsx'), /Excel-compatible formulas/);
+  assert.match(getOfficeGuidance('pptx'), /Speaker note/);
+  assert.match(getOfficeGuidance('pdf'), /Do not fabricate/);
+});
+
+test('only treats a reviewer response beginning with APPROVED as approved', () => {
+  assert.equal(parseEvaluationResult('APPROVED\n').approved, true);
+  assert.equal(parseEvaluationResult('CRITIQUE: missing validation\nIMPROVED: const status = "APPROVED";').approved, false);
 });

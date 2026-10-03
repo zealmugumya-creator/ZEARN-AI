@@ -3,6 +3,9 @@
  */
 
 const TASK_PATTERNS = [
+  ['spreadsheet', /\b(spreadsheet|excel|xlsx|workbook|csv|budget|financial model|pivot table|formulae|formulas)\b/i],
+  ['presentation', /\b(presentation|powerpoint|pptx|pitch deck|slide deck|slides)\b/i],
+  ['document', /\b(docx|word document|formal letter|proposal|resume|invoice|memo|business plan|write a report)\b/i],
   ['coding', /\b(code|program|debug|implement|function|class|api|script|software|repository|repo|bug|stack trace|typescript|javascript|python|react|sql)\b/i],
   ['math', /\b(calculate|compute|solve|equation|integral|derivative|probability|statistics|matrix|vector|proof)\b/i],
   ['research', /\b(research|search|latest|recent|news|current|source|citation|look up)\b/i],
@@ -10,8 +13,11 @@ const TASK_PATTERNS = [
   ['creative', /\b(story|poem|creative|imagine|brainstorm|compose)\b/i],
   ['reasoning', /\b(analyze|reason|think|explain why|how does|what would|compare|evaluate|assess)\b/i],
 ];
+const TASK_TYPES = new Set(['coding', 'review', 'document', 'spreadsheet', 'presentation', 'research', 'planning', 'general', 'vision', 'math', 'creative']);
+const PROVIDERS = new Set(['openrouter', 'groq', 'gemini', 'custom_llm', 'together', 'mistral', 'cohere', 'openai']);
 
 export function classifyTask(userMessage, options = {}) {
+  if (TASK_TYPES.has(String(options.taskType || '').toLowerCase())) return String(options.taskType).toLowerCase();
   if (options.image) return 'vision';
   const message = String(userMessage || '');
   if (/\b(image|photo|screenshot|picture|camera|webcam|see this)\b/i.test(message)) return 'vision';
@@ -21,5 +27,29 @@ export function classifyTask(userMessage, options = {}) {
 export function getConfiguredModel(provider, taskType, env = process.env) {
   const prefix = String(provider || '').toUpperCase();
   const task = String(taskType || 'general').toUpperCase();
-  return env[`${prefix}_MODEL_${task}`] || env[`${prefix}_MODEL`] || null;
+  return env[`${prefix}_MODEL_${task}`] || env[`${prefix}_MODEL`] ||
+    (provider === 'openrouter' && env.OPENROUTER_AUTO_ROUTING === 'true' ? 'openrouter/auto' : null);
+}
+
+export function getPrimaryProvider(taskType, env = process.env) {
+  const task = String(taskType || 'general').toUpperCase();
+  const provider = String(env[`AI_PRIMARY_PROVIDER_${task}`] || env.AI_PRIMARY_PROVIDER || '').toLowerCase();
+  return PROVIDERS.has(provider) ? provider : null;
+}
+
+export function getOpenRouterPlugins(model, taskType, env = process.env) {
+  if (model !== 'openrouter/auto') return [];
+  const task = String(taskType || 'general').toUpperCase();
+  const allowedModels = (env.OPENROUTER_AUTO_ALLOWED_MODELS || 'qwen/*,deepseek/*,meta-llama/*,z-ai/*,mistralai/*,openai/gpt-oss*')
+    .split(',').map(value => value.trim()).filter(Boolean);
+  const configuredTier = String(env[`OPENROUTER_COST_TIER_${task}`] || env.OPENROUTER_COST_TIER || 'high').toLowerCase();
+  const costTier = ['low', 'medium', 'high', 'xhigh', 'max'].includes(configuredTier) ? configuredTier : 'high';
+  return [{ id: 'auto-router', allowed_models: allowedModels, cost_tier: costTier }];
+}
+
+export function getOfficeGuidance(format) {
+  if (format === 'xlsx' || format === 'csv') return `\n\n[PROFESSIONAL SPREADSHEET OUTPUT] Deliver a useful, ready-to-import workbook as clean Markdown tables. Use one table per worksheet and start each with a clear heading. Include headers, consistent units/currency, realistic sample rows only when needed, explicit assumptions, and Excel-compatible formulas in formula columns. Never invent financial facts; label estimates and assumptions. Keep explanatory prose outside tables.`;
+  if (format === 'pptx') return `\n\n[PROFESSIONAL PRESENTATION OUTPUT] Produce a polished slide deck outline with 8–12 slides unless the request specifies otherwise. Use one level-two Markdown heading per slide, concise bullets (no paragraphs), a clear narrative arc, useful evidence/metrics with sources or clearly labelled assumptions, and a final recommendation/next step. Add a brief speaker note under each slide as a final bullet prefixed "Speaker note:".`;
+  if (format) return `\n\n[PROFESSIONAL DOCUMENT OUTPUT] Create a complete, polished ${format.toUpperCase()}-ready document with a specific title, executive summary or purpose, logical headings, concise professional language, accurate detail, and a clear conclusion/action list where appropriate. Use tables only when they improve readability. Do not fabricate names, dates, citations, or figures; mark missing details as [NEEDS INPUT].`;
+  return '';
 }

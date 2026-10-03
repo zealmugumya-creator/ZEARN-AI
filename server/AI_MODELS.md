@@ -2,6 +2,14 @@
 
 ZEARN routes requests to configured providers; it does not combine model weights. Different open-weight models cannot be safely merged into one model just by copying their source trees. Instead, this backend supports task-specific model IDs for the existing Groq, Gemini, and OpenRouter integrations, plus an OpenAI-compatible endpoint for self-hosted or hosted inference.
 
+## Task-focused coding and office routing
+
+For coding, independent code review, planning, and generated documents/spreadsheets/presentations, ZEARN can use OpenRouter's Auto Router instead of hard-coding one model name. The deployment manifest selects `openrouter/auto` and restricts candidates to open-weight model families (Qwen, DeepSeek, Llama, GLM, Mistral, and GPT-OSS). Configure `OPENROUTER_API_KEY` as a secret in Render; without it, the existing provider fallback chain continues to work. OpenRouter documents its [Auto Router](https://openrouter.ai/docs/guides/routing/routers/auto-router) and supported routing controls.
+
+The configured `high` cost tier is a model-selection preference, **not** a spend limit. Set a budget/usage limit with the provider and monitor usage before enabling paid inference in production. You can lower a task tier with `OPENROUTER_COST_TIER_<TASK>` or use explicit task-specific model IDs instead.
+
+Office outputs receive format-specific instructions: spreadsheet responses are structured as worksheet tables with labeled assumptions and formulas; presentation responses use a slide-by-slide narrative; other generated files use a polished document structure and avoid invented facts. The build endpoint also plans, generates, and independently reviews output. Generated code must still be run through the project's tests/security checks before deployment; the model review is not a substitute for execution.
+
 ## OpenAI-compatible endpoint
 
 Set these variables in the server environment (for example, the Render service settings):
