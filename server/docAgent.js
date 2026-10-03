@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+import { normalizeProjectFiles } from './projectBuilder.js';
 
 const _require = createRequire(import.meta.url);
 
@@ -625,6 +626,53 @@ async function generate({ fmt, title, content, metadata = {}, userId = 'anonymou
   return result;
 }
 
+/** Package validated, model-produced project files without executing them. */
+async function generateProjectArchive({ title, files, userId = 'anonymous' }) {
+  const safeFiles = normalizeProjectFiles(files);
+  const displayTitle = String(title || 'ZEARN Project').slice(0, 100);
+  const safe = safeTitle(displayTitle).slice(0, 30) || 'zearn_project';
+  const fileId = genId();
+  const filename = `${makeFilename(safe, 'zip').replace(/\.zip$/, '')}_${crypto.randomBytes(12).toString('hex')}.zip`;
+  const filePath = path.join(DOCS_DIR, filename);
+  const archiverLib = getArchiver();
+
+  await new Promise((resolve, reject) => {
+    const output = fs.createWriteStream(filePath, { flags: 'wx' });
+    const archive = archiverLib('zip', { zlib: { level: 6 } });
+    let settled = false;
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      output.destroy();
+      fs.promises.unlink(filePath).catch(() => {});
+      reject(error);
+    };
+    output.on('close', () => { if (!settled) { settled = true; resolve(); } });
+    output.on('error', fail);
+    archive.on('error', fail);
+    archive.pipe(output);
+    for (const file of safeFiles) archive.append(file.content, { name: `${safe}/${file.path}` });
+    archive.finalize();
+  });
+
+  qualityCheck(filePath, 'zip');
+  const stat = fs.statSync(filePath);
+  const result = {
+    file_id: fileId,
+    filename,
+    format: 'zip',
+    path: filePath,
+    size_bytes: stat.size,
+    created_at: new Date().toISOString(),
+    download_url: makeDownloadUrl(filename),
+    expires_at: expiryISO(),
+    user_id: userId,
+    project_files: safeFiles.length,
+  };
+  console.log(`[DocAgent] Packaged ${safeFiles.length} project files for user=${userId}`);
+  return result;
+}
+
 /**
  * List all generated files.
  */
@@ -707,6 +755,7 @@ function getMimeType(filename) {
 
 export {
   generate,
+  generateProjectArchive,
   listFiles,
   getFilePath,
   detectFormat,
@@ -717,5 +766,5 @@ export {
 };
 
 // Default export for: import docAgent from './docAgent.js'
-const docAgent = { generate, listFiles, getFilePath, detectFormat, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
+const docAgent = { generate, generateProjectArchive, listFiles, getFilePath, detectFormat, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
 export default docAgent;

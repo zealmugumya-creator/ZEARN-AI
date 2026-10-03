@@ -48,12 +48,13 @@ import { getPool, query, healthCheck, closePool } from './db.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
-  localSavePreview, localGetPreview,
+  localSavePreview, localGetPreview, saveLocal, store as localStore,
 } from './localStore.js';
 
 // ── AI Providers ──────────────────────────────────────────────
 import { callAI, getProviderStatus } from './aiProviders.js';
 import { classifyTask, getOfficeGuidance, buildOfficeReviewPrompt } from './taskRouter.js';
+import { parseProjectFiles, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -65,7 +66,7 @@ import {
   setupMemoryTables, buildMemoryContext,
   extractMemoriesFromConversation, getMemories, getProfile, summarizeConversation,
 } from './memorySystem.js';
-import { setupCuriosityTables, startCuriosityScheduler, getCuriosityStats, getZearnThoughts } from './curiosityEngine.js';
+import { setupCuriosityTables, startCuriosityScheduler, getCuriosityStats, getZearnThoughts, enqueueCuriosityTopic } from './curiosityEngine.js';
 import { setupSelfAuditTables, startSelfAuditScheduler, runSelfAudit, getLatestSelfAudit } from './selfAudit.js';
 
 // ── Agents & Orchestration ─────────────────────────────────────
@@ -497,13 +498,16 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     const histSlice = (history || []).slice(-12);
     let profile = {};
     let ragContext = [];
+    let latestSelfAudit = null;
     try {
-      const [mem, rag] = await Promise.all([
+      const [mem, rag, audit] = await Promise.all([
         pool ? pool.query(`SELECT profile_data FROM user_profiles WHERE session_id=$1 LIMIT 1`, [sid]).catch(()=>({rows:[]})) : {rows:[]},
         retrieveKnowledge(trimmedMsg, 6).catch(()=>[]),
+        pool ? getLatestSelfAudit().catch(() => null) : null,
       ]);
       profile = mem.rows[0]?.profile_data || {};
       ragContext = Array.isArray(rag) ? rag : [];
+      latestSelfAudit = audit;
     } catch(ragErr) {
       console.warn('[RAG] retrieval error:', ragErr.message);
     }
@@ -516,6 +520,8 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
       history: histSlice,
       userProfile: profile,
       knowledge: ragContext,
+      runtimeStatus: getProviderStatus(),
+      latestSelfAudit,
     });
     systemPrompt = ctxResult.systemPrompt;
     // Log context stats for observability
@@ -866,7 +872,7 @@ app.post('/api/knowledge', requireAdmin, async (req, res) => {
     const { fact, source, category, confidence } = req.body;
     if (!fact) return res.status(400).json({ error: 'fact required' });
     await storeFact(fact, source || 'api', confidence || 0.8);
-    await localAddFact({ fact, source, category });
+    localAddFact(fact, category || 'general', source || 'manual', confidence || 0.8);
     res.json({ stored: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -960,9 +966,12 @@ app.post('/api/admin/knowledge/batch', async (req, res) => {
 app.post('/api/admin/learn', async (req, res) => {
   if (!checkAdminKey(req, res)) return;
   try {
+    const topic = req.body?.topic;
+    const research = topic ? enqueueCuriosityTopic(topic) : null;
+    if (research?.full) return res.status(503).json({ error: 'Research queue is full; try again later' });
     const loaded = await loadKnowledgeFiles();
     const total = await countFacts();
-    res.json({ triggered: true, loaded: loaded ?? 'ok', total_facts: total });
+    res.json({ triggered: true, research, loaded: loaded ?? 'ok', total_facts: total });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1123,6 +1132,74 @@ app.get('/genesis/status', async (req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// Admin knowledge management APIs used by the optional React control panel.
+app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
+  const result = { conversations: 0, messages: 0, knowledge: [], learningJobs: [] };
+  try {
+    const [conversations, messages, categories] = await Promise.all([
+      query('SELECT COUNT(*) FROM conversations'),
+      query('SELECT COUNT(*) FROM conversation_messages'),
+      query('SELECT category, COUNT(*)::int AS count FROM knowledge GROUP BY category ORDER BY category'),
+    ]);
+    result.conversations = Number(conversations.rows[0]?.count || 0);
+    result.messages = Number(messages.rows[0]?.count || 0);
+    result.knowledge = categories.rows;
+  } catch {
+    result.conversations = localStore.conversations.length;
+    result.messages = localStore.messages.length;
+    const counts = new Map();
+    for (const fact of localStore.knowledge) counts.set(fact.category || 'general', (counts.get(fact.category || 'general') || 0) + 1);
+    result.knowledge = [...counts].map(([category, count]) => ({ category, count }));
+  }
+  res.json(result);
+});
+
+app.get('/api/admin/knowledge', requireAdmin, async (_req, res) => {
+  try {
+    const result = await query('SELECT id, fact, source, category, confidence, created_at FROM knowledge ORDER BY created_at DESC LIMIT 500');
+    const dbFacts = result.rows;
+    const known = new Set(dbFacts.map(item => item.fact));
+    const localFacts = localStore.knowledge.filter(item => !known.has(item.fact));
+    return res.json([...dbFacts, ...localFacts].slice(0, 500));
+  } catch {
+    return res.json(localStore.knowledge.slice(-500).reverse());
+  }
+});
+
+app.put('/api/admin/knowledge/:id', requireAdmin, async (req, res) => {
+  const fact = typeof req.body?.fact === 'string' ? req.body.fact.trim() : '';
+  const confidence = Number(req.body?.confidence ?? 0.8);
+  if (!fact || fact.length > 2000 || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+    return res.status(400).json({ error: 'fact (1–2000 chars) and confidence (0–1) are required' });
+  }
+  if (/^\d+$/.test(req.params.id)) {
+    try {
+      const result = await query('UPDATE knowledge SET fact = $1, confidence = $2 WHERE id = $3 RETURNING id, fact, source, category, confidence, created_at', [fact, confidence, Number(req.params.id)]);
+      if (result.rowCount) return res.json(result.rows[0]);
+    } catch (error) { return res.status(500).json({ error: 'Could not update stored fact' }); }
+  }
+  const local = localStore.knowledge.find(item => String(item.id) === req.params.id);
+  if (!local) return res.status(404).json({ error: 'Knowledge fact not found' });
+  local.fact = fact;
+  local.confidence = confidence;
+  saveLocal();
+  res.json(local);
+});
+
+app.delete('/api/admin/knowledge/:id', requireAdmin, async (req, res) => {
+  if (/^\d+$/.test(req.params.id)) {
+    try {
+      const result = await query('DELETE FROM knowledge WHERE id = $1', [Number(req.params.id)]);
+      if (result.rowCount) return res.json({ deleted: true });
+    } catch { return res.status(500).json({ error: 'Could not delete stored fact' }); }
+  }
+  const index = localStore.knowledge.findIndex(item => String(item.id) === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'Knowledge fact not found' });
+  localStore.knowledge.splice(index, 1);
+  saveLocal();
+  res.json({ deleted: true });
 });
 
 // Admin-only controls: inspect the latest fixed-file syntax audit or run it now.
@@ -1769,7 +1846,7 @@ app.get('/api/brain/state', async (req, res) => {
 
 // Agent build endpoint — produces a complete project from one sentence
 app.post('/api/agent/build', chatLimiter, async (req, res) => {
-  const { task, language = 'javascript', framework = '' } = req.body;
+  const { task, language = 'auto', framework = '' } = req.body;
   if (typeof task !== 'string' || !task.trim() || task.length > 8000) {
     return res.status(400).json({ error: 'task must be a non-empty string up to 8000 characters' });
   }
@@ -1787,16 +1864,16 @@ app.post('/api/agent/build', chatLimiter, async (req, res) => {
   try {
     res.write(`data: ${JSON.stringify({ phase: 'Planning', text: '📋 Planning the project...\n' })}\n\n`);
     const plan = await callAI(
-      'You are a senior software architect. First clarify implicit requirements from the request, then provide a concise architecture, file tree, acceptance criteria, and test plan. Prefer secure, maintainable, accessible, production-appropriate defaults. Do not claim files have been executed or tested.',
-      `Task: ${task}\nLanguage: ${language}\nFramework: ${framework}`,
+      'You are a senior software architect. Convert the user request into a shippable project brief: explicit assumptions, architecture, file tree, acceptance criteria, test plan, data-flow/security notes, and setup instructions. Include every requested feature; identify external credentials/services as configuration, never fabricate them. Do not claim files have been executed or tested.',
+      `Task: ${task}\nLanguage: ${language === 'auto' ? 'Choose what best fits the request; follow any user-stated preference.' : language}\nFramework: ${framework}`,
       [], { taskType: 'planning', sessionId: `${sid}:plan`, temperature: 0.2 }
     );
     const planText = typeof plan === 'string' ? plan : (plan?.response || String(plan));
     res.write(`data: ${JSON.stringify({ phase: 'Planning', text: planText + '\n\n' })}\n\n`);
     res.write(`data: ${JSON.stringify({ phase: 'Building', text: '\n💻 Building complete implementation...\n\n' })}\n\n`);
     const code = await callAI(
-      `You are a senior ${language} engineer. Implement a coherent, professional, maintainable solution for the requested scope. Include all required imports and files, input validation, safe error handling, and accessibility/security best practices where relevant. Avoid TODOs, pseudocode, fabricated test results, and unnecessary dependencies. Output a file tree, then each file as "### FILE: relative/path" followed by a correctly tagged fenced code block; finish with setup/run/test commands and any real limitations.`,
-      `Task: ${task}\nLanguage: ${language}\nFramework: ${framework || '(choose only if needed)'}\nPlan:\n${planText.slice(0, 4000)}\n\nBuild the complete implementation.`,
+      `You are a senior software engineer delivering a complete, professional project. Implement every requirement in the task and plan, wire all screens/routes/data flows together, and include a real README, configuration example without secrets, dependency manifest, and meaningful tests. Use accessible, secure, maintainable defaults and handle errors. Do not use TODOs, placeholders, pseudocode, mock claims, or unnecessary dependencies. Output each complete file as "### FILE: relative/path" followed by one correctly tagged fenced code block. Keep files separate, use safe relative paths, and finish with setup/run/test commands plus explicit limitations. Do not say tests passed unless they ran.`,
+      `Task: ${task}\nLanguage: ${language === 'auto' ? 'Choose what best fits the request; follow any user-stated preference.' : language}\nFramework: ${framework || '(choose only if needed)'}\nPlan:\n${planText.slice(0, 4000)}\n\nBuild the complete implementation.`,
       [], { taskType: 'coding', sessionId: `${sid}:code`, temperature: 0.15 }
     );
     let codeText = typeof code === 'string' ? code : (code?.response || String(code));
@@ -1813,7 +1890,36 @@ app.post('/api/agent/build', chatLimiter, async (req, res) => {
     } catch (reviewError) {
       console.warn('[AgentBuild] review skipped; returning generated implementation:', reviewError.message);
     }
-    res.write(`data: ${JSON.stringify({ phase: 'Complete', text: codeText })}\n\n`);
+
+    res.write(`data: ${JSON.stringify({ phase: 'Validation', text: '\n\n🧪 Checking file layout, JSON manifests, and JavaScript syntax without executing project code...\n' })}\n\n`);
+    let projectFiles;
+    let validation;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        projectFiles = parseProjectFiles(codeText);
+        validation = await validateProjectFiles(projectFiles);
+      } catch (validationError) {
+        validation = { ok: false, issues: [validationError.message] };
+      }
+      if (validation.ok) break;
+      if (attempt === 1) {
+        throw new Error(`Project failed safe validation and was not packaged: ${validation.issues.join('; ').slice(0, 1200)}`);
+      }
+      res.write(`data: ${JSON.stringify({ phase: 'Repair', text: `\n⚠️ Validation found issues; applying one bounded repair pass...\n` })}\n\n`);
+      const repair = await callAI(
+        `You are repairing a generated ${language} project after static validation. Correct only the listed parser/format/manifest issues. Preserve scope, return every complete project file using the exact ### FILE: path and fenced-code-block format, and never claim tests were executed.`,
+        `Task: ${task}\nFramework: ${framework}\nValidation issues:\n${validation.issues.join('\n')}\n\nPrevious project output:\n${codeText}`,
+        [], { taskType: 'coding', sessionId: `${sid}:repair`, temperature: 0.1 }
+      );
+      codeText = typeof repair === 'string' ? repair : (repair?.response || String(repair));
+    }
+
+    res.write(`data: ${JSON.stringify({ phase: 'Packaging', text: `\n📦 Packaging ${projectFiles.length} validated project files...\n` })}\n\n`);
+    const archive = await docAgent.generateProjectArchive({ title: deriveDocTitle(task), files: projectFiles, userId: sid });
+    const validationSummary = validation.checked.join(', ');
+    const deliveryText = `✅ Project packaged (${projectFiles.length} files). Static checks passed: ${validationSummary}. Project code was not executed; run the included test command before deployment. Download: ${archive.download_url}\n\n${codeText}`;
+    res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: deliveryText.slice(0, 1200), message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
+    res.write(`data: ${JSON.stringify({ phase: 'Complete', text: deliveryText })}\n\n`);
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
   } catch (e) {
     res.write(`data: ${JSON.stringify({ error: e.message })}\n\n`);

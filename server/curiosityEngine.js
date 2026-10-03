@@ -39,6 +39,16 @@ let curiosityTimer = null;
 const learningIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.ZEARN_LEARNING_INTERVAL_MS) || 30 * 60 * 1000);
 const dailyCycleLimit = Math.max(1, Number(process.env.ZEARN_LEARNING_DAILY_LIMIT) || 24);
 
+export function enqueueCuriosityTopic(topic) {
+  if (typeof topic !== 'string') throw new Error('A research topic is required');
+  const normalized = topic.trim().replace(/\s+/g, ' ');
+  if (normalized.length < 3 || normalized.length > 200) throw new Error('Research topic must be 3–200 characters');
+  if (curiosityQueue.some(item => item.toLowerCase() === normalized.toLowerCase())) return { queued: false, duplicate: true };
+  if (curiosityQueue.length >= 50) return { queued: false, full: true };
+  curiosityQueue.unshift(normalized);
+  return { queued: true };
+}
+
 // ── Initialize curiosity tables ───────────────────────────────
 export async function setupCuriosityTables() {
   await pool.query(`

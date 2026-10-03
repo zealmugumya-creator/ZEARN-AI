@@ -15,6 +15,7 @@ const AUDIT_FILES = [
   'index.js', 'aiProviders.js', 'taskRouter.js', 'modelRouter.js',
   'knowledgeLoader.js', 'curiosityEngine.js', 'learningSafety.js', 'webCrawler.js',
   'memorySystem.js', 'agentRouter.js', 'orchestrator.js', 'mcpGateway.js',
+  'contextEngine.js', 'docAgent.js', 'projectBuilder.js',
 ];
 let auditRunning = false;
 let auditTimer = null;
@@ -33,8 +34,8 @@ export async function setupSelfAuditTables() {
   `);
 }
 
-// Read-only: only checks a fixed list of ZEARN source files with Node's parser.
-// No user-controlled paths, commands, code execution, edits, or deployments.
+// Audits a fixed source allowlist and a fixed regression-test file.
+// It never executes generated project code, edits production source, or deploys.
 export async function runSelfAudit() {
   if (auditRunning) return { running: true };
   auditRunning = true;
@@ -49,17 +50,25 @@ export async function runSelfAudit() {
         return { file, ok: false, detail: String(error.stderr || error.message).slice(0, 1200) };
       }
     }));
+    try {
+      await execFileAsync(process.execPath, ['--test', path.join(serverDir, 'test', 'taskRouter.test.js')], {
+        cwd: serverDir, timeout: 30000, windowsHide: true, maxBuffer: 256 * 1024,
+      });
+      checks.push({ file: 'test/taskRouter.test.js', ok: true, detail: 'Router, project validation, and reviewer regression tests passed' });
+    } catch (error) {
+      checks.push({ file: 'test/taskRouter.test.js', ok: false, detail: String(error.stderr || error.stdout || error.message).slice(0, 1200) });
+    }
     const failed = checks.filter(check => !check.ok);
     const report = {
       checkedAt: new Date().toISOString(),
-      mode: 'read-only syntax audit',
+      mode: 'read-only syntax and regression audit',
       passed: failed.length === 0,
       checkedFiles: checks.length,
       failedFiles: failed.map(check => check.file),
       checks,
       recommendations: failed.length
-        ? ['Review the reported syntax errors, add a regression test, then deploy through the normal reviewed release process.']
-        : ['Syntax checks passed. Run the project test suite and review dependency/security alerts for deeper verification.'],
+        ? ['Inspect the failed checks and relevant logs, repair in a reviewed change, then rerun this audit before deployment. This audit does not edit or deploy production code.']
+        : ['Syntax and focused regression checks passed. Generated projects receive static parsing only; run their dependencies and full tests in a sandbox before deployment.'],
     };
     await pool.query(
       'INSERT INTO zearn_self_audits (passed, checked_files, failed_files, report) VALUES ($1, $2, $3, $4)',

@@ -5,11 +5,11 @@ import {
   Send, PanelLeftClose, PanelLeftOpen, Settings, Mic,
   MicOff, Plus, Trash2, Image, Download, ThumbsUp,
   ThumbsDown, MessageSquare, X, Database, Search,
-  AlertCircle, Wifi, WifiOff
+  AlertCircle, Wifi, WifiOff, Code2
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { api } from './services/api';
+import { api, API_BASE } from './services/api';
 import { readStream } from './services/stream';
 import { CodeBlock } from './components/CodeBlock';
 import { AdminPanel } from './components/AdminPanel';
@@ -56,6 +56,7 @@ export default function App() {
   const [pendingImage, setPendingImage] = useState<{ base64: string; mime: string; url: string } | null>(null);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [searchMode, setSearchMode] = useState(false);
+  const [buildMode, setBuildMode] = useState(false);
   const [notification, setNotification] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -64,7 +65,8 @@ export default function App() {
   useEffect(() => {
     const check = async () => {
       try {
-        const res = await fetch((import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '') + '/health');
+        const healthUrl = `${API_BASE.replace(/\/api\/?$/, '')}/health`;
+        const res = await fetch(healthUrl);
         setBackendOnline(res.ok);
       } catch {
         setBackendOnline(false);
@@ -204,13 +206,20 @@ export default function App() {
     setIsLoading(true);
     try {
       const history = messages.map(m => ({ role: m.role, content: m.content }));
-      const response = await api.sendMessage(convId, userContent, history, settings.temperature, settings.topP);
+      const response = buildMode
+        ? await api.buildProject(userContent)
+        : await api.sendMessage(convId, userContent, history, settings.temperature, settings.topP);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       let accumulated = '';
       for await (const chunk of readStream(response)) {
         if (chunk.error) throw new Error(chunk.error);
+        if (chunk.type === 'file_generated' && chunk.download_url) {
+          const downloadUrl = new URL(chunk.download_url, `${API_BASE.replace(/\/api\/?$/, '')}/`).toString();
+          accumulated += `\n\n[Download validated project ZIP (${chunk.file_count || 'all'} files)](${downloadUrl})\n\n`;
+          setMessages(prev => prev.map(m => m.id === tempModelMsg.id ? { ...m, content: accumulated } : m));
+        }
         if (chunk.text) {
           accumulated += chunk.text;
           setMessages(prev =>
@@ -234,7 +243,7 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
-  }, [input, pendingImage, isLoading, currentId, createConversation, messages, settings, backendOnline, searchMode, loadConversationMessages]);
+  }, [input, pendingImage, isLoading, currentId, createConversation, messages, settings, backendOnline, searchMode, buildMode, loadConversationMessages]);
   // ── Voice input ──────────────────────────────────────────────────────────
   const startVoice = useCallback(() => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -252,7 +261,7 @@ export default function App() {
     setMessages(prev => prev.map(m => m.id === msgId ? { ...m, rating } : m));
     try {
       await api.rateMessage(msgId, rating, currentId!);
-      if (rating === -1) notify('Thanks for the feedback — Zearn will learn from this');
+      if (rating === -1) notify('Feedback marked in this conversation; it is not yet used for model training.');
     } catch { /* silent */ }
   }, [currentId]);
   // ── Export conversation ──────────────────────────────────────────────────
@@ -490,7 +499,7 @@ export default function App() {
                         <button
                           onClick={() => rateMessage(msg.id, -1)}
                           className={cn('p-1 rounded transition-colors', msg.rating === -1 ? 'text-red-400' : 'text-zinc-700 hover:text-zinc-400')}
-                          title="Bad response — Zearn will learn"
+                          title="Mark this response as unhelpful"
                         >
                           <ThumbsDown size={12} />
                         </button>
@@ -523,6 +532,12 @@ export default function App() {
                 Web search mode — your message will be searched online before answering
               </div>
             )}
+            {buildMode && (
+              <div className="mb-2 flex items-center gap-2 text-xs text-emerald-400">
+                <Code2 size={11} />
+                Project builder mode — describe the complete project; ZEARN will validate and package its files.
+              </div>
+            )}
             {/* Textarea + buttons */}
             <div className="flex gap-2 items-end">
               <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl focus-within:border-emerald-500/50 transition-colors">
@@ -531,7 +546,7 @@ export default function App() {
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder={searchMode ? 'Search the web and ask...' : 'Ask Zearn anything... (Shift+Enter for new line)'}
+                  placeholder={buildMode ? 'Describe the complete project you want built...' : searchMode ? 'Search the web and ask...' : 'Ask Zearn anything... (Shift+Enter for new line)'}
                   className="w-full bg-transparent px-4 pt-3 pb-1 resize-none focus:outline-none text-sm text-white placeholder:text-zinc-600 min-h-[44px] max-h-[240px]"
                   rows={1}
                 />
@@ -557,6 +572,14 @@ export default function App() {
                     title="Toggle web search mode"
                   >
                     <Search size={13} />
+                  </button>
+                  <button
+                    onClick={() => setBuildMode(!buildMode)}
+                    className={cn('p-1.5 transition-colors', buildMode ? 'text-emerald-400' : 'text-zinc-600 hover:text-zinc-300')}
+                    title="Build a complete project and download its validated files"
+                    aria-pressed={buildMode}
+                  >
+                    <Code2 size={13} />
                   </button>
                 </div>
               </div>

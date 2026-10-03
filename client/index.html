@@ -659,6 +659,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
           <button class="icon-btn" onclick="triggerImg()" title="Upload image">🖼</button>
           <button class="icon-btn" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input">🎤</button>
         </div>
+        <button class="icon-btn" id="build-btn" onclick="toggleProjectBuild()" title="Toggle complete project builder" aria-pressed="false">⌘</button>
         <textarea id="inp" rows="1" placeholder="Ask anything — ZEARN picks the best agents automatically…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
         <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
       </div>
@@ -775,6 +776,16 @@ const MONITOR_PW='ZeaL@Uganda#3.0';
 // ── Auth ──────────────────────────────────────────────────────
 let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
+let buildMode=false;
+function toggleProjectBuild(){
+  buildMode=!buildMode;
+  const button=document.getElementById('build-btn');
+  const input=document.getElementById('inp');
+  if(button){button.style.color=buildMode?'#00ffc3':'';button.setAttribute('aria-pressed',String(buildMode));button.title=buildMode?'Project builder enabled':'Toggle complete project builder';}
+  if(input)input.placeholder=buildMode?'Describe the full project ZEARN should plan, build, validate and package…':'Ask anything — ZEARN picks the best agents automatically…';
+  const hint=document.getElementById('input-hint');
+  if(hint)hint.dataset.mode=buildMode?'project-builder':'chat';
+}
 
 // ── AUTO GUEST: if no token, skip login and enter as guest ────
 // Unless the server enforces login (REQUIRE_LOGIN): then guests would
@@ -1144,12 +1155,14 @@ async function sendText(text){
 
   try{
     // Build body
-    const body={message:text||'[Image attached]',history:[],mode:activeMode};
-    if(imgData)body.image=imgData,body.imageMime=imgMime;
+    const body=buildMode
+      ? {task:text,language:'auto'}
+      : {message:text||'[Image attached]',history:[],mode:activeMode};
+    if(!buildMode&&imgData)body.image=imgData,body.imageMime=imgMime;
 
     let res,attempts=0;
     while(attempts<3){
-      try{res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});break}
+      try{res=await fetch(buildMode?API+'/api/agent/build':API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});break}
       catch{attempts++;if(attempts>=3)throw new Error('Connection failed after 3 attempts')}
     }
     if(res&&res.status===401){logout();return}
@@ -1936,7 +1949,8 @@ async function zearnDownload(url, filename) {
   const origText = btn ? btn.textContent : '';
   try {
     if (btn) { btn.textContent = '⏳ Downloading...'; btn.disabled = true; }
-    const resp = await fetch(url, { method: 'GET', mode: 'cors' });
+    const headers = authToken ? { Authorization: 'Bearer ' + authToken } : {};
+    const resp = await fetch(url, { method: 'GET', mode: 'cors', headers });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const blob = await resp.blob();
     const blobUrl = URL.createObjectURL(blob);

@@ -39,6 +39,25 @@ export function analyzeIntent(message, mode = 'auto') {
 }
 
 // ── CONTEXT ASSEMBLER ─────────────────────────────────────────────────────
+export function buildOperationalAwareness({ runtimeStatus = [], latestSelfAudit = null, now = Date.now() } = {}) {
+  const providers = Array.isArray(runtimeStatus)
+    ? runtimeStatus.filter(item => item?.configured).slice(0, 16).map(item => `${String(item.name).slice(0, 48)}=${String(item.status).slice(0, 24)}`)
+    : [];
+  const auditTime = Date.parse(latestSelfAudit?.checkedAt || '');
+  const audit = !latestSelfAudit
+    ? 'No stored self-audit result is available.'
+    : !Number.isFinite(auditTime)
+      ? 'A stored self-audit exists, but its timestamp is invalid.'
+      : `Last read-only audit: ${latestSelfAudit.passed === true ? 'passed' : 'reported issues'} at ${new Date(auditTime).toISOString()}${now - auditTime > 24 * 60 * 60 * 1000 ? ' (stale; older than 24 hours)' : ''}.`;
+  return [
+    'Operational self-awareness (use only these runtime facts; do not invent system state):',
+    providers.length ? `Configured AI providers and current circuit state: ${providers.join(', ')}. “Configured” does not prove credentials work or a provider is reachable.` : 'No cloud/local AI provider is currently reported as configured.',
+    audit,
+    'Identity and knowledge discipline: ZEARN is an AI program, not a conscious being. Do not claim feelings, subjective awareness, or human identity. Treat a profile name as user-provided/account context, not biometric proof; do not identify people from faces or conflate people with similar names. Keep personal context scoped to the current session. Distinguish user-reported claims, retrieved sourced facts, your inferences, and unknowns; mark uncertainty and ask when identity or requirements are ambiguous.',
+    'Capability and recovery discipline: only claim access or completed actions confirmed by tools and their results in this turn. A model response, plan, static check, or self-audit is not proof that code ran or a deployment succeeded. Use only bounded, tested recovery paths; preserve originals and report if repair fails. Never edit or deploy ZEARN production code autonomously; report the issue and propose a reviewed fix.',
+  ].join('\n');
+}
+
 export async function assembleContext({
   message,
   mode = 'auto',
@@ -47,13 +66,15 @@ export async function assembleContext({
   userProfile = {},
   knowledge = [],
   retrievedMemories = [],
+  runtimeStatus = [],
+  latestSelfAudit = null,
 }) {
   const intents = analyzeIntent(message, mode);
   const parts = [];
   
   // ── CORE IDENTITY ─────────────────────────────────────────────
   parts.push(`You are ZEARN AI — a superintelligent AI Operating System built in Kampala, Uganda 🇺🇬 by Mugumya Zeal (student at MUBS).
-Version: 5.1 | Deployed: zearn-frontend.pages.dev | Date: ${new Date().toDateString()}`);
+Application date: ${new Date().toDateString()}`);
 
   // ── RESPONSE STYLE — MATCH EFFORT TO THE REQUEST ──────────────
   // Previously a "COMPLETE OUTPUT ONLY" directive forced maximal, padded
@@ -121,6 +142,8 @@ RELEVANT KNOWLEDGE FROM BRAIN:\n${relevantFacts}`);
   }
 
   // ── USER PROFILE ──────────────────────────────────────────────
+  parts[0] = parts[0].replace('superintelligent AI Operating System', 'AI assistant');
+  parts.push(buildOperationalAwareness({ runtimeStatus, latestSelfAudit }));
   if (userProfile?.name) parts.push(`\nUser: ${userProfile.name} | Location: ${userProfile.location || 'Kampala, Uganda'}`);
 
   // ── CONVERSATION CONTEXT ──────────────────────────────────────

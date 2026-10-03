@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
-import { parseEvaluationResult } from '../contextEngine.js';
+import { parseEvaluationResult, buildOperationalAwareness } from '../contextEngine.js';
+import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -57,4 +58,48 @@ test('formats office output guidance for workbook and slide generation', () => {
 test('only treats a reviewer response beginning with APPROVED as approved', () => {
   assert.equal(parseEvaluationResult('APPROVED\n').approved, true);
   assert.equal(parseEvaluationResult('CRITIQUE: missing validation\nIMPROVED: const status = "APPROVED";').approved, false);
+});
+
+test('operational self-awareness uses live facts, marks stale audits, and avoids identity overclaims', () => {
+  const context = buildOperationalAwareness({
+    runtimeStatus: [{ name: 'OpenRouter', configured: true, status: 'ready', key: 'must-not-appear' }],
+    latestSelfAudit: { passed: true, checkedAt: '2026-01-01T00:00:00Z' },
+    now: Date.parse('2026-01-03T00:00:00Z'),
+  });
+  assert.match(context, /OpenRouter=ready/);
+  assert.match(context, /stale/);
+  assert.match(context, /not a conscious being/);
+  assert.match(context, /do not identify people from faces/);
+  assert.doesNotMatch(context, /must-not-appear/);
+});
+
+test('parses complete project file blocks and rejects path traversal and secrets', () => {
+  const files = parseProjectFiles('### FILE: package.json\n```json\n{"type":"module"}\n```\n### FILE: src/main.js\n```js\nexport const ready = true;\n```');
+  assert.deepEqual(files.map(file => file.path), ['package.json', 'src/main.js']);
+  assert.equal(files[1].content, 'export const ready = true;');
+  assert.throws(() => normalizeProjectPath('../outside.txt'), /Unsafe project path/);
+  assert.throws(() => normalizeProjectPath('.env'), /Refusing to package/);
+  assert.throws(() => normalizeProjectPath('.env.production'), /Refusing to package/);
+  assert.throws(() => normalizeProjectPath('CON.txt'), /Reserved device filename/);
+  assert.throws(() => parseProjectFiles('### FILE: leaked.txt\n```txt\nsk-abcdefghijklmnopqrstuvwxyz012345\n```'), /Potential hard-coded credential/);
+  assert.throws(() => parseProjectFiles('No file markers in this output'), /did not return any files/);
+});
+
+test('validates project JSON and JS syntax without executing project code', async () => {
+  const valid = await validateProjectFiles([
+    { path: 'package.json', content: '{"type":"module"}' },
+    { path: 'README.md', content: '# Example\n\nRun npm test.' },
+    { path: 'src/main.js', content: 'export const ready = true;' },
+    { path: 'tests/main.test.js', content: 'import { test } from "node:test"; test("works", () => {});' },
+  ]);
+  assert.equal(valid.ok, true);
+  assert.ok(valid.checked.includes('JavaScript syntax (no code executed)'));
+
+  const invalid = await validateProjectFiles([
+    { path: 'README.md', content: '# Example' },
+    { path: 'tests/main.test.js', content: 'test("placeholder", () => {});' },
+    { path: 'src/main.js', content: 'const value = ;' },
+  ]);
+  assert.equal(invalid.ok, false);
+  assert.match(invalid.issues[0], /syntax check failed/);
 });
