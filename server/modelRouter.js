@@ -7,6 +7,8 @@
  */
 
 // ── MODEL CAPABILITY REGISTRY ─────────────────────────────────────────────
+export { classifyTask } from './taskRouter.js';
+
 export const MODEL_REGISTRY = {
   'groq/llama-3.3-70b-versatile': {
     provider: 'groq',
@@ -78,7 +80,7 @@ const TASK_PATTERNS = {
   general:   /.*/,
 };
 
-export function classifyTask(userMessage, options = {}) {
+function legacyClassifyTask(userMessage, options = {}) {
   if (options.image) return 'vision';
   const msg = userMessage.toLowerCase();
   

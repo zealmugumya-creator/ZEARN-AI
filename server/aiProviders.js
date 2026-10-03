@@ -12,7 +12,8 @@
  */
 
 import https from 'https';
-import { classifyTask, selectOptimalModel, recordModelSuccess, recordModelFailure } from './modelRouter.js';
+import { classifyTask, getConfiguredModel } from './taskRouter.js';
+import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
 
 const e = k => process.env[k];
 const SYS_MAX = 3200;
@@ -74,14 +75,13 @@ function getTemperature(userMessage, systemPrompt = '') {
 // ── PROVIDER TABLE ────────────────────────────────────────────
 // Multi-key providers handled specially above
 const SINGLE_PROVIDERS = [
-  // ── FREE & FAST — always try first ──────────────────────────
-  { name: 'Groq',       key: () => e('GROQ_API_KEY') || e('GROQ_API_KEY_1'),       fn: (k, s, u, h, t) => groq(k, s, u, h, t) },
-  { name: 'Gemini',     key: () => e('GEMINI_API_KEY') || e('GEMINI_API_KEY_1'),   fn: (k, s, u, h, t) => gemini(k, s, u, h, t) },
-  // ── PAID FALLBACKS ───────────────────────────────────────────
+  // The local provider is tried before this fallback table.
+  { name: 'CompatibleLLM', key: () => e('CUSTOM_LLM_BASE_URL') ? (e('CUSTOM_LLM_KEY') || 'configured') : null, fn: (_k, s, u, h, t) => compatibleLLM(s, u, h, t) },
+  // Remaining configured text providers, tried once each.
   { name: 'Together',   key: () => e('TOGETHER_API_KEY'),   fn: (k, s, u, h, t) => together(k, s, u, h, t) },
   { name: 'Mistral',    key: () => e('MISTRAL_API_KEY'),    fn: (k, s, u, h, t) => mistral(k, s, u, h, t) },
   { name: 'Cohere',     key: () => e('COHERE_API_KEY'),     fn: (k, s, u, h, t) => cohere(k, s, u, h, t) },
-  { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t) => openrouter(k, s, u, h, t) },
+  { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t) => openrouter(k, s, u, h, t, getConfiguredModel('openrouter', classifyTask(u))) },
   { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t) => openai(k, s, u, h, t) },
 ];
 
@@ -89,11 +89,7 @@ const SINGLE_PROVIDERS = [
 export async function callAI(systemPrompt, userMessage, history = [], options = {}) {
   // ── Intelligent task analysis and model selection ─────────────
   const taskType = classifyTask(userMessage, options);
-  const rankedModels = selectOptimalModel(taskType, { requireSpeed: options.stream });
-  if (rankedModels.length > 0) {
-    const top = rankedModels[0];
-    console.log(`[ModelRouter] Task: ${taskType} → Top model: ${top.modelId} (score: ${top.score.toFixed(2)}, health: ${Math.round(top.healthScore * 100)}%)`);
-  }
+  console.log(`[ModelRouter] Task: ${taskType}; using configured provider fallback chain`);
   const sys  = trim(systemPrompt);
   const temp = options.temperature ?? getTemperature(userMessage, systemPrompt);
   const tried = [];
@@ -129,9 +125,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     if (e('LOCAL_LLM_URL')) providers.push({ name: `Local (${e('LOCAL_VISION_MODEL') || 'llama3.2-vision'})`, slot: 'LocalVision',
       run: () => localVision(sys, userMessage, history, temp, options.image, mime) });
     if (gem) providers.push({ name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
-      run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime) });
+      run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('gemini', 'vision')) });
     if (orKey) providers.push({ name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
-      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime) });
+      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision')) });
     if (togKey) providers.push({ name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
       run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime) });
 
@@ -186,7 +182,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const t0 = Date.now();
     try {
       console.log(`🤖 Trying ${groqSlot.slot} (temp=${temp})...`);
-      const text = await groq(groqSlot.key, sys, userMessage, history, temp);
+      const text = await groq(groqSlot.key, sys, userMessage, history, temp, getConfiguredModel('groq', taskType));
       console.log(`✅ ${groqSlot.slot} OK`);
       recordModelSuccess(groqSlot.slot, Date.now() - t0);
       return { response: text, provider: `Groq (${groqSlot.slot})` };
@@ -205,7 +201,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const t0 = Date.now();
     try {
       console.log(`🤖 Trying ${geminiSlot.slot} (temp=${temp})...`);
-      const text = await gemini(geminiSlot.key, sys, userMessage, history, temp);
+      const text = await gemini(geminiSlot.key, sys, userMessage, history, temp, getConfiguredModel('gemini', taskType));
       console.log(`✅ ${geminiSlot.slot} OK`);
       recordModelSuccess(geminiSlot.slot, Date.now() - t0);
       return { response: text, provider: `Gemini (${geminiSlot.slot})` };
@@ -327,6 +323,30 @@ async function localLLM(sys, user, hist, temp = 0.5) {
   return text;
 }
 
+// OpenAI-compatible inference endpoints (vLLM, llama.cpp, LM Studio,
+// Ollama, or hosted open-weight model gateways) share one adapter.
+async function compatibleLLM(sys, user, hist, temp = 0.65) {
+  const base = e('CUSTOM_LLM_BASE_URL')?.replace(/\/+$/, '');
+  if (!base) throw new Error('CUSTOM_LLM_BASE_URL is not configured');
+  const url = new URL(`${base}/chat/completions`);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Custom model endpoint must use HTTP or HTTPS');
+  const headers = { 'Content-Type': 'application/json' };
+  if (e('CUSTOM_LLM_KEY')) headers.Authorization = `Bearer ${e('CUSTOM_LLM_KEY')}`;
+  const response = await fetch(url, {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      model: getConfiguredModel('custom_llm', classifyTask(user)) || e('CUSTOM_LLM_MODEL') || 'default',
+      messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 8192,
+    }),
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) throw new Error(`Compatible model HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  const payload = await response.json();
+  const text = payload.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Compatible model returned an empty response');
+  return text;
+}
+
 // ── LOCAL / OLLAMA VISION (zero API keys) ─────────────────────
 // Sends an image to a local vision model (Ollama llama3.2-vision / llava,
 // or any OpenAI-compatible local server). Set LOCAL_LLM_URL and
@@ -360,16 +380,16 @@ async function localVision(sys, user, hist, temp, imageBase64, imageMime) {
 }
 
 // ── GROQ ──────────────────────────────────────────────────────
-async function groq(key, sys, user, hist, temp = 0.65) {
+async function groq(key, sys, user, hist, temp = 0.65, configuredModel) {
   const j = await post('api.groq.com', '/openai/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'llama-3.3-70b-versatile', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
+    { model: configuredModel || 'llama-3.3-70b-versatile', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
 }
 
 // ── GEMINI ────────────────────────────────────────────────────
-async function gemini(key, sys, user, hist, temp = 0.65) {
+async function gemini(key, sys, user, hist, temp = 0.65, configuredModel) {
   const contents = [
     ...hist.slice(-10).map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
     { role: 'user', parts: [{ text: user }] },
@@ -378,7 +398,7 @@ async function gemini(key, sys, user, hist, temp = 0.65) {
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   const j = await post(
     'generativelanguage.googleapis.com',
-    `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+    `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-2.0-flash')}:generateContent?key=${key}`,
     {}, body
   );
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
@@ -388,7 +408,7 @@ async function gemini(key, sys, user, hist, temp = 0.65) {
 }
 
 // ── GEMINI (VISION) ───────────────────────────────────────────
-async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime) {
+async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel) {
   const contents = [
     ...hist.slice(-6).map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
     {
@@ -403,7 +423,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime) 
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   const j = await post(
     'generativelanguage.googleapis.com',
-    `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+    `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-2.0-flash')}:generateContent?key=${key}`,
     {}, body
   );
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
@@ -415,7 +435,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime) 
 // ── OPENROUTER (VISION) — free multimodal fallback when Gemini is out of quota ──
 // OpenRouter uses the OpenAI chat-completions shape with an image_url part,
 // and it wants the FULL data URI, not raw base64.
-async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime) {
+async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel) {
   const dataUri = `data:${imageMime};base64,${imageBase64}`;
   const messages = [];
   if (sys) messages.push({ role: 'system', content: sys });
@@ -429,7 +449,7 @@ async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMi
   });
   const j = await post('openrouter.ai', '/api/v1/chat/completions',
     { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://zearn-frontend.pages.dev', 'X-Title': 'ZEARN AI' },
-    { model: 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 });
+    { model: configuredModel || 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter vision: empty response');
@@ -493,7 +513,7 @@ async function cohere(key, sys, user, hist, temp = 0.65) {
 }
 
 // ── OPENROUTER ────────────────────────────────────────────────
-async function openrouter(key, sys, user, hist, temp = 0.65) {
+async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel) {
   const j = await post('openrouter.ai', '/api/v1/chat/completions',
     {
       Authorization: `Bearer ${key}`,
@@ -501,7 +521,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65) {
       'X-Title': 'ZEARN AI',
     },
     // FIX: upgraded from 3B → 70B free model (23x more capable, still free)
-    { model: 'meta-llama/llama-3.3-70b-instruct:free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
+    { model: configuredModel || 'meta-llama/llama-3.3-70b-instruct:free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(JSON.stringify(j.error));
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter: empty response');

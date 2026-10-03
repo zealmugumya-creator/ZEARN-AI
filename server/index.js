@@ -138,7 +138,8 @@ import {
 } from './alertDispatcher.js';
 import docAgent from './docAgent.js';
 import { assembleContext, analyzeIntent, buildCritiquePrompt, parseEvaluationResult } from './contextEngine.js';
-import { classifyTask, getRouterStats } from './modelRouter.js';
+import { classifyTask } from './taskRouter.js';
+import { getRouterStats } from './modelRouter.js';
 
 const __dirname   = path.dirname(fileURLToPath(import.meta.url));
 const PORT        = Number(process.env.PORT || 3001);
