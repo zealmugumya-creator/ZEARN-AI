@@ -1,0 +1,7 @@
+# Continuous learning and self-audit
+
+ZEARN's curiosity worker runs one bounded research cycle on startup and then at `ZEARN_LEARNING_INTERVAL_MS` (default 30 minutes; minimum 5 minutes). It is deliberately not a request every second: each cycle may call external search and AI providers, and second-by-second polling wastes quota and can overwhelm services. `ZEARN_LEARNING_DAILY_LIMIT` defaults to 24 cycles. Set `ZEARN_LEARNING_ENABLED=false` to pause it.
+
+Learned facts are accepted only when the extractor returns a URL that appeared in the fetched evidence. The evidence is marked untrusted in the extraction prompt, the URL is stored as the knowledge source, confidence is bounded, and duplicate facts are ignored. This helps traceability, but generated summaries can still be mistaken; use citations and human review for important decisions.
+
+The source self-audit runs fixed `node --check` syntax checks against an explicit list of ZEARN backend files on startup and every six hours by default. It stores its latest report in PostgreSQL. An authenticated administrator can inspect it with `GET /api/admin/self-audit` or run it immediately with `POST /api/admin/self-audit`. `ZEARN_SELF_AUDIT_ENABLED=false` disables scheduled checks. The audit does not execute project scripts, accept file paths or commands from requests, edit files, or deploy code. Improvements must go through a reviewed change and the normal test/deploy process.

@@ -258,6 +258,8 @@ export async function searchWeb(query) {
     const data = JSON.parse(result.content);
     return {
       abstract: data.AbstractText || '',
+      abstractURL: data.AbstractURL || '',
+      abstractSource: data.AbstractSource || '',
       relatedTopics: (data.RelatedTopics || [])
         .filter(t => t.Text)
         .slice(0, 5)
@@ -268,7 +270,15 @@ export async function searchWeb(query) {
 
 // Wikipedia
 export async function searchWikipedia(topic) {
-  const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`;
+  const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(topic)}&limit=1&namespace=0&format=json`;
+  const search = await cachedFetch(searchUrl, {}, 'wikipedia');
+  let title = '';
+  if (!search.error && search.content) {
+    try { title = JSON.parse(search.content)?.[1]?.[0] || ''; } catch {}
+  }
+  const page = title || String(topic || '').trim();
+  if (!page) return null;
+  const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(page)}`;
   const result = await cachedFetch(url, {}, 'wikipedia');
   if (result.error || !result.content) return null;
 

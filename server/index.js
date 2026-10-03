@@ -64,7 +64,8 @@ import {
   setupMemoryTables, buildMemoryContext,
   extractMemoriesFromConversation, getMemories, getProfile, summarizeConversation,
 } from './memorySystem.js';
-import { setupCuriosityTables, runCuriosityLoop, getZearnThoughts } from './curiosityEngine.js';
+import { setupCuriosityTables, startCuriosityScheduler, getCuriosityStats, getZearnThoughts } from './curiosityEngine.js';
+import { setupSelfAuditTables, startSelfAuditScheduler, runSelfAudit, getLatestSelfAudit } from './selfAudit.js';
 
 // ── Agents & Orchestration ─────────────────────────────────────
 import { AGENTS, routeToAgents, routeWithTimeout } from './agentRouter.js';
@@ -371,6 +372,7 @@ async function startupFast() {
     setupKnowledgeTables(),
     setupMemoryTables(),
     setupCuriosityTables(),
+    setupSelfAuditTables(),
     setupVisionTables(),
     setupMCPTables(),
     setupCrawlTables(),
@@ -412,8 +414,9 @@ async function startupSlow() {
     })();
   }
 
-  // Start curiosity loop (background learning)
-  setImmediate(() => runCuriosityLoop().catch(() => {}));
+  // Start rate-limited, source-backed knowledge learning and read-only code checks.
+  startCuriosityScheduler(callAI);
+  startSelfAuditScheduler();
 
   // Auto-ping all network nodes every 5 minutes
   setInterval(() => pingAllNodes().catch(() => {}), 5 * 60 * 1000);
@@ -1095,14 +1098,27 @@ app.delete('/api/conversations/:id', async (req, res) => {
 app.get('/genesis/status', async (req, res) => {
   try {
     const facts = await countFacts();
+    const curiosity = await getCuriosityStats();
     res.json({
       version: '4.0.0',
       self_sufficiency_score: { score: Math.min(100, Math.round(facts / 200)), facts },
       knowledge_domains: localCountFacts(),
       reasoning_modes: 6,
+      curiosity,
       timestamp: new Date().toISOString(),
     });
   } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// Admin-only controls: inspect the latest fixed-file syntax audit or run it now.
+app.get('/api/admin/self-audit', requireAdmin, async (_req, res) => {
+  try { res.json({ report: await getLatestSelfAudit() }); }
+  catch (error) { res.status(500).json({ error: 'Could not load self-audit report' }); }
+});
+
+app.post('/api/admin/self-audit', requireAdmin, async (_req, res) => {
+  try { res.json(await runSelfAudit()); }
+  catch (error) { res.status(500).json({ error: 'Self-audit failed' }); }
 });
 
 // ═══════════════════════════════════════════════════════════════
