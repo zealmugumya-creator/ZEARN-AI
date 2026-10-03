@@ -53,7 +53,7 @@ import {
 
 // ── AI Providers ──────────────────────────────────────────────
 import { callAI, getProviderStatus } from './aiProviders.js';
-import { classifyTask, getOfficeGuidance } from './taskRouter.js';
+import { classifyTask, getOfficeGuidance, buildOfficeReviewPrompt } from './taskRouter.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -613,12 +613,14 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     // Only for modes where truncation/incompleteness actually matters — avoids doubling
     // latency/cost on casual chat.
     const CRITIQUE_MODES = { code: 'coding', debug: 'coding', security: 'coding', files: 'coding', research: 'research', web: 'research' };
-    if (CRITIQUE_MODES[activeMode]) {
+    if (CRITIQUE_MODES[activeMode] || detectedFormat) {
       try {
-        const critiquePrompt = buildCritiquePrompt(response, CRITIQUE_MODES[activeMode]);
+        const critiquePrompt = detectedFormat
+          ? buildOfficeReviewPrompt(response, detectedFormat, trimmedMsg)
+          : buildCritiquePrompt(response, CRITIQUE_MODES[activeMode]);
         const { response: evalResponse } = await callAI(
           'You are a strict quality reviewer. Be concise.',
-          critiquePrompt, [], { temperature: 0.1, taskType: 'review', sessionId: `${sid}:review` }
+          critiquePrompt, [], { temperature: 0.1, taskType: 'review', sessionId: `${sid}:review:${detectedFormat || CRITIQUE_MODES[activeMode]}` }
         );
         const evalResult = parseEvaluationResult(evalResponse);
         if (!evalResult.approved && evalResult.improved) {

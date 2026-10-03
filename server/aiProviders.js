@@ -576,6 +576,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, ta
   if (j.error) throw new Error(JSON.stringify(j.error));
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter: empty response');
+  console.log(`[ModelRouter] OpenRouter resolved model=${j.model || model} task=${taskType}`);
   return text;
 }
 

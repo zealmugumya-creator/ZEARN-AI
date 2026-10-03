@@ -16,7 +16,7 @@ services:
       - key: OPENROUTER_AUTO_ROUTING
         value: "true"
       - key: OPENROUTER_AUTO_ALLOWED_MODELS
-        value: qwen/*,deepseek/*,meta-llama/*,z-ai/*,mistralai/*,openai/gpt-oss*
+        value: qwen/*,deepseek/*,moonshotai/*,meta-llama/*,z-ai/*,mistralai/*,openai/gpt-oss*,google/gemma*,nvidia/nemotron*,minimax/*,microsoft/phi*
       - key: OPENROUTER_COST_TIER_CODING
         value: high
       - key: OPENROUTER_COST_TIER_REVIEW

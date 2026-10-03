@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance } from '../taskRouter.js';
+import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { parseEvaluationResult } from '../contextEngine.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
@@ -17,6 +17,8 @@ test('classifies task intents without treating generic requests as coding', () =
   assert.equal(classifyTask('make a workbook and formulas'), 'spreadsheet');
   assert.equal(classifyTask('prepare a pitch deck'), 'presentation');
   assert.equal(classifyTask('write a formal letter'), 'document');
+  assert.equal(classifyTask('build me a web app'), 'coding');
+  assert.equal(classifyTask('refactor the login module'), 'coding');
   assert.equal(classifyTask('a presentation', { taskType: 'coding' }), 'coding');
 });
 
@@ -38,6 +40,9 @@ test('constrains OpenRouter auto-routing and validates cost tier', () => {
   assert.equal(plugins[0].id, 'auto-router');
   assert.equal(plugins[0].cost_tier, 'high');
   assert.ok(plugins[0].allowed_models.some(model => model.startsWith('qwen/')));
+  assert.ok(plugins[0].allowed_models.includes('moonshotai/*'));
+  assert.ok(plugins[0].allowed_models.includes('google/gemma*'));
+  assert.ok(!plugins[0].allowed_models.some(model => model.startsWith('anthropic/')));
   assert.deepEqual(getOpenRouterPlugins('provider/model', 'coding'), []);
 });
 
@@ -45,6 +50,8 @@ test('formats office output guidance for workbook and slide generation', () => {
   assert.match(getOfficeGuidance('xlsx'), /Excel-compatible formulas/);
   assert.match(getOfficeGuidance('pptx'), /Speaker note/);
   assert.match(getOfficeGuidance('pdf'), /Do not fabricate/);
+  assert.match(buildOfficeReviewPrompt('Revenue table', 'xlsx', 'create a sales workbook'), /USER REQUEST:[\s\S]*create a sales workbook/);
+  assert.match(buildOfficeReviewPrompt('## Slide 1', 'pptx'), /coherent story/);
 });
 
 test('only treats a reviewer response beginning with APPROVED as approved', () => {
