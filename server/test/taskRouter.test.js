@@ -30,6 +30,7 @@ test('searches only when requested, fresh facts are needed, or an unknown fact q
   assert.equal(shouldSearchWeb('What is photosynthesis?'), true);
   assert.equal(shouldSearchWeb('What is photosynthesis?', { hasKnowledge: true }), false);
   assert.equal(shouldSearchWeb('Give me the latest version of Node.js'), true);
+  assert.equal(shouldSearchWeb('Search online for open source coding models'), true);
   assert.equal(shouldSearchWeb('Explain this', { mode: 'research' }), true);
 });
 

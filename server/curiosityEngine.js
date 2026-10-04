@@ -163,6 +163,11 @@ export async function runCuriosityLoop(callAI) {
       if (web?.abstract?.length > 30 && web.abstractURL) {
         sources.push({ url: web.abstractURL, text: web.abstract, title: web.abstractSource || 'Web search result' });
       }
+      for (const item of web?.results || []) {
+        if (item.title && item.url?.startsWith('https://')) {
+          sources.push({ url: item.url, text: `${item.title}: ${item.snippet || ''}`, title: item.title });
+        }
+      }
       for (const item of web?.relatedTopics || []) {
         if (item.text?.length > 30 && item.url?.startsWith('https://')) sources.push({ url: item.url, text: item.text, title: 'Related source' });
       }

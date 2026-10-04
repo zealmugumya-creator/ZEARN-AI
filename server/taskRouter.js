@@ -27,7 +27,7 @@ export function classifyTask(userMessage, options = {}) {
 export function shouldSearchWeb(message, { mode = 'auto', hasKnowledge = false, hasPlatform = false } = {}) {
   const text = String(message || '').trim();
   if (['web', 'research'].includes(String(mode).toLowerCase()) || hasPlatform) return true;
-  if (/\b(latest|recent|today|yesterday|this week|this month|this year|current|as of|breaking|news|weather|price|pricing|exchange rate|stock price|score|schedule|release date|version|citation|sources|verify|look up|search the web|research)\b/i.test(text)) return true;
+  if (/\b(latest|recent|today|yesterday|this week|this month|this year|current|as of|breaking|news|weather|price|pricing|exchange rate|stock price|score|schedule|release date|version|citation|sources|verify|look up|search (?:the )?(?:web|internet|online)|find (?:it )?online|research)\b/i.test(text)) return true;
   const factQuestion = /^(who|what|when|where|which)\b/i.test(text)
     && !/^(what|which)\s+(should|can|could|would|do you think|is the best way)\b/i.test(text);
   return factQuestion && !hasKnowledge;
