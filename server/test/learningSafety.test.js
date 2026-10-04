@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterSourcedFacts } from '../learningSafety.js';
+import { buildGroundedKnowledgeFallback, filterSourcedFacts } from '../learningSafety.js';
 
 test('stores only facts with a source URL present in fetched evidence', () => {
   const sources = [{ url: 'https://docs.example.org/guide' }];
@@ -20,4 +20,16 @@ test('bounds saved facts and rejects malformed or non-HTTPS evidence', () => {
     { url: 'http://insecure.example' },
   ]), []);
   assert.deepEqual(filterSourcedFacts(null, []), []);
+});
+
+test('offline knowledge answers cite only sufficiently confident HTTPS-sourced facts', () => {
+  const answer = buildGroundedKnowledgeFallback([
+    { fact: 'Ollama can expose a local OpenAI-compatible chat endpoint.', source: 'https://docs.ollama.com/openai', confidence: 0.9 },
+    { fact: 'Unverified stored statement that should not be used as evidence.', source: 'manual', confidence: 0.99 },
+    { fact: 'A weakly supported claim from a web page.', source: 'https://example.com/weak', confidence: 0.2 },
+  ]);
+  assert.match(answer, /not a complete generated answer/);
+  assert.match(answer, /https:\/\/docs\.ollama\.com\/openai/);
+  assert.doesNotMatch(answer, /example\.com\/weak|Unverified stored statement/);
+  assert.equal(buildGroundedKnowledgeFallback([{ fact: 'No verified supporting fact here.', source: 'manual', confidence: 0.8 }]), null);
 });

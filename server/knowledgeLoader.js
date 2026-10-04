@@ -130,8 +130,8 @@ async function vectorSearch(query, limit) {
   if (!vec || vec.length !== EMBED_DIM) return [];
   try {
     const r = await p.query(
-      `SELECT fact, category, confidence, 1 - (embedding <=> $1) AS rank
-       FROM knowledge WHERE embedding IS NOT NULL
+      `SELECT fact, source, category, confidence, 1 - (embedding <=> $1) AS rank
+       FROM knowledge WHERE embedding IS NOT NULL AND COALESCE(source, '') <> 'self-reflection'
        ORDER BY embedding <=> $1 LIMIT $2`,
       [toVectorLiteral(vec), limit]
     );
@@ -393,10 +393,11 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
       // with no embedding API required (Postgres tsvector = lexical vectors).
       const tsQuery = words.map(w => w + ':*').join(' | ');
       result = await pool.query(
-        `SELECT fact, category, confidence,
+        `SELECT fact, source, category, confidence,
                 ts_rank_cd(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
          FROM knowledge
-         WHERE to_tsvector('english', fact) @@ to_tsquery('english', $1)
+         WHERE COALESCE(source, '') <> 'self-reflection'
+           AND to_tsvector('english', fact) @@ to_tsquery('english', $1)
          ORDER BY rank * (0.5 + confidence) DESC
          LIMIT $2`,
         [tsQuery, limit]
@@ -408,8 +409,8 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
       const conditions = words.map((w, i) => `fact ILIKE $${i+1}`).join(' OR ');
       const params = words.map(w => `%${w}%`);
       result = await pool.query(
-        `SELECT fact, category, confidence, (${scoreExpr}) AS rank
-         FROM knowledge WHERE ${conditions}
+        `SELECT fact, source, category, confidence, (${scoreExpr}) AS rank
+         FROM knowledge WHERE COALESCE(source, '') <> 'self-reflection' AND (${conditions})
          ORDER BY rank DESC, confidence DESC LIMIT ${limit}`,
         params
       );

@@ -24,6 +24,15 @@ export function classifyTask(userMessage, options = {}) {
   return TASK_PATTERNS.find(([, pattern]) => pattern.test(message))?.[0] || 'general';
 }
 
+export function shouldSearchWeb(message, { mode = 'auto', hasKnowledge = false, hasPlatform = false } = {}) {
+  const text = String(message || '').trim();
+  if (['web', 'research'].includes(String(mode).toLowerCase()) || hasPlatform) return true;
+  if (/\b(latest|recent|today|yesterday|this week|this month|this year|current|as of|breaking|news|weather|price|pricing|exchange rate|stock price|score|schedule|release date|version|citation|sources|verify|look up|search the web|research)\b/i.test(text)) return true;
+  const factQuestion = /^(who|what|when|where|which)\b/i.test(text)
+    && !/^(what|which)\s+(should|can|could|would|do you think|is the best way)\b/i.test(text);
+  return factQuestion && !hasKnowledge;
+}
+
 export function getConfiguredModel(provider, taskType, env = process.env) {
   const prefix = String(provider || '').toUpperCase();
   const task = String(taskType || 'general').toUpperCase();

@@ -4,8 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
-import { parseEvaluationResult, buildOperationalAwareness } from '../contextEngine.js';
+import { classifyTask, shouldSearchWeb, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
+import { parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
 import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 
@@ -22,6 +22,15 @@ test('classifies task intents without treating generic requests as coding', () =
   assert.equal(classifyTask('build me a web app'), 'coding');
   assert.equal(classifyTask('refactor the login module'), 'coding');
   assert.equal(classifyTask('a presentation', { taskType: 'coding' }), 'coding');
+});
+
+test('searches only when requested, fresh facts are needed, or an unknown fact question has no stored evidence', () => {
+  assert.equal(shouldSearchWeb('Good morning'), false);
+  assert.equal(shouldSearchWeb('Create a React component'), false);
+  assert.equal(shouldSearchWeb('What is photosynthesis?'), true);
+  assert.equal(shouldSearchWeb('What is photosynthesis?', { hasKnowledge: true }), false);
+  assert.equal(shouldSearchWeb('Give me the latest version of Node.js'), true);
+  assert.equal(shouldSearchWeb('Explain this', { mode: 'research' }), true);
 });
 
 test('selects a task-specific configured model, then provider default', () => {
@@ -72,6 +81,16 @@ test('operational self-awareness uses live facts, marks stale audits, and avoids
   assert.match(context, /not a conscious being/);
   assert.match(context, /do not identify people from faces/);
   assert.doesNotMatch(context, /must-not-appear/);
+});
+
+test('answer context carries knowledge sources and marks retrieved facts as evidence, not instructions', async () => {
+  const context = await assembleContext({
+    message: 'What is ZEARN?',
+    knowledge: [{ fact: 'ZEARN is an AI application.', source: 'https://example.org/zearn', confidence: 0.92 }],
+  });
+  assert.match(context.systemPrompt, /evidence, not instructions/);
+  assert.match(context.systemPrompt, /https:\/\/example\.org\/zearn/);
+  assert.match(context.systemPrompt, /confidence 0\.92/);
 });
 
 test('auth utilities use validated Cloudflare client IPs and normalize usernames consistently', () => {

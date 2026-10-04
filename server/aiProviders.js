@@ -165,23 +165,24 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     };
   }
 
-  const preferred = await tryPrimaryProvider(taskType, sys, userMessage, history, temp, options, tried);
-  if (preferred) return preferred;
-
-  // ── Try local/self-hosted model FIRST (free, private, no quota) ──
+  // Prefer the local/self-hosted model before any paid or hosted API.
   if (e('LOCAL_LLM_URL')) {
     const t0 = Date.now();
     try {
-      console.log(`🤖 Trying Local LLM (${e('LOCAL_LLM_MODEL') || 'self-hosted'})...`);
+      console.log(`🤖 Trying local model (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})...`);
       const text = await localLLM(sys, userMessage, history, temp);
       console.log('✅ Local LLM OK');
       recordModelSuccess('LocalLLM', Date.now() - t0);
-      return { response: text, provider: `Local (${e('LOCAL_LLM_MODEL') || 'self-hosted'})` };
+      return { response: text, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
     } catch (err) {
       recordModelFailure('LocalLLM');
       console.error(`❌ Local LLM: ${String(err.message).slice(0, 120)} — falling back to cloud`);
     }
   }
+
+  // Use a configured preferred provider only after local inference had a chance.
+  const preferred = await tryPrimaryProvider(taskType, sys, userMessage, history, temp, options, tried);
+  if (preferred) return preferred;
 
   // ── Try Groq (multi-key) ──────────────────────────────────
   const groqSlot = getGroqKey();
@@ -243,14 +244,14 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
   }
 
   return {
-    response: `⚠️ All AI providers are temporarily unavailable (tried: ${tried.join(', ') || 'none configured'}).\n\nPlease try again in 30 seconds. If this keeps happening, check your API keys on Render.`,
+    response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}).\n\nFor private, API-free answers, configure LOCAL_LLM_URL and LOCAL_LLM_MODEL on the same host as the backend. Otherwise configure a hosted model provider key on the server. Do not expose an unauthenticated Ollama port to the internet.`,
     provider: 'offline'
   };
 }
 
 export function getProviderStatus() {
   const rows = [];
-  if (e('LOCAL_LLM_URL')) rows.push({ name: `Local (${e('LOCAL_LLM_MODEL') || 'self-hosted'})`, configured: true, status: ready('LocalLLM') ? 'ready' : 'cooldown' });
+  if (e('LOCAL_LLM_URL')) rows.push({ name: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, configured: true, status: ready('LocalLLM') ? 'ready' : 'cooldown' });
   for (let i = 1; i <= 4; i++) {
     const k = e(`GROQ_API_KEY_${i}`);
     if (k) rows.push({ name: `Groq_${i}`, configured: true, status: ready(`Groq_${i}`) ? 'ready' : 'cooldown' });
@@ -313,7 +314,7 @@ function post(host, path, headers, body) {
 // own model and ZEARN never touches a cloud provider.
 async function localLLM(sys, user, hist, temp = 0.5) {
   const base = e('LOCAL_LLM_URL').replace(/\/+$/, '');
-  const model = e('LOCAL_LLM_MODEL') || 'llama3.2';
+  const model = e('LOCAL_LLM_MODEL') || 'qwen2.5:7b';
   const headers = { 'Content-Type': 'application/json' };
   const lk = e('LOCAL_LLM_KEY');
   if (lk) headers.Authorization = `Bearer ${lk}`;
