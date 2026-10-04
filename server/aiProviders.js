@@ -315,12 +315,16 @@ function post(host, path, headers, body) {
 async function localLLM(sys, user, hist, temp = 0.5) {
   const base = e('LOCAL_LLM_URL').replace(/\/+$/, '');
   const model = e('LOCAL_LLM_MODEL') || 'qwen2.5:7b';
-  const headers = { 'Content-Type': 'application/json' };
-  const lk = e('LOCAL_LLM_KEY');
-  if (lk) headers.Authorization = `Bearer ${lk}`;
+  const headers = buildLocalModelHeaders({
+    baseUrl: base,
+    apiKey: e('LOCAL_LLM_KEY'),
+    accessClientId: e('LOCAL_LLM_CF_ACCESS_CLIENT_ID'),
+    accessClientSecret: e('LOCAL_LLM_CF_ACCESS_CLIENT_SECRET'),
+  });
   const resp = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     headers,
+    redirect: 'error',
     body: JSON.stringify({ model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000, stream: false }),
     signal: AbortSignal.timeout(120000),
   });
@@ -406,11 +410,15 @@ async function localVision(sys, user, hist, temp, imageBase64, imageMime) {
       { type: 'image_url', image_url: { url: dataUri } },
     ],
   });
-  const headers = { 'Content-Type': 'application/json' };
-  const lk = e('LOCAL_LLM_KEY');
-  if (lk) headers.Authorization = `Bearer ${lk}`;
+  const headers = buildLocalModelHeaders({
+    baseUrl: base,
+    apiKey: e('LOCAL_LLM_KEY'),
+    accessClientId: e('LOCAL_LLM_CF_ACCESS_CLIENT_ID'),
+    accessClientSecret: e('LOCAL_LLM_CF_ACCESS_CLIENT_SECRET'),
+  });
   const resp = await fetch(`${base}/chat/completions`, {
     method: 'POST', headers,
+    redirect: 'error',
     body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096, stream: false }),
     signal: AbortSignal.timeout(180000),
   });
@@ -579,6 +587,24 @@ async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, ta
   if (!text) throw new Error('OpenRouter: empty response');
   console.log(`[ModelRouter] OpenRouter resolved model=${j.model || model} task=${taskType}`);
   return text;
+}
+
+export function buildLocalModelHeaders({ baseUrl, apiKey = '', accessClientId = '', accessClientSecret = '' }) {
+  const headers = { 'Content-Type': 'application/json' };
+  const clientId = String(accessClientId || '').trim();
+  const clientSecret = String(accessClientSecret || '').trim();
+  if (Boolean(clientId) !== Boolean(clientSecret)) {
+    throw new Error('Cloudflare Access requires both client ID and client secret');
+  }
+  if (clientId) {
+    let endpoint;
+    try { endpoint = new URL(baseUrl); } catch { throw new Error('LOCAL_LLM_URL must be a valid HTTPS URL when Cloudflare Access is enabled'); }
+    if (endpoint.protocol !== 'https:') throw new Error('Cloudflare Access credentials require an HTTPS LOCAL_LLM_URL');
+    headers['CF-Access-Client-Id'] = clientId;
+    headers['CF-Access-Client-Secret'] = clientSecret;
+  }
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  return headers;
 }
 
 // ── OPENAI ────────────────────────────────────────────────────
