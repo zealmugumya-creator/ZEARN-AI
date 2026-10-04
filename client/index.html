@@ -802,7 +802,7 @@ if (!authToken) {
   });
 }
 function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
-function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
+function getSid(){let s=localStorage.getItem('z_sid');if(!/^g_[a-f0-9]{48}$/.test(s||'')){const bytes=crypto.getRandomValues(new Uint8Array(24));s='g_'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('z_sid',s)}return s}
 function saveAuth(t,u){
   authToken=t;
   // Backend returns the raw Postgres row (snake_case: display_name) and

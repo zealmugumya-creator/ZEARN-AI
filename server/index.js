@@ -45,7 +45,7 @@ import { fileURLToPath } from 'url';
 
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool } from './db.js';
-import { getClientIp } from './authUtils.js';
+import { getClientIp, getConversationOwnerKey } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
@@ -240,6 +240,34 @@ if (REQUIRE_LOGIN) {
       return res.status(401).json({ error: 'Session check failed' });
     }
   });
+}
+
+// Resolve an account-backed owner key for authenticated chat; otherwise
+// require a high-entropy browser session ID and keep the chat guest-scoped.
+async function resolveConversationIdentity(req, res, next) {
+  try {
+    let userId = req.userId || null;
+    const auth = req.headers.authorization;
+    const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : null)
+      || req.headers['x-zearn-token'];
+    if (!userId && token && token !== ADMIN_TOKEN) {
+      const session = await validateSession(token, req);
+      if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
+      userId = session.uid;
+      req.user = session;
+      req.userId = userId;
+    }
+    const ownerKey = getConversationOwnerKey(
+      userId,
+      req.headers['x-session-id'] || req.body?.sessionId
+    );
+    if (!ownerKey) return res.status(401).json({ error: 'A valid account or private chat session is required' });
+    req.conversationOwnerKey = ownerKey;
+    next();
+  } catch (error) {
+    console.error('[ConversationAuth]', error.message);
+    res.status(401).json({ error: 'Unable to verify chat owner' });
+  }
 }
 
 // ── Targeted rate limiters ────────────────────────────────────
@@ -460,14 +488,23 @@ function cleanDocContent(text) {
   return t.trim() || text;
 }
 
-app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
+app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, async (req, res) => {
   const { conversationId } = req.params;
   const { message, history = [], mode = 'auto', image, imageMime } = req.body;
 
   if (!message?.trim() && !image) return res.status(400).json({ error: 'message or image required' });
 
   // Persistent session ID (cross-conversation memory)
-  const sid = req.headers['x-session-id'] || req.body.sessionId || conversationId;
+  const sid = req.conversationOwnerKey;
+  if (!conversationId.startsWith('tmp')) {
+    try {
+      const owner = await query('SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2', [conversationId, sid]);
+      if (!owner.rowCount) return res.status(404).json({ error: 'Conversation not found' });
+    } catch (error) {
+      console.error('[ConversationAuth] owner lookup failed:', error.message);
+      return res.status(503).json({ error: 'Conversation storage is temporarily unavailable' });
+    }
+  }
 
   // SSE setup
   res.setHeader('Content-Type', 'text/event-stream');
@@ -700,8 +737,8 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
         // Persist the exchange when this is a real (created) conversation
         if (conversationId && !conversationId.startsWith('tmp')) {
           const touched = await query(
-            'UPDATE conversations SET updated_at = NOW() WHERE id = $1',
-            [conversationId]
+            'UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND session_id = $2',
+            [conversationId, sid]
           );
           if (touched.rowCount > 0) {
             await query(
@@ -1072,9 +1109,9 @@ app.post('/api/notebook/studio', chatLimiter, async (req, res) => {
 });
 
 // POST /api/conversations — create a conversation
-app.post('/api/conversations', async (req, res) => {
+app.post('/api/conversations', resolveConversationIdentity, async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anonymous';
+    const sid = req.conversationOwnerKey;
     const title = String(req.body?.title || 'New conversation').slice(0, 120);
     const id = crypto.randomUUID();
     await query('INSERT INTO conversations (id, session_id, title) VALUES ($1, $2, $3)', [id, sid, title]);
@@ -1083,9 +1120,9 @@ app.post('/api/conversations', async (req, res) => {
 });
 
 // GET /api/conversations — list this session's conversations
-app.get('/api/conversations', async (req, res) => {
+app.get('/api/conversations', resolveConversationIdentity, async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anonymous';
+    const sid = req.conversationOwnerKey;
     const r = await query(
       'SELECT id, title, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
       [sid]
@@ -1095,22 +1132,26 @@ app.get('/api/conversations', async (req, res) => {
 });
 
 // GET /api/conversations/:id — full message history
-app.get('/api/conversations/:id', async (req, res) => {
+app.get('/api/conversations/:id', resolveConversationIdentity, async (req, res) => {
   try {
+    const owner = await query('SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2', [req.params.id, req.conversationOwnerKey]);
+    if (!owner.rowCount) return res.status(404).json({ error: 'Conversation not found' });
     const r = await query(
-      'SELECT role, content, created_at FROM conversation_messages WHERE conversation_id = $1 ORDER BY id ASC LIMIT 500',
-      [req.params.id]
+      `SELECT m.role, m.content, m.created_at FROM conversation_messages m
+       JOIN conversations c ON c.id=m.conversation_id
+       WHERE c.id=$1 AND c.session_id=$2 ORDER BY m.id ASC LIMIT 500`,
+      [req.params.id, req.conversationOwnerKey]
     );
     res.json({ id: req.params.id, messages: r.rows });
-  } catch(e) { res.json({ id: req.params.id, messages: [] }); }
+  } catch(e) { res.status(500).json({ error: 'Unable to load conversation' }); }
 });
 
 // DELETE /api/conversations/:id — remove a conversation and its messages
-app.delete('/api/conversations/:id', async (req, res) => {
+app.delete('/api/conversations/:id', resolveConversationIdentity, async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anonymous';
-    await query('DELETE FROM conversation_messages WHERE conversation_id = $1', [req.params.id]);
-    await query('DELETE FROM conversations WHERE id = $1 AND session_id = $2', [req.params.id, sid]);
+    const deleted = await query('DELETE FROM conversations WHERE id=$1 AND session_id=$2 RETURNING id', [req.params.id, req.conversationOwnerKey]);
+    if (!deleted.rowCount) return res.status(404).json({ error: 'Conversation not found' });
+    await query('DELETE FROM conversation_messages WHERE conversation_id=$1', [req.params.id]);
     res.json({ deleted: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });

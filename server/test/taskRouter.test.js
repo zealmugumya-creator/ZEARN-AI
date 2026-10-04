@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { parseEvaluationResult, buildOperationalAwareness } from '../contextEngine.js';
 import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
-import { getClientIp, normalizeUsername } from '../authUtils.js';
+import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -79,6 +79,14 @@ test('auth utilities use validated Cloudflare client IPs and normalize usernames
   assert.equal(getClientIp({ headers: { 'cf-connecting-ip': 'not-an-ip' }, ip: '10.0.0.1' }), '10.0.0.1');
   assert.equal(normalizeUsername('  Mugumya Zeal  '), 'mugumya.zeal');
   assert.equal(normalizeUsername(null), '');
+});
+
+test('conversation owner is the verified account, or a validated guest session', () => {
+  const guestSid = `g_${'a'.repeat(48)}`;
+  assert.equal(getConversationOwnerKey('user-123', guestSid), 'user:user-123');
+  assert.equal(getConversationOwnerKey(null, guestSid), `guest:${guestSid}`);
+  assert.equal(getConversationOwnerKey(null, 'anonymous'), null);
+  assert.equal(getConversationOwnerKey(null, 'guest/session'), null);
 });
 
 test('parses complete project file blocks and rejects path traversal and secrets', () => {

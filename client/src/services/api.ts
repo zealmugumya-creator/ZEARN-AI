@@ -4,8 +4,9 @@ export const API_BASE = configuredBase.replace(/\/+$/, '');
 function getSessionId() {
   const key = 'zearn_session_id';
   let id = localStorage.getItem(key);
-  if (!id) {
-    id = globalThis.crypto?.randomUUID?.() || `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  if (!/^g_[a-f0-9]{48}$/.test(id || '')) {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    id = `g_${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')}`;
     localStorage.setItem(key, id);
   }
   return id;

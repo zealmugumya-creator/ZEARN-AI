@@ -16,3 +16,11 @@ export function normalizeUsername(value) {
     ? value.trim().toLowerCase().replace(/\s+/g, '.')
     : '';
 }
+
+export function getConversationOwnerKey(userId, sessionId) {
+  if (typeof userId === 'string' && userId.length > 0) return `user:${userId}`;
+  if (typeof sessionId === 'string' && /^g_[a-f0-9]{48}$/.test(sessionId)) {
+    return `guest:${sessionId}`;
+  }
+  return null;
+}

@@ -8,8 +8,10 @@
  *         (defaults to the production URL; no dependencies required)
  */
 
+import { randomBytes } from 'node:crypto';
+
 const BASE = process.env.BASE_URL || 'https://zearn-backend.onrender.com';
-const SID = 'smoke_' + Date.now();
+const SID = 'g_' + randomBytes(24).toString('hex');
 
 let pass = 0, fail = 0;
 const results = [];
@@ -99,6 +101,14 @@ async function main() {
 
       const list = await fetch(`${BASE}/api/conversations`, { headers: { 'x-session-id': SID } }).then(r => r.json());
       check('conversation appears in sidebar list', Array.isArray(list) && list.length >= 1);
+
+      const OTHER_SID = 'g_' + randomBytes(24).toString('hex');
+      const otherHistory = await fetch(`${BASE}/api/conversations/${cb.id}`, { headers: { 'x-session-id': OTHER_SID } });
+      check('another session cannot read this conversation', otherHistory.status === 404, 'got ' + otherHistory.status);
+      const otherList = await fetch(`${BASE}/api/conversations`, { headers: { 'x-session-id': OTHER_SID } }).then(r => r.json());
+      check('another session cannot see this conversation in its sidebar', Array.isArray(otherList) && !otherList.some(c => c.id === cb.id));
+      const otherDelete = await fetch(`${BASE}/api/conversations/${cb.id}`, { method: 'DELETE', headers: { 'x-session-id': OTHER_SID } });
+      check('another session cannot delete this conversation', otherDelete.status === 404, 'got ' + otherDelete.status);
 
       await fetch(`${BASE}/api/conversations/${cb.id}`, { method: 'DELETE', headers: { 'x-session-id': SID } });
     }
