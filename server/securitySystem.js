@@ -9,6 +9,7 @@
 
 import crypto from 'crypto';
 import { getPool } from './db.js';
+import { getClientIp, normalizeUsername } from './authUtils.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -21,6 +22,7 @@ export async function setupSecurityTables() {
     CREATE TABLE IF NOT EXISTS zearn_users (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       email TEXT UNIQUE,
+      username TEXT,
       phone TEXT UNIQUE,
       password_hash TEXT,
       display_name TEXT,
@@ -111,6 +113,8 @@ export async function setupSecurityTables() {
     ON CONFLICT (name) DO NOTHING;
 
     CREATE INDEX IF NOT EXISTS idx_sessions_token ON zearn_sessions(session_token);
+    ALTER TABLE zearn_users ADD COLUMN IF NOT EXISTS username TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_zearn_users_username ON zearn_users (LOWER(username)) WHERE username IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON zearn_sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_security_events_user ON zearn_security_events(user_id);
     CREATE INDEX IF NOT EXISTS idx_device_fingerprint ON zearn_device_registry(fingerprint);
@@ -137,7 +141,7 @@ export function buildDeviceFingerprint(req) {
     req.headers['user-agent'] || '',
     req.headers['accept-language'] || '',
     req.headers['accept-encoding'] || '',
-    req.ip || req.connection?.remoteAddress || '',
+    getClientIp(req),
   ];
   return crypto.createHash('sha256').update(components.join('|')).digest('hex').slice(0, 32);
 }
@@ -167,29 +171,39 @@ export async function checkRateLimit(key, maxRequests, windowSeconds) {
 }
 
 // ── User registration ─────────────────────────────────────────
-export async function registerUser({ email, phone, password, displayName, role = 'user' }) {
+export async function registerUser({ email, phone, password, displayName, username }) {
+  email = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  phone = typeof phone === 'string' ? phone.trim() : '';
+  username = normalizeUsername(username);
+  displayName = typeof displayName === 'string' ? displayName.trim() : '';
   if (!email && !phone) throw new Error('Email or phone required');
-  if (!password || password.length < 8) throw new Error('Password must be at least 8 characters');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address');
+  if (username && !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) throw new Error('Username must be 3–32 letters, numbers, dots, underscores, or hyphens');
+  if (typeof password !== 'string' || password.length < 8 || password.length > 256) throw new Error('Password must be 8–256 characters');
+  if (typeof displayName === 'string' && displayName.length > 120) throw new Error('Display name must be 120 characters or fewer');
 
   const existing = await pool.query(
-    'SELECT id FROM zearn_users WHERE email=$1 OR phone=$2',
-    [email || null, phone || null]
+    'SELECT id FROM zearn_users WHERE LOWER(email)=LOWER($1) OR phone=$2 OR LOWER(username)=LOWER($3)',
+    [email || null, phone || null, username || null]
   );
-  if (existing.rows.length) throw new Error('Account already exists with this email/phone');
+  if (existing.rows.length) throw new Error('Account already exists with this email, phone, or username');
 
   const r = await pool.query(
-    `INSERT INTO zearn_users (email, phone, password_hash, display_name, role)
-     VALUES ($1,$2,$3,$4,$5) RETURNING id, email, phone, display_name, role`,
-    [email || null, phone || null, hashPassword(password), displayName || email || phone, role]
+    `INSERT INTO zearn_users (email, phone, username, password_hash, display_name, role)
+     VALUES ($1,$2,$3,$4,$5,'user') RETURNING id, email, phone, username, display_name, role`,
+    [email || null, phone || null, username || null, hashPassword(password), displayName || username || email || phone]
   );
-  await logSecurityEvent(r.rows[0].id, null, 'REGISTER', 'info', `New ${role} account created`);
+  await logSecurityEvent(r.rows[0].id, null, 'REGISTER', 'info', 'New user account created');
   return r.rows[0];
 }
 
 // ── Login ─────────────────────────────────────────────────────
-export async function loginUser({ email, phone, password, req }) {
+export async function loginUser({ email, phone, username, password, req }) {
+  email = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  phone = typeof phone === 'string' ? phone.trim() : '';
+  username = normalizeUsername(username);
   const fingerprint = buildDeviceFingerprint(req);
-  const ip = req.ip || req.connection?.remoteAddress;
+  const ip = getClientIp(req);
 
   // Rate limit: 5 attempts per 15 minutes per IP
   const rateCheck = await checkRateLimit(`login:${ip}`, 5, 900);
@@ -200,8 +214,8 @@ export async function loginUser({ email, phone, password, req }) {
   }
 
   const r = await pool.query(
-    'SELECT * FROM zearn_users WHERE email=$1 OR phone=$2',
-    [email || null, phone || null]
+    'SELECT * FROM zearn_users WHERE LOWER(email)=LOWER($1) OR phone=$2 OR LOWER(username)=LOWER($3)',
+    [email || null, phone || null, username || null]
   );
   const user = r.rows[0];
 
@@ -353,7 +367,7 @@ export async function updateUserRole(adminUserId, targetUserId, newRole) {
 
 // ── Threat detection ──────────────────────────────────────────
 export async function analyzeThreats(req) {
-  const ip = req.ip || req.connection?.remoteAddress;
+  const ip = getClientIp(req);
   const ua = req.headers['user-agent'] || '';
   const threats = [];
 
@@ -497,7 +511,7 @@ export async function handleOAuthCallback(provider, code, req) {
     }
 
     const fingerprint = buildDeviceFingerprint(req);
-    const session = await createSession(user.id, fingerprint, req.ip, req.headers['user-agent']);
+    const session = await createSession(user.id, fingerprint, getClientIp(req), req.headers['user-agent']);
     return { user: sanitizeUser(user), session, token: session.session_token };
   }
   throw new Error(`Unsupported OAuth provider: ${provider}`);

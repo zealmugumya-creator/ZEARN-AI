@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { parseEvaluationResult, buildOperationalAwareness } from '../contextEngine.js';
 import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
+import { getClientIp, normalizeUsername } from '../authUtils.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -71,6 +72,13 @@ test('operational self-awareness uses live facts, marks stale audits, and avoids
   assert.match(context, /not a conscious being/);
   assert.match(context, /do not identify people from faces/);
   assert.doesNotMatch(context, /must-not-appear/);
+});
+
+test('auth utilities use validated Cloudflare client IPs and normalize usernames consistently', () => {
+  assert.equal(getClientIp({ headers: { 'cf-connecting-ip': '2001:db8::1' }, ip: '10.0.0.1' }), '2001:db8::1');
+  assert.equal(getClientIp({ headers: { 'cf-connecting-ip': 'not-an-ip' }, ip: '10.0.0.1' }), '10.0.0.1');
+  assert.equal(normalizeUsername('  Mugumya Zeal  '), 'mugumya.zeal');
+  assert.equal(normalizeUsername(null), '');
 });
 
 test('parses complete project file blocks and rejects path traversal and secrets', () => {

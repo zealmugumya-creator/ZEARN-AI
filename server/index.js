@@ -45,6 +45,7 @@ import { fileURLToPath } from 'url';
 
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool } from './db.js';
+import { getClientIp } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
@@ -197,7 +198,7 @@ app.use((req, res, next) => {
 // IP rate limiting (global) — 200 req / 15min per IP
 const rateBuckets = new Map();
 app.use((req, res, next) => {
-  const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+  const ip = getClientIp(req);
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
   const maxReqs = 200;
@@ -270,7 +271,7 @@ function makeLimiter({ windowMs, max, keyFn, message }) {
   };
 }
 
-const ipKey = req => req.ip || req.connection?.remoteAddress || 'unknown';
+const ipKey = getClientIp;
 
 // Auth: 8 attempts / 10 min / IP — stops credential stuffing while
 // leaving room for a real user's typos.
@@ -790,18 +791,14 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
 // AUTH ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {
-    const rl = await checkRateLimit(`register:${req.ip}`, 3, 3600);
+    const rl = await checkRateLimit(`register:${getClientIp(req)}`, 3, 3600);
     if (!rl.allowed) return res.status(429).json({ error: 'Too many registrations' });
-    // With an open register route, the login gate is pointless — a
-    // stranger just creates an account. INVITE_CODE closes that: only
-    // people the owner gave the code to can register. Unset = open.
-    const INVITE_CODE = process.env.INVITE_CODE || '';
-    if (INVITE_CODE && (req.body.inviteCode || '') !== INVITE_CODE) {
-      return res.status(403).json({ error: 'A valid invite code is required to register' });
-    }
-    const user = await registerUser(req.body);
+    // Public self-registration is open; registrations are rate-limited and
+    // registerUser always assigns the least-privileged user role.
+    const { email, phone, password, displayName, username } = req.body || {};
+    const user = await registerUser({ email, phone, password, displayName, username });
     res.json({ success: true, user });
   } catch(e) { res.status(400).json({ error: e.message }); }
 });
@@ -1606,7 +1603,6 @@ app.get('/health', async (req, res) => {
     db: dbOk ? 'ok' : 'error',
     facts: factCount,
     requireLogin: REQUIRE_LOGIN,
-    inviteRequired: Boolean(process.env.INVITE_CODE),
     version: '4.0.0',
     uptime: Math.floor(process.uptime()),
     node: process.version,

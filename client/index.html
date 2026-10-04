@@ -559,7 +559,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="auth-field"><label>Email</label><input id="ru-email" type="email" placeholder="your@email.com" autocomplete="email"/></div>
       <div class="auth-field"><label>Display Name</label><input id="ru-name" type="text" placeholder="Your name"/></div>
       <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 8 characters" autocomplete="new-password"/></div>
-      <div class="auth-field" id="ru-invite-wrap" style="display:none"><label>Invite Code</label><input id="ru-invite" type="text" placeholder="code from the owner" autocomplete="off"/></div>
       <button class="auth-btn" onclick="doRegister()">CREATE ACCOUNT</button>
     </div>
     <div class="auth-err" id="auth-err"></div>
@@ -793,7 +792,7 @@ function toggleProjectBuild(){
 if (!authToken) {
   window.addEventListener('DOMContentLoaded', async () => {
     let requireLogin=false;
-    try{const r=await fetch(API+'/health');if(r.ok){const d=await r.json();requireLogin=!!d.requireLogin;if(d.inviteRequired){const w=document.getElementById('ru-invite-wrap');if(w)w.style.display=''}}}catch{}
+    try{const r=await fetch(API+'/health');if(r.ok){const d=await r.json();requireLogin=!!d.requireLogin}}catch{}
     if (requireLogin) {
       document.querySelectorAll('.auth-guest').forEach(el=>el.style.display='none');
       return; // stay on the login wall
@@ -807,7 +806,7 @@ function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random(
 function saveAuth(t,u){
   authToken=t;
   // Backend returns the raw Postgres row (snake_case: display_name) and
-  // has no 'username' column at all (only email/phone/display_name).
+  // stores username alongside email/phone/display_name.
   // Normalize here so every other place in this file that reads
   // currentUser.displayName / currentUser.username works correctly.
   currentUser=u?{
@@ -840,39 +839,36 @@ async function doLogin(){
   const body={password:pass};
   if(isEmail) body.email=user;
   else if(isPhone) body.phone=user;
-  else body.email=user; // fallback: treat bare usernames as the email value, since the backend has no separate username column
+  else body.username=user.trim().toLowerCase().replace(/\s+/g,'.');
   try{
-    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Login failed';return}
     if(d.requiresMFA){document.getElementById('auth-err').textContent='MFA required — not yet supported in this UI. Disable MFA on this account to continue.';return}
     saveAuth(d.token,d.user);showIntro();
-  }catch(e){document.getElementById('auth-err').textContent='Connection error'}
+  }catch(e){document.getElementById('auth-err').textContent=e.name==='TimeoutError'?'Server took too long to respond. Try again.':'Could not reach ZEARN. Check your connection and retry.'}
 }
 async function doRegister(){
-  const user=document.getElementById('ru-user').value.trim();
+    const user=document.getElementById('ru-user').value.trim().toLowerCase().replace(/\s+/g,'.');
   const email=document.getElementById('ru-email').value.trim();
   const name=document.getElementById('ru-name').value.trim();
   const pass=document.getElementById('ru-pass').value;
   if(!email||!pass){document.getElementById('auth-err').textContent='Email and password are required';return}
   if(pass.length<8){document.getElementById('auth-err').textContent='Password must be at least 8 characters';return}
   try{
-    // Backend's zearn_users table has no 'username' column — only
-    // email/phone/display_name. Send displayName (falling back to the
-    // entered username) instead of a username field the backend ignores.
-    const invite=document.getElementById('ru-invite')?.value.trim()||'';
-    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,displayName:name||user||email,inviteCode:invite})});
+    // Send a distinct username so it can be used to sign in later.
+    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,username:user,password:pass,displayName:name||user||email}),signal:AbortSignal.timeout(20000)});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Registration failed';return}
     // /api/auth/register returns {success, user} — it does NOT issue a
     // token. Log in immediately with the same credentials to get one,
     // instead of saving an undefined token and entering a broken
     // half-authenticated state.
-    const lr=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+    const lr=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,username:user,password:pass}),signal:AbortSignal.timeout(20000)});
     const ld=await lr.json();
     if(!lr.ok||!ld.token){document.getElementById('auth-err').textContent='Account created — please sign in.';switchTab('in');return}
     saveAuth(ld.token,ld.user);showIntro();
-  }catch(e){document.getElementById('auth-err').textContent='Connection error. Try again.'}
+  }catch(e){document.getElementById('auth-err').textContent=e.name==='TimeoutError'?'Server took too long to respond. Try again.':'Could not reach ZEARN. Check your connection and retry.'}
 }
 function guestMode(){currentUser=null;showIntro()}
 
@@ -1155,9 +1151,7 @@ async function sendText(text){
 
   try{
     // Build body
-    const body=buildMode
-      ? {task:text,language:'auto'}
-      : {message:text||'[Image attached]',history:[],mode:activeMode};
+    const body=buildMode?{task:text,language:'auto'}:{message:text||'[Image attached]',history:[],mode:activeMode};
     if(!buildMode&&imgData)body.image=imgData,body.imageMime=imgMime;
 
     let res,attempts=0;
