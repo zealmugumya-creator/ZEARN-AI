@@ -15,10 +15,11 @@
     "seed:force": "node forceReseed.js",
     "test": "node test/smoke.mjs",
     "test:router": "node --test test/taskRouter.test.js",
+    "test:world-data": "node --test test/worldData.test.js",
     "test:learning": "node --test test/learningSafety.test.js",
     "test:web": "node --test test/webCrawler.test.js",
     "test:local-auth": "node --test test/localModelAuth.test.js",
-    "check": "node --check index.js && node --check authUtils.js && node --check aiProviders.js && node --check taskRouter.js && node --check projectBuilder.js && node --check contextEngine.js && node --check docAgent.js && node --check modelRouter.js && node --check curiosityEngine.js && node --check learningSafety.js && node --check selfAudit.js && node --check webCrawler.js && node --check webSearchUtils.js && node --check db.js && node --check knowledgeLoader.js && node --check agentRouter.js && node --check orchestrator.js && node --check mcpGateway.js && node --check securitySystem.js && node --check analyticsEngine.js && node --check networkMonitor.js && node --check test/localModelAuth.test.js && echo '\u2705 All backend files pass syntax check'",
+    "check": "node --check index.js && node --check authUtils.js && node --check aiProviders.js && node --check taskRouter.js && node --check worldData.js && node --check projectBuilder.js && node --check contextEngine.js && node --check docAgent.js && node --check modelRouter.js && node --check curiosityEngine.js && node --check learningSafety.js && node --check selfAudit.js && node --check webCrawler.js && node --check webSearchUtils.js && node --check db.js && node --check knowledgeLoader.js && node --check agentRouter.js && node --check orchestrator.js && node --check mcpGateway.js && node --check securitySystem.js && node --check analyticsEngine.js && node --check networkMonitor.js && node --check test/localModelAuth.test.js && node --check test/worldData.test.js && echo '\u2705 All backend files pass syntax check'",
     "deploy": "node fix.cjs && git add -A && git commit -m 'deploy: zearn-os v4.0' && git push origin main"
   },
   "dependencies": {

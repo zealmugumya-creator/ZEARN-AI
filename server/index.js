@@ -95,6 +95,7 @@ import {
   searchGitHub, searchNPM, searchMDN, searchWeb, searchWikipedia, learnFromWebSources,
   getMUITemplate, detectPlatforms,
 } from './webCrawler.js';
+import { isRecentEarthquakeRequest, fetchRecentEarthquakes, formatRecentEarthquakeContext } from './worldData.js';
 
 // ── Security System ───────────────────────────────────────────
 import { requireAdmin } from './auth.js';
@@ -583,6 +584,18 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       systemPrompt += '\n\n[PROFESSIONAL ENGINEERING] Give a correct, maintainable answer scoped to the request. For implementation requests, provide complete runnable code for the requested scope, safe input/error handling, and concise setup/test instructions. State assumptions and unverified points; never claim code was run unless it was.';
     }
     if (detectedFormat) systemPrompt += getOfficeGuidance(detectedFormat);
+
+    // Use the validated USGS feed for explicitly time-sensitive earthquake questions.
+    if (isRecentEarthquakeRequest(trimmedMsg)) {
+      try {
+        const feed = await fetchRecentEarthquakes();
+        systemPrompt += '\n\n[LIVE EARTHQUAKE CONTEXT]\n' + formatRecentEarthquakeContext(feed)
+          + '\nAnswer from this dated feed, cite its exact event links where relevant, and state clearly that it is not a hazard forecast.';
+      } catch (worldError) {
+        console.warn(`[WorldData] USGS earthquake context unavailable: ${String(worldError.message).slice(0, 120)}`);
+        systemPrompt += '\n\n[LIVE EARTHQUAKE LOOKUP UNAVAILABLE] The trusted USGS live feed could not be retrieved. Do not claim current earthquake counts, locations, or magnitudes; tell the user the live lookup failed and offer general background only.';
+      }
+    }
 
     try {
       // Knowledge is now injected via contextEngine.assembleContext above
