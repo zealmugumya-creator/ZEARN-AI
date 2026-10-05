@@ -79,7 +79,7 @@ import { AGENTS, routeToAgents, routeWithTimeout } from './agentRouter.js';
 
 // ── Vision ────────────────────────────────────────────────────
 import {
-  setupVisionTables, analyzeFrame, processVisionResult, VISION_MODES,
+  setupVisionTables, analyzeFrame, processVisionResult,
 } from './zearnVision.js';
 
 // ── MCP Gateway ───────────────────────────────────────────────
@@ -99,6 +99,7 @@ import { isRecentEarthquakeRequest, fetchRecentEarthquakes, formatRecentEarthqua
 
 // ── Security System ───────────────────────────────────────────
 import { requireAdmin } from './auth.js';
+import { createRequireVisionSession, validateVisionPayload } from './visionSecurity.js';
 import {
   setupSecurityTables, registerUser, loginUser, validateSession,
   revokeSession, getUserSessions, logSecurityEvent, getSecurityEvents,
@@ -1307,125 +1308,33 @@ app.get('/api/memory/:sessionId', async (req, res) => {
 // VISION ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.post('/api/vision/analyze', async (req, res) => {
+// Camera capture is sensitive and can fan out to paid vision providers.
+// Require a real, active account session even when guest chat is enabled.
+const requireVisionSession = createRequireVisionSession(validateSession, ADMIN_TOKEN);
+
+const visionLimiter = makeLimiter({
+  windowMs: 60 * 1000, max: 12,
+  keyFn: req => String(req.userId || getClientIp(req)),
+  message: 'Camera analysis is limited to 12 requests per minute. Please wait before scanning again.',
+});
+
+app.post('/api/vision/analyze', requireVisionSession, visionLimiter, validateVisionPayload, async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anon';
     const { image, mode, mime, prompt } = req.body;
-    if (!image) return res.status(400).json({ error: 'image required' });
-    const result = await analyzeFrame(image, mode || 'analysis', callAI, { mime, prompt });
+    const result = await analyzeFrame(image, mode || 'analysis', callAI, { mime: req.visionMime || mime, prompt });
     if (result?.error) return res.status(502).json({ error: `Image analysis failed: ${result.error}` });
-    setImmediate(() => extractMemoriesFromConversation(sid, `[vision:${mode}]`, result?.text || result?.description || '', callAI).catch(() => {}));
     res.json({ result });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch(e) { console.error('[Vision analyze]', e.message); res.status(500).json({ error: 'Camera analysis failed. Please try again.' }); }
 });
 
-app.post('/api/vision/hikvision/snapshot', async (req, res) => {
-  try {
-    const { type, ip, user = 'admin', pass = '', ch = '1', port = '80', fw,
-            url: snapUrl, serial, appKey, secret, source = 'local',
-            mode = 'security', test: isTest = false } = req.body;
-
-    let imageBuffer = null;
-    const auth = Buffer.from(`${user}:${pass}`).toString('base64');
-
-    // Hikvision local ISAPI
-    if ((type === 'hikvision' || !type) && ip && source === 'local') {
-      const chId = fw === 'old' ? `${ch}01` : String(ch).padStart(2,'0') + '01';
-      const r = await fetch(`http://${ip}:${port}/ISAPI/Streaming/channels/${chId}/picture`,
-        { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(10000) });
-      if (r.ok) imageBuffer = Buffer.from(await r.arrayBuffer());
-    }
-    // Dahua
-    else if (type === 'dahua' && ip) {
-      const r = await fetch(`http://${ip}:${port || 80}/cgi-bin/snapshot.cgi?channel=${ch}`,
-        { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(10000) });
-      if (r.ok) imageBuffer = Buffer.from(await r.arrayBuffer());
-    }
-    // Generic snapshot URL
-    else if (type === 'generic' && snapUrl) {
-      const headers = {};
-      if (user || pass) headers.Authorization = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
-      const r = await fetch(snapUrl, { headers, signal: AbortSignal.timeout(10000) });
-      if (r.ok) imageBuffer = Buffer.from(await r.arrayBuffer());
-    }
-    // ONVIF — try common paths
-    else if (type === 'onvif' && ip) {
-      for (const u of [
-        `http://${ip}:${port || 80}/onvif/snapshot`,
-        `http://${ip}:${port || 80}/onvif-http/snapshot?channel=${ch}`,
-        `http://${ip}:${port || 80}/ISAPI/Streaming/channels/${String(ch).padStart(2,'0')}01/picture`,
-      ]) {
-        try {
-          const r = await fetch(u, { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(6000) });
-          if (r.ok) { imageBuffer = Buffer.from(await r.arrayBuffer()); break; }
-        } catch {}
-      }
-    }
-    // Hik-Connect cloud
-    else if (source === 'hikcloud' && appKey && secret && serial) {
-      const crypto = await import('crypto');
-      const ts = Date.now().toString();
-      const nonce = Math.random().toString(36).slice(2, 10);
-      const sig = crypto.default.createHmac('sha256', secret).update(appKey + ts + nonce).digest('base64');
-      const tokenR = await fetch('https://open.hikvision.com/api/v1/oauth/token', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appKey, signature: sig, timestamp: ts, nonce }),
-        signal: AbortSignal.timeout(10000),
-      });
-      const tokenD = await tokenR.json();
-      if (tokenD.access_token) {
-        const snapR = await fetch(
-          `https://open.hikvision.com/api/v1/device/${serial}/channel/${ch}/snapshot`,
-          { headers: { Authorization: `Bearer ${tokenD.access_token}` }, signal: AbortSignal.timeout(15000) }
-        );
-        if (snapR.ok) imageBuffer = Buffer.from(await snapR.arrayBuffer());
-      }
-    }
-
-    if (!imageBuffer) return res.status(502).json({ error: 'Could not fetch snapshot. Check device connection.' });
-
-    const imageBase64 = imageBuffer.toString('base64');
-    if (isTest) return res.json({ imageBase64, test: true });
-
-    const result = await analyzeFrame(imageBase64, mode, callAI);
-    res.json({ imageBase64, result, mode, source });
-  } catch(e) { console.error('[Vision snapshot]', e.message); res.status(500).json({ error: e.message }); }
-});
-
-app.post('/api/vision/hikvision/probe', async (req, res) => {
-  try {
-    const { ip, user = 'admin', pass = '' } = req.body;
-    if (!ip) return res.status(400).json({ error: 'ip required' });
-    const auth = Buffer.from(`${user}:${pass}`).toString('base64');
-    const r = await fetch(`http://${ip}:80/ISAPI/System/deviceInfo`,
-      { headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(4000) });
-    if (r.ok) {
-      const xml = await r.text();
-      const serial = xml.match(/<serialNumber>(.*?)<\/serialNumber>/)?.[1] || '';
-      const model  = xml.match(/<model>(.*?)<\/model>/)?.[1] || 'Hikvision';
-      res.json({ found: true, ip, model, serial });
-    } else { res.json({ found: false, ip, status: r.status }); }
-  } catch(e) { res.json({ found: false, ip: req.body.ip, error: e.message }); }
-});
-
-app.post('/api/vision/hikvision/test', async (req, res) => {
-  try {
-    const { appKey, secret, serial } = req.body;
-    if (!appKey || !secret || !serial) return res.status(400).json({ error: 'appKey, secret, serial required' });
-    const crypto = await import('crypto');
-    const ts = Date.now().toString();
-    const nonce = Math.random().toString(36).slice(2, 10);
-    const sig = crypto.default.createHmac('sha256', secret).update(appKey + ts + nonce).digest('base64');
-    const r = await fetch('https://open.hikvision.com/api/v1/oauth/token', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ appKey, signature: sig, timestamp: ts, nonce }),
-      signal: AbortSignal.timeout(10000),
-    });
-    const d = await r.json();
-    if (d.code === '0' || d.access_token) res.json({ success: true, connected: true });
-    else res.json({ success: false, error: d.msg || 'Authentication failed' });
-  } catch(e) { res.status(500).json({ error: e.message }); }
-});
+// These legacy relays accepted arbitrary URLs/IPs and camera credentials from
+// unauthenticated callers (SSRF and credential-exposure risk). Camera streams
+// must be captured on the user's device or through a separately paired relay.
+for (const route of ['/api/vision/hikvision/snapshot', '/api/vision/hikvision/probe', '/api/vision/hikvision/test']) {
+  app.post(route, requireVisionSession, (_req, res) => res.status(410).json({
+    error: 'Direct camera relay is disabled for safety. Use Webcam, Phone, Screen, or Upload in ZEARN Vision.',
+  }));
+}
 
 // ═══════════════════════════════════════════════════════════════
 // MCP ROUTES
@@ -1668,6 +1577,7 @@ app.get('/api/providers', (req, res) => {
 // REGISTER PATCH ROUTES (notebook, files, preview)
 // ═══════════════════════════════════════════════════════════════
 const pool = getPool();
+app.use('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionPayload);
 registerPatchRoutes(app, pool, callAI);
 
 // ═══════════════════════════════════════════════════════════════

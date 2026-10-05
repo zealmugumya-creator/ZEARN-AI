@@ -24,6 +24,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { analyzeFrame } from './zearnVision.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -233,51 +234,18 @@ Content: ${content.slice(0, 6000)}`,
   // ── POST /api/vision/ask — ask question about a camera frame ────────────────
   app.post('/api/vision/ask', async (req, res) => {
     try {
-      const { image, question, mode } = req.body;
-      
-      if (!question) return res.json({ answer: 'Please provide a question.' });
-      
-      // If no image, just answer the question
-      if (!image || image.length < 100) {
-        const answer = await callAI(
-          `Answer this question about vision/camera analysis: ${question}`,
-          question,
-          []
-        );
-        return res.json({ answer });
-      }
-      
-      // Route to Gemini vision with the question
-      const geminiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_1;
-      if (!geminiKey) {
-        return res.json({ answer: 'Vision analysis requires GEMINI_API_KEY. Please add it to your Render environment.' });
-      }
-      
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { inlineData: { mimeType: 'image/jpeg', data: image } },
-                { text: `${question}\n\nMode context: ${mode || 'analysis'}. Be specific and helpful.` }
-              ]
-            }],
-            generationConfig: { maxOutputTokens: 800, temperature: 0.3 }
-          }),
-          signal: AbortSignal.timeout(25000)
-        }
-      );
-      
-      if (!resp.ok) throw new Error('Gemini error ' + resp.status);
-      const d = await resp.json();
-      const answer = d.candidates?.[0]?.content?.parts?.[0]?.text || 'Could not analyse the image.';
-      res.json({ answer });
-      
+      const { image, question, mode, mime } = req.body;
+      if (!question?.trim()) return res.status(400).json({ error: 'Please enter a question about the image.' });
+      const result = await analyzeFrame(image, mode || 'analysis', callAI, {
+        mime: mime || 'image/jpeg', prompt: question.trim(),
+      });
+      if (result?.error) return res.status(502).json({ error: `Image analysis failed: ${result.error}` });
+      const answer = result?.description || result?.full_description || result?.scene_summary
+        || result?.answer || JSON.stringify(result);
+      res.json({ answer, result });
     } catch (e) {
-      res.json({ answer: 'Error: ' + e.message });
+      console.error('[Vision ask]', e.message);
+      res.status(500).json({ error: 'Could not answer about this image. Please try again.' });
     }
   });
 

@@ -124,9 +124,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <button class="src-btn" id="src-screen" onclick="connectScreen()">🖥 Screen Capture</button>
         <button class="src-btn" id="src-ip" onclick="showIPModal()">🌐 IP Camera / DVR</button>
         <button class="src-btn" id="src-upload" onclick="document.getElementById('img-upload').click()">📁 Upload Image</button>
-        <input type="file" id="img-upload" accept="image/*,video/*" style="display:none" onchange="uploadMedia(event)"/>
+        <input type="file" id="img-upload" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadMedia(event)"/>
       </div>
-      <div class="privacy-notice">🔒 Your camera is private — frames are only sent to ZEARN when YOU press Snap or start Auto Scan. No continuous streaming to servers.</div>
+      <div class="privacy-notice">🔒 Live preview stays in this browser. When you press Snap or start Auto Scan, a downscaled frame is sent securely to ZEARN for analysis. No video is recorded or stored by this page; get consent before capturing others.</div>
       <div class="stat-row">
         <div class="stat-box"><div class="stat-num" id="stat-scans">0</div><div class="stat-lbl">SCANS</div></div>
         <div class="stat-box"><div class="stat-num" id="stat-alerts">0</div><div class="stat-lbl">ALERTS</div></div>
@@ -138,7 +138,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div id="video-wrap">
         <div class="vid-placeholder" id="vid-placeholder">
           <div class="pi">👁</div>
-          <p>Connect a camera source to begin<br><span style="font-size:10px;color:var(--text3)">Webcam • Phone • Screen • IP Camera • Upload</span></p>
+          <p>Connect a camera source to begin<br><span style="font-size:10px;color:var(--text3)">Webcam • Phone • Screen • Upload</span></p>
         </div>
         <video id="live-video" autoplay muted playsinline style="display:none"></video>
         <canvas id="live-canvas"></canvas>
@@ -167,22 +167,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   </div>
 </div>
 
-<!-- IP Camera Modal -->
+<!-- IP cameras need a private, paired local bridge; never send camera passwords to the cloud backend. -->
 <div class="modal" id="ip-modal">
   <div class="modal-box">
-    <div class="modal-title">🌐 Connect IP Camera / DVR<span onclick="document.getElementById('ip-modal').classList.remove('show')" style="cursor:pointer;color:var(--text2)">✕</span></div>
-    <select class="minput" id="ip-type" onchange="updateRTSP()">
-      <option value="hikvision">Hikvision DVR (RTSP)</option>
-      <option value="dahua">Dahua DVR (RTSP)</option>
-      <option value="generic">Generic IP Camera</option>
-    </select>
-    <input class="minput" id="ip-addr" placeholder="DVR IP (e.g. 192.168.1.64)" oninput="updateRTSP()"/>
-    <input class="minput" id="ip-user" placeholder="Username (default: admin)" value="admin" oninput="updateRTSP()"/>
-    <input class="minput" id="ip-pass" type="password" placeholder="Password" oninput="updateRTSP()"/>
-    <input class="minput" id="ip-ch" placeholder="Channel (1-16)" value="1" oninput="updateRTSP()"/>
-    <div id="rtsp-preview" style="font-size:10px;color:var(--text2);background:rgba(0,0,0,.3);border-radius:6px;padding:7px;margin-bottom:9px;word-break:break-all"></div>
-    <button class="tb-btn primary" style="width:100%;height:36px;border-radius:7px" onclick="connectIPCamera()">Connect</button>
-    <p style="font-size:10px;color:var(--text3);margin-top:7px;text-align:center">Tip: For live RTSP stream, use VLC → Media → Network Stream</p>
+    <div class="modal-title">🌐 IP camera connection<span onclick="document.getElementById('ip-modal').classList.remove('show')" style="cursor:pointer;color:var(--text2)">✕</span></div>
+    <p style="font-size:12px;line-height:1.7;color:var(--text2)">Direct IP/RTSP camera connection is not available yet. The old form did not create a live stream and could expose camera credentials. ZEARN has disabled that relay for safety. Use Webcam, Phone, Screen, or Upload for now; a future IP-camera bridge must be installed and paired on your own network.</p>
+    <button class="tb-btn primary" style="width:100%;height:36px;border-radius:7px;margin-top:14px" onclick="document.getElementById('ip-modal').classList.remove('show')">Understood</button>
   </div>
 </div>
 
@@ -193,12 +183,12 @@ let stream = null;
 let autoScanInterval = null;
 let isAutoScanning = false;
 let scanCount = 0, alertCount = 0, factCount = 0;
-let ipCameraConfig = null;
+let scanInFlight = false;
 const video = document.getElementById('live-video');
 const captureCanvas = document.getElementById('capture-canvas');
 const overlayCanvas = document.getElementById('live-canvas');
 
-const modeIntervals = { security:15000, learning:30000, code:5000, traffic:10000, inventory:20000, analysis:0, gesture:1500 };
+const modeIntervals = { security:15000, learning:30000, code:10000, traffic:10000, inventory:20000, analysis:0, gesture:10000 };
 const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦', inventory:'📦', analysis:'🔬', gesture:'🎛' };
 
 // ── BG Canvas ──────────────────────────────────────────────────────────────
@@ -221,6 +211,7 @@ function setMode(m) {
 // ── Camera connections ─────────────────────────────────────────────────────
 async function connectWebcam(facing) {
   try {
+    if (stream) stopCamera();
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: facing || 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false
@@ -233,6 +224,7 @@ async function connectWebcam(facing) {
 }
 
 async function connectPhoneCamera() {
+  if (stream) stopCamera();
   // Try rear camera first (environment), then fall back progressively
   const attempts = [
     { video: { facingMode: { exact: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
@@ -261,6 +253,7 @@ async function connectPhoneCamera() {
 
 async function connectScreen() {
   try {
+    if (stream) stopCamera();
     stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
     showStream(stream, 'Screen Capture');
     document.getElementById('src-screen').classList.add('connected');
@@ -269,41 +262,7 @@ async function connectScreen() {
   }
 }
 
-function showIPModal() { document.getElementById('ip-modal').classList.add('show'); updateRTSP(); }
-function updateRTSP() {
-  const type = document.getElementById('ip-type').value;
-  const addr = document.getElementById('ip-addr').value || '192.168.1.64';
-  const user = document.getElementById('ip-user').value || 'admin';
-  const pass = document.getElementById('ip-pass').value || 'password';
-  const ch = document.getElementById('ip-ch').value || '1';
-  let url = '';
-  if (type === 'hikvision') url = `rtsp://${user}:${pass}@${addr}:554/h264/ch${ch}/main/av_stream`;
-  else if (type === 'dahua') url = `rtsp://${user}:${pass}@${addr}:554/cam/realmonitor?channel=${ch}&subtype=0`;
-  else url = `rtsp://${user}:${pass}@${addr}:554/stream`;
-  document.getElementById('rtsp-preview').textContent = url;
-}
-
-function connectIPCamera() {
-  const addr = document.getElementById('ip-addr').value;
-  if (!addr) { alert('Enter camera IP address'); return; }
-  ipCameraConfig = {
-    addr, user: document.getElementById('ip-user').value || 'admin',
-    pass: document.getElementById('ip-pass').value,
-    ch: document.getElementById('ip-ch').value || '1',
-    type: document.getElementById('ip-type').value
-  };
-  document.getElementById('ip-modal').classList.remove('show');
-  document.getElementById('src-ip').classList.add('connected');
-  document.getElementById('vid-placeholder').style.display = 'none';
-  document.getElementById('live-badge').style.display = 'block';
-  document.getElementById('private-badge').style.display = 'block';
-  document.getElementById('vid-controls').style.display = 'flex';
-  document.getElementById('conn-status').textContent = `IP: ${addr} CH${ipCameraConfig.ch}`;
-  addResult('info', '🌐 IP Camera Connected',
-    `<strong>Camera:</strong> ${addr} (Channel ${ipCameraConfig.ch})<br>
-    <strong>RTSP URL:</strong><code>${document.getElementById('rtsp-preview').textContent}</code><br>
-    <strong>Note:</strong> ZEARN captures frames via snapshot API when you press Snap.`);
-}
+function showIPModal() { document.getElementById('ip-modal').classList.add('show'); }
 
 function showStream(mediaStream, label) {
   video.srcObject = mediaStream;
@@ -333,19 +292,29 @@ function stopCamera() {
   document.getElementById('conn-status').style.color = '';
   document.querySelectorAll('.src-btn').forEach(b => b.classList.remove('connected'));
   stopAutoScan();
-  ipCameraConfig = null;
 }
 
 function uploadMedia(e) {
   const file = e.target.files[0];
   if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    addResult('error', 'Upload rejected', 'Choose a JPEG, PNG, or WebP image smaller than 10 MB.');
+    e.target.value = '';
+    return;
+  }
   const reader = new FileReader();
   reader.onload = ev => {
     if (file.type.startsWith('image/')) {
       const img = new Image();
       img.onload = () => {
-        captureCanvas.width = img.width; captureCanvas.height = img.height;
-        captureCanvas.getContext('2d').drawImage(img, 0, 0);
+        if (img.width > 8192 || img.height > 8192 || img.width * img.height > 25000000) {
+          addResult('error', 'Upload rejected', 'This image has too many pixels to process safely. Resize it and try again.');
+          return;
+        }
+        const scale = Math.min(1, 1920 / Math.max(img.width, img.height));
+        captureCanvas.width = Math.max(1, Math.round(img.width * scale));
+        captureCanvas.height = Math.max(1, Math.round(img.height * scale));
+        captureCanvas.getContext('2d', { alpha: false }).drawImage(img, 0, 0, captureCanvas.width, captureCanvas.height);
         document.getElementById('vid-placeholder').style.display = 'none';
         document.getElementById('vid-controls').style.display = 'flex';
         document.getElementById('conn-status').textContent = `📁 ${file.name}`;
@@ -360,20 +329,37 @@ function uploadMedia(e) {
 
 // ── Capture frame ──────────────────────────────────────────────────────────
 function captureFrame() {
-  const ctx = captureCanvas.getContext('2d');
-  if (video.style.display !== 'none' && !video.paused && video.readyState >= 2) {
-    captureCanvas.width = video.videoWidth || 640;
-    captureCanvas.height = video.videoHeight || 480;
-    ctx.drawImage(video, 0, 0);
-  }
-  const data = captureCanvas.toDataURL('image/jpeg', 0.82).split(',')[1];
+  const source = video.style.display !== 'none' && !video.paused && video.readyState >= 2 ? video : captureCanvas;
+  const width = source.videoWidth || source.width;
+  const height = source.videoHeight || source.height;
+  if (!width || !height) return null;
+  const scale = Math.min(1, 1280 / Math.max(width, height));
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(width * scale));
+  out.height = Math.max(1, Math.round(height * scale));
+  out.getContext('2d', { alpha: false }).drawImage(source, 0, 0, out.width, out.height);
+  const data = out.toDataURL('image/jpeg', 0.72).split(',')[1];
   return data && data.length > 100 ? data : null;
+}
+
+function visionHeaders() {
+  const token = localStorage.getItem('z_token') || '';
+  if (!token) throw new Error('Sign in to use camera analysis. Your camera preview stays on this device.');
+  let sid = localStorage.getItem('z_sid') || '';
+  if (!/^g_[a-f0-9]{48}$/.test(sid)) {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    sid = 'g_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('z_sid', sid);
+  }
+  return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, 'x-session-id': sid };
 }
 
 // ── Analyse frame ──────────────────────────────────────────────────────────
 async function analyzeCurrentFrame() {
+  if (scanInFlight) return;
   const frame = captureFrame();
   if (!frame) { addResult('info', '⚠ No Frame', 'No camera frame available. Connect a camera first.'); return; }
+  scanInFlight = true;
   scanCount++;
   document.getElementById('stat-scans').textContent = scanCount;
   const scanId = 'scan_' + Date.now();
@@ -382,8 +368,8 @@ async function analyzeCurrentFrame() {
   try {
     const r = await fetch(API + '/api/vision/analyze', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-session-id': localStorage.getItem('z_sid')||'vision' },
-      body: JSON.stringify({ image: frame, mode: currentMode, mimeType: 'image/jpeg' }),
+      headers: visionHeaders(),
+      body: JSON.stringify({ image: frame, mode: currentMode, mime: 'image/jpeg' }),
       signal: AbortSignal.timeout(30000)
     });
     document.getElementById(scanId)?.remove();
@@ -393,6 +379,8 @@ async function analyzeCurrentFrame() {
   } catch(e) {
     document.getElementById(scanId)?.remove();
     addResult('error', '❌ Error', e.message);
+  } finally {
+    scanInFlight = false;
   }
 }
 
@@ -401,16 +389,16 @@ function processResult(result) {
   if (!result) return;
   switch(currentMode) {
     case 'security': {
-      const level = result.threat_level || 'none';
+      const level = ['critical', 'high', 'medium', 'low'].includes(result.threat_level) ? result.threat_level : 'none';
       if (level !== 'none' && result.threat_detected) {
         alertCount++; document.getElementById('stat-alerts').textContent = alertCount;
         const icons = { critical:'🚨', high:'⚠️', medium:'🔔', low:'ℹ️' };
         const el = document.createElement('div');
         el.className = `alert-card ${level}`;
-        el.innerHTML = `<div class="ac-icon">${icons[level]||'🔔'}</div><div><div class="ac-title">${result.threat_type||'ALERT'}</div><div class="ac-msg">${result.scene_description||''}</div><div class="ac-msg" style="margin-top:3px;color:var(--text)"><strong>Action:</strong> ${result.recommended_action||''}</div><div class="ac-time">${new Date().toLocaleTimeString()} · ${result.confidence||'?'}</div></div>`;
+        el.append(safeMarkup(`<div class="ac-icon">${icons[level]||'🔔'}</div><div><div class="ac-title">AI visual flag — verify manually</div><div class="ac-msg">${esc(result.scene_description||'')}</div><div class="ac-msg"><strong>Suggested check:</strong> ${esc(result.recommended_action||'Review the live scene; do not treat this as confirmation of a threat.')}</div><div class="ac-time">${new Date().toLocaleTimeString()} · ${esc(result.confidence||'unknown')}</div></div>`));
         document.getElementById('scan-result').insertBefore(el, document.getElementById('scan-result').firstChild);
       } else {
-        addResult('safe', '✅ Scene Clear', `${result.scene_description||'No threats detected.'} (${result.persons_count||0} persons)`);
+        addResult('safe', '✓ No issue flagged in this frame', `${result.scene_description||'The AI did not flag a visible concern.'} This automated scan cannot guarantee that a scene is safe.`);
       }
       break;
     }
@@ -420,7 +408,7 @@ function processResult(result) {
         factCount++;
         const el = document.createElement('div');
         el.className = 'fact-card';
-        el.innerHTML = `<span class="fact-icon">💡</span><span>${f.fact} <span style="color:var(--text3);font-size:9px">[${f.category||'general'}]</span></span>`;
+        el.append(safeMarkup(`<span class="fact-icon">💡</span><span>${esc(f.fact)} <span>[${esc(f.category||'general')}]</span></span>`));
         document.getElementById('scan-result').insertBefore(el, document.getElementById('scan-result').firstChild);
       });
       document.getElementById('stat-facts').textContent = factCount;
@@ -465,7 +453,7 @@ function processResult(result) {
         const emojis = { thumbs_up:'👍', thumbs_down:'👎', wave:'👋', point:'👉', stop:'🤚', peace:'✌', fist:'✊', open_palm:'🖐' };
         const el = document.createElement('div');
         el.className = 'gesture-card';
-        el.innerHTML = `<div class="gesture-big">${emojis[result.gesture_type]||'✋'}</div><div class="gesture-name">${(result.gesture_type||'').replace(/_/g,' ').toUpperCase()}</div><div class="gesture-action">${result.gesture_meaning||''} → ${result.recommended_action||''}</div>`;
+        el.append(safeMarkup(`<div class="gesture-big">${emojis[result.gesture_type]||'✋'}</div><div class="gesture-name">${esc((result.gesture_type||'').replace(/_/g,' ').toUpperCase())}</div><div class="gesture-action">${esc(result.gesture_meaning||'')} → ${esc(result.recommended_action||'')}</div>`));
         document.getElementById('scan-result').insertBefore(el, document.getElementById('scan-result').firstChild);
       }
       break;
@@ -484,11 +472,12 @@ async function askAboutFrame() {
   try {
     const r = await fetch(API + '/api/vision/ask', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: frame, question: q, mode: currentMode }),
+      headers: visionHeaders(),
+      body: JSON.stringify({ image: frame, question: q, mode: currentMode, mime: 'image/jpeg' }),
       signal: AbortSignal.timeout(25000)
     });
     const d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || `Request failed (${r.status})`);
     addResult('ai', '⚡ ZEARN', d.answer || d.description || 'No response');
   } catch(e) {
     addResult('error', '❌ Error', e.message);
@@ -498,6 +487,8 @@ async function askAboutFrame() {
 // ── Auto scan ──────────────────────────────────────────────────────────────
 function toggleAutoScan(){ isAutoScanning ? stopAutoScan() : startAutoScan(); }
 function startAutoScan() {
+  if (isAutoScanning) return;
+  if (currentMode === 'analysis') { addResult('info', 'Manual scan mode', 'Deep Analysis only runs when you press Snap.'); return; }
   isAutoScanning = true;
   const btn = document.getElementById('auto-scan-btn'), sb = document.getElementById('scan-btn');
   btn.classList.add('rec'); btn.textContent = '⏹ Stop';
@@ -521,9 +512,42 @@ function addResult(type, title, body, id=null) {
   const d = document.createElement('div');
   d.className = 'result-card';
   if (id) d.id = id;
-  d.innerHTML = `<div class="rc-header"><div class="rc-title">${title}</div><div class="rc-time">${new Date().toLocaleTimeString()}</div></div><div class="rc-body">${body}</div>`;
+  const header = document.createElement('div');
+  header.className = 'rc-header';
+  const heading = document.createElement('div');
+  heading.className = 'rc-title';
+  heading.textContent = title;
+  const time = document.createElement('div');
+  time.className = 'rc-time';
+  time.textContent = new Date().toLocaleTimeString();
+  header.append(heading, time);
+  const content = document.createElement('div');
+  content.className = 'rc-body';
+  content.append(safeMarkup(body));
+  d.append(header, content);
   feed.insertBefore(d, feed.firstChild);
   while (feed.children.length > 30) feed.removeChild(feed.lastChild);
+}
+function safeMarkup(markup) {
+  const template = document.createElement('template');
+  template.innerHTML = String(markup ?? '');
+  const allowed = new Set(['STRONG', 'BR', 'PRE', 'CODE', 'UL', 'LI', 'DIV', 'SPAN']);
+  const copy = node => {
+    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.nodeValue || '');
+    if (node.nodeType !== Node.ELEMENT_NODE || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH'].includes(node.tagName)) return document.createDocumentFragment();
+    if (!allowed.has(node.tagName)) {
+      const fragment = document.createDocumentFragment();
+      for (const child of node.childNodes) fragment.append(copy(child));
+      return fragment;
+    }
+    const safe = document.createElement(node.tagName.toLowerCase());
+    if (node.hasAttribute('class')) safe.className = node.getAttribute('class').replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 120);
+    for (const child of node.childNodes) safe.append(copy(child));
+    return safe;
+  };
+  const fragment = document.createDocumentFragment();
+  for (const child of template.content.childNodes) fragment.append(copy(child));
+  return fragment;
 }
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 </script>
