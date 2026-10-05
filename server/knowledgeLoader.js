@@ -16,6 +16,39 @@ let pool = null;
 let loadedCount = 0;
 let lastLoadTime = null;
 let autonomousInterval = null;
+let builtinFilesLoaded = false;
+let builtinSeedPromise = null;
+
+/** Normalize the repository's supported JSON shapes into safe DB facts. */
+export function normalizeFacts(parsed, filename = 'knowledge') {
+  let rows = [];
+  if (Array.isArray(parsed)) rows = parsed;
+  else if (parsed && typeof parsed === 'object') {
+    for (const key of ['facts', 'knowledge', 'entries', 'items', 'data']) {
+      if (Array.isArray(parsed[key])) { rows = parsed[key]; break; }
+    }
+    if (!rows.length && typeof parsed.fact === 'string') rows = [parsed];
+  }
+
+  const fallbackCategory = path.basename(filename, path.extname(filename))
+    .replace(/^\d+[_-]?/, '').replace(/[_-]+/g, ' ').slice(0, 80) || 'general';
+  const seen = new Set();
+  return rows.map(row => {
+    const fact = typeof row === 'string' ? row : row?.fact ?? row?.content ?? row?.text ?? row?.statement;
+    if (typeof fact !== 'string') return null;
+    const cleanFact = fact.replace(/\s+/g, ' ').trim();
+    if (cleanFact.length < 20 || cleanFact.length > 2000) return null;
+    const key = cleanFact.toLocaleLowerCase();
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const rawConfidence = typeof row === 'object' && row ? Number(row.confidence) : NaN;
+    const confidence = Number.isFinite(rawConfidence) ? Math.max(0, Math.min(1, rawConfidence)) : 0.75;
+    const category = typeof row === 'object' && row && typeof row.category === 'string'
+      ? row.category.trim().slice(0, 80) || fallbackCategory
+      : fallbackCategory;
+    return { fact: cleanFact, confidence, category };
+  }).filter(Boolean);
+}
 
 // ── Topics for autonomous learning ───────────────────────────────────────────
 const LEARNING_TOPICS = [
@@ -243,15 +276,15 @@ export async function setupKnowledgeTables() {
 }
 
 // Older/alternate name some callers use for the same seeding step.
-// loadKnowledgeFiles() already seeds everything from knowledge/*.json,
-// so seedBuiltinFacts() just ensures it has run at least once.
-let _seeded = false;
+// A successful zero-insert load still counts as complete (the database may
+// already contain every fact), so don't repeat all file reads on startup.
 export async function seedBuiltinFacts() {
-  if (_seeded) return;
-  _seeded = true;
-  if (loadedCount === 0) {
-    try { await loadKnowledgeFiles(); } catch (e) { console.error('[KnowledgeLoader] seedBuiltinFacts:', e.message); }
-  }
+  if (builtinFilesLoaded) return loadedCount;
+  if (builtinSeedPromise) return builtinSeedPromise;
+  builtinSeedPromise = loadKnowledgeFiles()
+    .catch(e => { console.error('[KnowledgeLoader] seedBuiltinFacts:', e.message); return 0; })
+    .finally(() => { builtinSeedPromise = null; });
+  return builtinSeedPromise;
 }
 
 // Alias expected by index.js / orchestrator.js
@@ -278,7 +311,8 @@ export async function loadKnowledgeFiles() {
     return 0;
   }
 
-  // Get ALL .json files — no filter, no limit
+  // The bundled knowledge set is a few MB; load all curated JSON files.
+  // The old 30-file slice silently skipped most of the corpus.
   let files;
   try {
     files = fs.readdirSync(knowledgeDir)
@@ -289,16 +323,13 @@ export async function loadKnowledgeFiles() {
     return 0;
   }
 
-  if (files.length > 200) {
-    console.error(`[KnowledgeLoader] ⚠️  ${files.length} files found — this is too many. Likely wrong directory: ${knowledgeDir}`);
-    // Take only files that look like zearn knowledge (have fact arrays)
-    files = files.slice(0, 30); // safety cap
-  }
-  console.log(`[KnowledgeLoader] Found ${files.length} knowledge files in: ${knowledgeDir}`);
+  console.log(`[KnowledgeLoader] Found ${files.length} knowledge JSON files in: ${knowledgeDir}; loading in bounded batches`);
 
   let inserted = 0;
+  let extracted = 0;
   let processed = 0;
   let _diagLogged = 0;
+  let invalidFiles = 0;
 
   for (const filename of files) {
     processed++;
@@ -318,6 +349,7 @@ export async function loadKnowledgeFiles() {
       }
 
       const facts = normalizeFacts(parsed, filename);
+      extracted += facts.length;
 
       if (facts.length === 0 && raw.trim().length > 20 && _diagLogged < 5) {
         // File had real content but normalizeFacts() found nothing usable —
@@ -326,20 +358,25 @@ export async function loadKnowledgeFiles() {
         console.log(`[KnowledgeLoader][DIAG] ${filename}: 0 facts extracted from ${raw.length} bytes. Parsed type: ${Array.isArray(parsed) ? 'array len=' + parsed.length : typeof parsed}. Sample: ${JSON.stringify(parsed).slice(0, 200)}`);
       }
 
-      for (const fact of facts) {
+      for (let offset = 0; offset < facts.length; offset += 100) {
+        const batch = facts.slice(offset, offset + 100);
+        const values = [];
+        const tuples = batch.map((fact, index) => {
+          const n = index * 4;
+          values.push(fact.fact, filename, fact.confidence, fact.category);
+          return `($${n + 1}, $${n + 4}, $${n + 3}, $${n + 2})`;
+        });
         try {
-          const r = await pool.query(
-            `INSERT INTO knowledge (fact, category, confidence, source)
-             VALUES ($1, $2, $3, $4)
-             ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING
-             RETURNING id`,
-            [fact.fact.trim(), fact.category, fact.confidence, filename]
+          const result = await pool.query(
+            `INSERT INTO knowledge (fact, category, confidence, source) VALUES ${tuples.join(', ')}
+             ON CONFLICT ON CONSTRAINT knowledge_fact_unique DO NOTHING`,
+            values
           );
-          if (r.rowCount > 0) inserted++;
+          inserted += result.rowCount || 0;
         } catch (e) {
           if (_diagLogged < 15) {
             _diagLogged++;
-            console.error(`[KnowledgeLoader][DIAG] INSERT failed for ${filename}: ${e.message} (code=${e.code})`);
+            console.error(`[KnowledgeLoader][DIAG] Batch insert failed for ${filename}: ${e.message} (code=${e.code})`);
           }
         }
       }
@@ -349,13 +386,18 @@ export async function loadKnowledgeFiles() {
         console.log(`[KnowledgeLoader] ✅ ${filename}: ${facts.length} facts extracted`);
       }
     } catch (e) {
-      // Skip bad files silently
+      invalidFiles++;
+      if (_diagLogged < 10) {
+        _diagLogged++;
+        console.warn(`[KnowledgeLoader] Skipped ${filename}: ${e.message}`);
+      }
     }
   }
 
   loadedCount = inserted;
   lastLoadTime = new Date();
-  console.log(`[KnowledgeLoader] 🧠 Complete: ${inserted} new facts from ${processed} files`);
+  builtinFilesLoaded = true;
+  console.log(`[KnowledgeLoader] 🧠 Complete: ${processed} files, ${extracted} normalized facts, ${inserted} newly inserted${extracted > inserted ? `, ${extracted - inserted} already present` : ''}${invalidFiles ? `; ${invalidFiles} invalid files skipped` : ''}`);
   return inserted;
 }
 

@@ -77,7 +77,7 @@ function getTemperature(userMessage, systemPrompt = '') {
 // Multi-key providers handled specially above
 const SINGLE_PROVIDERS = [
   // The local provider is tried before this fallback table.
-  { name: 'CompatibleLLM', key: () => e('CUSTOM_LLM_BASE_URL') ? (e('CUSTOM_LLM_KEY') || 'configured') : null, fn: (_k, s, u, h, t) => compatibleLLM(s, u, h, t) },
+  { name: 'CompatibleLLM', key: () => e('CUSTOM_LLM_BASE_URL') ? (e('CUSTOM_LLM_KEY') || 'configured') : null, fn: (_k, s, u, h, t, opts = {}) => compatibleLLM(s, u, h, t, opts) },
   // Remaining configured text providers, tried once each.
   { name: 'Together',   key: () => e('TOGETHER_API_KEY'),   fn: (k, s, u, h, t) => together(k, s, u, h, t) },
   { name: 'Mistral',    key: () => e('MISTRAL_API_KEY'),    fn: (k, s, u, h, t) => mistral(k, s, u, h, t) },
@@ -125,9 +125,18 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const togKey = e('TOGETHER_API_KEY');
 
     const providers = [];
-    // Local Ollama vision FIRST — free, private, no quota.
-    if (e('LOCAL_LLM_URL')) providers.push({ name: `Local (${e('LOCAL_VISION_MODEL') || 'llama3.2-vision'})`, slot: 'LocalVision',
+    // Only attempt local vision when explicitly configured; a text-only local
+    // model URL must not incur a long timeout trying an uninstalled vision model.
+    if (e('LOCAL_LLM_URL') && e('LOCAL_VISION_MODEL')) providers.push({ name: `Local (${e('LOCAL_VISION_MODEL')})`, slot: 'LocalVision',
       run: () => localVision(sys, userMessage, history, temp, options.image, mime) });
+    if (e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION')) providers.push({
+      name: `CompatibleLLM Vision (${e('CUSTOM_LLM_MODEL_VISION')})`, slot: 'CompatibleLLMVision',
+      run: () => isCloudflareWorkersAI(e('CUSTOM_LLM_BASE_URL'), e('CUSTOM_LLM_MODEL_VISION'))
+        ? cloudflareWorkersAIVision(sys, userMessage, history, temp, options.image, mime, e('CUSTOM_LLM_MODEL_VISION'))
+        : compatibleLLM(sys, userMessage, history, temp, {
+          image: options.image, imageMime: mime, taskType: 'vision', model: e('CUSTOM_LLM_MODEL_VISION'),
+        }),
+    });
     if (gem) providers.push({ name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
       run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('gemini', 'vision')) });
     if (orKey) providers.push({ name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
@@ -137,7 +146,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
 
     if (providers.length === 0) {
       return {
-        response: '⚠️ I can see you attached an image, but no vision-capable API key is configured on the server. Add GEMINI_API_KEY (or OPENROUTER_API_KEY / TOGETHER_API_KEY) to enable image analysis.',
+        response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working Gemini, OpenRouter, Together, or local vision provider.',
         provider: 'offline',
       };
     }
@@ -160,7 +169,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     }
 
     return {
-      response: `⚠️ I can see your image, but all ${providers.length} vision provider(s) are rate-limited right now (tried: ${visionTried.join(', ')}). Free-tier image quotas reset over time — please try again in a few minutes, or ask your admin to add a fresh vision API key.`,
+      response: `⚠️ I received the image but could not analyze it. Vision providers attempted: ${visionTried.join(', ') || 'none'}. Check the Render logs for provider-specific errors and confirm that a vision-capable model is configured.`,
       provider: 'offline',
     };
   }
@@ -267,6 +276,8 @@ export function getProviderStatus() {
   for (const p of SINGLE_PROVIDERS) {
     rows.push({ name: p.name, configured: !!p.key(), status: !p.key() ? 'not configured' : !ready(p.name) ? 'cooldown' : 'ready' });
   }
+  const visionConfigured = !!(e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION'));
+  rows.push({ name: 'CompatibleLLM Vision', configured: visionConfigured, status: !visionConfigured ? 'not configured' : !ready('CompatibleLLMVision') ? 'cooldown' : 'ready' });
   return rows;
 }
 
@@ -337,18 +348,63 @@ async function localLLM(sys, user, hist, temp = 0.5) {
 
 // OpenAI-compatible inference endpoints (vLLM, llama.cpp, LM Studio,
 // Ollama, or hosted open-weight model gateways) share one adapter.
-async function compatibleLLM(sys, user, hist, temp = 0.65) {
+export function buildCompatibleMessages(sys, user, hist = [], image = '', imageMime = 'image/jpeg') {
+  const messages = msgs(sys, user, Array.isArray(hist) ? hist : [], 8);
+  if (image && messages.length) {
+    messages[messages.length - 1].content = [
+      { type: 'text', text: user || 'Describe what you see in this image.' },
+      { type: 'image_url', image_url: { url: `data:${imageMime};base64,${image}` } },
+    ];
+  }
+  return messages;
+}
+
+export function isCloudflareWorkersAI(baseUrl, model) {
+  if (!baseUrl || !model?.startsWith('@cf/')) return false;
+  try {
+    const url = new URL(baseUrl);
+    return url.protocol === 'https:' && url.hostname === 'api.cloudflare.com'
+      && /\/client\/v4\/accounts\/[^/]+\/ai\/v1\/?$/.test(url.pathname);
+  } catch { return false; }
+}
+
+async function cloudflareWorkersAIVision(sys, user, hist, temp, image, imageMime, model) {
+  const base = new URL(e('CUSTOM_LLM_BASE_URL'));
+  const accountPath = base.pathname.replace(/\/ai\/v1\/?$/, '');
+  const url = new URL(`${accountPath}/ai/run/${model}`, base.origin);
+  const headers = { 'Content-Type': 'application/json' };
+  if (e('CUSTOM_LLM_KEY')) headers.Authorization = `Bearer ${e('CUSTOM_LLM_KEY')}`;
+  const messages = msgs(sys, user, Array.isArray(hist) ? hist : [], 8);
+  const response = await fetch(url, {
+    method: 'POST', headers,
+    body: JSON.stringify({ messages, image: `data:${imageMime};base64,${image}`, temperature: temp, max_tokens: 2048 }),
+    signal: AbortSignal.timeout(120000),
+    redirect: 'error',
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.success === false) {
+    const detail = payload.errors?.[0]?.message || payload.error?.message || `HTTP ${response.status}`;
+    throw new Error(`Cloudflare Workers AI vision: ${detail}`);
+  }
+  const text = payload.result?.response || payload.result?.text || payload.response || payload.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Cloudflare Workers AI vision returned an empty response');
+  return text;
+}
+
+async function compatibleLLM(sys, user, hist, temp = 0.65, options = {}) {
   const base = e('CUSTOM_LLM_BASE_URL')?.replace(/\/+$/, '');
   if (!base) throw new Error('CUSTOM_LLM_BASE_URL is not configured');
   const url = new URL(`${base}/chat/completions`);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Custom model endpoint must use HTTP or HTTPS');
   const headers = { 'Content-Type': 'application/json' };
   if (e('CUSTOM_LLM_KEY')) headers.Authorization = `Bearer ${e('CUSTOM_LLM_KEY')}`;
+  const taskType = options.taskType || classifyTask(user);
   const response = await fetch(url, {
     method: 'POST', headers,
     body: JSON.stringify({
-      model: getConfiguredModel('custom_llm', classifyTask(user)) || e('CUSTOM_LLM_MODEL') || 'default',
-      messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 8192,
+      model: options.model || getConfiguredModel('custom_llm', taskType) || e('CUSTOM_LLM_MODEL') || 'default',
+      messages: buildCompatibleMessages(sys, user, hist, options.image, options.imageMime),
+      temperature: temp, max_tokens: 8192,
     }),
     signal: AbortSignal.timeout(120000),
   });

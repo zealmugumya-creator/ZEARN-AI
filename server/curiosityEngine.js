@@ -183,6 +183,7 @@ export async function runCuriosityLoop(callAI) {
     const sourceText = uniqueSources.map((s, i) => `[Source ${i + 1}] ${s.title}\nURL: ${s.url}\nEvidence: ${s.text}`).join('\n\n');
 
     if (!sourceText || sourceText.length < 30) {
+      console.warn(`[Curiosity] No usable HTTPS sources found for: "${question}"; nothing was learned`);
       return;
     }
 
@@ -193,7 +194,10 @@ export async function runCuriosityLoop(callAI) {
       []
     );
 
-    if (!extractResult?.response) return;
+    if (!extractResult?.response) {
+      console.warn(`[Curiosity] Model returned no research extraction for: "${question}"; nothing was learned`);
+      return;
+    }
 
     // Parse and save facts
     let facts = [];
@@ -223,7 +227,8 @@ export async function runCuriosityLoop(callAI) {
       [question, extractResult.response.slice(0, 500), saved, uniqueSources.map(source => source.url).join('\n').slice(0, 2000)]
     ).catch(() => {});
 
-    console.log(`✅ [Curiosity] "${question}" → +${saved} facts`);
+    const outcome = saved > 0 ? `${saved} new facts saved` : facts.length > 0 ? `${facts.length} supported facts were already stored` : 'no supported facts extracted';
+    console.log(`✅ [Curiosity] "${question}" → ${outcome}`);
 
     // Generate more curiosity from what we learned
     if (facts.length > 0) {

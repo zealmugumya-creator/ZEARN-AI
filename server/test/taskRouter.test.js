@@ -8,6 +8,7 @@ import { classifyTask, shouldSearchWeb, getConfiguredModel, getPrimaryProvider, 
 import { parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
 import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
+import { buildCompatibleMessages, isCloudflareWorkersAI } from '../aiProviders.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -40,6 +41,20 @@ test('selects a task-specific configured model, then provider default', () => {
   assert.equal(getConfiguredModel('openrouter', 'general', env), 'provider-default');
   assert.equal(getConfiguredModel('unknown', 'general', {}), null);
   assert.equal(getConfiguredModel('openrouter', 'coding', { OPENROUTER_AUTO_ROUTING: 'true' }), 'openrouter/auto');
+});
+
+test('compatible vision requests encode the image as an OpenAI-style data URL', () => {
+  const messages = buildCompatibleMessages('system', 'What is in this picture?', [], 'YWJj', 'image/jpeg');
+  assert.equal(messages[0].role, 'system');
+  assert.equal(messages[1].role, 'user');
+  assert.deepEqual(messages[1].content, [
+    { type: 'text', text: 'What is in this picture?' },
+    { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,YWJj' } },
+  ]);
+  assert.equal(buildCompatibleMessages('system', 'Hello')[1].content, 'Hello');
+  assert.equal(isCloudflareWorkersAI('https://api.cloudflare.com/client/v4/accounts/account-id/ai/v1', '@cf/meta/llama-4-scout-17b-16e-instruct'), true);
+  assert.equal(isCloudflareWorkersAI('https://api.cloudflare.com/client/v4/accounts/account-id/ai/v1', 'gpt-4o'), false);
+  assert.equal(isCloudflareWorkersAI('http://api.cloudflare.com/client/v4/accounts/account-id/ai/v1', '@cf/meta/llama-4-scout-17b-16e-instruct'), false);
 });
 
 test('selects only explicitly allowed primary providers', () => {

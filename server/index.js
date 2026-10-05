@@ -157,10 +157,10 @@ if (IS_PROD && !ADMIN_TOKEN) {
   process.exit(1);
 }
 
-// Warn if Gemini is missing (vision will fail silently without this)
+// Gemini is optional; vision may instead use a configured local, Cloudflare,
+// OpenRouter, or Together multimodal provider.
 if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
-  console.warn('[WARNING] GEMINI_API_KEY not set — image analysis and vision features will be disabled.');
-  console.warn('[WARNING] Add GEMINI_API_KEY to Render environment variables to enable vision.');
+  console.warn('[INFO] GEMINI_API_KEY not set — Gemini fallback is unavailable; configure another vision-capable provider to analyze images.');
 }
 
 // ── Express setup ─────────────────────────────────────────────
@@ -429,9 +429,9 @@ async function startupFast() {
 }
 
 async function startupSlow() {
-  // Seed knowledge from JSON files — this is the part that can take
-  // a while with 500+ files, each doing a real DB round-trip per fact.
-  try { await loadKnowledgeFiles(); } catch(e) { console.error('[Knowledge]', e.message); }
+  // seedBuiltinFacts caches a successful zero-insert run too: the database may
+  // already contain the corpus. Calling loadKnowledgeFiles first used to scan
+  // every JSON file twice on each startup.
   try { await seedBuiltinFacts(); } catch(e) { console.error('[Knowledge] seed:', e.message); }
 
   // Embed knowledge for vector search — incrementally, in the background,
@@ -1295,10 +1295,11 @@ app.get('/api/memory/:sessionId', async (req, res) => {
 app.post('/api/vision/analyze', async (req, res) => {
   try {
     const sid = req.headers['x-session-id'] || 'anon';
-    const { image, mode } = req.body;
+    const { image, mode, mime, prompt } = req.body;
     if (!image) return res.status(400).json({ error: 'image required' });
-    const result = await analyzeFrame(image, mode || 'analysis', callAI);
-    setImmediate(() => extractMemoriesFromConversation(sid, `[vision:${mode}]`, result?.text || '', callAI).catch(() => {}));
+    const result = await analyzeFrame(image, mode || 'analysis', callAI, { mime, prompt });
+    if (result?.error) return res.status(502).json({ error: `Image analysis failed: ${result.error}` });
+    setImmediate(() => extractMemoriesFromConversation(sid, `[vision:${mode}]`, result?.text || result?.description || '', callAI).catch(() => {}));
     res.json({ result });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -1928,7 +1929,9 @@ app.post('/api/agent/build', chatLimiter, async (req, res) => {
       [], { taskType: 'planning', sessionId: `${sid}:plan`, temperature: 0.2 }
     );
     const planText = typeof plan === 'string' ? plan : (plan?.response || String(plan));
-    res.write(`data: ${JSON.stringify({ phase: 'Planning', text: planText + '\n\n' })}\n\n`);
+    // Keep the conversation readable; the full plan and implementation are in
+    // the downloadable project artifact rather than dumped into the chat bubble.
+    res.write(`data: ${JSON.stringify({ phase: 'Planning', text: 'Project brief ready.\n\n' })}\n\n`);
     res.write(`data: ${JSON.stringify({ phase: 'Building', text: '\n💻 Building complete implementation...\n\n' })}\n\n`);
     const code = await callAI(
       `You are a senior software engineer delivering a complete, professional project. Implement every requirement in the task and plan, wire all screens/routes/data flows together, and include a real README, configuration example without secrets, dependency manifest, and meaningful tests. Use accessible, secure, maintainable defaults and handle errors. Do not use TODOs, placeholders, pseudocode, mock claims, or unnecessary dependencies. Output each complete file as "### FILE: relative/path" followed by one correctly tagged fenced code block. Keep files separate, use safe relative paths, and finish with setup/run/test commands plus explicit limitations. Do not say tests passed unless they ran.`,
@@ -1976,8 +1979,8 @@ app.post('/api/agent/build', chatLimiter, async (req, res) => {
     res.write(`data: ${JSON.stringify({ phase: 'Packaging', text: `\n📦 Packaging ${projectFiles.length} validated project files...\n` })}\n\n`);
     const archive = await docAgent.generateProjectArchive({ title: deriveDocTitle(task), files: projectFiles, userId: sid });
     const validationSummary = validation.checked.join(', ');
-    const deliveryText = `✅ Project packaged (${projectFiles.length} files). Static checks passed: ${validationSummary}. Project code was not executed; run the included test command before deployment. Download: ${archive.download_url}\n\n${codeText}`;
-    res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: deliveryText.slice(0, 1200), message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
+    const deliveryText = `✅ Project package ready: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed; run the included test command before deployment. The ZIP contains the complete implementation, README, configuration example, and tests where generated.`;
+    res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: deliveryText, message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
     res.write(`data: ${JSON.stringify({ phase: 'Complete', text: deliveryText })}\n\n`);
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
   } catch (e) {

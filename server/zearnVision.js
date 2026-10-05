@@ -299,10 +299,33 @@ export async function setupVisionTables() {
 }
 
 // ── Analyze a single frame ────────────────────────────────────
-export async function analyzeFrame(frameBase64, mode = 'analysis', callAI) {
+export async function analyzeFrame(frameBase64, mode = 'analysis', callAI, options = {}) {
   const modeConfig = VISION_MODES[mode] || VISION_MODES.analysis;
 
   if (!frameBase64) return { error: 'No frame provided' };
+
+  // Use the shared provider router first so configured local and hosted
+  // multimodal models work here too; the previous path required Gemini only.
+  if (typeof callAI === 'function') {
+    try {
+      const prompt = typeof options.prompt === 'string' ? options.prompt.trim().slice(0, 2000) : '';
+      const result = await callAI(
+        modeConfig.prompt,
+        prompt || `Analyze this image for ${modeConfig.name}. Follow the requested output format.`,
+        [],
+        { image: frameBase64, imageMime: options.mime || 'image/jpeg', taskType: 'vision', temperature: 0.2 }
+      );
+      const raw = typeof result === 'string' ? result : result?.response;
+      if (!raw) return { error: 'Vision model returned an empty response', mode };
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return { description: raw, mode, parsed: false };
+      try { return { ...JSON.parse(jsonMatch[0]), mode, parsed: true, timestamp: new Date().toISOString() }; }
+      catch { return { description: raw, mode, parsed: false }; }
+    } catch (e) {
+      console.error('[Vision] Routed image analysis failed:', e.message);
+      return { error: e.message, mode };
+    }
+  }
 
   const geminiKey = process.env.GEMINI_API_KEY;
   if (!geminiKey) return { error: 'GEMINI_API_KEY not set — vision requires Gemini' };

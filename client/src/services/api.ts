@@ -50,8 +50,8 @@ export const api = {
   createConversation: () => post<any>('/conversations', {}),
   deleteConversation: (id: string) => request(`/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   analyzeImage: async (image: string, mime: string, prompt?: string) => {
-    const data = await post<any>('/vision/analyze', { image, mode: prompt || 'analysis', mime });
-    return { description: typeof data.result === 'string' ? data.result : data.result?.text || JSON.stringify(data.result) };
+    const data = await post<any>('/vision/analyze', { image, mode: 'analysis', prompt, mime });
+    return { description: typeof data.result === 'string' ? data.result : data.result?.description || data.result?.text || JSON.stringify(data.result) };
   },
   search: (query: string) => post<any>('/search/web', { query }),
   sendMessage: (conversationId: string, message: string, history: Array<{ role: string; content: string }>, temperature: number, topP: number) =>

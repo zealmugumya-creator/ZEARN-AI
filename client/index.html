@@ -1155,11 +1155,13 @@ async function sendText(text){
     if(!buildMode&&imgData)body.image=imgData,body.imageMime=imgMime;
 
     let res,attempts=0;
-    while(attempts<3){
-      try{res=await fetch(buildMode?API+'/api/agent/build':API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});break}
-      catch{attempts++;if(attempts>=3)throw new Error('Connection failed after 3 attempts')}
+    const requestUrl=buildMode?API+'/api/agent/build':API+'/api/chat/'+convId;
+    while(attempts<(buildMode?1:3)){
+      try{res=await fetch(requestUrl,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(buildMode?300000:90000)});break}
+      catch(err){attempts++;if(attempts>=(buildMode?1:3))throw new Error(buildMode?'Project build timed out or lost its connection. Check the chat before retrying to avoid creating a duplicate build.':`Connection failed after ${attempts} attempts`)}
     }
     if(res&&res.status===401){logout();return}
+    if(res&&!res.ok){let detail=`Request failed (${res.status})`;try{const payload=await res.json();if(payload.error)detail=payload.error}catch{}throw new Error(detail)}
     clearImg();
 
     const bubble=document.createElement('div');bubble.className='msg';
@@ -1170,7 +1172,7 @@ async function sendText(text){
     tw.replaceWith(wrap);
 
     const reader=res.body.getReader(),dec=new TextDecoder();
-    let buf='',full='';
+    let buf='',full='',streamError='';
     while(true){
       const{value,done}=await reader.read();if(done)break;
       buf+=dec.decode(value,{stream:true});
@@ -1181,6 +1183,7 @@ async function sendText(text){
         const raw=blk.slice(5).trim();if(raw==='[DONE]')break;
         try{
           const p=JSON.parse(raw);
+          if(p.error){streamError=p.error;continue}
           if(p.text){
             full+=p.text;
             bubble.innerHTML=md(full);
@@ -1228,7 +1231,8 @@ async function sendText(text){
         }catch{}
       }
     }
-    if(!full)full='I encountered an error. Please try again.';
+    if(streamError)full+=(full?'\n\n':'')+(buildMode?`⚠️ Project build failed: ${streamError}`:`⚠️ Request failed: ${streamError}`);
+    if(!full)full='The server returned an empty response. Please try again.';
     bubble.innerHTML=md(full);
     addActions(body2,bubble,full);
     if(autoSpeak)speakText(full);
@@ -1405,8 +1409,22 @@ function toggleVoiceInput(){
 function triggerImg(){document.getElementById('img-file').click()}
 function clearImg(){imgData=null;imgMime=null;const p=document.getElementById('img-preview');p.style.display='none'}
 function onImgFile(e){
-  const f=e.target.files[0];if(!f)return;imgMime=f.type;
-  const r=new FileReader();r.onload=ev=>{imgData=ev.target.result.split(',')[1];document.getElementById('img-prev-img').src=ev.target.result;document.getElementById('img-preview').style.display='block'};r.readAsDataURL(f);
+  const f=e.target.files[0];if(!f)return;
+  if(!f.type.startsWith('image/')){addMsg('assistant','Please choose an image file.');e.target.value='';return}
+  if(f.size>15*1024*1024){addMsg('assistant','That image is larger than 15 MB. Please choose a smaller image.');e.target.value='';return}
+  const r=new FileReader();r.onerror=()=>addMsg('assistant','I could not read that image. Please try another file.');
+  r.onload=ev=>{
+    const source=ev.target.result,photo=new Image();
+    photo.onerror=()=>addMsg('assistant','That image format could not be opened. Please try JPEG, PNG, or WebP.');
+    photo.onload=()=>{
+      const scale=Math.min(1,1600/Math.max(photo.naturalWidth,photo.naturalHeight));
+      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale));canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale));
+      canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height);
+      const compressed=canvas.toDataURL('image/jpeg',0.84);imgData=compressed.split(',')[1];imgMime='image/jpeg';
+      document.getElementById('img-prev-img').src=compressed;document.getElementById('img-preview').style.display='block';
+    };
+    photo.src=source;
+  };r.readAsDataURL(f);
 }
 
 // ── Avatar ────────────────────────────────────────────────────

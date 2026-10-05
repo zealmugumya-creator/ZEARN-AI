@@ -144,10 +144,26 @@ export default function App() {
   const handleImageUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 15 * 1024 * 1024) {
+      notify(!file.type.startsWith('image/') ? 'Choose an image file.' : 'Images must be 15 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = reader.result as string;
-      setPendingImage({ base64: dataUrl.split(',')[1], mime: file.type, url: dataUrl });
+    reader.onerror = () => notify('Could not read that image. Please try another file.');
+    reader.onload = () => {
+      const photo = new Image();
+      photo.onerror = () => notify('Could not open that image. Try JPEG, PNG, or WebP.');
+      photo.onload = () => {
+        const scale = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+        canvas.getContext('2d')?.drawImage(photo, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        setPendingImage({ base64: dataUrl.split(',')[1], mime: 'image/jpeg', url: dataUrl });
+      };
+      photo.src = reader.result as string;
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -162,6 +178,7 @@ export default function App() {
     }
     let userContent = input.trim();
     let imageUrl: string | undefined;
+    let visionError = '';
     // If image pending, analyze it
     if (pendingImage) {
       imageUrl = pendingImage.url;
@@ -171,8 +188,8 @@ export default function App() {
           userContent = userContent
             ? `${userContent}\n\n[Image analysis: ${description}]`
             : `Analyze this image: ${description}`;
-        } catch { userContent = userContent || '[Image uploaded]'; }
-      }
+        } catch (error: any) { visionError = error?.message || 'Image analysis failed. Please retry.'; }
+      } else visionError = 'Image analysis is unavailable because the ZEARN backend is offline.';
       setPendingImage(null);
     }
     // If search mode, prepend search results
@@ -205,6 +222,7 @@ export default function App() {
     setInput('');
     setIsLoading(true);
     try {
+      if (visionError) throw new Error(visionError);
       const history = messages.map(m => ({ role: m.role, content: m.content }));
       const response = buildMode
         ? await api.buildProject(userContent)
@@ -236,7 +254,7 @@ export default function App() {
       setMessages(prev =>
         prev.map(m =>
           m.id === tempModelMsg.id
-            ? { ...m, content: `**Error:** ${error.message}\n\nCheck that your backend is running and GEMINI_API_KEY is set in \`server/.env\`` }
+            ? { ...m, content: `**Error:** ${error.message}\n\nCheck that the backend is available and a vision-capable provider is configured (for example, `CUSTOM_LLM_MODEL_VISION` with a multimodal model).` }
             : m
         )
       );
