@@ -14,7 +14,22 @@ const TASK_PATTERNS = [
   ['reasoning', /\b(analyze|reason|think|explain why|how does|what would|compare|evaluate|assess)\b/i],
 ];
 const TASK_TYPES = new Set(['coding', 'review', 'document', 'spreadsheet', 'presentation', 'research', 'planning', 'general', 'vision', 'math', 'creative']);
-const PROVIDERS = new Set(['openrouter', 'groq', 'gemini', 'custom_llm', 'together', 'mistral', 'cohere', 'openai']);
+const PROVIDERS = new Set(['openrouter', 'groq', 'gemini', 'grok', 'custom_llm', 'together', 'mistral', 'cohere', 'openai', 'anthropic']);
+
+const DEFAULT_PROVIDER_ORDER = ['groq', 'gemini', 'grok', 'openrouter', 'together', 'mistral', 'cohere', 'openai', 'anthropic', 'custom_llm'];
+
+export function getProviderOrder(taskType, env = process.env) {
+  const task = String(taskType || 'general').toUpperCase();
+  const raw = env[`AI_PROVIDER_ORDER_${task}`] || env.AI_PROVIDER_ORDER;
+  const configured = String(raw || '').split(',').map(name => name.trim().toLowerCase()).filter(name => PROVIDERS.has(name));
+  const ordered = configured.length ? configured : DEFAULT_PROVIDER_ORDER;
+  return [...new Set(ordered)];
+}
+
+export function isCasualGreeting(message) {
+  const text = String(message || '').trim().replace(/[.!?,;:]+$/g, '').toLowerCase();
+  return /^(?:hi|hello|hey|good morning|good afternoon|good evening|how are you|how's it going|how are things|what's up|thanks|thank you|who are you|are you there)$/.test(text);
+}
 
 export function classifyTask(userMessage, options = {}) {
   if (TASK_TYPES.has(String(options.taskType || '').toLowerCase())) return String(options.taskType).toLowerCase();
@@ -26,6 +41,7 @@ export function classifyTask(userMessage, options = {}) {
 
 export function shouldSearchWeb(message, { mode = 'auto', hasKnowledge = false, hasPlatform = false } = {}) {
   const text = String(message || '').trim();
+  if (isCasualGreeting(text)) return false;
   if (['web', 'research'].includes(String(mode).toLowerCase()) || hasPlatform) return true;
   if (/\b(latest|recent|today|yesterday|this week|this month|this year|current|as of|breaking|news|weather|price|pricing|exchange rate|stock price|score|schedule|release date|version|citation|sources|verify|look up|search (?:the )?(?:web|internet|online)|find (?:it )?online|research)\b/i.test(text)) return true;
   const factQuestion = /^(who|what|when|where|which)\b/i.test(text)

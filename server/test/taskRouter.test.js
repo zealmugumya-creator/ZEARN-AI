@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyTask, shouldSearchWeb, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
+import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
 import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
@@ -33,6 +33,19 @@ test('searches only when requested, fresh facts are needed, or an unknown fact q
   assert.equal(shouldSearchWeb('Give me the latest version of Node.js'), true);
   assert.equal(shouldSearchWeb('Search online for open source coding models'), true);
   assert.equal(shouldSearchWeb('Explain this', { mode: 'research' }), true);
+  assert.equal(shouldSearchWeb('Hello', { mode: 'web' }), false);
+  assert.equal(shouldSearchWeb('How are you?', { mode: 'research' }), false);
+  assert.equal(isCasualGreeting('Good morning!'), true);
+  assert.equal(isCasualGreeting('Search for recent model releases'), false);
+});
+
+test('provider order is configurable, task-specific, validated, and duplicate-free', () => {
+  assert.deepEqual(getProviderOrder('general', { AI_PROVIDER_ORDER: 'gemini,grok,anthropic,unknown,gemini' }), ['gemini', 'grok', 'anthropic']);
+  assert.deepEqual(getProviderOrder('coding', {
+    AI_PROVIDER_ORDER: 'groq,gemini',
+    AI_PROVIDER_ORDER_CODING: 'anthropic,openrouter',
+  }), ['anthropic', 'openrouter']);
+  assert.ok(getProviderOrder('general').includes('custom_llm'));
 });
 
 test('selects a task-specific configured model, then provider default', () => {
@@ -59,6 +72,7 @@ test('compatible vision requests encode the image as an OpenAI-style data URL', 
 
 test('selects only explicitly allowed primary providers', () => {
   assert.equal(getPrimaryProvider('coding', { AI_PRIMARY_PROVIDER_CODING: 'openrouter' }), 'openrouter');
+  assert.equal(getPrimaryProvider('general', { AI_PRIMARY_PROVIDER: 'anthropic' }), 'anthropic');
   assert.equal(getPrimaryProvider('coding', { AI_PRIMARY_PROVIDER_CODING: 'not-a-provider' }), null);
 });
 

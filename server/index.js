@@ -54,7 +54,7 @@ import {
 
 // ── AI Providers ──────────────────────────────────────────────
 import { callAI, getProviderStatus } from './aiProviders.js';
-import { classifyTask, shouldSearchWeb, getOfficeGuidance, buildOfficeReviewPrompt } from './taskRouter.js';
+import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt } from './taskRouter.js';
 import { parseProjectFiles, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
@@ -522,9 +522,11 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   try {
     const trimmedMsg = String(message || '').slice(0, 32000).trim();
     const activeMode = String(mode).toLowerCase();
+    // Web/research modes should not turn greetings into fake research reports.
+    const effectiveMode = ['web', 'research'].includes(activeMode) && isCasualGreeting(trimmedMsg) ? 'auto' : activeMode;
     const detectedFormat = docAgent.detectFormat(trimmedMsg);
-    const taskType = ['code', 'debug', 'security', 'files'].includes(activeMode) ? 'coding'
-      : ['research', 'web'].includes(activeMode) ? 'research'
+    const taskType = ['code', 'debug', 'security', 'files'].includes(effectiveMode) ? 'coding'
+      : ['research', 'web'].includes(effectiveMode) ? 'research'
       : detectedFormat === 'xlsx' || detectedFormat === 'csv' ? 'spreadsheet'
       : detectedFormat === 'pptx' ? 'presentation'
       : detectedFormat ? 'document'
@@ -554,7 +556,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     // ── Dynamic context assembly ──────────────────────────────
     const ctxResult = await assembleContext({
       message: trimmedMsg,
-      mode: activeMode,
+      mode: effectiveMode,
       sessionId: sid,
       history: histSlice,
       userProfile: profile,
@@ -576,8 +578,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       files: '\n\n[MODE: FILES — CRITICAL] Generate the COMPLETE file content right now. Put 100% of the content inside a single markdown code block with the correct language tag. No truncation. No "continued in next message". The entire file, complete, ready to download.',
       auto: '\n\n[MODE: AUTO] Match the response to the request: a quick question gets a short, direct answer (1–3 sentences, no padding); a request to build code or a document gets the complete artifact. Never inflate a simple answer.',
     };
-    if (modeInstructions[activeMode]) systemPrompt += modeInstructions[activeMode];
-    if (taskType === 'coding' && activeMode !== 'code') {
+    if (modeInstructions[effectiveMode]) systemPrompt += modeInstructions[effectiveMode];
+    if (taskType === 'coding' && effectiveMode !== 'code') {
       systemPrompt += '\n\n[PROFESSIONAL ENGINEERING] Give a correct, maintainable answer scoped to the request. For implementation requests, provide complete runnable code for the requested scope, safe input/error handling, and concise setup/test instructions. State assumptions and unverified points; never claim code was run unless it was.';
     }
     if (detectedFormat) systemPrompt += getOfficeGuidance(detectedFormat);
@@ -603,11 +605,11 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     try {
       const platforms = detectPlatforms(trimmedMsg);
       const searchThisTurn = shouldSearchWeb(trimmedMsg, {
-        mode: activeMode,
+        mode: effectiveMode,
         hasKnowledge: ragContext.some(fact => Number(fact.confidence) >= 0.7),
         hasPlatform: platforms.length > 0,
       });
-      if (platforms.length > 0 || ['web', 'research'].includes(activeMode)) {
+      if (platforms.length > 0 || ['web', 'research'].includes(effectiveMode)) {
         const { context } = await fetchLivePlatformContext(trimmedMsg, callAI);
         if (context) systemPrompt += '\n\n[LIVE WEB DATA]\n' + context;
       }
@@ -677,7 +679,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
     // ── AI call with SSE streaming ────────────────────────────
     const { response: rawResponse, provider } = await callAI(systemPrompt, trimmedMsg, history, {
-      temperature: activeMode === 'code' ? 0.15 : activeMode === 'creative' ? 0.85 : 0.65,
+      temperature: effectiveMode === 'code' ? 0.15 : effectiveMode === 'creative' ? 0.85 : 0.65,
       image: image || null,
       imageMime: imageMime || 'image/jpeg',
       taskType,
@@ -693,18 +695,18 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     // Only for modes where truncation/incompleteness actually matters — avoids doubling
     // latency/cost on casual chat.
     const CRITIQUE_MODES = { code: 'coding', debug: 'coding', security: 'coding', files: 'coding', research: 'research', web: 'research' };
-    if (CRITIQUE_MODES[activeMode] || detectedFormat) {
+    if (CRITIQUE_MODES[effectiveMode] || detectedFormat) {
       try {
         const critiquePrompt = detectedFormat
           ? buildOfficeReviewPrompt(response, detectedFormat, trimmedMsg)
-          : buildCritiquePrompt(response, CRITIQUE_MODES[activeMode]);
+          : buildCritiquePrompt(response, CRITIQUE_MODES[effectiveMode]);
         const { response: evalResponse } = await callAI(
           'You are a strict quality reviewer. Be concise.',
-          critiquePrompt, [], { temperature: 0.1, taskType: 'review', sessionId: `${sid}:review:${detectedFormat || CRITIQUE_MODES[activeMode]}` }
+          critiquePrompt, [], { temperature: 0.1, taskType: 'review', sessionId: `${sid}:review:${detectedFormat || CRITIQUE_MODES[effectiveMode]}` }
         );
         const evalResult = parseEvaluationResult(evalResponse);
         if (!evalResult.approved && evalResult.improved) {
-          console.log(`[Critique] mode=${activeMode} — response improved (was: "${evalResult.critique?.slice(0,120)}")`);
+          console.log(`[Critique] mode=${effectiveMode} — response improved (was: "${evalResult.critique?.slice(0,120)}")`);
           response = evalResult.improved;
         }
       } catch (critErr) {

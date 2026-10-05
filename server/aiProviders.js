@@ -13,7 +13,7 @@
 
 import https from 'https';
 import { createHash } from 'crypto';
-import { classifyTask, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins } from './taskRouter.js';
+import { classifyTask, getConfiguredModel, getPrimaryProvider, getProviderOrder, getOpenRouterPlugins } from './taskRouter.js';
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
 
 const e = k => process.env[k];
@@ -87,7 +87,11 @@ const SINGLE_PROVIDERS = [
     return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId);
   } },
   { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t) => openai(k, s, u, h, t) },
+  { name: 'Grok',       key: () => e('GROK_API_KEY'),       fn: (k, s, u, h, t, opts = {}) => grok(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime) },
+  { name: 'Anthropic',  key: () => e('ANTHROPIC_API_KEY'),  fn: (k, s, u, h, t, opts = {}) => anthropic(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime) },
 ];
+
+const providerCursors = new Map();
 
 // ── MAIN EXPORT ───────────────────────────────────────────────
 export async function callAI(systemPrompt, userMessage, history = [], options = {}) {
@@ -123,6 +127,8 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const gem = firstGeminiKey();
     const orKey = e('OPENROUTER_API_KEY');
     const togKey = e('TOGETHER_API_KEY');
+    const grokKey = e('GROK_API_KEY');
+    const anthropicKey = e('ANTHROPIC_API_KEY');
 
     const providers = [];
     // Only attempt local vision when explicitly configured; a text-only local
@@ -139,6 +145,10 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     });
     if (gem) providers.push({ name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
       run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('gemini', 'vision')) });
+    if (grokKey) providers.push({ name: 'Grok (vision)', slot: 'Grok',
+      run: () => grok(grokKey, sys, userMessage, history, temp, 'vision', options.image, mime) });
+    if (anthropicKey) providers.push({ name: 'Anthropic (vision)', slot: 'Anthropic',
+      run: () => anthropic(anthropicKey, sys, userMessage, history, temp, 'vision', options.image, mime) });
     if (orKey) providers.push({ name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
       run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision')) });
     if (togKey) providers.push({ name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
@@ -146,7 +156,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
 
     if (providers.length === 0) {
       return {
-        response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working Gemini, OpenRouter, Together, or local vision provider.',
+        response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working Gemini, Grok, Anthropic, OpenRouter, Together, or local vision provider.',
         provider: 'offline',
       };
     }
@@ -187,6 +197,12 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelFailure('LocalLLM');
       console.error(`❌ Local LLM: ${String(err.message).slice(0, 120)} — falling back to cloud`);
     }
+  }
+
+  // Optional balanced mode spreads successful requests over configured providers.
+  // It is explicit because enabling it can send traffic to billable APIs.
+  if (['round_robin', 'balanced'].includes(String(e('AI_ROUTING_STRATEGY') || '').toLowerCase())) {
+    return await runBalancedProviderChain(taskType, sys, userMessage, history, temp, options);
   }
 
   // Use a configured preferred provider only after local inference had a chance.
@@ -453,6 +469,52 @@ async function tryPrimaryProvider(taskType, sys, user, history, temp, options, t
 // Sends an image to a local vision model (Ollama llama3.2-vision / llava,
 // or any OpenAI-compatible local server). Set LOCAL_LLM_URL and
 // LOCAL_VISION_MODEL. This is how "my Ollama can see images" works.
+async function runBalancedProviderChain(taskType, sys, user, history, temp, options) {
+  const candidates = [];
+  for (const provider of getProviderOrder(taskType)) {
+    if (provider === 'groq') {
+      const slot = getGroqKey();
+      if (slot) candidates.push({ slot: slot.slot, name: `Groq (${slot.slot})`, run: () => groq(slot.key, sys, user, history, temp, getConfiguredModel('groq', taskType)) });
+    } else if (provider === 'gemini') {
+      const slot = getGeminiKey();
+      if (slot) candidates.push({ slot: slot.slot, name: `Gemini (${slot.slot})`, run: () => gemini(slot.key, sys, user, history, temp, getConfiguredModel('gemini', taskType)) });
+    } else {
+      const tableName = ({ custom_llm: 'CompatibleLLM' })[provider] || provider[0].toUpperCase() + provider.slice(1);
+      const entry = SINGLE_PROVIDERS.find(item => item.name === tableName);
+      const key = entry?.key();
+      if (entry && key) candidates.push({ slot: entry.name, name: entry.name,
+        run: () => entry.fn(key, sys, user, history, temp, { ...options, taskType }) });
+    }
+  }
+  const tried = [];
+  if (candidates.length) {
+    const start = (providerCursors.get(taskType) || 0) % candidates.length;
+    for (let offset = 0; offset < candidates.length; offset++) {
+      const index = (start + offset) % candidates.length;
+      const candidate = candidates[index];
+      if (!ready(candidate.slot)) continue;
+      const started = Date.now();
+      try {
+        console.log(`[ModelRouter] Trying ${candidate.name} for ${taskType} (round-robin)`);
+        const response = await candidate.run();
+        recordModelSuccess(candidate.slot, Date.now() - started);
+        providerCursors.set(taskType, (index + 1) % candidates.length);
+        return { response, provider: candidate.name };
+      } catch (error) {
+        tried.push(candidate.name);
+        recordModelFailure(candidate.slot);
+        const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
+        cooldown(candidate.slot, isRate ? RATE_CD : ERR_CD);
+        console.warn(`[ModelRouter] ${candidate.name} failed; trying next configured provider: ${String(error.message).slice(0, 120)}`);
+      }
+    }
+  }
+  return {
+    response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}). Configure one or more provider keys on the backend, or set LOCAL_LLM_URL and LOCAL_LLM_MODEL.`,
+    provider: 'offline',
+  };
+}
+
 async function localVision(sys, user, hist, temp, imageBase64, imageMime) {
   const base = e('LOCAL_LLM_URL').replace(/\/+$/, '');
   const model = e('LOCAL_VISION_MODEL') || 'llama3.2-vision';
@@ -514,6 +576,34 @@ async function gemini(key, sys, user, hist, temp = 0.65, configuredModel) {
 }
 
 // ── GEMINI (VISION) ───────────────────────────────────────────
+async function anthropic(key, sys, user, hist, temp = 0.65, taskType = 'general', imageBase64 = null, imageMime = 'image/jpeg') {
+  const messages = hist.slice(-8).map(item => ({
+    role: item.role === 'assistant' ? 'assistant' : 'user',
+    content: String(item.content || ''),
+  })).filter(item => item.content);
+  const content = imageBase64
+    ? [
+      { type: 'image', source: { type: 'base64', media_type: imageMime, data: imageBase64 } },
+      { type: 'text', text: user || 'Describe what you see in this image.' },
+    ]
+    : user;
+  messages.push({ role: 'user', content });
+  const body = {
+    model: getConfiguredModel('anthropic', taskType) || 'claude-sonnet-5-5',
+    max_tokens: 8192,
+    messages,
+    ...(sys ? { system: sys } : {}),
+    temperature: temp,
+  };
+  const response = await post('api.anthropic.com', '/v1/messages', {
+    'x-api-key': key,
+    'anthropic-version': '2023-06-01',
+  }, body);
+  const text = response.content?.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
+  if (!text) throw new Error('Anthropic returned an empty response');
+  return text;
+}
+
 async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel) {
   const contents = [
     ...hist.slice(-6).map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
@@ -670,4 +760,19 @@ async function openai(key, sys, user, hist, temp = 0.65) {
     { model: 'gpt-4o-mini', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   return j.choices[0].message.content;
+}
+
+async function grok(key, sys, user, hist, temp = 0.65, taskType = 'general', imageBase64 = null, imageMime = 'image/jpeg') {
+  const j = await post('api.x.ai', '/v1/chat/completions',
+    { Authorization: `Bearer ${key}` },
+    {
+      model: getConfiguredModel('grok', taskType) || 'grok-4.7',
+      messages: buildCompatibleMessages(sys, user, hist, imageBase64, imageMime),
+      temperature: temp,
+      max_tokens: 8192,
+    });
+  if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+  const text = j.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Grok returned an empty response');
+  return text;
 }
