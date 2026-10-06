@@ -267,10 +267,19 @@ let availableTools = [];
 
 function getSid() {
   let sid = localStorage.getItem('z_sid');
-  if (!sid) { sid = 'z_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); localStorage.setItem('z_sid', sid); }
+  if (!/^g_[a-f0-9]{48}$/.test(sid || '')) {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    sid = 'g_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('z_sid', sid);
+  }
   return sid;
 }
-function H() { return { 'Content-Type': 'application/json', 'x-session-id': getSid() }; }
+function H() {
+  const headers = { 'Content-Type': 'application/json', 'x-session-id': getSid() };
+  const token = localStorage.getItem('z_token');
+  if (token) headers.Authorization = 'Bearer ' + token;
+  return headers;
+}
 function escH(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 // ── Tab switching ─────────────────────────────────────────────

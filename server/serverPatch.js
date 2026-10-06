@@ -23,14 +23,20 @@
 
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { analyzeFrame } from './zearnVision.js';
+import { fetchPublicHttpsUrl } from './urlSafety.js';
+import { isTextWithinByteLimit, readBoundedBody } from './uploadSafety.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Temp storage for previews and files (in-memory + /tmp)
 const previewStore = new Map();   // id → { html, created }
 const fileStore = new Map();      // id → { content, filename, mime, created }
+const MAX_NOTEBOOK_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_PREVIEW_BYTES = 1024 * 1024;
+const MAX_GENERATED_FILE_BYTES = 2 * 1024 * 1024;
 
 // Clean up old previews/files every hour
 setInterval(() => {
@@ -116,15 +122,13 @@ async function extractTextFromBuffer(buffer, filename) {
 }
 
 // ── Main registration function ────────────────────────────────────────────────
-export function registerPatchRoutes(app, pool, callAI) {
+export function registerPatchRoutes(app, pool, callAI, resolveIdentity, requireAdmin) {
   
   // ── POST /api/notebook/extract — extract text from uploaded file ────────────
-  app.post('/api/notebook/extract', async (req, res) => {
+  app.post('/api/notebook/extract', resolveIdentity, async (req, res) => {
     try {
       // Handle multipart form data manually (basic implementation)
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const body = Buffer.concat(chunks);
+      const body = await readBoundedBody(req, MAX_NOTEBOOK_UPLOAD_BYTES);
       
       // Try to find filename from content-disposition header
       const contentType = req.headers['content-type'] || '';
@@ -163,12 +167,14 @@ export function registerPatchRoutes(app, pool, callAI) {
       res.json({ text: text.slice(0, 60000), filename, size: fileBuffer.length });
       
     } catch (e) {
-      res.json({ text: '', error: e.message });
+      res.status(e.statusCode || 400).json({ text: '', error: e.message });
     }
   });
 
   // ── POST /api/notebook/teach — extract facts and save to knowledge base ─────
-  app.post('/api/notebook/teach', async (req, res) => {
+  // This endpoint writes to shared global RAG. Do not let ordinary users
+  // poison the corpus with unreviewed facts.
+  app.post('/api/notebook/teach', resolveIdentity, requireAdmin, async (req, res) => {
     try {
       const { content, sourceName, sourceType } = req.body;
       if (!content || content.length < 50) {
@@ -250,18 +256,13 @@ Content: ${content.slice(0, 6000)}`,
   });
 
   // ── POST /api/fetch-url — fetch and extract text from URL ───────────────────
-  app.post('/api/fetch-url', async (req, res) => {
+  app.post('/api/fetch-url', resolveIdentity, async (req, res) => {
     try {
       const { url } = req.body;
-      if (!url || !url.startsWith('http')) return res.json({ text: '', error: 'Invalid URL' });
-      
-      const resp = await fetch(url, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZEARN-AI/1.0)' },
-        signal: AbortSignal.timeout(10000)
-      });
-      
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const html = await resp.text();
+      if (typeof url !== 'string') return res.status(400).json({ text: '', error: 'A valid HTTPS URL is required' });
+      const resp = await fetchPublicHttpsUrl(url);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) throw new Error(`HTTP ${resp.statusCode}; redirects are not followed`);
+      const html = resp.body;
       
       // Strip HTML tags
       const text = html
@@ -271,20 +272,23 @@ Content: ${content.slice(0, 6000)}`,
         .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
         .replace(/\s+/g, ' ').trim().slice(0, 50000);
       
-      res.json({ text, url });
+      res.json({ text, url: resp.url });
     } catch (e) {
       res.json({ text: '', error: e.message });
     }
   });
 
   // ── POST /api/build/preview — generate and host HTML temporarily ─────────────
-  app.post('/api/build/preview', async (req, res) => {
+  app.post('/api/build/preview', resolveIdentity, async (req, res) => {
     try {
       const { html, title } = req.body;
-      if (!html) return res.json({ error: 'No HTML provided' });
+      if (typeof html !== 'string' || !html) return res.status(400).json({ error: 'No HTML provided' });
+      if (!isTextWithinByteLimit(html, MAX_PREVIEW_BYTES)) {
+        return res.status(413).json({ error: 'Preview exceeds the 1 MB limit' });
+      }
       
-      const id = 'prev_' + Date.now() + Math.random().toString(36).slice(2, 7);
-      previewStore.set(id, { html, title: title || 'ZEARN Preview', created: Date.now() });
+      const id = 'prev_' + crypto.randomBytes(24).toString('hex');
+      previewStore.set(id, { html, title: title || 'ZEARN Preview', owner: req.conversationOwnerKey, created: Date.now() });
       
       const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
       res.json({ id, url: `${baseUrl}/preview/${id}`, message: 'Preview ready (expires in 1 hour)' });
@@ -298,16 +302,24 @@ Content: ${content.slice(0, 6000)}`,
     const entry = previewStore.get(req.params.id);
     if (!entry) return res.status(404).send('<h1>Preview expired or not found</h1>');
     res.setHeader('Content-Type', 'text/html');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(entry.html);
   });
 
   // ── POST /api/files/create — create downloadable file ────────────────────────
-  app.post('/api/files/create', async (req, res) => {
+  app.post('/api/files/create', resolveIdentity, async (req, res) => {
     try {
       const { content, filename, type } = req.body;
-      if (!content || !filename) return res.json({ error: 'content and filename required' });
+      if (typeof content !== 'string' || !content || !filename) return res.status(400).json({ error: 'content and filename required' });
+      if (!isTextWithinByteLimit(content, MAX_GENERATED_FILE_BYTES)) {
+        return res.status(413).json({ error: 'Generated file exceeds the 2 MB limit' });
+      }
+      if (typeof filename !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(filename) || filename.includes('..')) {
+        return res.status(400).json({ error: 'filename must use only letters, numbers, dots, underscores, and hyphens' });
+      }
       
-      const id = 'file_' + Date.now() + Math.random().toString(36).slice(2, 7);
+      const id = 'file_' + crypto.randomBytes(24).toString('hex');
       const mimeTypes = {
         html: 'text/html', css: 'text/css', js: 'application/javascript',
         json: 'application/json', txt: 'text/plain', md: 'text/markdown',
@@ -316,7 +328,7 @@ Content: ${content.slice(0, 6000)}`,
       const ext = filename.split('.').pop().toLowerCase();
       const mime = mimeTypes[ext] || 'text/plain';
       
-      fileStore.set(id, { content, filename, mime, created: Date.now() });
+      fileStore.set(id, { content, filename, mime, owner: req.conversationOwnerKey, created: Date.now() });
       
       const baseUrl = process.env.BACKEND_URL || 'https://zearn-backend.onrender.com';
       res.json({ id, url: `${baseUrl}/api/files/${id}`, filename, size: content.length });
@@ -328,10 +340,11 @@ Content: ${content.slice(0, 6000)}`,
   // ── GET /api/files/:id — download created file ───────────────────────────────
   // Reserved sub-paths belong to the docAgent routes in index.js — pass through,
   // otherwise this wildcard (registered first) swallows /api/files/list etc.
-  app.get('/api/files/:id', (req, res, next) => {
+  app.get('/api/files/:id', resolveIdentity, (req, res, next) => {
     if (['list', 'download', 'generate', 'create'].includes(req.params.id)) return next();
     const entry = fileStore.get(req.params.id);
     if (!entry) return res.status(404).json({ error: 'File not found or expired' });
+    if (entry.owner !== req.conversationOwnerKey) return res.status(404).json({ error: 'File not found or expired' });
     res.setHeader('Content-Type', entry.mime);
     res.setHeader('Content-Disposition', `attachment; filename="${entry.filename}"`);
     res.send(entry.content);

@@ -367,7 +367,13 @@ let audioText = '';
 function H() {
   const h = {'Content-Type':'application/json'};
   if (authToken) h['Authorization'] = 'Bearer ' + authToken;
-  h['x-session-id'] = localStorage.getItem('z_sid') || 'nb_' + Math.random().toString(36).slice(2);
+  let sid = localStorage.getItem('z_sid');
+  if (!/^g_[a-f0-9]{48}$/.test(sid || '')) {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    sid = 'g_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('z_sid', sid);
+  }
+  h['x-session-id'] = sid;
   return h;
 }
 
@@ -874,7 +880,9 @@ async function teachZearnAll() {
       if (r.ok) { const d = await r.json(); total += d.factsAdded || d.facts_added || 0; }
     } catch {}
   }
-  addChatMsg('ai', `✅ Added **${total} facts** from ${sources.length} sources to ZEARN's permanent brain.`);
+  addChatMsg('ai', total
+    ? `✅ Added **${total} facts** from ${sources.length} sources to ZEARN's permanent brain.`
+    : 'This shared knowledge import needs an administrator token. Your notebook sources were not added to the shared knowledge base.');
   switchTab('chat');
 }
 

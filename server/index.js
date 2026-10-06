@@ -45,7 +45,7 @@ import { fileURLToPath } from 'url';
 
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool } from './db.js';
-import { getClientIp, getConversationOwnerKey } from './authUtils.js';
+import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
@@ -105,7 +105,7 @@ import {
   revokeSession, getUserSessions, logSecurityEvent, getSecurityEvents,
   getSystemSecuritySummary, analyzeThreats, buildDeviceFingerprint,
   checkRateLimit, handleOAuthCallback, updateUserRole, listUsers,
-  sendMFACode, verifyMFACode, hashPassword, verifyPassword,
+  hashPassword, verifyPassword,
 } from './securitySystem.js';
 
 // ── Analytics Engine ──────────────────────────────────────────
@@ -151,8 +151,7 @@ const __dirname   = path.dirname(fileURLToPath(import.meta.url));
 const PORT        = Number(process.env.PORT || 3001);
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || process.env.ZEARN_API_TOKEN || '';
 const IS_PROD     = process.env.NODE_ENV === 'production';
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://zearn-frontend.pages.dev,http://localhost:3001,http://localhost:5500')
-  .split(',').map(s => s.trim()).filter(Boolean);
+const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
 
 if (IS_PROD && !ADMIN_TOKEN) {
   console.error('[FATAL] ADMIN_TOKEN not set. Set it in Render environment variables.');
@@ -170,12 +169,13 @@ const app = express();
 
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    if (isAllowedOrigin(origin, ALLOWED_ORIGINS)) return cb(null, true);
     cb(new Error(`CORS: ${origin} not allowed`));
   },
   credentials: true,
   methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
-  allowedHeaders: ['Content-Type','Authorization','x-session-id','x-admin-token','x-zearn-token'],
+  allowedHeaders: ['Content-Type','Authorization','x-session-id','x-admin-token','x-admin-key','x-zearn-token'],
+  exposedHeaders: ['Content-Disposition','Content-Length'],
 }));
 
 app.use(express.json({ limit: process.env.MAX_JSON_BYTES || '8mb' }));
@@ -221,16 +221,12 @@ app.use((req, res, next) => {
 // memory, and the paid-provider fallback chain. /health stays open for
 // the watchdog and uptime probes; static files stay open so the login
 // page itself can load.
-const REQUIRE_LOGIN = String(process.env.REQUIRE_LOGIN || '').toLowerCase() === 'true';
-const OPEN_API_PATHS = [/^\/api\/auth\//, /^\/api\/me$/];
+const REQUIRE_LOGIN = shouldRequireLogin();
 if (REQUIRE_LOGIN) {
   app.use(async (req, res, next) => {
     if (!req.path.startsWith('/api/')) return next();
-    if (OPEN_API_PATHS.some(rx => rx.test(req.path))) return next();
-    const auth = req.headers.authorization;
-    const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : null)
-      || req.headers['x-zearn-token']
-      || req.query.token; // EventSource/SSE and <a> downloads cannot set headers
+    if (isPublicAuthPath(req.path)) return next();
+    const token = getApiCredential(req);
     if (!token) return res.status(401).json({ error: 'Login required' });
     if (ADMIN_TOKEN && token === ADMIN_TOKEN) { req.isAdmin = true; return next(); }
     try {
@@ -315,7 +311,7 @@ const authLimiter = makeLimiter({
 // conversation never needs more; a cost-drain attack does.
 const chatLimiter = makeLimiter({
   windowMs: 60 * 1000, max: 30,
-  keyFn: req => req.headers['x-session-id'] || ipKey(req),
+  keyFn: req => req.conversationOwnerKey || req.userId || ipKey(req),
   message: 'You are sending messages too quickly. Please slow down.',
 });
 
@@ -325,18 +321,9 @@ const chatLimiter = makeLimiter({
 // load the dashboard layout, and the data routes it calls
 // (analytics/dashboard, security/summary, network/topology) had no
 // auth at all, fully exposing system/security/network data publicly.
-const ADMIN_PAGES = ['/admin.html', '/network.html', '/command-center.html', '/zearn-monitor.html', '/mcp-panel.html'];
-app.get(ADMIN_PAGES, (req, res, next) => {
-  const tok = req.headers['x-admin-token'] || req.query.token;
-  if (tok !== ADMIN_TOKEN) {
-    return res.status(403).send(
-      '<!DOCTYPE html><html><body style="background:#000509;color:#f85149;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">' +
-      '<div style="text-align:center"><h2>403 — Admin access required</h2>' +
-      '<p style="color:#5a8a9a">This page requires an admin token. Append ?token=YOUR_ADMIN_TOKEN to the URL or sign in as an admin.</p></div></body></html>'
-    );
-  }
-  next();
-});
+// Operator page shells contain no privileged data. Serve them normally and
+// enforce admin authorization at every protected API endpoint; never put an
+// admin credential in a page URL.
 
 // Static client files — no caching on HTML to ensure users always get the latest version
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
@@ -513,7 +500,6 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.flushHeaders();
 
   // Heartbeat — prevent Render 30s timeout
@@ -915,14 +901,13 @@ app.post('/api/auth/logout', async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/auth/mfa/send', authLimiter, async (req, res) => {
-  try { res.json(await sendMFACode(req.body.userId, req.body.method || 'sms')); }
-  catch(e) { res.status(400).json({ error: e.message }); }
+// MFA delivery is not configured. Keep these endpoints fail-closed rather
+// than exposing legacy userId-based OTP functions that logged generated codes.
+app.post('/api/auth/mfa/send', authLimiter, (_req, res) => {
+  res.status(501).json({ error: 'MFA delivery is not configured on this server' });
 });
-
-app.post('/api/auth/mfa/verify', authLimiter, async (req, res) => {
-  try { res.json(await verifyMFACode(req.body.userId, req.body.code)); }
-  catch(e) { res.status(400).json({ error: e.message }); }
+app.post('/api/auth/mfa/verify', authLimiter, (_req, res) => {
+  res.status(501).json({ error: 'MFA verification is not configured on this server' });
 });
 
 app.post('/api/auth/oauth/:provider', async (req, res) => {
@@ -970,7 +955,7 @@ app.get('/api/knowledge/stats', async (req, res) => {
 
 // GET /api/system/metrics — REAL server metrics for the home dashboard's
 // System Monitor (was faked with Math.random on the frontend).
-app.get('/api/system/metrics', async (req, res) => {
+app.get('/api/system/metrics', requireAdmin, async (req, res) => {
   try {
     const cpus = os.cpus().length || 1;
     const load1 = os.loadavg()[0] || 0;
@@ -1009,18 +994,8 @@ app.get('/api/system/metrics', async (req, res) => {
 // so both workflows "succeeded" without ever seeding or learning.
 // ═══════════════════════════════════════════════════════════════
 
-function checkAdminKey(req, res) {
-  const key = req.headers['x-admin-key'] || req.headers['x-admin-token'] || req.body?.key;
-  if (!ADMIN_TOKEN || key !== ADMIN_TOKEN) {
-    res.status(401).json({ error: 'Invalid admin key' });
-    return false;
-  }
-  return true;
-}
-
 // POST /api/admin/knowledge/batch — bulk seed from the knowledge repo
-app.post('/api/admin/knowledge/batch', async (req, res) => {
-  if (!checkAdminKey(req, res)) return;
+app.post('/api/admin/knowledge/batch', requireAdmin, async (req, res) => {
   try {
     const { facts = [] } = req.body;
     let count = 0;
@@ -1035,8 +1010,7 @@ app.post('/api/admin/knowledge/batch', async (req, res) => {
 });
 
 // POST /api/admin/learn — trigger a knowledge reload cycle
-app.post('/api/admin/learn', async (req, res) => {
-  if (!checkAdminKey(req, res)) return;
+app.post('/api/admin/learn', requireAdmin, async (req, res) => {
   try {
     const topic = req.body?.topic;
     const research = topic ? enqueueCuriosityTopic(topic) : null;
@@ -1048,8 +1022,7 @@ app.post('/api/admin/learn', async (req, res) => {
 });
 
 // POST /api/admin/trigger-learning — alias used by the monitor page
-app.post('/api/admin/trigger-learning', async (req, res) => {
-  if (!checkAdminKey(req, res)) return;
+app.post('/api/admin/trigger-learning', requireAdmin, async (req, res) => {
   try {
     const loaded = await loadKnowledgeFiles();
     const total = await countFacts();
@@ -1095,7 +1068,6 @@ app.post('/api/notebook/ask', chatLimiter, async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.flushHeaders();
   const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 20000);
 
@@ -1293,11 +1265,11 @@ app.post('/api/admin/self-audit', requireAdmin, async (_req, res) => {
 // MEMORY ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.get('/api/memory/:sessionId', async (req, res) => {
+app.get('/api/memory/:sessionId', resolveConversationIdentity, async (req, res) => {
   try {
     const [profile, memories, thoughts] = await Promise.all([
-      getProfile(req.params.sessionId),
-      getMemories(req.params.sessionId, 20),
+      getProfile(req.conversationOwnerKey),
+      getMemories(req.conversationOwnerKey, 20),
       getZearnThoughts(5),
     ]);
     res.json({ profile, memories, thoughts });
@@ -1340,6 +1312,8 @@ for (const route of ['/api/vision/hikvision/snapshot', '/api/vision/hikvision/pr
 // MCP ROUTES
 // ═══════════════════════════════════════════════════════════════
 
+app.use('/api/mcp', resolveConversationIdentity);
+
 app.get('/api/mcp/types', (req, res) => {
   const types = Object.entries(MCP_SERVER_TYPES).map(([id, t]) => ({
     id, name: t.name, icon: t.icon, description: t.description,
@@ -1350,13 +1324,13 @@ app.get('/api/mcp/types', (req, res) => {
 });
 
 app.get('/api/mcp/servers', async (req, res) => {
-  try { res.json({ servers: await listServers(req.headers['x-session-id'] || 'anon') }); }
+  try { res.json({ servers: await listServers(req.conversationOwnerKey) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/mcp/servers', async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anon';
+    const sid = req.conversationOwnerKey;
     const { name, type, config } = req.body;
     if (!name || !type || !config) return res.status(400).json({ error: 'name, type, config required' });
     res.json({ success: true, server: await registerServer(sid, name, type, config) });
@@ -1364,17 +1338,17 @@ app.post('/api/mcp/servers', async (req, res) => {
 });
 
 app.delete('/api/mcp/servers/:name', async (req, res) => {
-  try { await removeServer(req.headers['x-session-id'] || 'anon', req.params.name); res.json({ success: true }); }
+  try { await removeServer(req.conversationOwnerKey, req.params.name); res.json({ success: true }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.patch('/api/mcp/servers/:name/toggle', async (req, res) => {
-  try { await toggleServer(req.headers['x-session-id'] || 'anon', req.params.name, req.body.enabled); res.json({ success: true }); }
+  try { await toggleServer(req.conversationOwnerKey, req.params.name, req.body.enabled); res.json({ success: true }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/mcp/tools', async (req, res) => {
-  try { res.json({ tools: await listAvailableTools(req.headers['x-session-id'] || 'anon') }); }
+  try { res.json({ tools: await listAvailableTools(req.conversationOwnerKey) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1382,27 +1356,27 @@ app.post('/api/mcp/execute', async (req, res) => {
   try {
     const { server, tool, input } = req.body;
     if (!server || !tool) return res.status(400).json({ error: 'server and tool required' });
-    res.json({ result: await executeTool(req.headers['x-session-id'] || 'anon', server, tool, input || {}) });
+    res.json({ result: await executeTool(req.conversationOwnerKey, server, tool, input || {}) });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/mcp/permissions', async (req, res) => {
-  try { await setPermission(req.headers['x-session-id'] || 'anon', req.body.server, req.body.tool, req.body.autoApprove); res.json({ success: true }); }
+  try { await setPermission(req.conversationOwnerKey, req.body.server, req.body.tool, req.body.autoApprove); res.json({ success: true }); }
   catch(e) { res.status(400).json({ error: e.message }); }
 });
 
 app.get('/api/mcp/approvals', async (req, res) => {
-  try { res.json({ approvals: await getPendingApprovals(req.headers['x-session-id'] || 'anon') }); }
+  try { res.json({ approvals: await getPendingApprovals(req.conversationOwnerKey) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/mcp/approvals/:id/resolve', async (req, res) => {
-  try { res.json(await resolveApproval(req.headers['x-session-id'] || 'anon', parseInt(req.params.id), req.body.approved)); }
+  try { res.json(await resolveApproval(req.conversationOwnerKey, parseInt(req.params.id), req.body.approved)); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/mcp/audit', requireAdmin, async (req, res) => {
-  try { res.json({ log: await getAuditLog(req.headers['x-session-id'] || 'anon', parseInt(req.query.limit) || 50) }); }
+  try { res.json({ log: await getAuditLog(req.conversationOwnerKey, parseInt(req.query.limit) || 50) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1445,9 +1419,9 @@ app.get('/api/template/mui/:component', (req, res) => {
 // ANALYTICS ROUTES
 // ═══════════════════════════════════════════════════════════════
 
-app.post('/api/analytics/track', async (req, res) => {
+app.post('/api/analytics/track', resolveConversationIdentity, async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anon';
+    const sid = req.conversationOwnerKey;
     await trackEvent(sid, req.body.event, req.body.properties || {});
     res.json({ tracked: true });
   } catch(e) { res.status(500).json({ error: e.message }); }
@@ -1458,9 +1432,9 @@ app.get('/api/analytics/dashboard', requireAdmin, async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/analytics/user', async (req, res) => {
+app.get('/api/analytics/user', resolveConversationIdentity, async (req, res) => {
   try {
-    const sid = req.headers['x-session-id'] || 'anon';
+    const sid = req.conversationOwnerKey;
     const [score, churn, topics] = await Promise.all([
       calculateEngagementScore(sid), predictChurn(sid), getTopicAnalysis(sid),
     ]);
@@ -1477,10 +1451,8 @@ app.get('/api/security/summary', requireAdmin, async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/admin/users', async (req, res) => {
+app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
-    const tok = req.headers['x-admin-token'];
-    if (tok !== ADMIN_TOKEN) return res.status(403).json({ error: 'Admin token required' });
     res.json({ users: await listUsers('system', 100) });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -1534,12 +1506,12 @@ app.get('/api/network/nodes/:id/history', requireAdmin, async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/rootnet/heartbeat', async (req, res) => {
+app.post('/api/rootnet/heartbeat', requireAdmin, async (req, res) => {
   try { res.json({ registered: true, node: await registerRootNetNode(req.body) }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/rootnet/nodes', async (req, res) => {
+app.get('/api/rootnet/nodes', requireAdmin, async (req, res) => {
   try { res.json({ nodes: await getRootNetNodes(), stats: await getRootNetStats() }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
@@ -1548,7 +1520,7 @@ app.get('/api/rootnet/nodes', async (req, res) => {
 // ALERTS
 // ═══════════════════════════════════════════════════════════════
 
-app.post('/api/alerts/whatsapp', async (req, res) => {
+app.post('/api/alerts/whatsapp', requireAdmin, async (req, res) => {
   try {
     const { message, phone, apiKey } = req.body;
     const key   = apiKey   || process.env.CALLMEBOT_APIKEY;
@@ -1578,7 +1550,7 @@ app.get('/api/providers', (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 const pool = getPool();
 app.use('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionPayload);
-registerPatchRoutes(app, pool, callAI);
+registerPatchRoutes(app, pool, callAI, resolveConversationIdentity, requireAdmin);
 
 // ═══════════════════════════════════════════════════════════════
 // HEALTH CHECK
@@ -1613,7 +1585,7 @@ app.get('/health', async (req, res) => {
 // ════════════════════════════════════════════════════════════════
 
 // ── Evidence Chain (Incident Log) ────────────────────────────────
-app.post('/api/incident', async (req, res) => {
+app.post('/api/incident', requireAdmin, async (req, res) => {
   try {
     const result = await recordIncident(req.body);
     // Also record in knowledge graph
@@ -1637,7 +1609,7 @@ app.post('/api/incident', async (req, res) => {
   }
 });
 
-app.get('/api/incident/:id', async (req, res) => {
+app.get('/api/incident/:id', requireAdmin, async (req, res) => {
   try {
     const report = await getIncidentReport(req.params.id);
     if (!report) return res.status(404).json({ error: 'Incident not found' });
@@ -1645,14 +1617,14 @@ app.get('/api/incident/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/incident/:id/ack', async (req, res) => {
+app.post('/api/incident/:id/ack', requireAdmin, async (req, res) => {
   try {
     await acknowledgeIncident(req.params.id, req.body.acknowledgedBy || 'manager');
     res.json({ success: true, message: 'Incident acknowledged — re-alerting stopped' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/incident/:id/review', async (req, res) => {
+app.post('/api/incident/:id/review', requireAdmin, async (req, res) => {
   try {
     await recordHumanAction(req.params.id, req.body.action, req.body.reviewedBy || 'manager');
     res.json({ success: true });
@@ -1667,7 +1639,7 @@ app.get('/api/incident/staff/:name/report', requireAdmin, async (req, res) => {
 });
 
 // ── Alerts: SSE live stream ───────────────────────────────────────
-app.get('/api/alerts/stream', (req, res) => {
+app.get('/api/alerts/stream', requireAdmin, (req, res) => {
   res.setHeader('Content-Type',  'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection',    'keep-alive');
@@ -1830,7 +1802,7 @@ app.get('/api/brain/state', async (req, res) => {
 });
 
 // Agent build endpoint — produces a complete project from one sentence
-app.post('/api/agent/build', chatLimiter, async (req, res) => {
+app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (req, res) => {
   const { task, language = 'auto', framework = '' } = req.body;
   if (typeof task !== 'string' || !task.trim() || task.length > 8000) {
     return res.status(400).json({ error: 'task must be a non-empty string up to 8000 characters' });
@@ -1838,7 +1810,7 @@ app.post('/api/agent/build', chatLimiter, async (req, res) => {
   if (typeof language !== 'string' || language.length > 50 || typeof framework !== 'string' || framework.length > 120) {
     return res.status(400).json({ error: 'language or framework is invalid or too long' });
   }
-  const sid = req.headers['x-session-id'] || 'anon';
+  const sid = req.conversationOwnerKey;
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -1984,7 +1956,7 @@ function detectEducationLevel(text) {
 // ════════════════════════════════════════════════════════════════
 
 // POST /api/files/generate
-app.post('/api/files/generate', async (req, res) => {
+app.post('/api/files/generate', resolveConversationIdentity, async (req, res) => {
   try {
     const { format, title, content, metadata } = req.body;
     if (!format || !title || !content) {
@@ -1996,7 +1968,7 @@ app.post('/api/files/generate', async (req, res) => {
     const result = await docAgent.generate({
       fmt: format, title, content,
       metadata: metadata || {},
-      userId: req.headers['x-user-id'] || 'anonymous',
+      userId: req.conversationOwnerKey,
     });
     res.json({ success: true, ...result, message: `✅ ${format.toUpperCase()} generated — ${result.size_bytes.toLocaleString()} bytes` });
   } catch (err) {
@@ -2006,9 +1978,9 @@ app.post('/api/files/generate', async (req, res) => {
 });
 
 // GET /api/files/list
-app.get('/api/files/list', (req, res) => {
+app.get('/api/files/list', resolveConversationIdentity, (req, res) => {
   try {
-    const files = docAgent.listFiles();
+    const files = docAgent.listFiles(req.conversationOwnerKey);
     res.json({ files, total: files.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -2016,20 +1988,18 @@ app.get('/api/files/list', (req, res) => {
 });
 
 // GET /api/files/download/:filename
-app.get('/api/files/download/:filename', (req, res) => {
+app.get('/api/files/download/:filename', resolveConversationIdentity, (req, res) => {
   try {
     if (!/^[a-zA-Z0-9_\-\.]+$/.test(req.params.filename)) {
       return res.status(400).json({ error: 'Invalid filename' });
     }
-    const fp   = docAgent.getFilePath(req.params.filename);
+    const fp   = docAgent.getFilePath(req.params.filename, req.conversationOwnerKey);
     const mime = docAgent.getMimeType(req.params.filename);
     const stat = fs.statSync(fp);
     res.setHeader('Content-Type', mime);
     res.setHeader('Content-Disposition', `attachment; filename="${req.params.filename}"`);
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGINS?.split(',')[0] || '*');
-    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
     fs.createReadStream(fp).pipe(res);
   } catch (err) {
     res.status(err.message.includes('not found') ? 404 : 400).json({ error: err.message });

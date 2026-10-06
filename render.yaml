@@ -8,6 +8,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: REQUIRE_LOGIN
+        value: "true"
       - key: PORT
         value: 10000
       # OpenRouter Auto Router dynamically selects capable open-weight models.

@@ -105,7 +105,25 @@ function safeTitle(title) {
 
 function makeFilename(title, fmt) {
   const ts = new Date().toISOString().replace(/[:.]/g, '').replace('T', '_').slice(0, 15);
-  return `${safeTitle(title)}_${ts}.${fmt}`;
+  return `${safeTitle(title)}_${ts}_${crypto.randomBytes(8).toString('hex')}.${fmt}`;
+}
+
+function ownerMetadataPath(filename) {
+  return path.join(DOCS_DIR, `.${filename}.owner.json`);
+}
+
+function writeOwnerMetadata(filename, ownerId) {
+  if (typeof ownerId !== 'string' || !ownerId) throw new Error('A valid file owner is required');
+  fs.writeFileSync(ownerMetadataPath(filename), JSON.stringify({ ownerId }), { flag: 'wx' });
+}
+
+function isOwnedBy(filename, ownerId) {
+  if (typeof ownerId !== 'string' || !ownerId) return false;
+  try {
+    return JSON.parse(fs.readFileSync(ownerMetadataPath(filename), 'utf8')).ownerId === ownerId;
+  } catch {
+    return false;
+  }
 }
 
 function makeDownloadUrl(filename) {
@@ -608,6 +626,7 @@ async function generate({ fmt, title, content, metadata = {}, userId = 'anonymou
 
   // Quality check
   qualityCheck(filePath, fmt);
+  writeOwnerMetadata(filename, userId);
 
   const stat = fs.statSync(filePath);
   const result = {
@@ -656,6 +675,7 @@ async function generateProjectArchive({ title, files, userId = 'anonymous' }) {
   });
 
   qualityCheck(filePath, 'zip');
+  writeOwnerMetadata(filename, userId);
   const stat = fs.statSync(filePath);
   const result = {
     file_id: fileId,
@@ -676,10 +696,10 @@ async function generateProjectArchive({ title, files, userId = 'anonymous' }) {
 /**
  * List all generated files.
  */
-function listFiles() {
+function listFiles(ownerId) {
   if (!fs.existsSync(DOCS_DIR)) return [];
   return fs.readdirSync(DOCS_DIR)
-    .filter(f => !f.startsWith('.'))
+    .filter(f => !f.startsWith('.') && isOwnedBy(f, ownerId))
     .map(f => {
       const fp = path.join(DOCS_DIR, f);
       const st = fs.statSync(fp);
@@ -697,11 +717,12 @@ function listFiles() {
 /**
  * Stream/read a generated file for download.
  */
-function getFilePath(filename) {
+function getFilePath(filename, ownerId) {
   // Security: only allow safe filenames
   if (!/^[a-zA-Z0-9_\-.]+$/.test(filename)) throw new Error('Invalid filename');
   const fp = path.join(DOCS_DIR, filename);
   if (!fs.existsSync(fp)) throw new Error(`File not found: ${filename}`);
+  if (!isOwnedBy(filename, ownerId)) throw new Error(`File not found: ${filename}`);
   return fp;
 }
 

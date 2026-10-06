@@ -1,0 +1,188 @@
+# ZEARN System Audit
+
+**Audit date:** 2026-10-06
+**Scope:** Checked-out `main` source in `ZEARN-AI`, plus official God’s Eye View and selected upstream documentation. This is a source-and-test audit, not a live production penetration test. Render dashboard settings/secrets and the live Pages deployment were not inspected.
+
+## Executive finding
+
+ZEARN is a working Node/Express + PostgreSQL product with a static browser client, account/chat persistence, multiple model-provider adapters, retrieval, browser image capture, document generation, and a project ZIP generator. It is not yet the persistent, project-centered agentic workspace described in ZEARN 2.0. Several agent and frontend implementations coexist; ordinary chat still expects browser-supplied recent history; there is no durable project/task/run/artifact domain, isolated code execution, real Git workspace, or production-ready MCP client.
+
+At the Phase 1 baseline, the highest-priority issue was production authentication and API tenant ownership. Phase 2 has since enabled production login by default and explicitly in the Render blueprint, then hardened selected routes. This does not yet constitute a full API authorization review: all-route owner checks, HTTP-level cross-account tests, live Render/Pages behavior and device credentials remain open. See the dated Phase 2 delta below.
+
+## 1. Current architecture
+
+```text
+Browser → Cloudflare Pages static client (`client/`)
+        → HTTPS API/SSE → Render Node 20 service (`server/index.js`, Express)
+                           ├─ chat/context/web search/office generation
+                           ├─ AI provider adapters + task/model routing
+                           ├─ memory, knowledge/RAG, learning and background jobs
+                           ├─ vision and security validation
+                           ├─ document/project ZIP generation
+                           ├─ custom in-process MCP-like gateway
+                           └─ business/security/analytics/network routes
+                                ├─ PostgreSQL (`DATABASE_URL`, shared pool)
+                                ├─ configured model providers
+                                └─ local/compatible inference if reachable
+```
+
+### 2. Frontend
+
+- The primary Render-served client is the static vanilla-JS app under `client/`, with separately served HTML panels. Express serves `CLIENT_DIR` as static content.
+- `client/src/` contains a React/Vite app and API service, but `client/index.html` is a separate hand-authored page and does not mount `src/main.tsx`. This is a dual-frontend maintenance risk: fixes to one implementation may not reach the served app.
+- Visible modes and buttons do not establish that a durable workspace, execution engine or fully implemented agent exists.
+
+### 3. Backend, database and persistence
+
+- `render.yaml` configures the Render service: Node, `server/` root, `npm install`, `node index.js`, `/health`, auto-deploy. `server/db.js` creates one shared PostgreSQL pool from `DATABASE_URL` (max 8); without it, only limited local/in-memory operation is possible.
+- Startup creates tables with `CREATE TABLE IF NOT EXISTS`; SQL schema files also exist in `services/database/`. No single enforced migration runner/version ledger was found in the inspected startup path.
+- `conversations` and `conversation_messages` persist per owner key. List/read/delete check ownership. Chat writes the exchange asynchronously after responding. The API can reload a thread, but inference receives `history` from the browser instead of reconstructing canonical history from PostgreSQL.
+- There is no first-class `projects → threads → tasks → runs → artifacts` domain model. Conversations are the closest durable unit.
+
+### 4. Authentication and tenancy
+
+- Two auth implementations exist: `securitySystem.js` (used by main account routes) and a separate `auth.js` JWT/table implementation. Keep one canonical account/session contract to avoid divergent semantics.
+- Chat/conversation routes use `resolveConversationIdentity` and `getConversationOwnerKey`, supporting a verified account or high-entropy guest session. Conversation ownership is checked in SQL.
+- Production `REQUIRE_LOGIN` now defaults to true and `render.yaml` explicitly enables it. Signup, login and OAuth callbacks are the only public API auth paths. The live Render environment and account flow were not inspected.
+- Several routes visibly use `x-session-id` directly (including memory and MCP APIs); their safety depends on the global gate and unforgeable session IDs. Establish a verified principal on every protected route and scope all database operations to it. Guest routes need an explicit, bounded allowlist.
+- Evidence for organization/workspace RBAC, universal MFA enforcement or tenant isolation across every feature was not found. Treat these as missing until route-by-route tests prove otherwise.
+
+### 5. AI providers and models
+
+- `aiProviders.js` has a replaceable provider cascade: compatible/local inference, Together, Mistral, Cohere, OpenRouter, OpenAI, Grok, Anthropic and Gemini. Multiple key slots/cooldowns exist for selected providers. Availability depends on server configuration and provider health.
+- `taskRouter.js` classifies work and selects environment-driven provider ordering/task-specific model names. Render blueprint defaults selected coding/planning/review/document tasks to OpenRouter Auto; other providers are fallbacks only when configured.
+- Vision uses a separate provider path (configured compatible/local vision, Gemini, Grok, Anthropic, OpenRouter, Together). The selected model must accept image content. No live credentials or end-to-end provider call were tested.
+- `modelRouter.js` has a registry and in-memory success/latency tracking. Capability scores are source-defined, not Zearn benchmark results; telemetry is not a durable evaluation system. Hardware-aware local selection, persisted evaluations, explicit cost/privacy policy and capability discovery remain unbuilt.
+- Do not copy model weights or third-party source code into the app as a shortcut. Integrate serving APIs/runtimes and review code license, weight license, hardware, model terms and provider policy separately.
+
+### 6. Conversation memory and knowledge
+
+- `memorySystem.js` stores profiles, user memories and summaries in PostgreSQL. The chat path calls `buildMemoryContext()` and injects profile, selected saved memories and recent summaries into its system prompt. Memory therefore reaches inference; it is not just a panel.
+- Current-thread messages are stored and reloadable, but each model call trusts browser-supplied `history`. Summarization also uses that client history and runs asynchronously. Summaries are selected by user/session rather than serving as a canonical active-thread summary. These are the primary continuity gaps.
+- Knowledge/RAG is separate from conversation memory: a loader, retrieval/search and source-aware web learning exist. Prior Render logs in the conversation reported a file-count warning followed by only 30 knowledge files selected; recheck the deployed loader against those logs before claiming the whole corpus was ingested.
+- Automatic memory extraction and web learning should be data-minimized and user-controllable; retrieved text is untrusted and must never authorize tools.
+
+### 7. Agents and orchestration
+
+- `agentRouter.js` has task/agent classification and specialized prompt paths. A separate `server/Agents/` tree contains another agent implementation; `server/orchestrator.js` is a third path. `index_integration.js` contains integration instructions/examples; that alone does not prove it is the production chat path.
+- Main `/api/chat/:conversationId` makes a routed model call, injects context and may parse MCP-like calls from the completed model response. It does not create a durable task graph, agent-run records, checkpoints, pause/resume state or isolated workspaces.
+- `/api/agent/build` does plan → generate files → model review → static validation → ZIP. This is a bounded project generator, not a filesystem/terminal coding agent: it does not install dependencies, execute generated code, run the test suite, preview an app or repair based on observed build/test results.
+
+### 8. Tools and MCP
+
+- `mcpGateway.js` supports configured PostgreSQL, filesystem, calendar, cloud-storage and HTTP adapters, audit rows, risk levels and approval records.
+- This is a custom in-process adapter, not a complete MCP client connecting to external stdio/HTTP MCP servers. Tool calls are represented as textual `mcp_tool_call` blocks and parsed from model output. Processing occurs after the response; low-risk tools may run automatically, higher-risk calls can await approval.
+- MCP server configurations are stored in JSONB. Listing masks several credential fields, but the source calls config “encrypted-ready”; application-level encryption/secret vaulting is not evident here. Review auth, URL/SSRF policy, secret storage, schemas, owner scoping and approvals before expanding access.
+
+### 9. Files, coding, artifacts and Git
+
+- `docAgent.js` creates documents/spreadsheets/presentations and project ZIPs. The project builder rejects unsafe paths/secrets and checks JSON plus JavaScript syntax with `node --check`, without executing generated code.
+- These are real generation/export capabilities, but a durable artifact catalog, project file workspace, diff/version history, restore workflow and user-scoped artifact lifecycle were not found. Some document downloads are temporary.
+- The React API client explicitly says code execution is disabled. No sandboxed generated-code runner, terminal, package manager workflow, Git branch/worktree/checkpoint or repository-aware edit loop was found in the active backend.
+
+### 10. Vision and God’s Eye View
+
+- `client/vision-panel.html` captures a browser camera frame with permission, downsizes it and sends it on demand; it does not continuously stream video to an AI. Backend checks include account session, MIME/signature, payload size and rate limit, followed by a multimodal provider route. This is snapshot analysis, not continuous surveillance or movement tracking.
+- Existing vision restrictions exclude face identity/biometric identification and inference of intent/authorization. Preserve those boundaries. Any camera capability should be explicit, consent-based, visible and locally controlled, with a narrow retention/deletion policy.
+- God’s Eye View is a separate local-first geospatial visualization/public-data MCP tool, not an image model, CCTV connector or replacement for ZEARN’s vision path. Its policy describes it as an exploration/demo/learning client, not a hardened production service. Do not expose its local MCP endpoint publicly or proxy arbitrary GEV tools from Render.
+- GEV’s software license does not cover every bundled/runtime dataset; its license calls out third-party data restrictions, including non-commercial terms for some bundled material. Review each dataset/feed before shipping or commercial use.
+
+### 11. Deployment and duplication
+
+- Render is configured for the Express backend; Cloudflare Pages publishes the `client/` assets. Root Vercel/Railway configuration and old copies of client HTML under `server/` add deployment ambiguity. Verify both deployed commits when changing code.
+- Consolidation targets: (1) vanilla client vs React client, (2) auth/session systems, (3) `agentRouter`, `server/Agents` and `orchestrator`, (4) duplicate static HTML, and (5) in-code DDL vs SQL schema files.
+
+## 12. Capability matrix
+
+Legend: **✓** source/test verified; **◐** partial, conditional or not end-to-end verified; **—** absent/not found. “Working” is stricter than “UI exists.”
+
+| Capability | UI | Backend | Correct model/data path | Tool/runtime | Working status |
+|---|---:|---:|---:|---:|---|
+| Chat | ✓ | ✓ | ◐ configured provider; browser sends recent history | SSE + retrieval/web | ◐ persistent threads exist; live provider and canonical-history behavior unverified |
+| Private chats | ✓ | ✓ | ✓ | owner-scoped conversation SQL | ◐ strong chat-route checks; whole-API tenant audit remains |
+| Memory | ✓ | ✓ | ✓ profile/memories/summaries injected | PostgreSQL memory functions | ◐ retrieval works; thread summary/current-history gap remains |
+| Knowledge/RAG | ◐ | ✓ | ✓ evidence injected | PostgreSQL/local retrieval | ◐ old Render logs show corpus-count discrepancy |
+| Web research | ✓ | ✓ | ✓ search evidence injected when triggered | DuckDuckGo/Wikipedia/platform lookup | ◐ source-aware; external availability/coverage varies |
+| Coding answer | ✓ | ✓ | ✓ text model | prompt-based response | ◐ code help exists; no repository editing |
+| Build project/ZIP | ✓ | ✓ | ✓ planning/code/review calls | path/secret checks, syntax/JSON checks, ZIP | ◐ real generator; app not executed or tested |
+| Terminal/sandbox | ◐ scaffold | — | — | execution explicitly disabled in client API | — |
+| Git/worktrees | — | — | — | none found in deployed path | — |
+| Vision/image Q&A | ✓ | ✓ | ✓ routed only to configured multimodal provider | browser capture, MIME/size/rate/session guards | ◐ snapshot path exists; provider config/E2E unverified |
+| Continuous camera tracking | ◐ camera UI | — | — | no continuous stream/tracking engine | — |
+| Document generation | ✓ | ✓ | ✓ text model output | DocAgent + temporary download | ◐ generation exists; permanent artifact center absent |
+| Agents/orchestration | ✓ mode UI | ◐ multiple implementations | ✓ routed calls | no durable task/run scheduler | ◐ prompt routing, not full observable runtime |
+| MCP integrations | ✓ panel | ◐ custom adapters | ◐ textual model tool marker | DB/filesystem/calendar/cloud/HTTP | ◐ not protocol-complete MCP; auth/secrets need hardening |
+| Coworking/RBAC | ◐ sharing-like UI | — | — | no project role/ACL workflow found | — |
+| God’s Eye View | separate project | — in ZEARN | — | separate local MCP/globe | — not integrated; keep optional/local until secured |
+
+## 13. Key gaps and risks
+
+1. **P0 — Production API identity is not declared in Render blueprint.** Code defaults to guest-friendly mode. Confirm the live setting and test unauthenticated/cross-account requests.
+2. **P0 — Session-header tenancy is broader than conversation tenancy.** Make principal verification and owner scoping uniform before adding tools.
+3. **P1 — Conversation continuity relies on the browser history payload.** PostgreSQL is not the source loaded for each inference; summaries are user-wide, not canonical active-thread summaries.
+4. **P1 — Frontend and agent duplicates create drift.** The React scaffold and vanilla served page, plus multiple orchestrators, make feature ownership unclear.
+5. **P1 — Project generation is not agentic execution.** It packages source after static checks; no sandboxed build/tests/preview.
+6. **P1 — MCP needs a security review.** JSON configs, session identity, URL/file/database reach and model-text parsing require strict schemas, secret protection, ownership checks and approval tests.
+7. **P2 — No durable project/artifact lifecycle or Git checkpoints.**
+8. **P2 — Model scores are not evidence-based benchmarks.**
+9. **P2 — Vision is on-demand capture, not live tracking.**
+10. **P2 — Historical learning-loader logs need reconciliation.** Previous Render logs said 572 files were found then only 30 selected.
+
+## 14. Recommended target architecture
+
+```text
+One UI → authenticated Workspace API → project/thread/task/run/artifact services
+                                      → orchestrator with persisted state/approvals
+                                      → capability-aware model gateway
+                                      → permissioned tools (sandbox, Git, web, vision, MCP)
+                                      → memory/context (canonical messages + thread/project state)
+                                      → PostgreSQL migrations + tenant ownership
+                                      → durable artifact storage and authorized downloads
+```
+
+Foundational constraints: backend-derived identity; server-canonical messages; structured and separately authorized tool calls; isolated/resource-limited code execution; provider secrets server-side; explicit approval for production/destructive actions; and execution claims backed by recorded evidence.
+
+## 15. Upstream research notes
+
+- [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL) is a candidate image/video/spatial vision-language backend. Integrate via a serving endpoint/runtime and validate model size, license and hardware; do not copy its weights into the web service.
+- [God’s Eye View security policy](https://github.com/bilawalsidhu/gods-eye-view/blob/main/SECURITY.md) describes a local-first, non-hardened service and loopback-limited HTTP MCP. Its [changelog](https://github.com/bilawalsidhu/gods-eye-view/blob/main/CHANGELOG.md) documents local stdio MCP; use as a future local integration, not public exposure.
+- [God’s Eye View license](https://github.com/bilawalsidhu/gods-eye-view/blob/main/LICENSE) distinguishes source licensing from third-party datasets.
+- [OpenHands releases](https://github.com/OpenHands/OpenHands/releases) show active upstream development as of this audit; study its isolated development workflow rather than duplicate its entire product.
+- [LangChain Deep Agents documentation](https://docs.langchain.com/oss/javascript/deepagents/overview) describes planning, filesystem-backed context, subagents, memory, permissions and human approval as patterns to evaluate. It does not solve ZEARN tenancy by itself.
+- Qwen3-Coder, Kimi open models, Aider, Mistral Vibe, SWE-agent, llama.cpp, Ollama, vLLM, SGLang, LiteLLM and Open WebUI remain candidates for comparative evaluation in later phases. Recheck official repositories, model/weight licenses, runtime compatibility, hardware and cost at implementation time.
+
+## Audit boundary
+
+Phase 1 source mapping and local regression checks are complete. This does **not** certify Render/Pages settings, provider credentials, production database contents, all-route tenant security, camera-device access or generated projects as runnable.
+
+## Phase 2 implementation delta (2026-10-06)
+
+- Production `REQUIRE_LOGIN` now defaults to true and `render.yaml` sets it explicitly; local non-production remains guest-friendly unless overridden. Only register/login and OAuth callback routes bypass the gate.
+- Memory, MCP, analytics, project-build and generated-file routes use resolved owner identity; generated artifacts carry owner sidecars and foreign-owner file reads fail closed.
+- System metrics, incident records/actions, alert dispatch/stream and RootNet routes now require the administrator guard until device/service identities are implemented.
+- Notebook URL fetching now requires HTTPS, rejects private/reserved DNS results and redirects, pins the validated IP, and applies time/response-size limits.
+- A hardcoded monitor-page password was removed from both the active served page and duplicate source. Preview URLs remain expiring high-entropy bearer links and are served with a restrictive CSP sandbox.
+- Seven authorization tests, two URL-safety tests, three upload-safety tests and 31 regression tests passed locally (43 total). These exercise helper policies and file ownership logic, not a live HTTP cross-account attack matrix.
+- Query-string credentials are no longer accepted by the API login gate. The legacy MFA send/verify endpoints now fail closed with `501` until a secure delivery/challenge flow is implemented; the current login UI already reports MFA as unsupported. Admin page shells are not treated as a data boundary; protected API routes remain admin-gated. The alerts SSE route still needs a safe short-lived-ticket design because `EventSource` cannot attach an admin header.
+- Admin learning/knowledge-write and user-list routes now use the shared admin middleware. Credentials are header-only (including the existing GitHub workflow's `x-admin-key` header); JSON-body and URL credentials are not accepted.
+- CORS now uses exact origin allowlist matching; chat/notebook streams and file downloads no longer override the shared middleware with reflected or wildcard `Access-Control-Allow-Origin` headers.
+- Multipart notebook extraction is capped at 12 MB, in-memory HTML previews at 1 MB and generated temporary text files at 2 MB; oversized requests are rejected with HTTP 413.
+- The active `server/index.js` and `server/serverPatch.js` route families have now been inventoried. This is a source review; dynamic/plugin routes and deployed configuration still need live verification.
+
+### Active HTTP route access inventory
+
+| Route family | Access control in source | Data scope / remaining note |
+| --- | --- | --- |
+| `/health`, `/genesis/status` | Public | Health and aggregate knowledge/capability metadata only; keep responses free of secrets and user data. |
+| `/api/auth/register`, `/api/auth/login`, `/api/auth/oauth/:provider` | Public + rate limits | Account entry points; registration assigns ordinary `user` role server-side. |
+| `/api/auth/mfa/*` | Login gate; endpoints return `501` | No configured secure delivery/challenge flow; users with MFA enabled cannot currently finish login. |
+| `/api/conversations/*`, `/api/memory/*`, `/api/analytics/track`, `/api/analytics/user`, `/api/agent/build` | Account/validated guest identity; owner-scoped where persistent | SQL conversation predicates and owner-resolved storage; build output itself is transient. Continue with cross-account HTTP tests. |
+| `/api/files/*`, notebook extract/fetch, preview creation | Account/validated guest identity | Files are owner-checked; preview retrieval is an expiring 192-bit bearer URL and remains intentionally viewable by anyone holding that URL. |
+| `/api/vision/*` | Verified vision session and payload validation | Account-required; live provider behavior and retention still need deployment testing. |
+| `/api/mcp/*` | Resolved conversation identity; audit is additionally admin-only | MCP records are keyed to the resolved owner; the feature remains an in-process gateway, not a production sandbox. |
+| `/api/search/*`, `/api/notebook/ask`, `/api/notebook/studio`, `/api/template/*` | Global account login gate | Request-scoped, non-persistent operations; provider/API cost and request-size limits need separate review. |
+| `/api/admin/*`, knowledge writes, system metrics, network, RootNet, incidents, alerts, business/staff reports | Shared admin middleware | Header credential only; supported headers are `x-admin-token`, `x-zearn-token`, and `x-admin-key`. |
+| `/api/providers`, `/api/knowledge/stats`, `/api/thoughts`, `/api/brain/state`, `/api/router/stats` | Global account login gate | Shared operational metadata, not per-user private data. Review individual response fields before exposing more telemetry. |
+
+`server/Agents/index_integration.js` declares an additional set of routes but no active import/mount was found during this source scan. Treat those routes as inactive; if the module is mounted later, add authentication and ownership middleware before enabling it.
+- Phase 2 remains **in progress**. The complete route inventory, two-account HTTP integration coverage, live account creation/login, migration/recovery behavior and deployed Pages/Render check still need to be completed before claiming tenant isolation.

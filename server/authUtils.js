@@ -24,3 +24,42 @@ export function getConversationOwnerKey(userId, sessionId) {
   }
   return null;
 }
+
+export function shouldRequireLogin(env = process.env) {
+  if (env.REQUIRE_LOGIN == null) return env.NODE_ENV === 'production';
+  return String(env.REQUIRE_LOGIN).toLowerCase() === 'true';
+}
+
+/** Keep bearer credentials out of URLs, which may be copied into logs,
+ * browser history, analytics, and referrer headers. */
+export function getApiCredential(req) {
+  const authorization = req?.headers?.authorization;
+  return (typeof authorization === 'string' && authorization.startsWith('Bearer ')
+    ? authorization.slice(7)
+    : null)
+    || req?.headers?.['x-zearn-token']
+    || req?.headers?.['x-admin-token']
+    || req?.headers?.['x-admin-key']
+    || null;
+}
+
+export function hasAdminCredential(req, expectedToken) {
+  if (typeof expectedToken !== 'string' || expectedToken.length === 0) return false;
+  const headers = req?.headers || {};
+  const supplied = headers['x-admin-token'] || headers['x-zearn-token'] || headers['x-admin-key'];
+  return typeof supplied === 'string' && supplied === expectedToken;
+}
+
+export function parseAllowedOrigins(value, fallback = 'https://zearn-frontend.pages.dev,http://localhost:3001,http://localhost:5500') {
+  const source = typeof value === 'string' && value.trim() ? value : fallback;
+  return new Set(source.split(',').map(origin => origin.trim()).filter(Boolean));
+}
+
+export function isAllowedOrigin(origin, allowedOrigins) {
+  return !origin || allowedOrigins.has(origin);
+}
+
+export function isPublicAuthPath(pathname) {
+  return /^\/api\/auth\/(?:register|login)$/.test(pathname)
+    || /^\/api\/auth\/oauth\/[^/]+$/.test(pathname);
+}

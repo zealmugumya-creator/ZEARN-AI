@@ -9,6 +9,7 @@
 import jwt    from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { getPool } from './db.js';
+import { hasAdminCredential } from './authUtils.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -109,7 +110,6 @@ export function requireAuth(req, res, next) {
 
 // ── Middleware: require admin token ───────────────────────────
 export function requireAdmin(req, res, next) {
-  const tok = req.headers['x-admin-token'] || req.headers['x-zearn-token'];
   if (!ADMIN_TOKEN) {
     // Fail closed, not open — an unset ADMIN_TOKEN must never mean
     // "skip the check." index.js's startup already refuses to boot in
@@ -118,7 +118,7 @@ export function requireAdmin(req, res, next) {
     console.error('[Auth] requireAdmin called but ADMIN_TOKEN is not configured — denying by default');
     return res.status(503).json({ error: 'Admin access not configured on this server' });
   }
-  if (tok !== ADMIN_TOKEN) return res.status(403).json({ error: 'Admin token required' });
+  if (!hasAdminCredential(req, ADMIN_TOKEN)) return res.status(403).json({ error: 'Admin token required' });
   next();
 }
 

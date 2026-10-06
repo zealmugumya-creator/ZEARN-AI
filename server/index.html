@@ -685,7 +685,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 <div id="mon-lock">
   <div class="lock-box">
     <h3>⚙ ZEARN CONTROL</h3>
-    <input id="lock-pw" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')checkPw()"/>
+    <input id="lock-pw" type="password" placeholder="Admin token" onkeydown="if(event.key==='Enter')checkPw()"/>
     <button class="lock-btn" onclick="checkPw()">ENTER</button>
     <span class="lock-cancel" onclick="document.getElementById('mon-lock').classList.remove('show')">Cancel</span>
   </div>
@@ -760,7 +760,7 @@ function apiUrl(path) {
   if (path.startsWith('http')) return path;
   return API + (path.startsWith('/') ? path : '/' + path);
 }
-const MONITOR_PW='ZeaL@Uganda#3.0';
+let monitorAdminToken='';
 
 // ── BG Canvas ─────────────────────────────────────────────────
 (function(){
@@ -784,7 +784,7 @@ if (!authToken) {
   });
 }
 function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
-function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
+function getSid(){let s=localStorage.getItem('z_sid');if(!/^g_[a-f0-9]{48}$/.test(s||'')){const bytes=crypto.getRandomValues(new Uint8Array(24));s='g_'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('z_sid',s)}return s}
 function saveAuth(t,u){
   authToken=t;
   // Backend returns the raw Postgres row (snake_case: display_name) and
@@ -1252,10 +1252,10 @@ function addActions(body,bubble,full){
       try{
         const filename = `zearn-${Date.now()}.${ext}`;
         const content = codeMatch[2].trim();
-        const r=await fetch(API+'/api/files/create',{method:'POST',headers:{'Content-Type':'application/json','x-session-id':getSid()},body:JSON.stringify({content,filename,ext})});
+        const r=await fetch(API+'/api/files/create',{method:'POST',headers:H(),body:JSON.stringify({content,filename,ext})});
         if(r.ok){
           const {url}=await r.json();
-          const a=document.createElement('a');a.href=API+url;a.download=filename;a.click();
+          zearnDownload(url,filename);
           dl.innerHTML='✓ Downloaded';
           setTimeout(()=>dl.innerHTML='⬇ Download',3000);
         } else {
@@ -1523,13 +1523,21 @@ function avToggleMute(){avMuted=!avMuted;document.getElementById('av-mute').inne
 
 // ── Monitor ───────────────────────────────────────────────────
 function openMonitorLock(){document.getElementById('mon-lock').classList.add('show');setTimeout(()=>document.getElementById('lock-pw').focus(),100)}
-function checkPw(){
-  if(document.getElementById('lock-pw').value===MONITOR_PW){
+async function checkPw(){
+  const token=document.getElementById('lock-pw').value;
+  try {
+    const response=await fetch(API+'/api/admin/dashboard',{headers:{'x-admin-token':token}});
+    if(response.ok){
+      monitorAdminToken=token;
+      document.getElementById('lock-pw').value='';
     document.getElementById('mon-lock').classList.remove('show');
     document.getElementById('monitor').classList.add('show');
     startMonRain();
     monRefresh();
-  }else{document.getElementById('lock-pw').value='';document.getElementById('lock-pw').placeholder='Wrong password';}
+      return;
+    }
+  } catch {}
+  document.getElementById('lock-pw').value='';document.getElementById('lock-pw').placeholder='Invalid admin token';
 }
 
 // ── Binary Rain for Monitor ───────────────────────────────────
@@ -1566,6 +1574,7 @@ function startMonRain(){
 }
 function stopMonRain(){
   cancelAnimationFrame(monRainFrame);
+  monitorAdminToken='';
   const c=document.getElementById('mon-rain');
   if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height)}
 }
@@ -1573,7 +1582,7 @@ async function monTriggerLearn(){
   const log=document.getElementById('mon-log');
   log.innerHTML='['+new Date().toLocaleTimeString()+'] 🧠 Triggering learning cycle…\n'+log.innerHTML;
   try{
-    const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':prompt('Admin token:')||''}});
+    const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':monitorAdminToken}});
     const d=await r.json();
     log.innerHTML='['+new Date().toLocaleTimeString()+'] ✅ '+d.message+'\n'+log.innerHTML;
   }catch(e){log.innerHTML='[ERR] '+e.message+'\n'+log.innerHTML}
@@ -1597,7 +1606,7 @@ async function monRefresh(){
 
     // Load ZEARN's thoughts and curiosity
     try {
-      const tr = await fetch(API+'/api/thoughts');
+      const tr = await fetch(API+'/api/thoughts',{headers:{'x-admin-token':monitorAdminToken}});
       if(tr.ok){
         const td = await tr.json();
         const thoughtsEl = document.getElementById('mon-thoughts');
@@ -1926,7 +1935,7 @@ async function zearnDownload(url, filename) {
   const origText = btn ? btn.textContent : '';
   try {
     if (btn) { btn.textContent = '⏳ Downloading...'; btn.disabled = true; }
-    const resp = await fetch(url, { method: 'GET', mode: 'cors' });
+    const resp = await fetch(url, { method: 'GET', mode: 'cors', headers: H() });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const blob = await resp.blob();
     const blobUrl = URL.createObjectURL(blob);
@@ -1942,7 +1951,6 @@ async function zearnDownload(url, filename) {
   } catch(e) {
     console.error('[zearnDownload]', e);
     if (btn) { btn.textContent = '❌ Retry'; btn.disabled = false; }
-    window.open(url, '_blank');
   }
 }
 /* ══ END ZEARN BLOB DOWNLOAD ══════════════════════════════════════ */
