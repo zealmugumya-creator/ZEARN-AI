@@ -42,9 +42,11 @@ import path          from 'path';
 import fs            from 'fs';
 import os            from 'os';
 import { fileURLToPath } from 'url';
+import { randomUUID } from 'node:crypto';
 
 // ── Core DB & Storage ─────────────────────────────────────────
-import { getPool, query, healthCheck, closePool } from './db.js';
+import { getPool, query, healthCheck, closePool, withTransaction } from './db.js';
+import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId } from './chatTurnStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
@@ -371,7 +373,23 @@ async function setupConversationTables() {
       content TEXT NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )`);
-  await query(`CREATE INDEX IF NOT EXISTS idx_conversations_session ON conversations(session_id, updated_at DESC)`);
+  await query('ALTER TABLE conversation_messages ADD COLUMN IF NOT EXISTS request_id TEXT');
+  await query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_convmsgs_request_role
+    ON conversation_messages(conversation_id, request_id, role) WHERE request_id IS NOT NULL`);
+  await query(`CREATE TABLE IF NOT EXISTS chat_turns (
+    request_id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('processing', 'completed', 'failed')),
+    user_content TEXT NOT NULL,
+    assistant_content TEXT NOT NULL DEFAULT '',
+    attempts INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await query('CREATE INDEX IF NOT EXISTS idx_chat_turns_conversation ON chat_turns(conversation_id, status, updated_at DESC)');
+  await query(`CREATE INDEX IF NOT EXISTS idx_conversations_session_updated ON conversations(session_id, updated_at DESC)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_convmsgs_conversation ON conversation_messages(conversation_id, id)`);
 }
 
@@ -480,20 +498,43 @@ function cleanDocContent(text) {
 
 app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, async (req, res) => {
   const { conversationId } = req.params;
-  const { message, history = [], mode = 'auto', image, imageMime } = req.body;
+  const { message, mode = 'auto', image, imageMime } = req.body;
+  const suppliedRequestId = req.body?.requestId;
+  const requestId = suppliedRequestId == null || suppliedRequestId === '' ? randomUUID() : String(suppliedRequestId);
 
   if (!message?.trim() && !image) return res.status(400).json({ error: 'message or image required' });
+  if (!isValidChatRequestId(requestId)) return res.status(400).json({ error: 'requestId must be a UUID v4' });
+  if (!conversationId || conversationId.startsWith('tmp')) {
+    return res.status(400).json({ error: 'Save the conversation before sending a message. Please retry.' });
+  }
 
-  // Persistent session ID (cross-conversation memory)
+  // Load canonical, owner-scoped context. Never trust browser-provided history
+  // or role labels as model input.
   const sid = req.conversationOwnerKey;
-  if (!conversationId.startsWith('tmp')) {
-    try {
-      const owner = await query('SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2', [conversationId, sid]);
-      if (!owner.rowCount) return res.status(404).json({ error: 'Conversation not found' });
-    } catch (error) {
-      console.error('[ConversationAuth] owner lookup failed:', error.message);
-      return res.status(503).json({ error: 'Conversation storage is temporarily unavailable' });
+  const trimmedMsg = String(message || '').slice(0, 32000).trim() || '[Image attached]';
+  let histSlice = [];
+  const payloadHash = hashChatPayload({ message: trimmedMsg, mode, image, imageMime });
+  try {
+    const claim = await claimChatTurn({
+      withTransaction, conversationId, sessionId: sid, requestId, payloadHash, userContent: trimmedMsg,
+    });
+    if (claim.state === 'not_found') return res.status(404).json({ error: 'Conversation not found' });
+    if (claim.state === 'key_reused') return res.status(409).json({ error: 'This request ID was already used for a different request.' });
+    if (claim.state === 'processing' || claim.state === 'conversation_busy') {
+      return res.status(409).json({ error: 'A chat request is already processing. Please wait before retrying.' });
     }
+    if (claim.state === 'replay') {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders();
+      res.write(`data: ${JSON.stringify({ text: claim.response })}\n\ndata: [DONE]\n\n`);
+      return res.end();
+    }
+    histSlice = claim.history;
+  } catch (error) {
+    console.error('[ConversationStore] history load/save failed:', error.message);
+    return res.status(503).json({ error: 'Conversation storage is temporarily unavailable' });
   }
 
   // SSE setup
@@ -508,7 +549,6 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   req.on('close', cleanup);
 
   try {
-    const trimmedMsg = String(message || '').slice(0, 32000).trim();
     const activeMode = String(mode).toLowerCase();
     // Web/research modes should not turn greetings into fake research reports.
     const effectiveMode = ['web', 'research'].includes(activeMode) && isCasualGreeting(trimmedMsg) ? 'auto' : activeMode;
@@ -524,7 +564,6 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
     // ── RAG: retrieve relevant knowledge ─────────────────────
     let systemPrompt = '';  // declared here — set by context engine below
-    const histSlice = (history || []).slice(-12);
     let profile = {};
     let ragContext = [];
     let latestSelfAudit = null;
@@ -591,7 +630,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
     // ── Memory context ────────────────────────────────────────
     try {
-      const memCtx = await buildMemoryContext(sid);
+      const memCtx = await buildMemoryContext(sid, conversationId);
       if (memCtx) systemPrompt += memCtx;
     } catch {}
 
@@ -678,7 +717,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     // agentRouter.js (imported above) where needed.
 
     // ── AI call with SSE streaming ────────────────────────────
-    const { response: rawResponse, provider } = await callAI(systemPrompt, trimmedMsg, history, {
+    const { response: rawResponse, provider } = await callAI(systemPrompt, trimmedMsg, histSlice, {
       temperature: effectiveMode === 'code' ? 0.15 : effectiveMode === 'creative' ? 0.85 : 0.65,
       image: image || null,
       imageMime: imageMime || 'image/jpeg',
@@ -765,6 +804,15 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       console.warn('[DocAgent] Auto-gen failed:', fileErr.message);
     }
 
+    try {
+      await completeChatTurn({
+        withTransaction, conversationId, sessionId: sid, requestId, assistantContent: fullResponse || '',
+      });
+    } catch (persistError) {
+      console.error('[ConversationStore] assistant turn persistence failed:', persistError.message);
+      throw persistError;
+    }
+
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -772,34 +820,19 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     // ── Background tasks (non-blocking) ──────────────────────
     setImmediate(async () => {
       try {
-        // Persist the exchange when this is a real (created) conversation
-        if (conversationId && !conversationId.startsWith('tmp')) {
-          const touched = await query(
-            'UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND session_id = $2',
-            [conversationId, sid]
-          );
-          if (touched.rowCount > 0) {
-            await query(
-              'INSERT INTO conversation_messages (conversation_id, role, content) VALUES ($1, $2, $3), ($1, $4, $5)',
-              [conversationId, 'user', trimmedMsg.slice(0, 32000), 'assistant', (fullResponse || '').slice(0, 64000)]
-            );
-          }
-        }
-      } catch {}
-
-      try {
         // Extract memories from this conversation
         await extractMemoriesFromConversation(sid, trimmedMsg, fullResponse, callAI);
       } catch {}
 
       try {
-        // Periodic conversation summarization (every ~3 exchanges)
-        if ((history.length + 1) % 6 === 0) {
-          const msgs = [...history,
-            { role: 'user', content: trimmedMsg },
-            { role: 'model', content: fullResponse }
-          ];
-          await summarizeConversation(sid, conversationId, msgs, callAI);
+        // Summarize every three exchanges from the canonical saved transcript.
+        const count = await query('SELECT COUNT(*)::int AS count FROM conversation_messages WHERE conversation_id=$1', [conversationId]);
+        if (Number(count.rows[0]?.count || 0) % 6 === 0) {
+          const transcript = await query(
+            'SELECT role, content FROM conversation_messages WHERE conversation_id=$1 ORDER BY id DESC LIMIT 10',
+            [conversationId]
+          );
+          await summarizeConversation(sid, conversationId, transcript.rows.reverse(), callAI);
         }
       } catch {}
 
@@ -811,6 +844,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
   } catch (e) {
     console.error('[Chat]', e.message);
+    await failChatTurn({ query, conversationId, sessionId: sid, requestId }).catch(() => {});
     res.write(`data: ${JSON.stringify({ text: `Error: ${e.message}` })}\n\n`);
     // ── DocAgent: auto-generate file if requested ────────────
     try {

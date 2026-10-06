@@ -1,0 +1,65 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compareDatabaseSchema, REQUIRED_DATABASE_SCHEMA } from '../databaseSchemaAudit.js';
+
+test('reports missing conversation tables, columns, and indexes precisely', () => {
+  const result = compareDatabaseSchema();
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.missingTables, REQUIRED_DATABASE_SCHEMA.tables);
+  assert.deepEqual(result.missingColumns.conversations, REQUIRED_DATABASE_SCHEMA.columns.conversations);
+  assert.deepEqual(result.missingIndexes, REQUIRED_DATABASE_SCHEMA.indexes);
+});
+
+test('accepts a complete schema inventory', () => {
+  const tables = REQUIRED_DATABASE_SCHEMA.tables.map((table_name) => ({ table_name }));
+  const columns = Object.entries(REQUIRED_DATABASE_SCHEMA.columns).flatMap(([table_name, names]) =>
+    names.map((column_name) => ({ table_name, column_name }))
+  );
+  const indexes = REQUIRED_DATABASE_SCHEMA.indexes.map((indexname) => ({ indexname }));
+
+  assert.deepEqual(compareDatabaseSchema({ tables, columns, indexes }), {
+    ok: true,
+    missingTables: [],
+    missingColumns: {},
+    missingIndexes: [],
+  });
+});
+
+test('does not consider columns in a different table to satisfy a requirement', () => {
+  const result = compareDatabaseSchema({
+    tables: [{ table_name: 'conversations' }],
+    columns: [{ table_name: 'wrong_table', column_name: 'session_id' }],
+  });
+  assert.ok(result.missingColumns.conversations.includes('session_id'));
+});
+
+test('checked-in knowledge schemas match the loader constraint rather than the obsolete prefix index', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  for (const file of ['../../services/database/schema.sql', '../../services/database/schema_v4.sql']) {
+    const sql = await readFile(path.resolve(testDir, file), 'utf8');
+    assert.match(sql, /CONSTRAINT\s+knowledge_fact_unique\s+UNIQUE\s*\(fact\)/i);
+    assert.doesNotMatch(sql, /CREATE\s+UNIQUE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+idx_knowledge_fact\s+ON\s+knowledge\s*\(\s*SUBSTRING\s*\(\s*fact/i);
+  }
+});
+
+test('chat-turn migration is additive and does not contain destructive cleanup', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261006_001_conversation_turn_ledger.sql'), 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.chat_turns/i);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS request_id TEXT/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
+test('runtime knowledge cleanup keeps the newest exact duplicate, not shared-prefix facts', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const source = await readFile(path.resolve(testDir, '../knowledgeLoader.js'), 'utf8');
+  assert.match(source, /DELETE FROM knowledge a USING knowledge b\s+WHERE a\.id < b\.id AND a\.fact = b\.fact/is);
+  assert.match(source, /do not deduplicate by a truncated prefix/i);
+});

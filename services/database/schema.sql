@@ -15,13 +15,13 @@ CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 CREATE TABLE IF NOT EXISTS knowledge (
   id          BIGSERIAL PRIMARY KEY,
   fact        TEXT NOT NULL,
+  CONSTRAINT knowledge_fact_unique UNIQUE (fact),
   category    TEXT NOT NULL DEFAULT 'general',
   confidence  REAL DEFAULT 1.0,
   source      TEXT,
   created_at  TIMESTAMPTZ DEFAULT NOW(),
   last_accessed TIMESTAMPTZ
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_knowledge_fact ON knowledge(SUBSTRING(fact, 1, 120));
 CREATE INDEX IF NOT EXISTS idx_knowledge_fts ON knowledge USING gin(to_tsvector('english', fact));
 CREATE INDEX IF NOT EXISTS idx_knowledge_cat ON knowledge(category);
 

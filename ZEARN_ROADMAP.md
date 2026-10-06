@@ -24,6 +24,8 @@
 
 ## Phase 3 — Canonical conversation memory and continuity
 
+**Progress (local, not deployed):** chat history is loaded from owner-scoped PostgreSQL rows; browser-provided history is ignored; user/assistant turns are persisted around inference; rolling summaries are tied to the active conversation. UUID request IDs provide transactional duplicate detection and replay for completed requests, with a per-conversation active-turn guard. A same-page manual retry reuses its original payload and request ID; automatic POST retries remain disabled. A read-only schema preflight is available. Live PostgreSQL migration/concurrency and cross-account tests, retry recovery after reload, and structured decisions/tasks remain.
+
 1. Load canonical recent messages by `(conversation_id, verified_owner)` before inference; browser history becomes cache only.
 2. Persist user input before inference and assistant output after; make writes idempotent and surface persistence errors.
 3. Scope summaries to a thread; keep profile and long-term user memory separate.
@@ -114,5 +116,7 @@
 **Gate:** deployment claims match live service evidence; tasks resume correctly after navigation/reload.
 
 ## Phase discipline
+
+The Phase 3 database preflight is available as `cd server && npm run db:check`. It only inspects the configured PostgreSQL schema and emits missing table/column/index names; it does not print credentials or modify data/schema. Run it only in the Zearn backend environment after confirming `DATABASE_URL` is configured for the intended Zearn database. Do not point it at Agribridge.
 
 For each phase: inspect → plan → implement → test → security review → document → deploy only when authorized and verified. Record files, actual commands/results, failures, security/performance notes and next phase. A failed gate blocks dependent work, not safe independent work.

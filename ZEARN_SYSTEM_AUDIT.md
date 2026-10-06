@@ -5,7 +5,7 @@
 
 ## Executive finding
 
-ZEARN is a working Node/Express + PostgreSQL product with a static browser client, account/chat persistence, multiple model-provider adapters, retrieval, browser image capture, document generation, and a project ZIP generator. It is not yet the persistent, project-centered agentic workspace described in ZEARN 2.0. Several agent and frontend implementations coexist; ordinary chat still expects browser-supplied recent history; there is no durable project/task/run/artifact domain, isolated code execution, real Git workspace, or production-ready MCP client.
+ZEARN is a working Node/Express + PostgreSQL product with a static browser client, account/chat persistence, multiple model-provider adapters, retrieval, browser image capture, document generation, and a project ZIP generator. It is not yet the persistent, project-centered agentic workspace described in ZEARN 2.0. Several agent and frontend implementations coexist; canonical server-loaded chat history and thread summaries are now implemented in the local Phase 3 change set but are not yet deployed or integration-tested. There is no durable project/task/run/artifact domain, isolated code execution, real Git workspace, or production-ready MCP client.
 
 At the Phase 1 baseline, the highest-priority issue was production authentication and API tenant ownership. Phase 2 has since enabled production login by default and explicitly in the Render blueprint, then hardened selected routes. This does not yet constitute a full API authorization review: all-route owner checks, HTTP-level cross-account tests, live Render/Pages behavior and device credentials remain open. See the dated Phase 2 delta below.
 
@@ -35,8 +35,10 @@ Browser → Cloudflare Pages static client (`client/`)
 ### 3. Backend, database and persistence
 
 - `render.yaml` configures the Render service: Node, `server/` root, `npm install`, `node index.js`, `/health`, auto-deploy. `server/db.js` creates one shared PostgreSQL pool from `DATABASE_URL` (max 8); without it, only limited local/in-memory operation is possible.
+- The account screenshot shows a separate Supabase project named `zearn` in `eu-west-1`, distinct from `agribridge`. The screenshot does not reveal its schema or prove that Render's `DATABASE_URL` targets it. `cd server && npm run db:check` now provides a read-only check of the chat tables/indexes against the configured database; it does not reveal the URL or modify schema/data.
+- Newer Supabase screenshots show `knowledge`, `conversations` and `conversation_messages`, but no `chat_turns` in the visible alphabetical list. Render Shell is unavailable on the shown free compute plan. Both base schema files now declare `knowledge_fact_unique UNIQUE (fact)`, matching `knowledgeLoader.js`; prefix-based dedupe/index SQL from the pasted material does not match runtime behavior. A safe additive chat-ledger migration exists locally but requires checking the existing column types and has not been applied.
 - Startup creates tables with `CREATE TABLE IF NOT EXISTS`; SQL schema files also exist in `services/database/`. No single enforced migration runner/version ledger was found in the inspected startup path.
-- `conversations` and `conversation_messages` persist per owner key. List/read/delete check ownership. Chat writes the exchange asynchronously after responding. The API can reload a thread, but inference receives `history` from the browser instead of reconstructing canonical history from PostgreSQL.
+- `conversations` and `conversation_messages` persist per owner key. List/read/delete check ownership. In the local Phase 3 change set, chat loads recent owner-scoped rows from PostgreSQL, ignores browser history, saves each turn before inference/completion, and uses UUID request IDs with transactional de-duplication, exact-payload checks, replay for completed requests, and a per-conversation active-turn guard. A same-page manual retry reuses the original request ID. The unit/fake-store tests still need database-backed migration, two-account and concurrent-turn integration tests; retry recovery after reload is also missing.
 - There is no first-class `projects → threads → tasks → runs → artifacts` domain model. Conversations are the closest durable unit.
 
 ### 4. Authentication and tenancy
@@ -58,7 +60,7 @@ Browser → Cloudflare Pages static client (`client/`)
 ### 6. Conversation memory and knowledge
 
 - `memorySystem.js` stores profiles, user memories and summaries in PostgreSQL. The chat path calls `buildMemoryContext()` and injects profile, selected saved memories and recent summaries into its system prompt. Memory therefore reaches inference; it is not just a panel.
-- Current-thread messages are stored and reloadable, but each model call trusts browser-supplied `history`. Summarization also uses that client history and runs asynchronously. Summaries are selected by user/session rather than serving as a canonical active-thread summary. These are the primary continuity gaps.
+- Current-thread messages are now used as canonical model history in the local Phase 3 change set. Active-thread rolling summaries are loaded only for the matching owner and conversation, are carried forward when updated, and use saved database rows. Topic, unresolved-question and decision records are not yet maintained as structured fields; the update is not deployed.
 - Knowledge/RAG is separate from conversation memory: a loader, retrieval/search and source-aware web learning exist. Prior Render logs in the conversation reported a file-count warning followed by only 30 knowledge files selected; recheck the deployed loader against those logs before claiming the whole corpus was ingested.
 - Automatic memory extraction and web learning should be data-minimized and user-controllable; retrieved text is untrusted and must never authorize tools.
 
@@ -98,9 +100,9 @@ Legend: **✓** source/test verified; **◐** partial, conditional or not end-to
 
 | Capability | UI | Backend | Correct model/data path | Tool/runtime | Working status |
 |---|---:|---:|---:|---:|---|
-| Chat | ✓ | ✓ | ◐ configured provider; browser sends recent history | SSE + retrieval/web | ◐ persistent threads exist; live provider and canonical-history behavior unverified |
+| Chat | ✓ | ✓ | ◐ configured provider; local change uses owner-scoped DB history | SSE + retrieval/web | ◐ server-authoritative history implemented locally; deployment and DB integration unverified |
 | Private chats | ✓ | ✓ | ✓ | owner-scoped conversation SQL | ◐ strong chat-route checks; whole-API tenant audit remains |
-| Memory | ✓ | ✓ | ✓ profile/memories/summaries injected | PostgreSQL memory functions | ◐ retrieval works; thread summary/current-history gap remains |
+| Memory | ✓ | ✓ | ◐ user profile plus local active-thread rolling summary | PostgreSQL memory functions | ◐ local thread summary wired; decisions/tasks and integration tests remain |
 | Knowledge/RAG | ◐ | ✓ | ✓ evidence injected | PostgreSQL/local retrieval | ◐ old Render logs show corpus-count discrepancy |
 | Web research | ✓ | ✓ | ✓ search evidence injected when triggered | DuckDuckGo/Wikipedia/platform lookup | ◐ source-aware; external availability/coverage varies |
 | Coding answer | ✓ | ✓ | ✓ text model | prompt-based response | ◐ code help exists; no repository editing |
@@ -119,7 +121,7 @@ Legend: **✓** source/test verified; **◐** partial, conditional or not end-to
 
 1. **P0 — Production API identity is not declared in Render blueprint.** Code defaults to guest-friendly mode. Confirm the live setting and test unauthenticated/cross-account requests.
 2. **P0 — Session-header tenancy is broader than conversation tenancy.** Make principal verification and owner scoping uniform before adding tools.
-3. **P1 — Conversation continuity relies on the browser history payload.** PostgreSQL is not the source loaded for each inference; summaries are user-wide, not canonical active-thread summaries.
+3. **P1 — Conversation continuity has partial local fixes but lacks deployment-grade verification.** Server history, active-thread summaries, request de-duplication and turn ordering are wired locally; DB integration tests, recovery UX and durable decision/task state remain.
 4. **P1 — Frontend and agent duplicates create drift.** The React scaffold and vanilla served page, plus multiple orchestrators, make feature ownership unclear.
 5. **P1 — Project generation is not agentic execution.** It packages source after static checks; no sandboxed build/tests/preview.
 6. **P1 — MCP needs a security review.** JSON configs, session identity, URL/file/database reach and model-text parsing require strict schemas, secret protection, ownership checks and approval tests.

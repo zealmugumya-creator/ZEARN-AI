@@ -1,0 +1,126 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+import { createHash } from 'node:crypto';
+import { normalizeStoredConversationHistory } from './conversationHistory.js';
+
+const STALE_TURN_MS = 5 * 60 * 1000;
+
+export function isValidChatRequestId(value) {
+  return typeof value === 'string'
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+export function hashChatPayload({ message, mode, image, imageMime }) {
+  return createHash('sha256')
+    .update(JSON.stringify({ message, mode, image: image || '', imageMime: imageMime || '' }))
+    .digest('hex');
+}
+
+export function classifyExistingChatTurn(turn, payloadHash, now = Date.now()) {
+  if (turn.payload_hash !== payloadHash) return 'key_reused';
+  if (turn.status === 'completed') return 'replay';
+  if (turn.status === 'processing' && now - new Date(turn.updated_at).getTime() < STALE_TURN_MS) return 'processing';
+  return 'reclaim';
+}
+
+export async function claimChatTurn({ withTransaction, conversationId, sessionId, requestId, payloadHash, userContent }) {
+  return withTransaction(async (client) => {
+    const owner = await client.query(
+      'SELECT id FROM conversations WHERE id=$1 AND session_id=$2 FOR UPDATE',
+      [conversationId, sessionId]
+    );
+    if (!owner.rowCount) return { state: 'not_found' };
+
+    const existing = await client.query(
+      `SELECT request_id, conversation_id, session_id, payload_hash, status,
+              assistant_content, updated_at
+       FROM chat_turns WHERE request_id=$1 FOR UPDATE`,
+      [requestId]
+    );
+    const turn = existing.rows[0];
+    if (turn && (turn.conversation_id !== conversationId || turn.session_id !== sessionId)) {
+      return { state: 'key_reused' };
+    }
+    if (turn) {
+      const disposition = classifyExistingChatTurn(turn, payloadHash);
+      if (disposition === 'key_reused') return { state: disposition };
+      if (disposition === 'replay') return { state: 'replay', response: turn.assistant_content || '' };
+      if (disposition === 'processing') return { state: 'processing' };
+      const active = await client.query(
+        `SELECT request_id FROM chat_turns
+         WHERE conversation_id=$1 AND session_id=$2 AND status='processing'
+           AND request_id<>$3 AND updated_at > NOW() - INTERVAL '5 minutes'
+         LIMIT 1 FOR UPDATE`,
+        [conversationId, sessionId, requestId]
+      );
+      if (active.rowCount) return { state: 'conversation_busy' };
+      await client.query(
+        `UPDATE chat_turns SET status='processing', attempts=attempts+1, updated_at=NOW()
+         WHERE request_id=$1`,
+        [requestId]
+      );
+    } else {
+      const active = await client.query(
+        `SELECT request_id FROM chat_turns
+         WHERE conversation_id=$1 AND session_id=$2 AND status='processing'
+           AND updated_at > NOW() - INTERVAL '5 minutes'
+         LIMIT 1 FOR UPDATE`,
+        [conversationId, sessionId]
+      );
+      if (active.rowCount) return { state: 'conversation_busy' };
+      await client.query(
+        `INSERT INTO chat_turns
+           (request_id, conversation_id, session_id, payload_hash, status, user_content)
+         VALUES ($1, $2, $3, $4, 'processing', $5)`,
+        [requestId, conversationId, sessionId, payloadHash, userContent]
+      );
+    }
+
+    const stored = await client.query(
+      `SELECT m.role, m.content FROM conversation_messages m
+       JOIN conversations c ON c.id=m.conversation_id
+       WHERE c.id=$1 AND c.session_id=$2
+         AND (m.request_id IS NULL OR m.request_id <> $3)
+       ORDER BY m.id DESC LIMIT 12`,
+      [conversationId, sessionId, requestId]
+    );
+    const history = normalizeStoredConversationHistory(stored.rows);
+    await client.query(
+      `INSERT INTO conversation_messages (conversation_id, role, content, request_id)
+       VALUES ($1, 'user', $2, $3)
+       ON CONFLICT (conversation_id, request_id, role) WHERE request_id IS NOT NULL DO NOTHING`,
+      [conversationId, userContent, requestId]
+    );
+    return { state: 'claimed', history };
+  });
+}
+
+export async function completeChatTurn({ withTransaction, conversationId, sessionId, requestId, assistantContent }) {
+  return withTransaction(async (client) => {
+    await client.query(
+      `INSERT INTO conversation_messages (conversation_id, role, content, request_id)
+       VALUES ($1, 'assistant', $2, $3)
+       ON CONFLICT (conversation_id, request_id, role) WHERE request_id IS NOT NULL DO NOTHING`,
+      [conversationId, assistantContent.slice(0, 64000), requestId]
+    );
+    const updated = await client.query(
+      `UPDATE chat_turns SET status='completed', assistant_content=$4, updated_at=NOW()
+       WHERE request_id=$1 AND conversation_id=$2 AND session_id=$3 AND status='processing'
+       RETURNING request_id`,
+      [requestId, conversationId, sessionId, assistantContent.slice(0, 64000)]
+    );
+    if (!updated.rowCount) throw new Error('Chat turn state changed before completion');
+    await client.query('UPDATE conversations SET updated_at=NOW() WHERE id=$1 AND session_id=$2',
+      [conversationId, sessionId]);
+  });
+}
+
+export async function failChatTurn({ query, conversationId, sessionId, requestId }) {
+  await query(
+    `UPDATE chat_turns SET status='failed', updated_at=NOW()
+     WHERE request_id=$1 AND conversation_id=$2 AND session_id=$3 AND status='processing'`,
+    [requestId, conversationId, sessionId]
+  );
+}

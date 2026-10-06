@@ -1,0 +1,50 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
+  tables: Object.freeze([
+    'conversations',
+    'conversation_messages',
+    'chat_turns',
+  ]),
+  columns: Object.freeze({
+    conversations: Object.freeze([
+      'id', 'session_id', 'title', 'created_at', 'updated_at',
+    ]),
+    conversation_messages: Object.freeze([
+      'id', 'conversation_id', 'role', 'content', 'created_at', 'request_id',
+    ]),
+    chat_turns: Object.freeze([
+      'request_id', 'conversation_id', 'session_id', 'payload_hash', 'status',
+      'user_content', 'assistant_content', 'attempts', 'created_at', 'updated_at',
+    ]),
+  }),
+  indexes: Object.freeze([
+    'idx_convmsgs_request_role',
+    'idx_chat_turns_conversation',
+    'idx_conversations_session_updated',
+    'idx_convmsgs_conversation',
+  ]),
+});
+
+export function compareDatabaseSchema({ tables = [], columns = [], indexes = [] } = {}) {
+  const tableNames = new Set(tables.map((row) => row.table_name));
+  const columnNames = new Set(columns.map((row) => `${row.table_name}.${row.column_name}`));
+  const indexNames = new Set(indexes.map((row) => row.indexname));
+
+  const missingTables = REQUIRED_DATABASE_SCHEMA.tables.filter((name) => !tableNames.has(name));
+  const missingColumns = Object.fromEntries(
+    Object.entries(REQUIRED_DATABASE_SCHEMA.columns)
+      .map(([table, required]) => [table, required.filter((name) => !columnNames.has(`${table}.${name}`))])
+      .filter(([, missing]) => missing.length > 0)
+  );
+  const missingIndexes = REQUIRED_DATABASE_SCHEMA.indexes.filter((name) => !indexNames.has(name));
+
+  return {
+    ok: missingTables.length === 0 && Object.keys(missingColumns).length === 0 && missingIndexes.length === 0,
+    missingTables,
+    missingColumns,
+    missingIndexes,
+  };
+}

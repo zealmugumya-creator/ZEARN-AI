@@ -55,3 +55,76 @@
 2. Verify production account creation/login and authorization from the live Pages app and Render service; confirm the deployed service uses the expected environment.
 3. Replace guest bearer IDs with a server-issued signed/rotatable guest credential and address CSRF/session storage where applicable.
 4. Continue Phase 2 until the full authorization gate passes. Then begin Phase 3: canonical server-loaded conversation history and thread-scoped summaries.
+
+---
+
+# ZEARN Phase Report — Phase 3: Server-canonical conversation continuity (initial slice)
+
+**Date:** 2026-10-06
+**Status:** Partial; implemented locally and not deployed. The Phase 3 gate is not met yet.
+
+## What changed
+
+- Chat inference now loads up to 12 recent messages from PostgreSQL using both the conversation ID and verified owner. Browser-supplied `history` is ignored, and only bounded `user`/`assistant` rows are admitted as context.
+- The user turn is saved before model inference; the assistant turn is saved before the response stream is marked complete. Summarization uses the saved transcript rather than browser state.
+- Added UUID-v4 request IDs, payload hashing, and a PostgreSQL `chat_turns` ledger. The transactional claim checks ownership, rejects key reuse with a different payload, prevents parallel active turns in one conversation, replays completed responses, and makes stale/failed turns reclaimable. Message rows are uniquely linked to a request ID to prevent duplicate turn rows.
+- Rolling summaries are scoped to the active conversation, carried forward across summary updates, and injected into that same conversation's later prompts. Other recent summaries remain separate user-level context.
+- The backend refuses temporary unsaved conversation IDs. The chat UI reports conversation-save failures instead of silently creating an unsaved `tmp` thread; voice and monitor chat use saved conversations too.
+- Removed automatic repeated POST attempts in chat: an ambiguous connection failure should not silently append duplicate user turns or trigger duplicate model work.
+- Added a user-triggered “Retry same request” action for failed chat submissions/streams. It retains and resends the original payload, conversation URL, and UUID request ID, allowing the server ledger to replay a completed response instead of creating a second turn. Partial streamed assistant text is removed before retry. This retry handle currently lives only in the page session; reload recovery is not implemented.
+- Fixed a browser parser issue: a literal `</script` inside a regex could close the page's only inline script early. The escaped form preserves the regex while keeping the HTML script intact.
+- Added focused tests for chronological/safe history normalization and main inline-script parsing.
+- Added `npm run db:check`, a read-only PostgreSQL schema preflight for the conversation tables and indexes. It prints no connection string or credentials and performs no DDL or data writes.
+- Aligned both checked-in base schemas with the runtime knowledge loader by using its required `knowledge_fact_unique UNIQUE (fact)` constraint instead of the obsolete unique index on the first 120 characters. Added an additive conversation-turn ledger migration for Supabase/PostgreSQL; it does not delete/rewrite messages or facts. It has not been run against production.
+- Corrected the backend's existing knowledge cleanup to keep the newest row only when the entire `fact` text is identical. Similar facts sharing a 120-character prefix are preserved. This cleanup is part of backend startup and will run against the configured DB after deployment, so it remains undeployed pending review.
+
+## Files changed
+
+- `server/index.js`
+- `server/memorySystem.js`
+- `server/conversationHistory.js` (new)
+- `server/chatTurnStore.js` (new)
+- `server/test/conversationHistory.test.js` (new)
+- `server/test/chatTurnStore.test.js` (new)
+- `server/test/clientScript.test.js` (new)
+- `server/package.json`
+- `server/databaseSchemaAudit.js` and `server/checkDatabaseSchema.js` (new; read-only schema preflight)
+- `server/test/databaseSchemaAudit.test.js` (new)
+- `client/index.html`
+- `ZEARN_SYSTEM_AUDIT.md`
+- `ZEARN_ROADMAP.md`
+- `ZEARN_PHASE_REPORT.md`
+
+## Tests performed
+
+- `npm run check`: passed.
+- `npm run check:continuity`: passed as a focused syntax gate for chat-turn storage and memory code.
+- `node --check memorySystem.js`: passed.
+- `npm test`: 57 automated tests pass, including fake-transaction-store coverage for duplicate claims, active-turn conflicts, replay and changed-payload rejection; a client assertion that retry reuses its original request key; and schema/cleanup safety checks. The live network check is separated as `npm run test:smoke`; it failed before reaching the service because this environment could not resolve `zearn-backend.onrender.com` (`ENOTFOUND`).
+- `npm run test:client`: passed; main inline script parsed.
+- `npm run db:check`: not run because no database URL is configured in this local environment; direct Supabase Studio inspection was unavailable. The user reports that the exposed Render database password has been rotated, but rotation and the target project have not been independently verified here.
+- `npm run test:conversation-history`: 3 passed.
+- `git diff --check`: passed (Git reported line-ending normalization warnings only).
+- Live Render or Pages behavior was not verified from this environment.
+- The supplied Supabase screenshots show a distinct `zearn` project (eu-west-1), separate from `agribridge`, and list `knowledge`, `conversations`, and `conversation_messages`; the visible alphabetical list does not show `chat_turns`. The supplied DDL confirms `conversations.id TEXT`, `session_id TEXT`, and `updated_at TIMESTAMPTZ`; the messages view showed `conversation_id TEXT` and `id BIGINT`. These types match the additive migration. The screenshots do not prove Render's `DATABASE_URL` points to this project. No Supabase project was changed.
+- Render Shell is blocked on the displayed free plan. The additive migration matches the supplied table types but has not been run against production.
+
+## Security and performance considerations
+
+- This removes browser role injection from the primary chat history path and keeps reads/writes owner-scoped. It does not replace a full HTTP-level authorization test suite.
+- User content is persisted before inference. If the provider fails, that user turn remains without an assistant response; the same-page retry reuses its request ID, but reload recovery and explicit polling for an active request are still needed.
+- The transcript is bounded to 12 recent rows and each row to 8,000 characters. PostgreSQL reads/writes add latency to chat turns; production timing has not been measured.
+- The database-ledger behavior is unit-tested against a fake transaction store, not an actual PostgreSQL instance. A retry button handles failures while the current page remains open; manually submitting a new message after losing that page can still create another turn.
+- Summaries are model-generated content and are labeled as saved context, not instructions. Memory edit/forget controls and structured task/decision state remain missing.
+
+## Remaining work / next phase
+
+1. Run `npm run db:check` in the Zearn backend environment with its existing `DATABASE_URL`; inspect the missing-object report before applying any migration. This check does not change the database.
+2. Confirm Render's `DATABASE_URL` targets ZEARN's Supabase project, then apply the additive migration only after review; do not point it at Agribridge.
+3. Verify the additive PostgreSQL DDL and claim/replay behavior against a disposable PostgreSQL test database; add owner-isolation, refresh, summary-compaction, and parallel-thread HTTP tests.
+4. Persist pending retry state safely across reloads and add a status/poll endpoint so an active request can be resumed without a blind resend.
+5. Add explicit topic, active-task, unresolved-question and decision state, plus user memory controls.
+6. Continue Phase 2's route-by-route authorization gate in parallel; do not claim the full workspace is complete.
+7. After continuity tests pass, build the durable project/workspace/task/artifact domain (Phase 4), then the sandboxed coding/runtime workflow.
+
+Changes remain local. No commit, push, Render dashboard action, deployment, or production database mutation was performed.

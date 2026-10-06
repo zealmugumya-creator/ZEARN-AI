@@ -228,10 +228,12 @@ export async function setupKnowledgeTables() {
   // if any earlier broken deploy inserted the same fact text multiple
   // times (using a conflict target that never actually matched), the
   // ADD CONSTRAINT below would fail with "key is duplicated" and every
-  // future insert would silently fail forever. Keep the oldest copy.
+  // future insert would silently fail forever. Keep the newest exact copy;
+  // do not deduplicate by a truncated prefix because distinct facts may
+  // share their first 120 characters.
   await p.query(`
     DELETE FROM knowledge a USING knowledge b
-    WHERE a.id > b.id AND a.fact = b.fact;
+    WHERE a.id < b.id AND a.fact = b.fact;
   `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (dedupe):', e.message));
 
   // 4. Named UNIQUE constraint — loadKnowledgeFiles() / storeFact() below

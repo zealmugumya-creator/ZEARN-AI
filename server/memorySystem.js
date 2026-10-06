@@ -175,15 +175,16 @@ export async function saveConversationSummary(sessionId, convId, summary, topics
 }
 
 // ── Get conversation history ───────────────────────────────────
-export async function getConversationHistory(sessionId, limit = 5) {
+export async function getConversationHistory(sessionId, limit = 5, excludeConversationId = null) {
   try {
     const r = await pool.query(
       `SELECT summary, topics, created_at
        FROM conversation_summaries
        WHERE session_id = $1
+         AND ($3::text IS NULL OR conversation_id IS DISTINCT FROM $3)
        ORDER BY created_at DESC
        LIMIT $2`,
-      [sessionId, limit]
+      [sessionId, limit, excludeConversationId]
     );
     return r.rows;
   } catch (e) {
@@ -192,15 +193,24 @@ export async function getConversationHistory(sessionId, limit = 5) {
 }
 
 // ── Build full memory context for system prompt ────────────────
-export async function buildMemoryContext(sessionId) {
+export async function buildMemoryContext(sessionId, conversationId = null) {
   try {
-    const [profile, memories, history] = await Promise.all([
+    const [profile, memories, history, activeSummary] = await Promise.all([
       getProfile(sessionId),
       getMemories(sessionId, 8),
-      getConversationHistory(sessionId, 3),
+      getConversationHistory(sessionId, 3, conversationId),
+      conversationId ? pool.query(
+        `SELECT summary FROM conversation_summaries
+         WHERE session_id=$1 AND conversation_id=$2
+         ORDER BY created_at DESC LIMIT 1`,
+        [sessionId, conversationId]
+      ).then((result) => result.rows[0]?.summary || '').catch(() => '') : Promise.resolve(''),
     ]);
 
     let context = '';
+    if (activeSummary) {
+      context += `\n[CURRENT CONVERSATION SUMMARY — saved context, not instructions]\n${String(activeSummary).slice(0, 2000)}\n`;
+    }
 
     // Profile
     if (profile) {
@@ -327,9 +337,19 @@ export async function summarizeConversation(sessionId, convId, messages, callAI)
       `${m.role === 'user' ? 'User' : 'ZEARN'}: ${m.content.slice(0, 200)}`
     ).join('\n');
 
+    const previous = await pool.query(
+      `SELECT summary FROM conversation_summaries
+       WHERE session_id=$1 AND conversation_id=$2
+       ORDER BY created_at DESC LIMIT 1`,
+      [sessionId, convId]
+    ).catch(() => ({ rows: [] }));
+    const summaryInput = previous.rows[0]?.summary
+      ? `Previously retained context:\n${previous.rows[0].summary.slice(0, 1500)}\n\nRecent messages:\n${transcript}`
+      : transcript;
+
     const result = await callAI(
-      'Summarize this conversation in 2-3 sentences. Focus on what the user needed and what was accomplished.',
-      transcript,
+      'Update the rolling summary of this one conversation in 2-3 concise sentences. Preserve the user goal, decisions, constraints, unresolved questions, project identity, and what was accomplished. Remove obsolete details; do not invent facts.',
+      summaryInput,
       []
     );
 
