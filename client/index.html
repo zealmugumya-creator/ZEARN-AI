@@ -1175,7 +1175,12 @@ async function sendText(text,retryState=null){
     const wrap=document.createElement('div');wrap.className='msg-wrap assistant';
     streamedWrap=wrap;
     body2.appendChild(bubble);wrap.appendChild(aiDot);wrap.appendChild(body2);
-    tw.replaceWith(wrap);
+    let responseMounted=false;
+    const mountResponse=()=>{
+      if(responseMounted)return;
+      if(tw.isConnected)tw.replaceWith(wrap);
+      responseMounted=true;
+    };
 
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='',full='',streamError='';
@@ -1191,6 +1196,7 @@ async function sendText(text,retryState=null){
           const p=JSON.parse(raw);
           if(p.error){streamError=p.error;continue}
           if(p.text){
+            mountResponse();
             full+=p.text;
             bubble.innerHTML=md(full);
             wrap.scrollIntoView({block:'end'});
@@ -1208,6 +1214,7 @@ async function sendText(text,retryState=null){
 
           // ── DocAgent file card ─────────────────────────────────
           if(p.type === 'file_generated'){
+            mountResponse();
             const card = document.createElement('div');
             card.className = 'zearn-file-card';
             const prevTxt = (p.preview_text || '').replace(/<[^>]+>/g, '').trim().slice(0, 400);
@@ -1239,6 +1246,7 @@ async function sendText(text,retryState=null){
     }
     if(streamError)full+=(full?'\n\n':'')+(buildMode?`⚠️ Project build failed: ${streamError}`:`⚠️ Request failed: ${streamError}`);
     if(!full)full='The server returned an empty response. Please try again.';
+    mountResponse();
     bubble.innerHTML=md(full);
     addActions(body2,bubble,full);
     if(autoSpeak)speakText(full);

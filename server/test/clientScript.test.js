@@ -28,4 +28,8 @@ test('the main inline browser script remains a single valid HTML script block', 
     'a visible progress indicator is rendered before saving a new conversation');
   assert.match(script, /AbortSignal\.timeout\(20000\)/,
     'a stalled conversation-save request times out instead of leaving the composer locked');
+  assert.match(script, /if\(p\.text\)\{\s*mountResponse\(\);/,
+    'the thinking state remains mounted until the server sends the first response text');
+  assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
+    'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });
