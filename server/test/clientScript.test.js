@@ -21,4 +21,11 @@ test('the main inline browser script remains a single valid HTML script block', 
     'chat retry reuses the original payload and request URL so the server can replay its idempotency key');
   assert.match(script, /requestId:crypto\.randomUUID\(\)/,
     'new chat sends create a fresh idempotency key');
+  const sendTextStart = script.indexOf('async function sendText(');
+  const earlyProgress = script.indexOf('Saving conversation...', sendTextStart);
+  const createConversationRequest = script.indexOf("fetch(API+'/api/conversations'", sendTextStart);
+  assert.ok(earlyProgress >= 0 && earlyProgress < createConversationRequest,
+    'a visible progress indicator is rendered before saving a new conversation');
+  assert.match(script, /AbortSignal\.timeout\(20000\)/,
+    'a stalled conversation-save request times out instead of leaving the composer locked');
 });

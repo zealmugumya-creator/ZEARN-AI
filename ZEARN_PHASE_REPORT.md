@@ -128,3 +128,11 @@
 7. After continuity tests pass, build the durable project/workspace/task/artifact domain (Phase 4), then the sandboxed coding/runtime workflow.
 
 Changes remain local. No commit, push, Render dashboard action, deployment, or production database mutation was performed.
+
+## Phase 3 follow-up — Supabase verification and mobile send feedback
+
+- User-provided Supabase SQL Editor output confirms `chat_turns` exists, `conversation_messages.request_id` exists, and all four expected migration indexes exist. The additive migration is therefore not needed for the current Zearn database state.
+- User-provided Render Deploys screenshot confirms commit `4cd8d40` reached Live. User-provided conversation screenshots show successful same-thread recall, and the ledger query shows three completed turns with one user and one assistant row each.
+- The user then reported a later send appeared stuck, with no thinking indicator, and subsequent sends were blocked. The frontend showed progress only after new-conversation creation completed, and that create request had no timeout. This was a plausible source of silent waiting; this diagnosis does not establish the exact cause of that particular production request.
+- The local follow-up fix renders progress before creating a conversation and bounds that request with a 20-second timeout, restoring the send control with an explanatory error on timeout. Added a static client regression assertion.
+- Validation after this local fix: `npm test` 57/57 passed; `npm run check:continuity` passed; `git diff --check` passed. The mobile fix is not yet committed, pushed, or deployed.
