@@ -185,6 +185,7 @@ The prior continuity and new-chat progress fixes are pushed as `cc1c982`; the ac
 - Added additive migration `20261007_002_project_tasks.sql` for owner-scoped tasks related to a project. Existing records are not rewritten.
 - Added project task list/create/status APIs. All SQL predicates require the verified owner and project; task fields and status transitions are bounded.
 - Added a small sidebar task list for the selected project with create and status controls. This is manually managed task tracking; it does not imply automatic planning or agent execution.
+- The chat context now includes the selected project's identity and a compact list of task titles/statuses/priorities from owner-scoped database reads. If task context cannot load, ordinary chat continues without it; the model is told not to claim task completion without evidence.
 - Extended the read-only schema audit and browser/store/migration tests.
 
 ### Files changed
