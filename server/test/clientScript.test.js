@@ -36,6 +36,10 @@ test('the main inline browser script remains a single valid HTML script block', 
     'the composer cannot create conflicting turns while a recovered turn is active');
   assert.match(script, /snapshot\.messages\|\|\[\]/,
     'recovered conversations refresh from canonical server messages');
+  assert.match(script, /fetch\(API\+'\/api\/projects'/,
+    'the workspace loads owner-scoped projects from the backend');
+  assert.match(script, /projectId:activeProjectId/,
+    'new conversations are attached to the selected project');
   assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });

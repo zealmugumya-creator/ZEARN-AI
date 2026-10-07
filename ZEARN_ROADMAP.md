@@ -24,7 +24,7 @@
 
 ## Phase 3 — Canonical conversation memory and continuity
 
-**Progress (local, not deployed):** chat history is loaded from owner-scoped PostgreSQL rows; browser-provided history is ignored; user/assistant turns are persisted around inference; rolling summaries are tied to the active conversation. UUID request IDs provide transactional duplicate detection and replay for completed requests, with a per-conversation active-turn guard. A same-page manual retry reuses its original payload and request ID; automatic POST retries remain disabled. A read-only schema preflight is available. Live PostgreSQL migration/concurrency and cross-account tests, retry recovery after reload, and structured decisions/tasks remain.
+**Progress (code pushed; Render not verified):** chat history is loaded from owner-scoped PostgreSQL rows; browser-provided history is ignored; user/assistant turns are persisted around inference; rolling summaries are tied to the active conversation. UUID request IDs provide transactional duplicate detection and replay for completed requests, with a per-conversation active-turn guard. A same-page manual retry reuses its original request ID; reopening a chat now restores progress for active turns. Automatic POST retries remain disabled. Live PostgreSQL migration/concurrency and cross-account tests, durable retry of failed requests after reload, and structured decisions/tasks remain.
 
 **Additional continuity progress:** the conversation endpoint now includes owner-checked active/failed turn metadata; reopening a chat polls active saved turns, shows progress, and reloads the canonical transcript on completion. Unit/browser-script coverage passes, but production PostgreSQL/HTTP integration and durable retry of failed requests remain open.
 
@@ -38,6 +38,8 @@
 **Gate:** server history is authoritative; compaction retains decisions; cross-user/project leakage tests pass.
 
 ## Phase 4 — Project/workspace domain and migration strategy
+
+**Initial project-container slice implemented locally:** owner-scoped `zearn_projects`, project listing/details/creation APIs, conversation-to-project linking, a minimal project selector in the sidebar, and active-project identity injected as clearly labeled user data into chat context. The additive migration preserves existing conversations with `project_id=NULL`. HTTP/database integration, task graph, durable project decisions/files/artifacts, and coworking remain unimplemented.
 
 1. Add versioned migrations and a migration ledger for new domain state.
 2. Introduce owner-scoped workspace/project/thread/task/run/artifact IDs and foreign keys.

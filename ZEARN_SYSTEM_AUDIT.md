@@ -178,7 +178,7 @@ Phase 1 source mapping and local regression checks are complete. This does **not
 | `/health`, `/genesis/status` | Public | Health and aggregate knowledge/capability metadata only; keep responses free of secrets and user data. |
 | `/api/auth/register`, `/api/auth/login`, `/api/auth/oauth/:provider` | Public + rate limits | Account entry points; registration assigns ordinary `user` role server-side. |
 | `/api/auth/mfa/*` | Login gate; endpoints return `501` | No configured secure delivery/challenge flow; users with MFA enabled cannot currently finish login. |
-| `/api/conversations/*`, `/api/memory/*`, `/api/analytics/track`, `/api/analytics/user`, `/api/agent/build` | Account/validated guest identity; owner-scoped where persistent | SQL conversation predicates and owner-resolved storage; build output itself is transient. Continue with cross-account HTTP tests. |
+| `/api/projects/*`, `/api/conversations/*`, `/api/memory/*`, `/api/analytics/track`, `/api/analytics/user`, `/api/agent/build` | Account/validated guest identity; owner-scoped where persistent | Projects and conversations use the same verified owner key; attaching a conversation verifies project ownership in SQL. Continue with cross-account HTTP tests. |
 | `/api/files/*`, notebook extract/fetch, preview creation | Account/validated guest identity | Files are owner-checked; preview retrieval is an expiring 192-bit bearer URL and remains intentionally viewable by anyone holding that URL. |
 | `/api/vision/*` | Verified vision session and payload validation | Account-required; live provider behavior and retention still need deployment testing. |
 | `/api/mcp/*` | Resolved conversation identity; audit is additionally admin-only | MCP records are keyed to the resolved owner; the feature remains an in-process gateway, not a production sandbox. |
@@ -188,3 +188,10 @@ Phase 1 source mapping and local regression checks are complete. This does **not
 
 `server/Agents/index_integration.js` declares an additional set of routes but no active import/mount was found during this source scan. Treat those routes as inactive; if the module is mounted later, add authentication and ownership middleware before enabling it.
 - Phase 2 remains **in progress**. The complete route inventory, two-account HTTP integration coverage, live account creation/login, migration/recovery behavior and deployed Pages/Render check still need to be completed before claiming tenant isolation.
+
+## Phase 4 initial project-container delta (2026-10-07)
+
+- Added an additive migration for `zearn_projects` and nullable `conversations.project_id`; existing chats remain intact and unassigned.
+- Backend startup creates/ensures the same schema. Project create/list/detail APIs are scoped by the verified account/guest owner key, and conversation creation checks that a selected project belongs to that owner.
+- Sidebar now supports project creation/selection, filters the conversation list to the selected project, and attaches new conversations to it. The selected project name and description are included in model context as user-provided data, explicitly not system instructions.
+- Unit/browser-script tests pass locally. No production SQL migration, HTTP integration test, or live Render deployment has been performed for this delta. Task graphs, workspace membership, files, decisions, artifacts, and project restore remain unimplemented.

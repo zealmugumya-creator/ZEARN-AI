@@ -127,7 +127,7 @@
 6. Continue Phase 2's route-by-route authorization gate in parallel; do not claim the full workspace is complete.
 7. After continuity tests pass, build the durable project/workspace/task/artifact domain (Phase 4), then the sandboxed coding/runtime workflow.
 
-The prior continuity and new-chat progress fixes are pushed as `cc1c982`; Render deployment is not verified. The active-turn recovery slice described below is local and uncommitted. No production database mutation was performed.
+The prior continuity and new-chat progress fixes are pushed as `cc1c982`; the active-turn recovery fix is pushed as `0e69b67`. Render deployment is not verified. No production database mutation was performed.
 
 ## Phase 3 follow-up — Supabase verification and mobile send feedback
 
@@ -140,3 +140,37 @@ The prior continuity and new-chat progress fixes are pushed as `cc1c982`; Render
 - A subsequent recovery slice adds owner-scoped in-progress/failed turn metadata to conversation loads. Reopening a chat with an active turn restores a visible progress row, polls the canonical conversation, refreshes the saved assistant reply when it completes, and releases the composer when the turn ends or exceeds the five-minute recovery window. Failed turns show a clear message instead of an unexplained blank transcript. The change is pushed as `0e69b67`; Render deployment and live behavior are not yet verified.
 - The latest test run after this recovery slice passed **59 tests, 0 failures**, and `npm run check:continuity` passed. The recovery helper is unit-tested for owner isolation and pending-turn query scope; browser tests verify visible recovery and composer locking. No live PostgreSQL/Render integration test has been run.
 - This recovery slice changes `server/chatTurnStore.js`, `server/index.js`, `server/test/chatTurnStore.test.js`, `server/test/clientScript.test.js`, and `client/index.html`, in addition to this report.
+
+## Phase 4 — Initial owner-scoped project containers
+
+**Date:** 2026-10-07
+**Status:** Implemented locally; tests pass. Not yet pushed or deployed.
+
+### What changed
+
+- Added `zearn_projects` with owner key, name, description, and timestamps, plus nullable project links on conversations. Existing conversation rows are preserved.
+- Added project create/list/detail APIs with validated lengths and owner predicates. Conversation creation only accepts a project owned by the current verified account/guest identity.
+- Added minimal sidebar project creation/selection, per-project conversation filtering, and project assignment for newly created chats.
+- Active project name/description is passed into model context as quoted user data with explicit prompt-injection boundaries.
+
+### Files changed
+
+- `server/projectStore.js` and `server/test/projectStore.test.js`
+- `server/index.js`, `server/chatTurnStore.js`, `server/databaseSchemaAudit.js`
+- `server/test/chatTurnStore.test.js`, `server/test/clientScript.test.js`, `server/test/databaseSchemaAudit.test.js`
+- `server/package.json`, `client/index.html`
+- `services/database/migrations/20261007_001_projects.sql`
+- `ZEARN_SYSTEM_AUDIT.md`, `ZEARN_ROADMAP.md`, `ZEARN_PHASE_REPORT.md`
+
+### Tests and security notes
+
+- `npm test`: **63 passed, 0 failed**.
+- `npm run check`: passed. `npm run check:continuity`: passed.
+- Project helper tests assert owner-scoped SQL and bounded input. Browser-script tests confirm project fetching and project attachment; migration tests confirm the migration is additive.
+- `git diff --check`: passed. No production database or Render changes were made. PostgreSQL/HTTP cross-account tests are still needed.
+
+### Remaining work / next phase
+
+- Add project settings/update controls, structured decisions/tasks, durable artifacts and workspace membership/roles.
+- Run the new additive migration against the verified ZEARN database (or confirm the startup DDL created the same objects) and run `npm run db:check`.
+- Verify project isolation with two real accounts and confirm Render deployment before relying on the sidebar feature.

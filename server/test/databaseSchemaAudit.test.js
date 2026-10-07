@@ -57,6 +57,16 @@ test('chat-turn migration is additive and does not contain destructive cleanup',
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
 });
 
+test('project migration preserves existing conversations and uses an owner-scoped project key', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261007_001_projects.sql'), 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.zearn_projects/i);
+  assert.match(sql, /owner_key TEXT NOT NULL/i);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS project_id TEXT/i);
+  assert.match(sql, /ON DELETE SET NULL/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
 test('runtime knowledge cleanup keeps the newest exact duplicate, not shared-prefix facts', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const source = await readFile(path.resolve(testDir, '../knowledgeLoader.js'), 'utf8');

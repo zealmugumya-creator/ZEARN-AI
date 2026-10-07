@@ -28,7 +28,7 @@ export function classifyExistingChatTurn(turn, payloadHash, now = Date.now()) {
 export async function claimChatTurn({ withTransaction, conversationId, sessionId, requestId, payloadHash, userContent }) {
   return withTransaction(async (client) => {
     const owner = await client.query(
-      'SELECT id FROM conversations WHERE id=$1 AND session_id=$2 FOR UPDATE',
+      'SELECT id, project_id FROM conversations WHERE id=$1 AND session_id=$2 FOR UPDATE',
       [conversationId, sessionId]
     );
     if (!owner.rowCount) return { state: 'not_found' };
@@ -93,7 +93,7 @@ export async function claimChatTurn({ withTransaction, conversationId, sessionId
        ON CONFLICT (conversation_id, request_id, role) WHERE request_id IS NOT NULL DO NOTHING`,
       [conversationId, userContent, requestId]
     );
-    return { state: 'claimed', history };
+    return { state: 'claimed', history, projectId: owner.rows[0]?.project_id || null };
   });
 }
 
@@ -127,7 +127,7 @@ export async function failChatTurn({ query, conversationId, sessionId, requestId
 
 export async function loadConversationSnapshot({ query, conversationId, sessionId }) {
   const owner = await query(
-    'SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2',
+    'SELECT project_id FROM conversations WHERE id=$1 AND session_id=$2',
     [conversationId, sessionId]
   );
   if (!owner.rowCount) return null;
@@ -151,5 +151,5 @@ export async function loadConversationSnapshot({ query, conversationId, sessionI
       [conversationId, sessionId]
     ),
   ]);
-  return { messages: messages.rows, pending: pending.rows };
+  return { projectId: owner.rows[0]?.project_id || null, messages: messages.rows, pending: pending.rows };
 }

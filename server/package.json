@@ -9,12 +9,12 @@
     "node": "20.x"
   },
   "scripts": {
-    "check:continuity": "node --check index.js && node --check memorySystem.js && node --check conversationHistory.js && node --check chatTurnStore.js && node --check databaseSchemaAudit.js && node --check checkDatabaseSchema.js && node --check test/chatTurnStore.test.js && node --check test/conversationHistory.test.js && node --check test/databaseSchemaAudit.test.js && echo 'Continuity files pass syntax check'",
+    "check:continuity": "node --check index.js && node --check memorySystem.js && node --check conversationHistory.js && node --check chatTurnStore.js && node --check projectStore.js && node --check databaseSchemaAudit.js && node --check checkDatabaseSchema.js && node --check test/chatTurnStore.test.js && node --check test/projectStore.test.js && node --check test/conversationHistory.test.js && node --check test/databaseSchemaAudit.test.js && echo 'Continuity files pass syntax check'",
     "start": "node index.js",
     "dev": "node --watch index.js",
     "fix": "node fix.cjs",
     "seed:force": "node forceReseed.js",
-    "test": "node --test test/authorization.test.js test/chatTurnStore.test.js test/clientScript.test.js test/conversationHistory.test.js test/databaseSchemaAudit.test.js test/learningSafety.test.js test/localModelAuth.test.js test/taskRouter.test.js test/uploadSafety.test.js test/urlSafety.test.js test/visionSecurity.test.js test/webCrawler.test.js test/worldData.test.js",
+    "test": "node --test test/authorization.test.js test/chatTurnStore.test.js test/clientScript.test.js test/conversationHistory.test.js test/databaseSchemaAudit.test.js test/learningSafety.test.js test/localModelAuth.test.js test/projectStore.test.js test/taskRouter.test.js test/uploadSafety.test.js test/urlSafety.test.js test/visionSecurity.test.js test/webCrawler.test.js test/worldData.test.js",
     "db:check": "node checkDatabaseSchema.js",
     "test:smoke": "node test/smoke.mjs",
     "test:conversation-history": "node --test test/conversationHistory.test.js",

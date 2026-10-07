@@ -7,10 +7,11 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     'conversations',
     'conversation_messages',
     'chat_turns',
+    'zearn_projects',
   ]),
   columns: Object.freeze({
     conversations: Object.freeze([
-      'id', 'session_id', 'title', 'created_at', 'updated_at',
+      'id', 'session_id', 'project_id', 'title', 'created_at', 'updated_at',
     ]),
     conversation_messages: Object.freeze([
       'id', 'conversation_id', 'role', 'content', 'created_at', 'request_id',
@@ -19,12 +20,17 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
       'request_id', 'conversation_id', 'session_id', 'payload_hash', 'status',
       'user_content', 'assistant_content', 'attempts', 'created_at', 'updated_at',
     ]),
+    zearn_projects: Object.freeze([
+      'id', 'owner_key', 'name', 'description', 'created_at', 'updated_at',
+    ]),
   }),
   indexes: Object.freeze([
     'idx_convmsgs_request_role',
     'idx_chat_turns_conversation',
     'idx_conversations_session_updated',
     'idx_convmsgs_conversation',
+    'idx_zearn_projects_owner_updated',
+    'idx_conversations_project_updated',
   ]),
 });
 
