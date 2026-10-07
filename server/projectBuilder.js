@@ -89,6 +89,40 @@ export function normalizeProjectFiles(files) {
   });
 }
 
+/** Add a factual Zearn manifest; explicitly mark tests as unexecuted. */
+export function addProjectManifest({ files, name, description = '', stack = [] }) {
+  const normalized = normalizeProjectFiles(files).filter((file) => file.path.toLowerCase() !== 'zearn_project.json');
+  const byPath = new Map(normalized.map((file) => [file.path.toLowerCase(), file]));
+  let packageJson = {};
+  try {
+    const candidate = JSON.parse(byPath.get('package.json')?.content || '{}');
+    if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) packageJson = candidate;
+  } catch {}
+  const scriptEntries = Object.entries(packageJson.scripts || {})
+    .filter(([key, value]) => /^[a-z0-9:_-]{1,40}$/i.test(key) && typeof value === 'string' && value.length <= 160)
+    .slice(0, 20);
+  const dependencies = [packageJson.dependencies, packageJson.devDependencies]
+    .filter((entries) => entries && typeof entries === 'object' && !Array.isArray(entries))
+    .flatMap((entries) => Object.keys(entries)).filter((name, index, all) => all.indexOf(name) === index).slice(0, 100);
+  const entryPoints = [packageJson.main, 'index.html', 'src/index.js', 'src/main.js']
+    .filter((file, index, all) => typeof file === 'string' && byPath.has(file.toLowerCase()) && all.indexOf(file) === index);
+  const manifest = {
+    name: String(name || packageJson.name || 'zearn-project').slice(0, 100),
+    version: typeof packageJson.version === 'string' ? packageJson.version.slice(0, 40) : '1.0.0',
+    description: String(description || '').slice(0, 500),
+    created_by: 'Zearn',
+    stack: [...new Set([...(Array.isArray(stack) ? stack : []), packageJson.type].filter((value) => typeof value === 'string' && value.trim()).map((value) => value.trim().slice(0, 80)))].slice(0, 12),
+    entry_points: entryPoints,
+    commands: Object.fromEntries(scriptEntries),
+    dependencies,
+    tests: { command: typeof packageJson.scripts?.test === 'string' ? 'npm test' : null, status: 'not_run' },
+    deployment: { status: 'not_configured' },
+    generated_at: new Date().toISOString(),
+    zearn_version: process.env.npm_package_version || '4.0.0',
+  };
+  return normalizeProjectFiles([...normalized, { path: 'ZEARN_PROJECT.json', content: JSON.stringify(manifest, null, 2) }]);
+}
+
 /** Parse JSON and JavaScript-family files; never run project code or install deps. */
 export async function validateProjectFiles(files) {
   const normalized = normalizeProjectFiles(files);

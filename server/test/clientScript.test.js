@@ -46,6 +46,12 @@ test('the main inline browser script remains a single valid HTML script block', 
     'users can create project tasks from the sidebar');
   assert.match(script, /async function advanceProjectTask\(taskId,status\)/,
     'users can update task status from the project task list');
+  assert.match(script, /projectId:activeProjectId/,
+    'project builds are associated with the selected project');
+  assert.match(script, /fetch\(API\+'\/api\/artifacts'\+query/,
+    'the sidebar retrieves saved artifacts from the backend');
+  assert.match(script, /saved to ZEARN/,
+    'persisted artifact cards do not claim temporary expiry');
   assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });

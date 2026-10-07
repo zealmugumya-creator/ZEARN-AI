@@ -726,6 +726,13 @@ function getFilePath(filename, ownerId) {
   return fp;
 }
 
+function removeFile(filename, ownerId) {
+  const filePath = getFilePath(filename, ownerId);
+  fs.unlinkSync(filePath);
+  fs.unlinkSync(ownerMetadataPath(filename));
+  return true;
+}
+
 /**
  * Detect file format from a user's chat message.
  */
@@ -779,6 +786,7 @@ export {
   generateProjectArchive,
   listFiles,
   getFilePath,
+  removeFile,
   detectFormat,
   detectInjection,
   getMimeType,
@@ -787,5 +795,5 @@ export {
 };
 
 // Default export for: import docAgent from './docAgent.js'
-const docAgent = { generate, generateProjectArchive, listFiles, getFilePath, detectFormat, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
+const docAgent = { generate, generateProjectArchive, listFiles, getFilePath, removeFile, detectFormat, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
 export default docAgent;

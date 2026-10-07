@@ -5,7 +5,7 @@
 
 ## Executive finding
 
-ZEARN is a working Node/Express + PostgreSQL product with a static browser client, account/chat persistence, multiple model-provider adapters, retrieval, browser image capture, document generation, and a project ZIP generator. It is not yet the persistent, project-centered agentic workspace described in ZEARN 2.0. Several agent and frontend implementations coexist; canonical server-loaded chat history and thread summaries are implemented, and owner-scoped project/task records now have additive schema migrations and basic APIs. The latest project/task slice still needs live database/deployment verification. Durable agent runs, isolated code execution, a real Git workspace, durable artifact lifecycle and a production-ready MCP client remain absent.
+ZEARN is a working Node/Express + PostgreSQL product with a static browser client, account/chat persistence, multiple model-provider adapters, retrieval, browser image capture, document generation, and a project ZIP generator. It is not yet the persistent, project-centered agentic workspace described in ZEARN 2.0. Several agent and frontend implementations coexist; canonical server-loaded chat history and thread summaries are implemented, and owner-scoped project/task records and database-backed project ZIP artifacts now have additive schema migrations and basic APIs. These latest project/task/artifact slices still need live database/deployment verification. Durable agent runs, isolated code execution, a real Git workspace, and a production-ready MCP client remain absent.
 
 At the Phase 1 baseline, the highest-priority issue was production authentication and API tenant ownership. Phase 2 has since enabled production login by default and explicitly in the Render blueprint, then hardened selected routes. This does not yet constitute a full API authorization review: all-route owner checks, HTTP-level cross-account tests, live Render/Pages behavior and device credentials remain open. See the dated Phase 2 delta below.
 
@@ -39,7 +39,7 @@ Browser → Cloudflare Pages static client (`client/`)
 - Newer Supabase screenshots show `knowledge`, `conversations` and `conversation_messages`, but no `chat_turns` in the visible alphabetical list. Render Shell is unavailable on the shown free compute plan. Both base schema files now declare `knowledge_fact_unique UNIQUE (fact)`, matching `knowledgeLoader.js`; prefix-based dedupe/index SQL from the pasted material does not match runtime behavior. A safe additive chat-ledger migration exists locally but requires checking the existing column types and has not been applied.
 - Startup creates tables with `CREATE TABLE IF NOT EXISTS`; SQL schema files also exist in `services/database/`. No single enforced migration runner/version ledger was found in the inspected startup path.
 - `conversations` and `conversation_messages` persist per owner key. List/read/delete check ownership. In the local Phase 3 change set, chat loads recent owner-scoped rows from PostgreSQL, ignores browser history, saves each turn before inference/completion, and uses UUID request IDs with transactional de-duplication, exact-payload checks, replay for completed requests, and a per-conversation active-turn guard. A same-page manual retry reuses the original request ID. The unit/fake-store tests still need database-backed migration, two-account and concurrent-turn integration tests; retry recovery after reload is also missing.
-- An initial owner-scoped project/task domain exists: `zearn_projects`, nullable `conversations.project_id`, and `zearn_tasks`, with basic project/task APIs. Tasks currently have title, description, priority and status only; dependencies, assignments, runs, checkpoints and artifact links are not implemented. The schema and endpoints are source/unit-test verified but have not been verified against the live configured PostgreSQL database.
+- An initial owner-scoped project/task/artifact domain exists: `zearn_projects`, nullable `conversations.project_id`, `zearn_tasks`, and `zearn_artifacts`. Generated project ZIPs can be stored as bounded `BYTEA` data, listed, downloaded and deleted through owner-scoped APIs; the sidebar displays the current owner's saved packages. Tasks currently have title, description, priority and status only; dependencies, assignments, runs, checkpoints and general document artifact indexing are not implemented. The schema and endpoints are source/unit-test verified but have not been verified against the live configured PostgreSQL database.
 
 ### 4. Authentication and tenancy
 
@@ -78,8 +78,8 @@ Browser → Cloudflare Pages static client (`client/`)
 
 ### 9. Files, coding, artifacts and Git
 
-- `docAgent.js` creates documents/spreadsheets/presentations and project ZIPs. The project builder rejects unsafe paths/secrets and checks JSON plus JavaScript syntax with `node --check`, without executing generated code.
-- These are real generation/export capabilities, but a durable artifact catalog, project file workspace, diff/version history, restore workflow and user-scoped artifact lifecycle were not found. Some document downloads are temporary.
+- `docAgent.js` creates documents/spreadsheets/presentations and project ZIPs. The project builder rejects unsafe paths/secrets and checks JSON plus JavaScript syntax with `node --check`, without executing generated code. Project ZIPs can now be copied to an owner-scoped PostgreSQL artifact catalog (6 MiB per file) and revisited from the sidebar; ordinary generated documents still use temporary local files.
+- A project-archive artifact lifecycle exists, but there is no persistent project file workspace, diff/version history, source restore workflow, object-storage adapter, aggregate storage quota, or durable catalog for all document formats.
 - The React API client explicitly says code execution is disabled. No sandboxed generated-code runner, terminal, package manager workflow, Git branch/worktree/checkpoint or repository-aware edit loop was found in the active backend.
 
 ### 10. Vision and God’s Eye View
@@ -111,7 +111,8 @@ Legend: **✓** source/test verified; **◐** partial, conditional or not end-to
 | Git/worktrees | — | — | — | none found in deployed path | — |
 | Vision/image Q&A | ✓ | ✓ | ✓ routed only to configured multimodal provider | browser capture, MIME/size/rate/session guards | ◐ snapshot path exists; provider config/E2E unverified |
 | Continuous camera tracking | ◐ camera UI | — | — | no continuous stream/tracking engine | — |
-| Document generation | ✓ | ✓ | ✓ text model output | DocAgent + temporary download | ◐ generation exists; permanent artifact center absent |
+| Document generation | ✓ | ✓ | ✓ text model output | DocAgent + temporary download | ◐ generated files work; most formats remain temporary |
+| Project ZIP artifacts | ✓ | ✓ | model-produced source | PostgreSQL `BYTEA`, owner-scoped list/download/delete | ◐ implemented in source; DB/deployment not live-verified |
 | Agents/orchestration | ✓ mode UI | ◐ multiple implementations | ✓ routed calls | no durable task/run scheduler | ◐ prompt routing, not full observable runtime |
 | MCP integrations | ✓ panel | ◐ custom adapters | ◐ textual model tool marker | DB/filesystem/calendar/cloud/HTTP | ◐ not protocol-complete MCP; auth/secrets need hardening |
 | Coworking/RBAC | ◐ sharing-like UI | — | — | no project role/ACL workflow found | — |
@@ -125,7 +126,7 @@ Legend: **✓** source/test verified; **◐** partial, conditional or not end-to
 4. **P1 — Frontend and agent duplicates create drift.** The React scaffold and vanilla served page, plus multiple orchestrators, make feature ownership unclear.
 5. **P1 — Project generation is not agentic execution.** It packages source after static checks; no sandboxed build/tests/preview.
 6. **P1 — MCP needs a security review.** JSON configs, session identity, URL/file/database reach and model-text parsing require strict schemas, secret protection, ownership checks and approval tests.
-7. **P2 — No durable project/artifact lifecycle or Git checkpoints.**
+7. **P2 — Durable project ZIPs are an initial slice only; no source workspace, aggregate storage quota, artifact retention controls or Git checkpoints.**
 8. **P2 — Model scores are not evidence-based benchmarks.**
 9. **P2 — Vision is on-demand capture, not live tracking.**
 10. **P2 — Historical learning-loader logs need reconciliation.** Previous Render logs said 572 files were found then only 30 selected.

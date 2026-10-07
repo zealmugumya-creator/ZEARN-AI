@@ -69,6 +69,9 @@ test('generated files are visible and downloadable only by their owner', async (
     assert.ok(fs.existsSync(docAgent.getFilePath(result.filename, 'user:owner-a')));
     assert.throws(() => docAgent.getFilePath(result.filename, 'user:owner-b'), /File not found/);
     assert.throws(() => docAgent.getFilePath(result.filename), /File not found/);
+    assert.throws(() => docAgent.removeFile(result.filename, 'user:owner-b'), /File not found/);
+    assert.equal(docAgent.removeFile(result.filename, 'user:owner-a'), true);
+    assert.equal(fs.existsSync(path.join(docAgent.DOCS_DIR, result.filename)), false);
   } finally {
     if (previousWorkspace === undefined) delete process.env.ZEARN_WORKSPACE;
     else process.env.ZEARN_WORKSPACE = previousWorkspace;

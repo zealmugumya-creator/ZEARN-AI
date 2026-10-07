@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
-import { parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectManifest, parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, isCloudflareWorkersAI } from '../aiProviders.js';
 
@@ -167,4 +167,24 @@ test('validates project JSON and JS syntax without executing project code', asyn
   ]);
   assert.equal(invalid.ok, false);
   assert.match(invalid.issues[0], /syntax check failed/);
+});
+
+test('adds an honest project manifest with detected commands and unrun test status', () => {
+  const files = addProjectManifest({
+    name: 'Example App', description: 'An example project', stack: ['TypeScript', 'React'],
+    files: [
+      { path: 'package.json', content: JSON.stringify({ name: 'example', version: '2.1.0', type: 'module', main: 'src/main.js', scripts: { test: 'vitest run', dev: 'vite' }, dependencies: { react: '^19' } }) },
+      { path: 'src/main.js', content: 'export const ready = true;' },
+    ],
+  });
+  const manifestFile = files.find((file) => file.path === 'ZEARN_PROJECT.json');
+  const manifest = JSON.parse(manifestFile.content);
+  assert.equal(manifest.name, 'Example App');
+  assert.equal(manifest.version, '2.1.0');
+  assert.deepEqual(manifest.stack, ['TypeScript', 'React', 'module']);
+  assert.deepEqual(manifest.entry_points, ['src/main.js']);
+  assert.deepEqual(manifest.commands, { test: 'vitest run', dev: 'vite' });
+  assert.deepEqual(manifest.dependencies, ['react']);
+  assert.deepEqual(manifest.tests, { command: 'npm test', status: 'not_run' });
+  assert.equal(manifest.deployment.status, 'not_configured');
 });

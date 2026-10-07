@@ -39,7 +39,7 @@
 
 ## Phase 4 — Project/workspace domain and migration strategy
 
-**Initial project/task slice implemented:** owner-scoped `zearn_projects` and `zearn_tasks`, project and task list/create/status APIs, conversation-to-project linking, a minimal project/task sidebar, and active-project identity injected as clearly labeled user data into chat context. Additive migrations preserve existing conversations and do not rewrite existing data. Durable agent runs, task dependencies/assignment, automatic planning, decisions/files/artifacts, and coworking remain unimplemented. Live migration/API behavior still needs verification against ZEARN's configured PostgreSQL database.
+**Initial project/task/artifact slices implemented:** owner-scoped `zearn_projects`, `zearn_tasks`, and `zearn_artifacts`; project/task list/create/status APIs; conversation-to-project linking; authenticated artifact list/download/delete; project ZIP persistence in PostgreSQL; and a minimal project/task/artifact sidebar. Selected-project metadata and compact task state reach chat and build prompts as untrusted user context. Additive migrations preserve existing records. Durable agent runs, task dependencies/assignment, automatic planning, project source files, Git, and coworking remain unimplemented. Live migration/API behavior still needs verification against ZEARN's configured PostgreSQL database.
 
 1. Add versioned migrations and a migration ledger for new domain state.
 2. Introduce owner-scoped workspace/project/thread/task/run/artifact IDs and foreign keys.

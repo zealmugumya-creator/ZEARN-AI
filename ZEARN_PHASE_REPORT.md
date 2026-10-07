@@ -208,3 +208,31 @@ The prior continuity and new-chat progress fixes are pushed as `cc1c982`; the ac
 - In Render, confirm the deployment and run the read-only `npm run db:check`; apply the additive project/task migrations to the verified ZEARN Supabase database only if the audit reports them missing.
 - Add HTTP-level cross-owner tests, task dependencies/assignments and structured project decisions before describing this as an orchestrated task graph.
 - Continue with persistent agent runs and safe sandboxed coding only after those foundations are verified.
+
+## Phase 4 follow-up — Durable project ZIP artifacts
+
+**Date:** 2026-10-07
+**Status:** Implemented locally; unit/client/migration tests pass. Live PostgreSQL, storage capacity, and deployment are not verified.
+
+### What changed
+
+- Added an additive `zearn_artifacts` migration and startup DDL. Project build ZIPs up to 6 MiB are stored in PostgreSQL as `BYTEA`, with owner, optional project, filename, format, size and creation time.
+- Added owner-scoped list, download and delete operations. A foreign project ID is rejected during save; an artifact from another owner is not returned.
+- Project builds now attach to the selected project, receive its name/description/task summary as untrusted context, and are saved in the artifact table. The sidebar can retrieve, download and explicitly delete saved packages after navigating away or reloading.
+- Every packaged project receives a generated `ZEARN_PROJECT.json` manifest with detected stack/dependencies/commands and explicit `tests.status: not_run`; a temporary server-side ZIP copy is removed after database storage succeeds.
+- The database stores generated ZIP bytes, so this path no longer depends on Render's ephemeral local disk. Other document formats still use the existing temporary-file path.
+
+### Files changed
+
+- `server/artifactStore.js`, `server/index.js`, `server/databaseSchemaAudit.js`, `server/package.json`
+- `server/test/artifactStore.test.js`, `server/test/clientScript.test.js`, `server/test/databaseSchemaAudit.test.js`
+- `services/database/migrations/20261007_003_project_artifacts.sql`, `client/index.html`
+- `ZEARN_SYSTEM_AUDIT.md`, `ZEARN_ROADMAP.md`, `ZEARN_PHASE_REPORT.md`
+
+### Security, capacity and remaining work
+
+- Artifact bytes and metadata are served only after matching the verified owner key; downloads use authenticated fetch. Artifact deletion requires an explicit user confirmation in the UI.
+- Each ZIP is capped at 6 MiB. No aggregate per-user quota, retention policy, object-storage adapter, or general document artifact catalog exists yet; PostgreSQL capacity should be monitored before broad use.
+- No production database mutation or live deployment verification was performed. Startup DDL is additive, and the matching SQL migration is checked in.
+- Verification: `npm test` **72 passed, 0 failed**; `npm run check`, `npm run check:continuity`, focused client/migration tests, and `git diff --check` passed.
+- Next: push this slice, then verify Render deploy + `npm run db:check`; after live verification, move artifact bytes to a private object-storage bucket if growth warrants it and build the durable agent-run/sandbox layer.

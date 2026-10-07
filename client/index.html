@@ -80,6 +80,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .project-task-row{display:flex;align-items:center;gap:8px;padding:7px 10px;color:var(--text2);font-size:12px}
 .project-task-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .project-task-status{border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text2);font-size:10px;padding:4px;max-width:95px}
+.project-artifact-row{display:flex;align-items:center;gap:8px;padding:7px 10px;color:var(--text2);font-size:12px}
+.project-artifact-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conv-item{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s;position:relative}
 .conv-item:hover,.conv-item.active{background:rgba(0,212,255,.07);color:var(--text)}
 .sb-user{padding:14px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;cursor:pointer}
@@ -597,6 +599,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="sb-section" style="display:flex;align-items:center;justify-content:space-between">Tasks <button class="project-task-status" onclick="createProjectTask()">+ New</button></div>
       <div class="project-list" id="project-task-list"></div>
     </div>
+    <div class="sb-section">Project Artifacts</div>
+    <div class="project-list" id="project-artifact-list" style="max-height:18vh"></div>
     <div class="sb-section">Recent</div>
     <div class="conv-list" id="conv-list"></div>
     <div class="sb-user" id="sb-user">
@@ -929,7 +933,7 @@ async function loadConvs(){
   try{const suffix=activeProjectId?'?projectId='+encodeURIComponent(activeProjectId):'';const r=await fetch(API+'/api/conversations'+suffix,{headers:H()});if(r.ok)convs=await r.json();renderConvs()}catch{}
 }
 async function loadProjects(){
-  try{const r=await fetch(API+'/api/projects',{headers:H(),signal:AbortSignal.timeout(15000)});if(r.ok){const data=await r.json();projects=data.projects||[];renderProjects()}}catch{}
+  try{const r=await fetch(API+'/api/projects',{headers:H(),signal:AbortSignal.timeout(15000)});if(r.ok){const data=await r.json();projects=data.projects||[];renderProjects();loadProjectArtifacts()}}catch{}
 }
 function renderProjects(){
   const el=document.getElementById('project-list');if(!el)return;
@@ -947,9 +951,9 @@ async function createProject(){
 }
 function openProject(id){
   const project=projects.find(p=>p.id===id);if(!project)return;
-  activeProjectId=project.id;activeProjectName=project.name;renderProjects();newChat();loadConvs();loadProjectTasks();
+  activeProjectId=project.id;activeProjectName=project.name;renderProjects();newChat();loadConvs();loadProjectTasks();loadProjectArtifacts();
 }
-function showAllProjects(){activeProjectId=null;activeProjectName='';renderProjects();newChat();loadConvs()}
+function showAllProjects(){activeProjectId=null;activeProjectName='';renderProjects();newChat();loadConvs();loadProjectArtifacts()}
 const TASK_STATUS_LABEL={todo:'To do',in_progress:'In progress',blocked:'Blocked',done:'Done'};
 async function loadProjectTasks(){
   if(!activeProjectId)return;
@@ -972,6 +976,19 @@ async function advanceProjectTask(taskId,status){
   const next={todo:'in_progress',in_progress:'done',blocked:'todo',done:'todo'}[status]||'todo';const projectId=activeProjectId;
   try{const r=await fetch(API+'/api/projects/'+encodeURIComponent(projectId)+'/tasks/'+encodeURIComponent(taskId),{method:'PATCH',headers:H(),body:JSON.stringify({status:next}),signal:AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok)throw new Error(data.error||'Task status could not be updated');if(activeProjectId===projectId)loadProjectTasks()}catch(error){addMsg('assistant','Could not update that task: '+error.message)}
 }
+async function loadProjectArtifacts(){
+  const projectId=activeProjectId;const query=projectId?'?projectId='+encodeURIComponent(projectId):'';
+  try{const r=await fetch(API+'/api/artifacts'+query,{headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Artifacts could not be loaded');const data=await r.json();if(activeProjectId===projectId)renderProjectArtifacts(data.artifacts||[])}catch(error){if(activeProjectId===projectId){const el=document.getElementById('project-artifact-list');if(el)el.innerHTML='<div class="project-item">Artifacts unavailable</div>'}}
+}
+function renderProjectArtifacts(artifacts){
+  const el=document.getElementById('project-artifact-list');if(!el)return;
+  if(!artifacts.length){el.innerHTML='<div class="project-item">No saved artifacts</div>';return}
+  el.innerHTML=artifacts.map(artifact=>`<div class="project-artifact-row"><span class="project-artifact-name" title="${escH(artifact.filename)}">${escH(artifact.filename)}</span><button class="project-task-status" aria-label="Download ${escH(artifact.filename)}" onclick="zearnDownload(apiUrl('/api/artifacts/${encodeURIComponent(String(artifact.id))}/download'),'${escH(artifact.filename)}')">Download</button><button class="project-task-status" aria-label="Delete ${escH(artifact.filename)}" onclick="deleteProjectArtifact('${escH(String(artifact.id))}')">×</button></div>`).join('');
+}
+async function deleteProjectArtifact(artifactId){
+  const artifactIdSafe=String(artifactId);if(!confirm('Delete this saved artifact? This cannot be undone.'))return;
+  try{const r=await fetch(API+'/api/artifacts/'+encodeURIComponent(artifactIdSafe),{method:'DELETE',headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Artifact could not be deleted');loadProjectArtifacts()}catch(error){addMsg('assistant','Could not delete that artifact: '+error.message)}
+}
 function renderConvs(){
   const el=document.getElementById('conv-list');
   const visible=activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs;
@@ -981,7 +998,7 @@ async function openConv(id,title,projectId=null){
   const generation=++convLoadGeneration;
   pendingRecovery=false;
   document.getElementById('send-btn').disabled=busy;
-  if(projectId!==null){activeProjectId=projectId||null;activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects();if(activeProjectId)loadProjectTasks()}
+  if(projectId!==null){activeProjectId=projectId||null;activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects();if(activeProjectId)loadProjectTasks();loadProjectArtifacts()}
   convId=id;document.getElementById('tb-title').textContent=title||'ZEARN AI';renderConvs();
   document.getElementById('welcome').style.display='none';
   const chat=document.getElementById('chat');chat.innerHTML='';
@@ -1268,7 +1285,7 @@ async function sendText(text,retryState=null){
   let submittedBody=null,submittedUrl=null,streamedWrap=null;
   try{
     // Build body
-    const body=retryState?.body||(buildMode?{task:text,language:'auto'}:{message:text||'[Image attached]',mode:activeMode,requestId:crypto.randomUUID()});
+    const body=retryState?.body||(buildMode?{task:text,language:'auto',projectId:activeProjectId}:{message:text||'[Image attached]',mode:activeMode,requestId:crypto.randomUUID()});
     if(!retryState&&!buildMode&&imgData)body.image=imgData,body.imageMime=imgMime;
     submittedBody=body;
 
@@ -1340,7 +1357,7 @@ async function sendText(text,retryState=null){
                 <span class="zfc-icon">${ficon}</span>
                 <div class="zfc-info">
                   <div class="zfc-name">${p.filename}</div>
-                  <div class="zfc-meta">${ext}${kb ? ' · '+kb : ''} · expires in 72h</div>
+                  <div class="zfc-meta">${ext}${kb ? ' · '+kb : ''} · ${p.persistent?'saved to ZEARN':'expires in 72h'}</div>
                 </div>
               </div>
               ${prevTxt ? `<div class="zfc-preview-area" id="prev-${p.file_id}">${prevTxt}</div>` : ''}
