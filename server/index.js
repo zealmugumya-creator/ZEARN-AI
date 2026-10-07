@@ -46,7 +46,7 @@ import { randomUUID } from 'node:crypto';
 
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool, withTransaction } from './db.js';
-import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId } from './chatTurnStore.js';
+import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from './chatTurnStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
@@ -1178,15 +1178,11 @@ app.get('/api/conversations', resolveConversationIdentity, async (req, res) => {
 // GET /api/conversations/:id — full message history
 app.get('/api/conversations/:id', resolveConversationIdentity, async (req, res) => {
   try {
-    const owner = await query('SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2', [req.params.id, req.conversationOwnerKey]);
-    if (!owner.rowCount) return res.status(404).json({ error: 'Conversation not found' });
-    const r = await query(
-      `SELECT m.role, m.content, m.created_at FROM conversation_messages m
-       JOIN conversations c ON c.id=m.conversation_id
-       WHERE c.id=$1 AND c.session_id=$2 ORDER BY m.id ASC LIMIT 500`,
-      [req.params.id, req.conversationOwnerKey]
-    );
-    res.json({ id: req.params.id, messages: r.rows });
+    const snapshot = await loadConversationSnapshot({
+      query, conversationId: req.params.id, sessionId: req.conversationOwnerKey,
+    });
+    if (!snapshot) return res.status(404).json({ error: 'Conversation not found' });
+    res.json({ id: req.params.id, ...snapshot });
   } catch(e) { res.status(500).json({ error: 'Unable to load conversation' }); }
 });
 

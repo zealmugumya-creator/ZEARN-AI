@@ -890,7 +890,7 @@ function skipIntro(){
 }
 
 // ── App ───────────────────────────────────────────────────────
-let convId=null,convs=[],busy=false,activeMode='chat',autoSpeak=false;
+let convId=null,convs=[],busy=false,activeMode='chat',autoSpeak=false,convLoadGeneration=0,pendingRecovery=false;
 let imgData=null,imgMime=null;
 let avListening=false,avSpeaking=false,avMuted=false,avRec=null,avHistory=[];
 
@@ -919,11 +919,61 @@ function renderConvs(){
   el.innerHTML=convs.slice(0,30).map(c=>`<div class="conv-item${c.id===convId?' active':''}" onclick="openConv('${c.id}','${escH(c.title||'Untitled')}')">${escH((c.title||'Untitled').slice(0,36))}</div>`).join('');
 }
 async function openConv(id,title){
+  const generation=++convLoadGeneration;
+  pendingRecovery=false;
+  document.getElementById('send-btn').disabled=busy;
   convId=id;document.getElementById('tb-title').textContent=title||'ZEARN AI';renderConvs();
   document.getElementById('welcome').style.display='none';
   const chat=document.getElementById('chat');chat.innerHTML='';
-  try{const r=await fetch(API+'/api/conversations/'+id,{headers:H()});if(r.ok){const d=await r.json();(d.messages||[]).forEach(m=>addMsg(m.role==='user'?'user':'assistant',m.content))}}catch{}
+  try{
+    const r=await fetch(API+'/api/conversations/'+id,{headers:H(),signal:AbortSignal.timeout(15000)});
+    if(r.ok&&generation===convLoadGeneration){
+      const d=await r.json();renderConversationMessages(d.messages||[]);
+      const active=(d.pending||[]).filter(turn=>turn.status==='processing');
+      const failed=(d.pending||[]).filter(turn=>turn.status==='failed');
+      if(active.length)recoverPendingConversation(id,generation,active.map(turn=>turn.request_id));
+      else if(failed.length)addMsg('assistant','Your last message was saved, but ZEARN could not finish its reply. You can send a new message to continue.');
+    }
+  }catch{if(generation===convLoadGeneration)addMsg('assistant','Could not load this conversation. Check your connection and try opening it again.');}
   if(window.innerWidth<=700)closeSidebar();
+}
+function renderConversationMessages(messages){
+  const chat=document.getElementById('chat');chat.innerHTML='';
+  messages.forEach(m=>addMsg(m.role==='user'?'user':'assistant',m.content));
+}
+async function recoverPendingConversation(id,generation,requestIds){
+  pendingRecovery=true;document.getElementById('send-btn').disabled=true;
+  const typingId='recovery_'+generation;
+  const addProgress=()=>{
+    if(document.getElementById(typingId))return;
+    const row=document.createElement('div');row.className='msg-wrap assistant';row.id=typingId;
+    row.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg"><div class="orch-thinking"><div class="orch-dots"><span></span><span></span><span></span></div> ZEARN is still working on your saved message...</div></div></div>';
+    document.getElementById('chat').appendChild(row);row.scrollIntoView({block:'end'});
+  };
+  addProgress();
+  const deadline=Date.now()+5*60*1000;
+  while(Date.now()<deadline&&generation===convLoadGeneration&&convId===id){
+    await new Promise(resolve=>setTimeout(resolve,4000));
+    if(generation!==convLoadGeneration||convId!==id)break;
+    try{
+      const r=await fetch(API+'/api/conversations/'+id,{headers:H(),signal:AbortSignal.timeout(15000)});
+      if(!r.ok)throw new Error('Conversation status unavailable');
+      const snapshot=await r.json();
+      const active=(snapshot.pending||[]).filter(turn=>turn.status==='processing'&&requestIds.includes(turn.request_id));
+      if(active.length){addProgress();continue;}
+      if(generation!==convLoadGeneration||convId!==id)break;
+      renderConversationMessages(snapshot.messages||[]);
+      const completed=(snapshot.messages||[]).some(m=>m.role==='assistant'&&requestIds.includes(m.request_id));
+      if(!completed)addMsg('assistant','ZEARN could not finish the reply. Your message is saved; you can send a new message to continue.');
+      pendingRecovery=false;document.getElementById('send-btn').disabled=busy;
+      return;
+    }catch{}
+  }
+  if(generation===convLoadGeneration&&convId===id){
+    const progress=document.getElementById(typingId);if(progress)progress.remove();
+    addMsg('assistant','This reply is taking longer than expected. Your message is saved; you can send a new message, or reopen this chat later to check again.');
+    pendingRecovery=false;document.getElementById('send-btn').disabled=busy;
+  }
 }
 
 // ── Health ────────────────────────────────────────────────────
@@ -939,6 +989,8 @@ function setMode(m){
 
 // ── Chat ──────────────────────────────────────────────────────
 function newChat(){
+  convLoadGeneration++;pendingRecovery=false;
+  document.getElementById('send-btn').disabled=busy;
   convId=null;document.getElementById('tb-title').textContent='ZEARN AI';
   document.getElementById('chat').innerHTML='<div id="welcome">'+document.getElementById('welcome').innerHTML+'</div>';
   document.getElementById('welcome').style.display='';
@@ -947,7 +999,7 @@ function newChat(){
 function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
 async function sendMsg(){
   const inp=document.getElementById('inp');
-  const text=inp.value.trim();if(!text&&!imgData)return;if(busy)return;
+  const text=inp.value.trim();if(!text&&!imgData)return;if(busy||pendingRecovery)return;
   inp.value='';autoResize();
   await sendText(text);
 }
@@ -1130,7 +1182,7 @@ async function showMemory() {
 
 async function sendText(text,retryState=null){
   if(checkSpecialCommands(text))return;
-  if(busy)return;busy=true;
+  if(busy||pendingRecovery)return;busy=true;
   document.getElementById('send-btn').disabled=true;
   if(!retryState)document.getElementById('welcome').style.display='none';
 

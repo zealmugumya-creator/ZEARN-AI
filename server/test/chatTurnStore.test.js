@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { claimChatTurn, classifyExistingChatTurn, hashChatPayload, isValidChatRequestId } from '../chatTurnStore.js';
+import { claimChatTurn, classifyExistingChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from '../chatTurnStore.js';
 
 const requestId = 'b3e1f082-3511-4c53-9f0d-1b3dc8b6599d';
 
@@ -82,4 +82,38 @@ test('claims a turn once, blocks parallel turns, and replays a completed key', a
 
   const reused = await claimChatTurn({ ...base, requestId, payloadHash: 'different', userContent: 'changed payload' });
   assert.equal(reused.state, 'key_reused');
+});
+
+test('loads conversation messages and only fresh pending turn metadata for the owner', async () => {
+  const calls = [];
+  const snapshot = await loadConversationSnapshot({
+    conversationId: 'conv-1', sessionId: 'owner-1',
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes('FROM conversations')) return { rowCount: 1, rows: [{}] };
+      if (sql.includes('FROM conversation_messages')) return { rowCount: 1, rows: [{ role: 'user', content: 'hello', request_id: requestId }] };
+      if (sql.includes('FROM chat_turns')) return { rowCount: 1, rows: [{ request_id: requestId, status: 'processing' }] };
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  });
+  assert.equal(snapshot.messages[0].content, 'hello');
+  assert.equal(snapshot.pending[0].request_id, requestId);
+  assert.match(calls[1].sql, /c\.id=\$1 AND c\.session_id=\$2/);
+  assert.deepEqual(calls[1].params, ['conv-1', 'owner-1']);
+  assert.match(calls[2].sql, /session_id=\$2/);
+  assert.match(calls[2].sql, /updated_at > NOW\(\) - INTERVAL '5 minutes'/);
+  assert.deepEqual(calls[2].params, ['conv-1', 'owner-1']);
+});
+
+test('does not load conversation content for a non-owner', async () => {
+  const queriedTables = [];
+  const snapshot = await loadConversationSnapshot({
+    conversationId: 'conv-1', sessionId: 'owner-2',
+    query: async (sql) => {
+      queriedTables.push(sql.includes('FROM conversations') ? 'conversations' : 'content');
+      return { rowCount: 0, rows: [] };
+    },
+  });
+  assert.equal(snapshot, null);
+  assert.deepEqual(queriedTables, ['conversations']);
 });

@@ -26,6 +26,8 @@
 
 **Progress (local, not deployed):** chat history is loaded from owner-scoped PostgreSQL rows; browser-provided history is ignored; user/assistant turns are persisted around inference; rolling summaries are tied to the active conversation. UUID request IDs provide transactional duplicate detection and replay for completed requests, with a per-conversation active-turn guard. A same-page manual retry reuses its original payload and request ID; automatic POST retries remain disabled. A read-only schema preflight is available. Live PostgreSQL migration/concurrency and cross-account tests, retry recovery after reload, and structured decisions/tasks remain.
 
+**Additional continuity progress:** the conversation endpoint now includes owner-checked active/failed turn metadata; reopening a chat polls active saved turns, shows progress, and reloads the canonical transcript on completion. Unit/browser-script coverage passes, but production PostgreSQL/HTTP integration and durable retry of failed requests remain open.
+
 1. Load canonical recent messages by `(conversation_id, verified_owner)` before inference; browser history becomes cache only.
 2. Persist user input before inference and assistant output after; make writes idempotent and surface persistence errors.
 3. Scope summaries to a thread; keep profile and long-term user memory separate.

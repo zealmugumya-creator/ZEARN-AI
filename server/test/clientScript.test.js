@@ -30,6 +30,12 @@ test('the main inline browser script remains a single valid HTML script block', 
     'a stalled conversation-save request times out instead of leaving the composer locked');
   assert.match(script, /if\(p\.text\)\{\s*mountResponse\(\);/,
     'the thinking state remains mounted until the server sends the first response text');
+  assert.match(script, /recoverPendingConversation\(id,generation,active\.map\(turn=>turn\.request_id\)\)/,
+    'reopening a conversation resumes visible progress for an active saved turn');
+  assert.match(script, /pendingRecovery=true;document\.getElementById\('send-btn'\)\.disabled=true/,
+    'the composer cannot create conflicting turns while a recovered turn is active');
+  assert.match(script, /snapshot\.messages\|\|\[\]/,
+    'recovered conversations refresh from canonical server messages');
   assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });

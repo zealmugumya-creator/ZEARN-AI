@@ -124,3 +124,32 @@ export async function failChatTurn({ query, conversationId, sessionId, requestId
     [requestId, conversationId, sessionId]
   );
 }
+
+export async function loadConversationSnapshot({ query, conversationId, sessionId }) {
+  const owner = await query(
+    'SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2',
+    [conversationId, sessionId]
+  );
+  if (!owner.rowCount) return null;
+
+  const [messages, pending] = await Promise.all([
+    query(
+      `SELECT m.role, m.content, m.created_at, m.request_id
+       FROM conversation_messages m
+       JOIN conversations c ON c.id=m.conversation_id
+       WHERE c.id=$1 AND c.session_id=$2
+       ORDER BY m.id ASC LIMIT 500`,
+      [conversationId, sessionId]
+    ),
+    query(
+      `SELECT request_id, status, updated_at
+       FROM chat_turns
+       WHERE conversation_id=$1 AND session_id=$2
+         AND ((status='processing' AND updated_at > NOW() - INTERVAL '5 minutes')
+           OR (status='failed' AND updated_at > NOW() - INTERVAL '10 minutes'))
+       ORDER BY updated_at ASC LIMIT 3`,
+      [conversationId, sessionId]
+    ),
+  ]);
+  return { messages: messages.rows, pending: pending.rows };
+}

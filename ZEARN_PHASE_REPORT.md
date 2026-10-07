@@ -112,7 +112,7 @@
 ## Security and performance considerations
 
 - This removes browser role injection from the primary chat history path and keeps reads/writes owner-scoped. It does not replace a full HTTP-level authorization test suite.
-- User content is persisted before inference. If the provider fails, that user turn remains without an assistant response; the same-page retry reuses its request ID, but reload recovery and explicit polling for an active request are still needed.
+- User content is persisted before inference. If the provider fails, that user turn remains without an assistant response; the same-page retry reuses its request ID. Reopening a chat now detects recent failed/active turns and polls active work, but it does not reconstruct and resend a failed request payload after reload.
 - The transcript is bounded to 12 recent rows and each row to 8,000 characters. PostgreSQL reads/writes add latency to chat turns; production timing has not been measured.
 - The database-ledger behavior is unit-tested against a fake transaction store, not an actual PostgreSQL instance. A retry button handles failures while the current page remains open; manually submitting a new message after losing that page can still create another turn.
 - Summaries are model-generated content and are labeled as saved context, not instructions. Memory edit/forget controls and structured task/decision state remain missing.
@@ -122,12 +122,12 @@
 1. Run `npm run db:check` in the Zearn backend environment with its existing `DATABASE_URL`; inspect the missing-object report before applying any migration. This check does not change the database.
 2. Confirm Render's `DATABASE_URL` targets ZEARN's Supabase project, then apply the additive migration only after review; do not point it at Agribridge.
 3. Verify the additive PostgreSQL DDL and claim/replay behavior against a disposable PostgreSQL test database; add owner-isolation, refresh, summary-compaction, and parallel-thread HTTP tests.
-4. Persist pending retry state safely across reloads and add a status/poll endpoint so an active request can be resumed without a blind resend.
+4. Extend recovery with a durable retry payload/status policy (without storing image secrets in browser storage) and an end-to-end HTTP test against PostgreSQL.
 5. Add explicit topic, active-task, unresolved-question and decision state, plus user memory controls.
 6. Continue Phase 2's route-by-route authorization gate in parallel; do not claim the full workspace is complete.
 7. After continuity tests pass, build the durable project/workspace/task/artifact domain (Phase 4), then the sandboxed coding/runtime workflow.
 
-Changes remain local. No commit, push, Render dashboard action, deployment, or production database mutation was performed.
+The prior continuity and new-chat progress fixes are pushed as `cc1c982`; Render deployment is not verified. The active-turn recovery slice described below is local and uncommitted. No production database mutation was performed.
 
 ## Phase 3 follow-up — Supabase verification and mobile send feedback
 
@@ -135,4 +135,8 @@ Changes remain local. No commit, push, Render dashboard action, deployment, or p
 - User-provided Render Deploys screenshot confirms commit `4cd8d40` reached Live. User-provided conversation screenshots show successful same-thread recall, and the ledger query shows three completed turns with one user and one assistant row each.
 - The user then reported a later send appeared stuck, with no thinking indicator, and subsequent sends were blocked. The frontend showed progress only after new-conversation creation completed, and that create request had no timeout. This was a plausible source of silent waiting; this diagnosis does not establish the exact cause of that particular production request.
 - The first follow-up fix renders progress before creating a conversation and bounds that request with a 20-second timeout, restoring the send control with an explanatory error on timeout. A further local fix keeps the thinking indicator mounted until the first streamed reply text arrives, avoiding a blank assistant bubble while the provider is still working.
-- The same-page checks now assert that new-chat progress appears before the save request, conversation save has a timeout, and stream headers alone do not clear the thinking state. Validation of the earlier pushed fix passed 57 tests; the additional first-token change must pass the suite before it is committed and deployed.
+- The same-page checks assert that new-chat progress appears before the save request, conversation save has a timeout, and stream headers alone do not clear the thinking state. The latest full suite passed: 57 tests, 0 failures; `npm run check:continuity` and `git diff --check` also passed.
+- The first-token progress fix is pushed as `cc1c982` (`fix: keep thinking state until first token`). The earlier new-chat progress fix is `f7a7661`. This confirms GitHub received the code, not that Render completed a deployment.
+- A subsequent recovery slice adds owner-scoped in-progress/failed turn metadata to conversation loads. Reopening a chat with an active turn restores a visible progress row, polls the canonical conversation, refreshes the saved assistant reply when it completes, and releases the composer when the turn ends or exceeds the five-minute recovery window. Failed turns show a clear message instead of an unexplained blank transcript. This recovery slice is local and is not yet pushed or deployed.
+- The latest test run after this recovery slice passed **59 tests, 0 failures**, and `npm run check:continuity` passed. The recovery helper is unit-tested for owner isolation and pending-turn query scope; browser tests verify visible recovery and composer locking. No live PostgreSQL/Render integration test has been run.
+- This recovery slice changes `server/chatTurnStore.js`, `server/index.js`, `server/test/chatTurnStore.test.js`, `server/test/clientScript.test.js`, and `client/index.html`, in addition to this report.
