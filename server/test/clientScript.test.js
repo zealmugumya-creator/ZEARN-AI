@@ -40,6 +40,12 @@ test('the main inline browser script remains a single valid HTML script block', 
     'the workspace loads owner-scoped projects from the backend');
   assert.match(script, /projectId:activeProjectId/,
     'new conversations are attached to the selected project');
+  assert.match(script, /encodeURIComponent\(projectId\)\+'\/tasks'/,
+    'the selected project loads its persisted task list');
+  assert.match(script, /async function createProjectTask\(\)/,
+    'users can create project tasks from the sidebar');
+  assert.match(script, /async function advanceProjectTask\(taskId,status\)/,
+    'users can update task status from the project task list');
   assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });

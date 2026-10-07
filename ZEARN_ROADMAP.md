@@ -39,7 +39,7 @@
 
 ## Phase 4 — Project/workspace domain and migration strategy
 
-**Initial project-container slice implemented locally:** owner-scoped `zearn_projects`, project listing/details/creation APIs, conversation-to-project linking, a minimal project selector in the sidebar, and active-project identity injected as clearly labeled user data into chat context. The additive migration preserves existing conversations with `project_id=NULL`. HTTP/database integration, task graph, durable project decisions/files/artifacts, and coworking remain unimplemented.
+**Initial project/task slice implemented:** owner-scoped `zearn_projects` and `zearn_tasks`, project and task list/create/status APIs, conversation-to-project linking, a minimal project/task sidebar, and active-project identity injected as clearly labeled user data into chat context. Additive migrations preserve existing conversations and do not rewrite existing data. Durable agent runs, task dependencies/assignment, automatic planning, decisions/files/artifacts, and coworking remain unimplemented. Live migration/API behavior still needs verification against ZEARN's configured PostgreSQL database.
 
 1. Add versioned migrations and a migration ledger for new domain state.
 2. Introduce owner-scoped workspace/project/thread/task/run/artifact IDs and foreign keys.

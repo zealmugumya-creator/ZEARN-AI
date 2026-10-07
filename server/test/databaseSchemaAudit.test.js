@@ -67,6 +67,16 @@ test('project migration preserves existing conversations and uses an owner-scope
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
 });
 
+test('project-task migration is additive and constrains task state', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261007_002_project_tasks.sql'), 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.zearn_tasks/i);
+  assert.match(sql, /status IN \('todo', 'in_progress', 'blocked', 'done'\)/i);
+  assert.match(sql, /priority IN \('low', 'normal', 'high'\)/i);
+  assert.match(sql, /ON DELETE CASCADE/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
 test('runtime knowledge cleanup keeps the newest exact duplicate, not shared-prefix facts', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const source = await readFile(path.resolve(testDir, '../knowledgeLoader.js'), 'utf8');

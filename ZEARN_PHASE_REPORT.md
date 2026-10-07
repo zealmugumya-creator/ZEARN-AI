@@ -174,3 +174,36 @@ The prior continuity and new-chat progress fixes are pushed as `cc1c982`; the ac
 - Add project settings/update controls, structured decisions/tasks, durable artifacts and workspace membership/roles.
 - Run the new additive migration against the verified ZEARN database (or confirm the startup DDL created the same objects) and run `npm run db:check`.
 - Verify project isolation with two real accounts and confirm Render deployment before relying on the sidebar feature.
+
+## Phase 4 follow-up — Durable project task tracking
+
+**Date:** 2026-10-07
+**Status:** Implemented and locally verified; deployment/database state not verified.
+
+### What changed
+
+- Added additive migration `20261007_002_project_tasks.sql` for owner-scoped tasks related to a project. Existing records are not rewritten.
+- Added project task list/create/status APIs. All SQL predicates require the verified owner and project; task fields and status transitions are bounded.
+- Added a small sidebar task list for the selected project with create and status controls. This is manually managed task tracking; it does not imply automatic planning or agent execution.
+- Extended the read-only schema audit and browser/store/migration tests.
+
+### Files changed
+
+- `server/taskStore.js`, `server/index.js`, `server/databaseSchemaAudit.js`, `server/package.json`
+- `server/test/taskStore.test.js`, `server/test/clientScript.test.js`, `server/test/databaseSchemaAudit.test.js`
+- `services/database/migrations/20261007_002_project_tasks.sql`, `client/index.html`
+- `ZEARN_SYSTEM_AUDIT.md`, `ZEARN_ROADMAP.md`, `ZEARN_PHASE_REPORT.md`
+
+### Verification and security
+
+- Focused client-script test and continuity syntax check passed.
+- The first full-suite attempt exposed one overly specific client-source assertion; it was corrected. Final checks passed: `npm test` (**68 passed, 0 failed**), `npm run check`, and `npm run check:continuity`.
+- Owner scoping is asserted in task-store SQL tests. No live PostgreSQL migration, two-account HTTP integration, Render deploy or Pages verification was performed.
+- No production database changes were made.
+
+### Remaining work / next phase
+
+- Run the full test suite and general syntax checks; then push the verified source changes.
+- In Render, confirm the deployment and run the read-only `npm run db:check`; apply the additive project/task migrations to the verified ZEARN Supabase database only if the audit reports them missing.
+- Add HTTP-level cross-owner tests, task dependencies/assignments and structured project decisions before describing this as an orchestrated task graph.
+- Continue with persistent agent runs and safe sandboxed coding only after those foundations are verified.

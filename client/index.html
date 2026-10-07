@@ -77,6 +77,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .project-list{flex:0 1 auto;max-height:28vh;overflow-y:auto;padding:4px 8px;scrollbar-width:thin}
 .project-item{padding:9px 12px;border-radius:10px;color:var(--text2);font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .project-item:hover,.project-item.active{background:var(--surface2);color:var(--cyan)}
+.project-task-row{display:flex;align-items:center;gap:8px;padding:7px 10px;color:var(--text2);font-size:12px}
+.project-task-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-task-status{border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text2);font-size:10px;padding:4px;max-width:95px}
 .conv-item{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s;position:relative}
 .conv-item:hover,.conv-item.active{background:rgba(0,212,255,.07);color:var(--text)}
 .sb-user{padding:14px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;cursor:pointer}
@@ -590,6 +593,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <button class="project-item" id="all-projects" onclick="showAllProjects()">All conversations</button>
     <div class="sb-section">Projects</div>
     <div class="project-list" id="project-list"></div>
+    <div id="project-task-section" hidden>
+      <div class="sb-section" style="display:flex;align-items:center;justify-content:space-between">Tasks <button class="project-task-status" onclick="createProjectTask()">+ New</button></div>
+      <div class="project-list" id="project-task-list"></div>
+    </div>
     <div class="sb-section">Recent</div>
     <div class="conv-list" id="conv-list"></div>
     <div class="sb-user" id="sb-user">
@@ -928,6 +935,7 @@ function renderProjects(){
   const el=document.getElementById('project-list');if(!el)return;
   el.innerHTML=projects.map(p=>`<div class="project-item${p.id===activeProjectId?' active':''}" title="${escH(p.name)}" onclick="openProject('${escH(String(p.id))}')">${escH(p.name)}</div>`).join('');
   document.getElementById('all-projects')?.classList.toggle('active',!activeProjectId);
+  const taskSection=document.getElementById('project-task-section');if(taskSection)taskSection.hidden=!activeProjectId;
 }
 async function createProject(){
   const name=prompt('Name your project');if(name===null||!name.trim())return;
@@ -939,9 +947,31 @@ async function createProject(){
 }
 function openProject(id){
   const project=projects.find(p=>p.id===id);if(!project)return;
-  activeProjectId=project.id;activeProjectName=project.name;renderProjects();newChat();loadConvs();
+  activeProjectId=project.id;activeProjectName=project.name;renderProjects();newChat();loadConvs();loadProjectTasks();
 }
 function showAllProjects(){activeProjectId=null;activeProjectName='';renderProjects();newChat();loadConvs()}
+const TASK_STATUS_LABEL={todo:'To do',in_progress:'In progress',blocked:'Blocked',done:'Done'};
+async function loadProjectTasks(){
+  if(!activeProjectId)return;
+  const projectId=activeProjectId;
+  try{const r=await fetch(API+'/api/projects/'+encodeURIComponent(projectId)+'/tasks',{headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Tasks could not be loaded');const data=await r.json();if(activeProjectId===projectId)renderProjectTasks(data.tasks||[])}catch(error){if(activeProjectId===projectId){const el=document.getElementById('project-task-list');if(el)el.innerHTML='<div class="project-item">Tasks unavailable</div>'}}
+}
+function renderProjectTasks(tasks){
+  const el=document.getElementById('project-task-list');if(!el)return;
+  if(!tasks.length){el.innerHTML='<div class="project-item">No tasks yet</div>';return}
+  el.innerHTML=tasks.map(task=>`<div class="project-task-row"><span class="project-task-title" title="${escH(task.description||task.title)}">${escH(task.title)}</span><button class="project-task-status" aria-label="Change status for ${escH(task.title)}" onclick="advanceProjectTask('${escH(String(task.id))}','${escH(task.status)}')">${TASK_STATUS_LABEL[task.status]||'To do'}</button></div>`).join('');
+}
+async function createProjectTask(){
+  if(!activeProjectId)return;
+  const title=prompt('What needs to be done?');if(title===null||!title.trim())return;
+  const projectId=activeProjectId;
+  try{const r=await fetch(API+'/api/projects/'+encodeURIComponent(projectId)+'/tasks',{method:'POST',headers:H(),body:JSON.stringify({title:title.trim()}),signal:AbortSignal.timeout(20000)});const data=await r.json();if(!r.ok)throw new Error(data.error||'Task could not be created');if(activeProjectId===projectId)loadProjectTasks()}catch(error){addMsg('assistant','Could not create that task: '+error.message)}
+}
+async function advanceProjectTask(taskId,status){
+  if(!activeProjectId)return;
+  const next={todo:'in_progress',in_progress:'done',blocked:'todo',done:'todo'}[status]||'todo';const projectId=activeProjectId;
+  try{const r=await fetch(API+'/api/projects/'+encodeURIComponent(projectId)+'/tasks/'+encodeURIComponent(taskId),{method:'PATCH',headers:H(),body:JSON.stringify({status:next}),signal:AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok)throw new Error(data.error||'Task status could not be updated');if(activeProjectId===projectId)loadProjectTasks()}catch(error){addMsg('assistant','Could not update that task: '+error.message)}
+}
 function renderConvs(){
   const el=document.getElementById('conv-list');
   const visible=activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs;
@@ -951,7 +981,7 @@ async function openConv(id,title,projectId=null){
   const generation=++convLoadGeneration;
   pendingRecovery=false;
   document.getElementById('send-btn').disabled=busy;
-  if(projectId!==null){activeProjectId=projectId||null;activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects()}
+  if(projectId!==null){activeProjectId=projectId||null;activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects();if(activeProjectId)loadProjectTasks()}
   convId=id;document.getElementById('tb-title').textContent=title||'ZEARN AI';renderConvs();
   document.getElementById('welcome').style.display='none';
   const chat=document.getElementById('chat');chat.innerHTML='';

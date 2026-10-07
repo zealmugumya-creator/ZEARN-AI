@@ -48,6 +48,7 @@ import { randomUUID } from 'node:crypto';
 import { getPool, query, healthCheck, closePool, withTransaction } from './db.js';
 import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from './chatTurnStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
+import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
@@ -366,6 +367,19 @@ async function setupConversationTables() {
     )`);
   await query(`CREATE INDEX IF NOT EXISTS idx_zearn_projects_owner_updated
     ON zearn_projects(owner_key, updated_at DESC)`);
+  await query(`CREATE TABLE IF NOT EXISTS zearn_tasks (
+    id TEXT PRIMARY KEY,
+    owner_key TEXT NOT NULL,
+    project_id TEXT NOT NULL REFERENCES zearn_projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 180),
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in_progress', 'blocked', 'done')),
+    priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_zearn_tasks_project_status
+    ON zearn_tasks(owner_key, project_id, status, updated_at DESC)`);
   await query(`
     CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY,
@@ -1242,6 +1256,46 @@ app.get('/api/projects/:id', resolveConversationIdentity, async (req, res) => {
   } catch (error) {
     console.error('[Projects] load failed:', error.message);
     res.status(500).json({ error: 'Could not load project' });
+  }
+});
+
+app.get('/api/projects/:projectId/tasks', resolveConversationIdentity, async (req, res) => {
+  try {
+    const tasks = await listProjectTasks({ query, ownerKey: req.conversationOwnerKey, projectId: req.params.projectId });
+    res.json({ tasks });
+  } catch (error) {
+    console.error('[Tasks] list failed:', error.message);
+    res.status(500).json({ error: 'Could not load project tasks' });
+  }
+});
+
+app.post('/api/projects/:projectId/tasks', resolveConversationIdentity, async (req, res) => {
+  try {
+    const result = await createTask({
+      query, ownerKey: req.conversationOwnerKey, projectId: req.params.projectId,
+      id: crypto.randomUUID(), input: req.body || {},
+    });
+    if (result.notFound) return res.status(404).json({ error: 'Project not found' });
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    res.status(201).json(result.task);
+  } catch (error) {
+    console.error('[Tasks] create failed:', error.message);
+    res.status(500).json({ error: 'Could not create task' });
+  }
+});
+
+app.patch('/api/projects/:projectId/tasks/:taskId', resolveConversationIdentity, async (req, res) => {
+  try {
+    const result = await updateProjectTask({
+      query, ownerKey: req.conversationOwnerKey, projectId: req.params.projectId,
+      taskId: req.params.taskId, patch: req.body,
+    });
+    if (result.notFound) return res.status(404).json({ error: 'Task not found' });
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    res.json(result.task);
+  } catch (error) {
+    console.error('[Tasks] update failed:', error.message);
+    res.status(500).json({ error: 'Could not update task' });
   }
 });
 
