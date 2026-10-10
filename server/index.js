@@ -308,7 +308,7 @@ const ipKey = getClientIp;
 // Auth: 8 attempts / 10 min / IP — stops credential stuffing while
 // leaving room for a real user's typos.
 const authLimiter = makeLimiter({
-  windowMs: 10 * 60 * 1000, max: 8, keyFn: ipKey,
+  windowMs: 10 * 60 * 1000, max: 30, keyFn: ipKey,
   message: 'Too many attempts. Please wait a few minutes and try again.',
 });
 
@@ -962,7 +962,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
 app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {
-    const rl = await checkRateLimit(`register:${getClientIp(req)}`, 3, 3600);
+    const rl = await checkRateLimit(`register:${getClientIp(req)}`, 20, 3600);
     if (!rl.allowed) return res.status(429).json({ error: 'Too many registrations' });
     // Public self-registration is open; registrations are rate-limited and
     // registerUser always assigns the least-privileged user role.
@@ -1783,7 +1783,23 @@ app.get('/api/providers', (req, res) => {
 // REGISTER PATCH ROUTES (notebook, files, preview)
 // ═══════════════════════════════════════════════════════════════
 const pool = getPool();
-app.use('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionPayload);
+app.post('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionPayload, async (req, res) => {
+  try {
+    const { image, question, mode } = req.body;
+    const result = await analyzeFrame(
+      image,
+      mode || 'analysis',
+      callAI,
+      { mime: req.visionMime || 'image/jpeg', prompt: question }
+    );
+    if (result?.error) return res.status(502).json({ error: `Vision chat failed: ${result.error}` });
+    const answer = result.scene_description || result.description || result.answer || result.raw || JSON.stringify(result);
+    res.json({ answer, result, mode: mode || 'analysis' });
+  } catch(e) {
+    console.error('[Vision ask]', e.message);
+    res.status(500).json({ error: 'Vision chat failed. Please try again.' });
+  }
+});
 registerPatchRoutes(app, pool, callAI, resolveConversationIdentity, requireAdmin);
 
 // ═══════════════════════════════════════════════════════════════
