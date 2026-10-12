@@ -670,6 +670,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
 
     <div id="inputbar">
+      <div id="file-preview" style="display:none;padding:6px 12px;color:var(--cyan2);font-size:12px"><span id="file-preview-label"></span> <button type="button" onclick="clearImg()">Remove</button></div>
       <div id="img-preview"><img id="img-prev-img"/><button onclick="clearImg()">✕</button></div>
       <div class="input-row">
         <div class="input-extra">
@@ -681,7 +682,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
       </div>
       <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00d4ff;margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
-      <input type="file" id="img-file" accept="image/*" style="display:none" onchange="onImgFile(event)"/>
+      <input type="file" id="img-file" accept="image/*,.txt,.md,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.php,.rb,.sql,.html,.css,.json,.xml,.yaml,.yml,.sh,.ps1,.log,.csv,.pdf,.docx" style="display:none" onchange="onImgFile(event)"/>
     </div>
   </div>
 </div>
@@ -909,7 +910,7 @@ function skipIntro(){
 
 // ── App ───────────────────────────────────────────────────────
 let convId=null,convs=[],projects=[],activeProjectId=null,activeProjectName='',busy=false,activeMode='chat',autoSpeak=false,convLoadGeneration=0,pendingRecovery=false;
-let imgData=null,imgMime=null;
+let imgData=null,imgMime=null,attachmentText='',attachmentName='';
 let avListening=false,avSpeaking=false,avMuted=false,avRec=null,avHistory=[];
 
 function enterApp(){
@@ -930,7 +931,7 @@ function enterApp(){
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show')}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show')}
 async function loadConvs(){
-  try{const suffix=activeProjectId?'?projectId='+encodeURIComponent(activeProjectId):'';const r=await fetch(API+'/api/conversations'+suffix,{headers:H()});if(r.ok)convs=await r.json();renderConvs()}catch{}
+  try{const suffix=activeProjectId?'?projectId='+encodeURIComponent(activeProjectId):'';const r=await fetch(API+'/api/conversations'+suffix,{headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(`History request failed (${r.status})`);convs=await r.json();renderConvs()}catch(error){console.warn('[Chat] Conversation list unavailable:',error.message);const list=document.getElementById('conv-list');if(list&&!convs.length)list.innerHTML='<div class="conv-item">Conversation history is temporarily unavailable. Retry shortly.</div>'}
 }
 async function loadProjects(){
   try{const r=await fetch(API+'/api/projects',{headers:H(),signal:AbortSignal.timeout(15000)});if(r.ok){const data=await r.json();projects=data.projects||[];renderProjects();loadProjectArtifacts()}}catch{}
@@ -1004,6 +1005,7 @@ async function openConv(id,title,projectId=null){
   const chat=document.getElementById('chat');chat.innerHTML='';
   try{
     const r=await fetch(API+'/api/conversations/'+id,{headers:H(),signal:AbortSignal.timeout(15000)});
+    if(!r.ok&&generation===convLoadGeneration){addMsg('assistant',`Could not load this conversation (server returned ${r.status}). Your other chats have not been changed.`)}
     if(r.ok&&generation===convLoadGeneration){
       const d=await r.json();renderConversationMessages(d.messages||[]);
       const active=(d.pending||[]).filter(turn=>turn.status==='processing');
@@ -1076,9 +1078,11 @@ function newChat(){
 function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
 async function sendMsg(){
   const inp=document.getElementById('inp');
-  const text=inp.value.trim();if(!text&&!imgData)return;if(busy||pendingRecovery)return;
+  const text=inp.value.trim();if(!text&&!imgData&&!attachmentText)return;if(busy||pendingRecovery)return;
   inp.value='';autoResize();
-  await sendText(text);
+  const promptText=attachmentText?`${text||'Please read and analyze this attached file.'}\n\n[Attached file: ${attachmentName}]\n<file_content>\n${attachmentText}\n</file_content>`:text;
+  const shownText=attachmentText?`${text||'Please read and analyze this attached file.'}\nFile: ${attachmentName}`:text;
+  await sendText(promptText,null,shownText);
 }
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}}
 function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
@@ -1257,14 +1261,14 @@ async function showMemory() {
 }
 
 
-async function sendText(text,retryState=null){
+async function sendText(text,retryState=null,displayText=text){
   if(checkSpecialCommands(text))return;
   if(busy||pendingRecovery)return;busy=true;
   document.getElementById('send-btn').disabled=true;
   if(!retryState)document.getElementById('welcome').style.display='none';
 
   // User bubble
-  if(text&&!retryState)addMsg('user',text);
+  if(text&&!retryState)addMsg('user',displayText);
 
   // Show feedback immediately, including while a new conversation is being
   // created. A stalled save should not look like a dead send button.
@@ -1526,6 +1530,7 @@ function md(t){
 // ── Voice ─────────────────────────────────────────────────────
 let voices=[];
 function loadVoices(){
+  if(!('speechSynthesis' in window))return;
   function pop(){
     voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));
     const sel=document.getElementById('voice-sel');sel.innerHTML='';
@@ -1534,11 +1539,12 @@ function loadVoices(){
   if(speechSynthesis.getVoices().length)pop();speechSynthesis.addEventListener('voiceschanged',pop);
 }
 function speakText(t){
+  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){addMsg('assistant','Speech playback is not supported by this browser. Try Chrome or Edge and check that device audio is enabled.');return}
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t.replace(/[#*`_]/g,'').slice(0,500));
   const idx=document.getElementById('voice-sel')?.value||0;
-  if(voices[idx])u.voice=voices[idx];
-  u.rate=.95;u.pitch=1.05;speechSynthesis.speak(u);
+  const clean=String(t||'').replace(/[#*`_]/g,'').trim();
+  const chunks=clean.match(/[\s\S]{1,220}(?:\s|$)/g)||[clean];
+  chunks.forEach((chunk,index)=>{const u=new SpeechSynthesisUtterance(chunk);if(voices[idx])u.voice=voices[idx];u.rate=.95;u.pitch=1.05;if(index===chunks.length-1)u.onerror=()=>addMsg('assistant','Audio playback failed. Check the browser audio output and try Speak again.');speechSynthesis.speak(u)});
 }
 function toggleAutoSpeak(){
   autoSpeak=!autoSpeak;
@@ -1560,10 +1566,24 @@ function toggleVoiceInput(){
 
 // ── Image ─────────────────────────────────────────────────────
 function triggerImg(){document.getElementById('img-file').click()}
-function clearImg(){imgData=null;imgMime=null;const p=document.getElementById('img-preview');p.style.display='none'}
-function onImgFile(e){
+function clearImg(){imgData=null;imgMime=null;attachmentText='';attachmentName='';const p=document.getElementById('img-preview');p.style.display='none';document.getElementById('img-prev-img').style.display='';const label=document.getElementById('file-preview');if(label)label.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent=''}
+async function onImgFile(e){
   const f=e.target.files[0];if(!f)return;
-  if(!f.type.startsWith('image/')){addMsg('assistant','Please choose an image file.');e.target.value='';return}
+  if(f.size>12*1024*1024){addMsg('assistant','That file is larger than 12 MB. Please choose a smaller file.');e.target.value='';return}
+  if(!f.type.startsWith('image/')){
+    try{
+      const form=new FormData();form.append('file',f,f.name);
+      const headers=H();delete headers['Content-Type'];
+      const response=await fetch(API+'/api/notebook/extract',{method:'POST',headers,body:form,signal:AbortSignal.timeout(45000)});
+      const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||`Upload failed (${response.status})`);
+      if(!data.text?.trim())throw new Error('No readable text was extracted from this file.');
+      attachmentText=String(data.text).slice(0,50000);attachmentName=data.filename||f.name;
+      imgData=null;imgMime=null;document.getElementById('img-prev-img').style.display='none';
+      const label=document.getElementById('attachment-name');if(label)label.textContent='File: '+attachmentName+' — ready to send';
+      const fileLabel=document.getElementById('file-preview');if(fileLabel)fileLabel.style.display='block';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent='Attached: '+attachmentName+' — ready to send';
+    }catch(error){addMsg('assistant','Could not read that file: '+error.message)}finally{e.target.value=''}
+    return;
+  }
   if(f.size>15*1024*1024){addMsg('assistant','That image is larger than 15 MB. Please choose a smaller image.');e.target.value='';return}
   const r=new FileReader();r.onerror=()=>addMsg('assistant','I could not read that image. Please try another file.');
   r.onload=ev=>{
@@ -1573,7 +1593,7 @@ function onImgFile(e){
       const scale=Math.min(1,1600/Math.max(photo.naturalWidth,photo.naturalHeight));
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale));canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale));
       canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height);
-      const compressed=canvas.toDataURL('image/jpeg',0.84);imgData=compressed.split(',')[1];imgMime='image/jpeg';
+      const compressed=canvas.toDataURL('image/jpeg',0.84);imgData=compressed.split(',')[1];imgMime='image/jpeg';attachmentText='';attachmentName='';const fileLabel=document.getElementById('file-preview');if(fileLabel)fileLabel.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent='';
       document.getElementById('img-prev-img').src=compressed;document.getElementById('img-preview').style.display='block';
     };
     photo.src=source;
@@ -1677,8 +1697,8 @@ function avToggleMic(){
 async function avSendMsg(text){
   setAvState('thinking');document.getElementById('av-transcript').textContent='You: '+text;
   try{
-    if(!convId){const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:text.slice(0,60)})});if(!r.ok)throw new Error('Could not save this conversation');const d=await r.json();convId=d.id;convs.unshift({id:convId,title:text.slice(0,60)});renderConvs()}
-    const res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:text,requestId:crypto.randomUUID()})});
+    if(!convId){const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:text.slice(0,60)}),signal:AbortSignal.timeout(20000)});let d={};try{d=await r.json()}catch{}if(r.status===401){logout();throw new Error('Your sign-in has expired. Sign in again before using voice chat.')}if(!r.ok)throw new Error(d.error||`Could not save conversation (${r.status})`);convId=d.id;convs.unshift({id:convId,title:text.slice(0,60)});renderConvs()}
+    const res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:text,requestId:crypto.randomUUID()}),signal:AbortSignal.timeout(90000)});
     if(!res.ok){let detail='Chat request failed ('+res.status+')';try{const payload=await res.json();if(payload.error)detail=payload.error}catch{}throw new Error(detail)}
     const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
     while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';for(const blk of blocks){if(blk.startsWith(':'))continue;if(!blk.startsWith('data:'))continue;const raw=blk.slice(5).trim();if(raw==='[DONE]')break;try{const p=JSON.parse(raw);if(p.text)full+=p.text}catch{}}}
@@ -1686,7 +1706,7 @@ async function avSendMsg(text){
     document.getElementById('av-transcript').textContent='ZEARN: '+full.slice(0,120)+(full.length>120?'…':'');
     if(!avMuted){
       setAvState('speaking');
-      const cleanText=full.replace(/[#*`_\[\]]/g,'').replace(/<[^>]*>/g,'').slice(0,400);
+      const cleanText=full.replace(/[#*`\[\]]/g,'').replace(/<[^>]*>/g,'').slice(0,4000);
       const u=new SpeechSynthesisUtterance(cleanText);
       const idx=document.getElementById('voice-sel')?.value||0;if(voices[idx])u.voice=voices[idx];
       u.rate=.95;u.pitch=1.05;

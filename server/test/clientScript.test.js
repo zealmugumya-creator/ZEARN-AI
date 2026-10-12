@@ -21,6 +21,8 @@ test('the main inline browser script remains a single valid HTML script block', 
     'chat retry reuses the original payload and request URL so the server can replay its idempotency key');
   assert.match(script, /requestId:crypto\.randomUUID\(\)/,
     'new chat sends create a fresh idempotency key');
+  assert.match(script, /const headers=H\(\);delete headers\['Content-Type'\];[\s\S]*?body:form/,
+    'file uploads let the browser add the multipart content type and boundary');
   const sendTextStart = script.indexOf('async function sendText(');
   const earlyProgress = script.indexOf('Saving conversation...', sendTextStart);
   const createConversationRequest = script.indexOf("fetch(API+'/api/conversations'", sendTextStart);

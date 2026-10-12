@@ -1,6 +1,14 @@
 # ZEARN 2.0 Roadmap
 
-**Status date:** 2026-10-06. The sequence favors safe, verifiable capability over adding more mode buttons. Preserve existing chat/provider/document behavior unless a measured replacement is ready.
+**Status date:** 2026-10-12. This roadmap is evidence-led: local source/tests, user-provided screenshots/logs, and live production state are labeled separately. Preserve existing chat/provider/document behavior unless a measured replacement is ready.
+
+## Immediate verification gate (before upload/deploy)
+
+1. Reconcile local `main` with the single fetched upstream commit. Keep its `/api/vision/ask` response fix if HTTP tests confirm it; do not inherit its unrelated weaker auth rate limits without abuse/cost review.
+2. Full configured backend test suite now passes (82/82), including the new memory-consent and multipart-upload tests. Restore declared dependencies in a reproducible install environment before claiming local server startup or live DB/provider integration verified; `server/node_modules` is absent here.
+3. Add route tests for valid/invalid vision images, auth denial, provider errors and UI response fields; verify current image bytes are actually included in the multimodal call and do not return a text-only answer as successful vision analysis.
+4. Apply reviewed additive migrations only to the confirmed production database after schema/backup checks; then verify row-level writes for curiosity, summaries/memory and artifact generation. No production SQL has been run by this local audit.
+5. Push/deploy only after test evidence is complete; then compare commit SHAs and exercise the real app. A successful Render build alone is not a feature verification.
 
 ## Phase 1 — Architecture audit (complete)
 

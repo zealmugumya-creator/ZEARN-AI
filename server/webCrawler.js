@@ -114,6 +114,12 @@ export async function setupCrawlTables() {
       expires_at TIMESTAMPTZ DEFAULT NOW() + INTERVAL '24 hours',
       hit_count INTEGER DEFAULT 0
     );
+    ALTER TABLE crawl_cache ADD COLUMN IF NOT EXISTS platform TEXT;
+    ALTER TABLE crawl_cache ADD COLUMN IF NOT EXISTS content TEXT;
+    ALTER TABLE crawl_cache ADD COLUMN IF NOT EXISTS code_snippets TEXT[];
+    ALTER TABLE crawl_cache ADD COLUMN IF NOT EXISTS crawled_at TIMESTAMPTZ DEFAULT NOW();
+    ALTER TABLE crawl_cache ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ DEFAULT NOW() + INTERVAL '24 hours';
+    ALTER TABLE crawl_cache ADD COLUMN IF NOT EXISTS hit_count INTEGER DEFAULT 0;
     CREATE TABLE IF NOT EXISTS platform_knowledge (
       id SERIAL PRIMARY KEY,
       platform TEXT NOT NULL,
@@ -126,10 +132,11 @@ export async function setupCrawlTables() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS idx_crawl_url ON crawl_cache(url);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_crawl_cache_url_unique ON crawl_cache(url);
     CREATE INDEX IF NOT EXISTS idx_crawl_platform ON crawl_cache(platform);
     CREATE INDEX IF NOT EXISTS idx_pk_platform ON platform_knowledge(platform);
     CREATE INDEX IF NOT EXISTS idx_pk_tags ON platform_knowledge USING GIN(tags);
-  `).catch(e => console.error('[Crawler] Table setup:', e.message));
+  `);
   console.log('✅ Crawler tables ready');
 }
 
@@ -149,7 +156,9 @@ async function cachedFetch(url, options = {}, platform = 'unknown') {
       );
       return { cached: true, content: cached.rows[0].content };
     }
-  } catch {}
+  } catch (error) {
+    console.warn('[Crawler] Cache lookup failed:', error.message);
+  }
 
   // Fetch fresh
   try {
@@ -176,7 +185,7 @@ async function cachedFetch(url, options = {}, platform = 'unknown') {
        ON CONFLICT (url) DO UPDATE
        SET content = $3, crawled_at = NOW(), expires_at = NOW() + INTERVAL '6 hours'`,
       [url, platform, content.slice(0, 50000)]
-    ).catch(() => {});
+      ).catch(error => console.warn('[Crawler] Cache write failed:', error.message));
 
     return { cached: false, content: content.slice(0, 50000) };
   } catch (e) {

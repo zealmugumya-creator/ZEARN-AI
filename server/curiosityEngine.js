@@ -10,6 +10,7 @@
 import { getPool } from './db.js';
 import { searchWeb, searchWikipedia } from './webCrawler.js';
 import { filterSourcedFacts } from './learningSafety.js';
+import { recordCuriosityAttempt } from './curiosityPersistence.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -58,8 +59,13 @@ export async function setupCuriosityTables() {
       answer TEXT,
       facts_learned INTEGER DEFAULT 0,
       source TEXT,
+      status TEXT NOT NULL DEFAULT 'completed',
+      error_message TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS source TEXT;
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed';
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS error_message TEXT;
     CREATE TABLE IF NOT EXISTS zearn_thoughts (
       id SERIAL PRIMARY KEY,
       thought TEXT NOT NULL,
@@ -67,7 +73,7 @@ export async function setupCuriosityTables() {
       triggered_by TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
-  `).catch(() => {});
+  `);
   console.log('✅ Curiosity engine ready');
 }
 
@@ -149,9 +155,19 @@ export async function runCuriosityLoop(callAI) {
     );
   }
   isLearning = true;
+  let question = '';
+  let attemptRecorded = false;
+  const recordAttempt = async (details) => {
+    try {
+      await recordCuriosityAttempt((sql, params) => pool.query(sql, params), { question, ...details });
+      attemptRecorded = true;
+    } catch (error) {
+      console.error('[Curiosity] Could not persist cycle:', error.message);
+    }
+  };
 
   try {
-    const question = curiosityQueue.shift();
+    question = curiosityQueue.shift();
     learningCycles++;
     dailyCycles++;
     console.log(`\n🤔 [Curiosity #${learningCycles}] ZEARN wonders: "${question}"`);
@@ -184,6 +200,7 @@ export async function runCuriosityLoop(callAI) {
 
     if (!sourceText || sourceText.length < 30) {
       console.warn(`[Curiosity] No usable HTTPS sources found for: "${question}"; nothing was learned`);
+      await recordAttempt({ status: 'no_sources', error: 'No usable HTTPS evidence returned by web search or Wikipedia.' });
       return;
     }
 
@@ -196,6 +213,7 @@ export async function runCuriosityLoop(callAI) {
 
     if (!extractResult?.response) {
       console.warn(`[Curiosity] Model returned no research extraction for: "${question}"; nothing was learned`);
+      await recordAttempt({ sources: uniqueSources, status: 'model_empty', error: 'Research model returned no extraction.' });
       return;
     }
 
@@ -221,11 +239,7 @@ export async function runCuriosityLoop(callAI) {
     }
 
     // Log the curiosity
-    await pool.query(
-      `INSERT INTO curiosity_log (question, answer, facts_learned, source)
-       VALUES ($1, $2, $3, $4)`,
-      [question, extractResult.response.slice(0, 500), saved, uniqueSources.map(source => source.url).join('\n').slice(0, 2000)]
-    ).catch(() => {});
+    await recordAttempt({ answer: extractResult.response, factsLearned: saved, sources: uniqueSources, status: 'completed' });
 
     const outcome = saved > 0 ? `${saved} new facts saved` : facts.length > 0 ? `${facts.length} supported facts were already stored` : 'no supported facts extracted';
     console.log(`✅ [Curiosity] "${question}" → ${outcome}`);
@@ -274,6 +288,7 @@ export async function runCuriosityLoop(callAI) {
 
   } catch (e) {
     console.error('[Curiosity] Error:', e.message);
+    if (question && !attemptRecorded) await recordAttempt({ status: 'error', error: e.message });
   } finally {
     isLearning = false;
   }
@@ -306,7 +321,10 @@ export async function getCuriosityStats() {
   try {
     const r = await pool.query(`
       SELECT COUNT(*) as total_questions,
-             SUM(facts_learned) as total_facts_from_curiosity
+             COALESCE(SUM(facts_learned), 0) as total_facts_from_curiosity,
+             MAX(created_at) as last_attempt_at,
+             COUNT(*) FILTER (WHERE status = 'error')::int as failed_attempts,
+             COUNT(*) FILTER (WHERE status = 'no_sources')::int as attempts_without_sources
       FROM curiosity_log
     `);
     return {

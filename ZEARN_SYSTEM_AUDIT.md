@@ -1,7 +1,33 @@
 # ZEARN System Audit
 
-**Audit date:** 2026-10-06
+**Audit date:** 2026-10-12 (refresh; original source map below was completed 2026-10-06)
 **Scope:** Checked-out `main` source in `ZEARN-AI`, plus official God’s Eye View and selected upstream documentation. This is a source-and-test audit, not a live production penetration test. Render dashboard settings/secrets and the live Pages deployment were not inspected.
+
+## Audit refresh (2026-10-12)
+
+This refresh records evidence from the latest local checkout and the user's Render/Supabase screenshots and logs; it does not replace the earlier source map below.
+
+- Local `main` was at `843a207` and one commit behind `origin/main` (`17f385f`). The remote commit adds a terminal `/api/vision/ask` handler, but also raises public auth limits from 8 to 30 attempts per 10 minutes and registration checks from 3 to 20 per hour. Do not merge that commit blindly. The local route chain already has a terminal handler in `serverPatch.js`, behind `requireVisionSession` and `validateVisionPayload`; client and route response contracts still need an HTTP-level test. Verify the deployed SHA before concluding that the remote handler caused or fixed the screenshot's text-only response.
+- `aiProviders.js` has an image-specific provider path that only calls configured multimodal providers; it does not intentionally fall through to the ordinary text-only provider chain. If no compatible vision provider is configured or all fail, it returns an explicit warning. This is source evidence, not proof that Render has a valid vision model/key or that captured image bytes arrived.
+- User-provided Supabase screenshots show `conversation_messages` populated (152 rows) and `chat_turns` (7), while `curiosity_log`, `conversation_summaries`, `episodic_memory`, `evidence_chain`, `goods_ledger`, and `analytics_alerts` are empty. `analytics_daily` (28), `analytics_events` (157), and `crawl_cache` (285) are populated. These tables have different write triggers; an empty table is not by itself evidence that its feature should have generated rows. In particular, crawl cache records fetched URLs, artifacts are ZIPs created through the build flow, and goods/evidence rows require their respective inventory/security workflows.
+- Render logs supplied by the user show one curiosity cycle saving 2 facts, and a later cycle ending with “No usable HTTPS sources”; this supports an intermittent source/search failure, not a continuously successful crawler. The current local change records no-source/model/error outcomes, but it has not been deployed or checked against the live database.
+- Local edits include additive curiosity/crawl/artifact and memory migrations, startup diagnostics, file text extraction using declared `mammoth`/`pdf-parse` dependencies, and chat continuity changes. None of these SQL migrations has been applied to production by this audit.
+- Added a shared consent gate for both episodic memory and long-term profile/fact extraction: ordinary conversation, even if long or code-heavy, is no longer persisted as user memory unless the user explicitly asks ZEARN to remember/save it. The exact “for this test, remember …” request remains supported. Curiosity persistence and multipart parsing were split into dependency-free helpers. The complete configured server suite now passes **82/82**; `npm run check` passes. The server's `node_modules` is still absent, so this does not verify starting Express or running live DB/provider integration tests. Online npm install remained silent/hung and offline install failed because `docx` is not in the local npm cache.
+- Found and fixed a concrete upload defect: the shared browser header helper set `Content-Type: application/json` on a `FormData` upload, preventing the browser from adding the multipart boundary. The upload now removes that header, and the extractor rejects missing/invalid multipart boundaries instead of treating raw multipart bytes as readable text. Multipart parsing is isolated and has tests for browser boundaries, short code files, path stripping and empty uploads; the form-to-live-backend extraction path still needs end-to-end verification.
+- The previous Vision screenshot's assistant statement (“text-based AI … cannot visually observe”) is inconsistent with current source's multimodal-only routing. Likely causes to distinguish with production evidence are a stale deployed SHA, missing/invalid model configuration, a failed capture/empty frame, or a non-vision response contract. No live endpoint or Render environment was inspected here.
+
+### Updated capability status
+
+| Capability | Current source evidence | User-facing evidence | Verified status |
+| --- | --- | --- | --- |
+| Chat transcript persistence | Owner-scoped message persistence and server-loaded history; local continuity edits exist | 152 message rows and recent `What is Node.js` conversation | Partially verified; older rows and 4 rows in that specific conversation are visible, but user reports recent displayed history is missing; live endpoint/UI test open |
+| Turn/idempotency ledger | Separate `chat_turns` table | 7 completed rows | Exists, but it is not a mirror of every message; reconcile semantics and stuck-turn behavior |
+| Vision image Q&A | Authenticated `/api/vision/ask` middleware + terminal patch route; multimodal-only provider router | Screenshot showed text-only claim | Not accepted as working until an authenticated valid image reaches a vision provider and grounded output is shown |
+| Curiosity | Scheduled loop and fact writes; local patch adds attempt outcomes | Logs show one successful 2-fact cycle then a no-source cycle; Supabase table screenshot shows 0 rows | Deployment/schema mismatch or runtime write failure remains possible; test after migration/deploy |
+| Web crawl/cache | HTTPS fetch/cache code; rows written on actual URL fetches | 285 cached rows, last crawl timestamp shown in screenshot | Cache has data; this does not prove each search call or freshness/expiry handling works |
+| Upload/document reading | Browser/backend paths; DOCX/PDF extraction dependencies declared | User reports uploads/read-code failing | Not verified; full deps/tests unavailable, file type and image OCR paths need separate end-to-end tests |
+| ZIP artifacts | Owner-scoped ZIP catalog and build flow | No artifact rows shown | Expected empty until a ZIP build succeeds; generic uploads are not artifacts |
+| Gesture recognition | Vision mode prompt exists | No evidence of landmarks/real-time gesture model | Not functional as a true live recognizer; MediaPipe integration remains roadmap work |
 
 ## Executive finding
 

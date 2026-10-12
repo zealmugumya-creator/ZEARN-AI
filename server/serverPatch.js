@@ -28,6 +28,9 @@ import { fileURLToPath } from 'url';
 import { analyzeFrame } from './zearnVision.js';
 import { fetchPublicHttpsUrl } from './urlSafety.js';
 import { isTextWithinByteLimit, readBoundedBody } from './uploadSafety.js';
+import { parseMultipartFile } from './multipartUpload.js';
+import mammoth from 'mammoth';
+import pdfParse from 'pdf-parse';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -59,55 +62,18 @@ async function extractTextFromBuffer(buffer, filename) {
   }
   
   if (ext === 'pdf') {
-    // Basic PDF text extraction - look for text between BT/ET markers
-    const str = buffer.toString('latin1');
-    const texts = [];
-    const btEtRegex = /BT([\s\S]*?)ET/g;
-    let match;
-    while ((match = btEtRegex.exec(str)) !== null) {
-      const block = match[1];
-      // Extract strings from Tj and TJ operators
-      const tjRegex = /\(((?:[^\\)\\]|\\[\s\S])*)\)\s*Tj/g;
-      const TJRegex = /\[((?:[^\[\]]|\[[\s\S]*?\])*)\]\s*TJ/g;
-      let m2;
-      while ((m2 = tjRegex.exec(block)) !== null) {
-        const text = m2[1].replace(/\\n/g,'\n').replace(/\\r/g,'').replace(/\\\(/g,'(').replace(/\\\)/g,')').replace(/\\\\/g,'\\');
-        if (text.trim()) texts.push(text);
-      }
-      while ((m2 = TJRegex.exec(block)) !== null) {
-        const arr = m2[1];
-        const strParts = arr.match(/\((?:[^\\)\\]|\\[\s\S])*\)/g) || [];
-        strParts.forEach(s => {
-          const t = s.slice(1,-1).replace(/\\n/g,'\n').replace(/\\\(/g,'(').replace(/\\\)/g,')');
-          if (t.trim()) texts.push(t);
-        });
-      }
-    }
-    
-    if (texts.length > 0) {
-      return texts.join(' ').replace(/\s+/g, ' ').trim();
-    }
-    
-    // Fallback: try to get readable ASCII from PDF
-    const readable = str.replace(/[^\x20-\x7E\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim();
-    const words = readable.split(' ').filter(w => w.length > 2 && /^[a-zA-Z]/.test(w));
-    return words.length > 20 ? words.join(' ') : `[PDF: ${filename} — ${Math.ceil(buffer.length/1024)}KB — use a PDF reader for best results]`;
+    const parsed = await pdfParse(buffer);
+    const text = String(parsed.text || '').replace(/\s+/g, ' ').trim();
+    if (text) return text;
+    return `[PDF: ${filename} contains no extractable text. It may be a scanned document; upload page images to use vision.]`;
   }
   
-  if (['docx','doc'].includes(ext)) {
-    // Basic DOCX extraction - DOCX is a ZIP containing XML
-    const str = buffer.toString('latin1');
-    // Look for XML text content patterns
-    const xmlTexts = [];
-    const wRegex = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g;
-    let m;
-    while ((m = wRegex.exec(str)) !== null) {
-      if (m[1].trim()) xmlTexts.push(m[1]);
-    }
-    if (xmlTexts.length > 10) {
-      return xmlTexts.join(' ').replace(/\s+/g, ' ').trim();
-    }
-    return `[DOCX: ${filename} — ${Math.ceil(buffer.length/1024)}KB — upload as TXT for full text extraction]`;
+  if (ext === 'docx') {
+    const result = await mammoth.extractRawText({ buffer });
+    return String(result.value || '').replace(/\s+/g, ' ').trim();
+  }
+  if (ext === 'doc') {
+    return `[DOC: ${filename} is the legacy Word format; save it as .docx or .txt and upload again.]`;
   }
   
   // Try as text for anything else
@@ -130,38 +96,8 @@ export function registerPatchRoutes(app, pool, callAI, resolveIdentity, requireA
       // Handle multipart form data manually (basic implementation)
       const body = await readBoundedBody(req, MAX_NOTEBOOK_UPLOAD_BYTES);
       
-      // Try to find filename from content-disposition header
       const contentType = req.headers['content-type'] || '';
-      const boundary = contentType.split('boundary=')[1];
-      
-      if (!boundary) {
-        return res.json({ text: body.toString('utf8').slice(0, 50000) });
-      }
-      
-      // Parse multipart
-      const boundaryBuf = Buffer.from('--' + boundary);
-      let fileBuffer = null;
-      let filename = 'file.txt';
-      
-      // Simple multipart parser
-      const bodyStr = body.toString('binary');
-      const parts = bodyStr.split('--' + boundary);
-      
-      for (const part of parts) {
-        if (part.includes('Content-Disposition') && part.includes('filename')) {
-          const fnMatch = part.match(/filename="([^"]+)"/);
-          if (fnMatch) filename = fnMatch[1];
-          const headerEnd = part.indexOf('\r\n\r\n');
-          if (headerEnd !== -1) {
-            const content = part.slice(headerEnd + 4, part.endsWith('\r\n') ? -2 : undefined);
-            fileBuffer = Buffer.from(content, 'binary');
-          }
-        }
-      }
-      
-      if (!fileBuffer || fileBuffer.length < 10) {
-        return res.json({ text: '', error: 'No file content found' });
-      }
+      const { filename, fileBuffer } = parseMultipartFile(body, contentType);
       
       const text = await extractTextFromBuffer(fileBuffer, filename);
       res.json({ text: text.slice(0, 60000), filename, size: fileBuffer.length });

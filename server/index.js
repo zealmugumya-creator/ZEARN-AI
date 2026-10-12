@@ -77,6 +77,7 @@ import { setupSelfAuditTables, startSelfAuditScheduler, runSelfAudit, getLatestS
 
 // ── Agents & Orchestration ─────────────────────────────────────
 import { AGENTS, routeToAgents, routeWithTimeout } from './agentRouter.js';
+import { MemoryAgent } from './Agents/memoryAgent.js';
 // orchestrator.js exposes orchestrate() as a standalone one-shot
 // chat handler (classify intent -> build prompt -> call AI). It's
 // not imported in the main chat route below to avoid double-calling
@@ -308,7 +309,7 @@ const ipKey = getClientIp;
 // Auth: 8 attempts / 10 min / IP — stops credential stuffing while
 // leaving room for a real user's typos.
 const authLimiter = makeLimiter({
-  windowMs: 10 * 60 * 1000, max: 30, keyFn: ipKey,
+  windowMs: 10 * 60 * 1000, max: 8, keyFn: ipKey,
   message: 'Too many attempts. Please wait a few minutes and try again.',
 });
 
@@ -459,7 +460,7 @@ async function startupFast() {
   }
 
   // Table setup — all in parallel (fast: just CREATE TABLE IF NOT EXISTS etc.)
-  await Promise.allSettled([
+  const setupResults = await Promise.allSettled([
     setupKnowledgeTables(),
     setupMemoryTables(),
     setupCuriosityTables(),
@@ -473,6 +474,11 @@ async function startupFast() {
     setupConversationTables(),
     setupVectorStore(),   // no-op unless EMBED_URL is set + pgvector available
   ]);
+  for (const result of setupResults) {
+    if (result.status === 'rejected') {
+      console.error('[Startup] Database subsystem setup failed:', result.reason?.message || result.reason);
+    }
+  }
 
   // Load local store (offline fallback) — fast, in-memory/file based
   try { await loadLocal(); } catch {}
@@ -704,7 +710,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
     // ── Memory context ────────────────────────────────────────
     try {
-      const memCtx = await buildMemoryContext(sid, conversationId);
+      const memCtx = await buildMemoryContext(sid, conversationId, trimmedMsg);
       if (memCtx) systemPrompt += memCtx;
     } catch {}
 
@@ -899,6 +905,14 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       } catch {}
 
       try {
+        // The main chat route does not run orchestrator.js, so explicitly
+        // persist eligible interactions here with the verified owner key.
+        await MemoryAgent.store(trimmedMsg, fullResponse, pool, sid);
+      } catch (error) {
+        console.warn('[MemoryAgent] Episodic persistence failed:', error.message);
+      }
+
+      try {
         // Summarize every three exchanges from the canonical saved transcript.
         const count = await query('SELECT COUNT(*)::int AS count FROM conversation_messages WHERE conversation_id=$1', [conversationId]);
         if (Number(count.rows[0]?.count || 0) % 6 === 0) {
@@ -908,7 +922,9 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
           );
           await summarizeConversation(sid, conversationId, transcript.rows.reverse(), callAI);
         }
-      } catch {}
+      } catch (error) {
+        console.warn('[Memory] Conversation summary task failed:', error.message);
+      }
 
       try {
         // Track analytics
@@ -962,7 +978,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
 app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {
-    const rl = await checkRateLimit(`register:${getClientIp(req)}`, 20, 3600);
+    const rl = await checkRateLimit(`register:${getClientIp(req)}`, 3, 3600);
     if (!rl.allowed) return res.status(429).json({ error: 'Too many registrations' });
     // Public self-registration is open; registrations are rate-limited and
     // registerUser always assigns the least-privileged user role.
@@ -1376,7 +1392,10 @@ app.get('/api/conversations', resolveConversationIdentity, async (req, res) => {
       [sid]
     );
     res.json(r.rows);
-  } catch(e) { res.json([]); }
+  } catch(e) {
+    console.error('[Conversations] List failed:', e.message);
+    res.status(500).json({ error: 'Conversation history is temporarily unavailable' });
+  }
 });
 
 // GET /api/conversations/:id — full message history

@@ -3,6 +3,17 @@
 **Date:** 2026-10-06
 **Status:** Partial; selected high-risk routes hardened. Full API inventory, HTTP-level cross-account tests and production verification remain open.
 
+## Follow-up audit and continuity repair (2026-10-12)
+
+- Added additive source/migration repairs for legacy curiosity and crawl-cache columns and explicit attempt-outcome logging. These changes are local and have not been applied to Supabase or deployed.
+- Fixed episodic writes so they require direct retention language, and applied the same consent gate to AI-driven long-term profile/fact extraction. The user’s explicit “for this test, remember …” phrasing remains accepted.
+- Improved server startup and history-load errors so database failures are observable instead of silently appearing as empty conversation lists. Added targeted persistence and migration tests.
+- Expanded chat attachment support in source for text/code/CSV/PDF/DOCX and improved actual PDF/DOCX text extraction. This remains unverified end-to-end because `server/node_modules` is absent and npm restore is blocked (network install hung; offline cache lacks `docx`). Scanned PDFs still need OCR/vision.
+- Fixed the upload request's multipart header: it previously inherited the shared `application/json` header, so browser FormData requests had no correct boundary. The server now rejects missing boundaries clearly; the client-script regression check covers the request contract. A live upload round trip has not yet been run.
+- Confirmed source routes vision image requests through only configured multimodal providers; an unavailable/broken vision provider should return an explicit warning rather than deliberately falling back to a text-only provider. The reported text-only response remains unexplained without deployed SHA, live configuration and request-level logs.
+- Checks after upload-parser extraction: the complete configured server suite passed **82/82**, including chat turns/history, client script, curiosity persistence/migration, explicit memory consent, multipart parsing, vision security and upload safety. Syntax checks pass. Live database/deployment checks remain open; `server/node_modules` is absent, so actual Express startup and provider/database integration were not run locally.
+- No production database, Render/Cloudflare configuration, GitHub push or deployment was changed. Local branch was one commit behind `origin/main`; the fetched upstream commit also weakens auth rate limits, so it is not safe to merge wholesale.
+
 ## What changed
 
 - Production now requires a logged-in account by default; Render explicitly sets `REQUIRE_LOGIN=true`. Only signup, login and OAuth callbacks bypass the login gate. Local development remains guest-friendly unless explicitly configured.
