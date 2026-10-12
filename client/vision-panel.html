@@ -394,18 +394,32 @@ function uploadMedia(e) {
 }
 
 // ── Capture frame ──────────────────────────────────────────────────────────
+async function waitForPresentedVideoFrame(targetVideo, timeoutMs = 1500) {
+  if (typeof targetVideo.requestVideoFrameCallback === 'function') {
+    return new Promise(resolve => {
+      let callbackId;
+      const timeout = setTimeout(() => {
+        if (callbackId !== undefined) targetVideo.cancelVideoFrameCallback?.(callbackId);
+        resolve(false);
+      }, timeoutMs);
+      callbackId = targetVideo.requestVideoFrameCallback(() => {
+        clearTimeout(timeout);
+        // A video-frame callback means the browser presented a frame. Do not
+        // also require currentTime to advance: some browsers quantize it.
+        resolve(true);
+      });
+    });
+  }
+
+  const before = targetVideo.currentTime;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  return targetVideo.currentTime > before;
+}
+
 async function captureFrame() {
   if (captureSource === 'stream') {
     if (!stream || !stream.getVideoTracks().some(track => track.readyState === 'live') || video.paused || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
-    const before = video.currentTime;
-    const fresh = await new Promise(resolve => {
-      const timeout = setTimeout(() => resolve(false), 1500);
-      if (video.requestVideoFrameCallback) {
-        video.requestVideoFrameCallback(() => { clearTimeout(timeout); resolve(video.currentTime > before); });
-      } else {
-        requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timeout); resolve(video.currentTime > before); }));
-      }
-    });
+    const fresh = await waitForPresentedVideoFrame(video);
     if (!fresh || captureSource !== 'stream' || !stream?.getVideoTracks().some(track => track.readyState === 'live')) return null;
   } else if (captureSource !== 'image' || !captureCanvas.width || !captureCanvas.height) return null;
   const source = captureSource === 'stream' ? video : captureCanvas;
