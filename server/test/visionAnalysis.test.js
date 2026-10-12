@@ -138,9 +138,39 @@ test('a text-only refusal never becomes a claimed visual finding', async () => {
       });
       const result = normalizeVisionResponse(routed, 'analysis');
       assert.equal(routed.provider, 'offline');
-      assert.match(routed.response, /text-only model/i);
+      assert.match(routed.response, /text-only response/i);
       assert.equal(result.error, routed.response);
       assert.equal(result.description, undefined);
+    });
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+});
+
+test('vision failures expose safe actionable categories without echoing provider response bodies', async () => {
+  const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
+  const server = http.createServer(async (req, res) => {
+    for await (const _chunk of req) { /* consume local mock request */ }
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'invalid api key: secret-test-token' } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+
+  try {
+    await withVisionEnv({
+      CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
+      CUSTOM_LLM_MODEL_VISION: 'test/vision-model',
+    }, async () => {
+      const routed = await callAI('Describe visible objects.', 'What is visible?', [], {
+        image, imageMime: 'image/jpeg', taskType: 'vision', temperature: 0.2,
+      });
+      assert.equal(routed.provider, 'offline');
+      assert.match(routed.response, /authentication\/permission rejected \(HTTP 401\)/i);
+      assert.match(routed.response, /API key/i);
+      assert.doesNotMatch(routed.response, /secret-test-token|invalid api key/i);
     });
   } finally {
     server.close();

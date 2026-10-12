@@ -174,7 +174,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
         console.log(`✅ ${a.name} OK`);
         return { response: text, provider: a.name };
       } catch (err) {
-        visionTried.push(a.name);
+        visionTried.push(`${a.name} (${summarizeVisionProviderError(err)})`);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
         cooldown(a.slot, isRate ? RATE_CD : ERR_CD);
         console.error(`❌ ${a.name}: ${String(err.message).slice(0, 120)}`);
@@ -182,7 +182,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     }
 
     return {
-      response: `⚠️ I received the image but could not analyze it. Vision providers attempted: ${visionTried.join(', ') || 'none'}. At least one provider may be configured with a text-only model. Check the Render logs and configure a vision-capable model.`,
+      response: `⚠️ I received the image but could not analyze it. Provider diagnostics: ${visionTried.join('; ') || 'no configured providers'}. Check the corresponding API key, quota, and vision-model setting in the backend environment.`,
       provider: 'offline',
     };
   }
@@ -275,6 +275,22 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}).\n\nFor private, API-free answers, configure LOCAL_LLM_URL and LOCAL_LLM_MODEL on the same host as the backend. Otherwise configure a hosted model provider key on the server. Do not expose an unauthenticated Ollama port to the internet.`,
     provider: 'offline'
   };
+}
+
+// Give users actionable provider diagnostics without echoing raw upstream
+// response bodies, which can contain account metadata or other sensitive data.
+function summarizeVisionProviderError(error) {
+  const message = String(error?.message || error || '');
+  const status = Number(message.match(/\bHTTP\s+(\d{3})\b/i)?.[1]);
+  if (status === 401 || status === 403) return `authentication/permission rejected (HTTP ${status})`;
+  if (status === 404) return 'model or endpoint not found (HTTP 404)';
+  if (status === 429) return 'provider quota or rate limit reached (HTTP 429)';
+  if (status === 400) return 'request rejected; check vision model and image support (HTTP 400)';
+  if (status >= 500) return `provider service error (HTTP ${status})`;
+  if (/timeout|timed out/i.test(message)) return 'provider timed out';
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET/i.test(message)) return 'provider network connection failed';
+  if (/empty response/i.test(message)) return 'provider returned an empty response';
+  return 'provider request failed; inspect backend logs';
 }
 
 function isVisionCapabilityRefusal(text) {
