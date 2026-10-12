@@ -107,11 +107,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
   // was silently dropped because callAI() only accepted 3 parameters —
   // the image was never sent to any provider, which is why ZEARN would
   // claim "I don't see an image attached" even with one attached.
-  // Gemini is the only provider in this chain wired for image input;
-  // text-only providers (Groq/Together/Mistral/Cohere/OpenRouter/OpenAI
-  // chat-completions here) cannot see the image at all, so route
-  // straight to Gemini rather than falling through to a provider that
-  // would silently ignore the image and answer as if it weren't there.
+  // Vision calls use only configured vision-capable providers. Some provider
+  // endpoints still return a normal HTTP response while ignoring image input;
+  // reject explicit text-only refusals below and continue through this chain.
   if (options.image) {
     const mime = options.imageMime || 'image/jpeg';
     const visionTried = [];
@@ -168,6 +166,11 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       try {
         console.log(`🤖 Trying ${a.name} (vision, temp=${temp})...`);
         const text = await a.run();
+        if (isVisionCapabilityRefusal(text)) {
+          visionTried.push(`${a.name} (text-only response)`);
+          console.warn(`[Vision] ${a.name} returned a text-only refusal; trying the next vision provider`);
+          continue;
+        }
         console.log(`✅ ${a.name} OK`);
         return { response: text, provider: a.name };
       } catch (err) {
@@ -179,7 +182,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     }
 
     return {
-      response: `⚠️ I received the image but could not analyze it. Vision providers attempted: ${visionTried.join(', ') || 'none'}. Check the Render logs for provider-specific errors and confirm that a vision-capable model is configured.`,
+      response: `⚠️ I received the image but could not analyze it. Vision providers attempted: ${visionTried.join(', ') || 'none'}. At least one provider may be configured with a text-only model. Check the Render logs and configure a vision-capable model.`,
       provider: 'offline',
     };
   }
@@ -272,6 +275,11 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}).\n\nFor private, API-free answers, configure LOCAL_LLM_URL and LOCAL_LLM_MODEL on the same host as the backend. Otherwise configure a hosted model provider key on the server. Do not expose an unauthenticated Ollama port to the internet.`,
     provider: 'offline'
   };
+}
+
+function isVisionCapabilityRefusal(text) {
+  const output = typeof text === 'string' ? text.slice(0, 6000) : '';
+  return /\btext[- ]based\s+(?:AI\s+)?(?:assistant|model)\b|\b(?:can't|cannot|do not|don't)\s+(?:see|view|access|analyze)\s+(?:the\s+)?(?:image|photo|picture)\b|\b(?:no|not have)\s+(?:the\s+)?capability\s+to\s+(?:visually|view|analyze)\b|\bonly respond based on (?:the )?text input\b/i.test(output);
 }
 
 export function getProviderStatus() {

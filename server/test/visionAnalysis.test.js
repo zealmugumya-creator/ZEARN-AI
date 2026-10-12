@@ -73,6 +73,81 @@ test('real vision router sends image bytes and MIME to a compatible multimodal m
   });
 });
 
+test('vision router skips a text-only refusal and continues to the next vision provider', async () => {
+  const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
+  const requests = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    requests.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    const content = requests.length === 1
+      ? "I don't see anything. I'm a text-based AI assistant and cannot visually observe images."
+      : JSON.stringify({ scene_description: 'A blue cup on a desk.', confidence: 'high' });
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+
+  try {
+    await withVisionEnv({
+      LOCAL_LLM_URL: `http://127.0.0.1:${port}/v1`,
+      LOCAL_VISION_MODEL: 'test/local-first',
+      CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
+      CUSTOM_LLM_MODEL_VISION: 'test/compatible-fallback',
+    }, async () => {
+      const routed = await callAI('Describe visible objects.', 'What is visible?', [], {
+        image, imageMime: 'image/jpeg', taskType: 'vision', temperature: 0.2,
+      });
+      const result = normalizeVisionResponse(routed, 'analysis');
+      assert.equal(requests.length, 2);
+      assert.equal(result.parsed, true);
+      assert.equal(result.scene_description, 'A blue cup on a desk.');
+      assert.match(result.provider, /CompatibleLLM Vision/);
+    });
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+  for (const request of requests) {
+    assert.deepEqual(request.messages.at(-1).content[1], {
+      type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` },
+    });
+  }
+});
+
+test('a text-only refusal never becomes a claimed visual finding', async () => {
+  const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
+  const server = http.createServer(async (req, res) => {
+    for await (const _chunk of req) { /* consume local mock request */ }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: "I'm a text-based AI assistant and cannot see images." } }] }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+
+  try {
+    await withVisionEnv({
+      CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
+      CUSTOM_LLM_MODEL_VISION: 'test/text-only-misconfigured',
+    }, async () => {
+      const routed = await callAI('Describe visible objects.', 'What is visible?', [], {
+        image, imageMime: 'image/jpeg', taskType: 'vision', temperature: 0.2,
+      });
+      const result = normalizeVisionResponse(routed, 'analysis');
+      assert.equal(routed.provider, 'offline');
+      assert.match(routed.response, /text-only model/i);
+      assert.equal(result.error, routed.response);
+      assert.equal(result.description, undefined);
+    });
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+});
+
 test('offline provider diagnostics are returned as an analysis error, not visual findings', async () => {
   const diagnostic = 'No vision-capable provider succeeded.';
   const result = normalizeVisionResponse({
