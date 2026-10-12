@@ -50,3 +50,21 @@ test('Vision capture awaits the frame-ready check before drawing and encoding', 
   assert.match(capture, /drawImage\(source/);
   assert.match(capture, /toDataURL\('image\/jpeg'/);
 });
+
+test('security mode never labels incomplete model output as a clean scan', async () => {
+  const html = (await readFile(new URL('../../client/vision-panel.html', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  const helper = html.match(/function isCompleteSecurityResult\(result\) \{[\s\S]*?\n}/)?.[0];
+  const processResult = html.match(/function processResult\(result\) \{[\s\S]*?\n}\n\n\/\//)?.[0];
+  assert.ok(helper, 'Vision page validates structured security responses');
+  assert.ok(processResult, 'Vision page handles structured scan results');
+  const isCompleteSecurityResult = new Function(`${helper}; return isCompleteSecurityResult;`)();
+  assert.equal(isCompleteSecurityResult({
+    parsed: true, threat_detected: false, threat_level: 'none', scene_description: 'A clear indoor room.',
+  }), true);
+  assert.equal(isCompleteSecurityResult({ parsed: true, threat_detected: false, threat_level: 'none' }), false);
+  assert.equal(isCompleteSecurityResult({
+    parsed: false, threat_detected: false, threat_level: 'none', scene_description: 'A clear indoor room.',
+  }), false);
+  assert.match(processResult, /Analysis incomplete[\s\S]*No safety conclusion can be drawn/);
+  assert.match(processResult, /if \(!isCompleteSecurityResult\(result\)\)/);
+});
