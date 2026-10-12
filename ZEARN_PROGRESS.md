@@ -2,7 +2,7 @@
 
 **Updated:** 2026-10-12  
 **Mission:** Active; not accepted or complete.  
-**Source baseline:** `main`, local Vision contract work in progress after `1057fbb`.
+**Source baseline:** `main`, latest pushed commit `99e34e9`.
 
 ## Verified delivery
 
@@ -15,7 +15,7 @@
 
 **Phase 1 — Core AI experience: comprehensive learning request.** Added a dedicated broad-learning intent and prompt contract: begin with a subject map, sequence, and first lesson rather than only asking to narrow the subject. Syntax check and the full 88-test suite pass. The provider-generated output quality still requires a model-level evaluation; therefore acceptance remains partial.
 
-**Current continuation:** Vision transport and failure-contract work is locally implemented: a mock compatible-provider test observes the exact image data URL/MIME, and offline/empty provider outputs remain errors. The suite is being run serially because the parallel test runner intermittently hit an IPC deserialization error after assertions passed. Actual camera, configured-provider, and deployed verification remain open.
+**Current continuation:** Vision transport and failure-contract work is implemented and pushed: a mock compatible-provider test observes the exact image data URL/MIME, and offline/empty provider outputs remain errors. The suite passes serially because the parallel test runner intermittently hit an IPC deserialization error after assertions passed. Actual camera, configured-provider, and deployed verification remain open.
 
 ## Current blockers and risks
 

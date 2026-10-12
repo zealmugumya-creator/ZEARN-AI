@@ -17,7 +17,7 @@
 | Curiosity/crawl | A scheduled cycle writes outcome/evidence or actionable error; real search populates/reuses cache and respects TTL | PARTIAL | Persistence helper tests and user Render logs/screenshots exist; current deployed scheduler/database mapping not verified. |
 | System self-awareness | Report actual configured provider/runtime/audit state with stale/unknown markers; never claim consciousness or unsupported access | PARTIAL | Operational awareness helper tests; live diagnostics and UI status are not demonstrated. |
 | Security/tenancy | Exercise unauthenticated and cross-owner requests across each private route; verify no secret leakage, prompt-injected content cannot authorize tools | PARTIAL | Selected auth/ownership/SSRF/file tests pass; complete HTTP route matrix and adversarial agent tests remain. |
-| Deployment/recovery | Record commit SHA, deploy, health check, interrupted-turn recovery, rollback path and visible UI behavior | NOT TESTED | GitHub has `ee24d81`; no latest Render/Pages deployment evidence in this turn. |
+| Deployment/recovery | Record commit SHA, deploy, health check, interrupted-turn recovery, rollback path and visible UI behavior | NOT TESTED | GitHub main has `99e34e9`; Render/Pages deployment, live health, rollback, and visible UI behavior were not verified in this turn. |
 
 ## Most recent local checks
 
