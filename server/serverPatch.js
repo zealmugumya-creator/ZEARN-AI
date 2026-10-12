@@ -25,7 +25,6 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { analyzeFrame } from './zearnVision.js';
 import { fetchPublicHttpsUrl } from './urlSafety.js';
 import { isTextWithinByteLimit, readBoundedBody } from './uploadSafety.js';
 import { parseMultipartFile } from './multipartUpload.js';
@@ -170,24 +169,6 @@ Content: ${content.slice(0, 6000)}`,
 
     } catch (e) {
       res.json({ factsAdded: 0, error: e.message });
-    }
-  });
-
-  // ── POST /api/vision/ask — ask question about a camera frame ────────────────
-  app.post('/api/vision/ask', async (req, res) => {
-    try {
-      const { image, question, mode, mime } = req.body;
-      if (!question?.trim()) return res.status(400).json({ error: 'Please enter a question about the image.' });
-      const result = await analyzeFrame(image, mode || 'analysis', callAI, {
-        mime: mime || 'image/jpeg', prompt: question.trim(),
-      });
-      if (result?.error) return res.status(502).json({ error: `Image analysis failed: ${result.error}` });
-      const answer = result?.description || result?.full_description || result?.scene_summary
-        || result?.answer || JSON.stringify(result);
-      res.json({ answer, result });
-    } catch (e) {
-      console.error('[Vision ask]', e.message);
-      res.status(500).json({ error: 'Could not answer about this image. Please try again.' });
     }
   });
 

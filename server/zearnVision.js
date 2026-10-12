@@ -19,6 +19,7 @@
  */
 
 import { getPool } from './db.js';
+import { normalizeVisionResponse } from './visionResponse.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -312,12 +313,7 @@ export async function analyzeFrame(frameBase64, mode = 'analysis', callAI, optio
         [],
         { image: frameBase64, imageMime: options.mime || 'image/jpeg', taskType: 'vision', temperature: 0.2 }
       );
-      const raw = typeof result === 'string' ? result : result?.response;
-      if (!raw) return { error: 'Vision model returned an empty response', mode };
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return { description: raw, mode, parsed: false };
-      try { return { ...JSON.parse(jsonMatch[0]), mode, parsed: true, timestamp: new Date().toISOString() }; }
-      catch { return { description: raw, mode, parsed: false }; }
+      return normalizeVisionResponse(result, mode);
     } catch (e) {
       console.error('[Vision] Routed image analysis failed:', e.message);
       return { error: e.message, mode };

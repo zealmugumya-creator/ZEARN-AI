@@ -2,7 +2,7 @@
 
 **Updated:** 2026-10-12  
 **Mission:** Active; not accepted or complete.  
-**Source baseline:** `main`, latest pushed commit `ee24d81`.
+**Source baseline:** `main`, local Vision contract work in progress after `1057fbb`.
 
 ## Verified delivery
 
@@ -14,6 +14,8 @@
 ## Active stage
 
 **Phase 1 — Core AI experience: comprehensive learning request.** Added a dedicated broad-learning intent and prompt contract: begin with a subject map, sequence, and first lesson rather than only asking to narrow the subject. Syntax check and the full 88-test suite pass. The provider-generated output quality still requires a model-level evaluation; therefore acceptance remains partial.
+
+**Current continuation:** Vision transport and failure-contract work is locally implemented: a mock compatible-provider test observes the exact image data URL/MIME, and offline/empty provider outputs remain errors. The suite is being run serially because the parallel test runner intermittently hit an IPC deserialization error after assertions passed. Actual camera, configured-provider, and deployed verification remain open.
 
 ## Current blockers and risks
 
@@ -29,7 +31,7 @@
 ## Next actions
 
 1. Evaluate the broad-learning answer using a configured provider and record a reproducible quality case; the deterministic prompt contract test now passes.
-2. Test the Vision image contract end-to-end using mock multimodal providers, then verify safely against the live service only when it is accessible.
+2. Exercise an authenticated real image against an actual configured model on the deployed/local PC app; the current mock proves transport and honest errors, not model quality or camera capture.
 3. Complete route authorization inventory and two-owner HTTP tests; do not broaden service credentials or weaken auth limits.
 4. Confirm the correct Render/Supabase target and compare live deployed SHA before migrations or claims about production state.
 5. Continue durable project/run state and safe coding workspace only after identity, rollback, command isolation, and resource limits are enforceable.
@@ -41,3 +43,4 @@
 | 2026-10-12 | Upload/memory/persistence repair | Pushed, local tests passed; production unverified | `9354acb`; operational repair report |
 | 2026-10-12 | Local gesture/Vision source lifecycle | Pushed, 87/87 suite and syntax passed; hardware/deploy unverified | `ee24d81`; `server/test/visionGesture.test.js` |
 | 2026-10-12 | Phase 0 refresh + broad-learning response | Audit/roadmap/progress/acceptance docs updated; prompt contract and test pass; provider output not yet evaluated | `ZEARN_SYSTEM_AUDIT.md`, `ZEARN_ROADMAP.md`, `ZEARN_ACCEPTANCE_TESTS.md`; 88/88 tests |
+| 2026-10-12 | Vision image contract and honest failure | Local compatible multimodal mock receives exact image data URL/MIME; offline and empty outputs fail explicitly; duplicate unguarded legacy ask route removed; 91/91 package tests serial | `server/test/visionAnalysis.test.js`; `server/visionResponse.js`; `server/zearnVision.js`; live provider/camera still unverified |

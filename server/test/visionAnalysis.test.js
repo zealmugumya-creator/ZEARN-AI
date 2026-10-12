@@ -1,0 +1,92 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { once } from 'node:events';
+import { callAI } from '../aiProviders.js';
+import { normalizeVisionResponse } from '../visionResponse.js';
+
+const visionEnvKeys = [
+  'LOCAL_LLM_URL', 'LOCAL_VISION_MODEL', 'CUSTOM_LLM_BASE_URL',
+  'CUSTOM_LLM_MODEL_VISION', 'CUSTOM_LLM_KEY', 'GEMINI_API_KEY',
+  ...Array.from({ length: 7 }, (_, index) => `GEMINI_API_KEY_${index + 1}`),
+  'GROK_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'TOGETHER_API_KEY',
+];
+
+async function withVisionEnv(overrides, run) {
+  const previous = new Map(visionEnvKeys.map((key) => [key, process.env[key]]));
+  for (const key of visionEnvKeys) delete process.env[key];
+  Object.assign(process.env, overrides);
+  try { return await run(); }
+  finally {
+    for (const key of visionEnvKeys) {
+      const value = previous.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+test('real vision router sends image bytes and MIME to a compatible multimodal model', async () => {
+  const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
+  const mime = 'image/jpeg';
+  let received;
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    received = { path: req.url, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+      scene_description: 'A red mug on a table.', confidence: 'high',
+    }) } }] }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+
+  try {
+    await withVisionEnv({
+      CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
+      CUSTOM_LLM_MODEL_VISION: 'test/multimodal',
+    }, async () => {
+      const routed = await callAI('Describe visible objects.', 'What is visible?', [], {
+        image, imageMime: mime, taskType: 'vision', temperature: 0.2,
+      });
+      const result = normalizeVisionResponse(routed, 'analysis', '2026-10-12T00:00:00.000Z');
+      assert.equal(result.parsed, true);
+      assert.equal(result.scene_description, 'A red mug on a table.');
+      assert.match(result.provider, /CompatibleLLM Vision/);
+    });
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+
+  assert.equal(received.path, '/v1/chat/completions');
+  const userContent = received.body.messages.at(-1).content;
+  assert.equal(userContent[0].text, 'What is visible?');
+  assert.deepEqual(userContent[1], {
+    type: 'image_url', image_url: { url: `data:${mime};base64,${image}` },
+  });
+});
+
+test('offline provider diagnostics are returned as an analysis error, not visual findings', async () => {
+  const diagnostic = 'No vision-capable provider succeeded.';
+  const result = normalizeVisionResponse({
+    response: diagnostic,
+    provider: 'offline',
+  }, 'analysis');
+  assert.deepEqual(result, { error: diagnostic, mode: 'analysis' });
+  assert.equal(result.parsed, undefined);
+  assert.equal(result.description, undefined);
+});
+
+test('empty model output remains an explicit failure', async () => {
+  const result = normalizeVisionResponse({
+    response: '', provider: 'test-multimodal',
+  }, 'analysis');
+  assert.deepEqual(result, { error: 'Vision model returned an empty response', mode: 'analysis' });
+});
