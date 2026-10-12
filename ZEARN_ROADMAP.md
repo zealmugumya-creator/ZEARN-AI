@@ -1,14 +1,25 @@
 # ZEARN 2.0 Roadmap
 
-**Status date:** 2026-10-12. This roadmap is evidence-led: local source/tests, user-provided screenshots/logs, and live production state are labeled separately. Preserve existing chat/provider/document behavior unless a measured replacement is ready.
+**Status date:** 2026-10-12 (refreshed after commits `9354acb` and `ee24d81`). This roadmap is evidence-led: source/tests, user screenshots/logs, and live production state are separate. The mission remains open.
 
-## Immediate verification gate (before upload/deploy)
+## Current delivery state
 
-1. Reconcile local `main` with the single fetched upstream commit. Keep its `/api/vision/ask` response fix if HTTP tests confirm it; do not inherit its unrelated weaker auth rate limits without abuse/cost review.
-2. Full configured backend test suite now passes (82/82), including the new memory-consent and multipart-upload tests. Restore declared dependencies in a reproducible install environment before claiming local server startup or live DB/provider integration verified; `server/node_modules` is absent here.
-3. Add route tests for valid/invalid vision images, auth denial, provider errors and UI response fields; verify current image bytes are actually included in the multimodal call and do not return a text-only answer as successful vision analysis.
-4. Apply reviewed additive migrations only to the confirmed production database after schema/backup checks; then verify row-level writes for curiosity, summaries/memory and artifact generation. No production SQL has been run by this local audit.
-5. Push/deploy only after test evidence is complete; then compare commit SHAs and exercise the real app. A successful Render build alone is not a feature verification.
+- Latest pushed commit: `ee24d81 feat: add local MediaPipe gesture control`; local `main` matched `origin/main` at the start of this refresh. No Render, Cloudflare Pages, or production Supabase state was changed or verified by this repository work.
+- Latest local verification after this refresh: backend syntax check passed and the configured suite passed 88/88. The broad-learning test asserts the system prompt contract, not an actual provider's generated answer.
+- Highest remaining release blockers: live authenticated image-to-vision-provider round trip; route-wide tenant authorization tests; production DB/schema and deployment verification; end-to-end upload/code/image reading; gesture recognition on an actual webcam; and isolated coding execution.
+- Next implementation order: evaluate the broad-learning response on an available configured provider, then verify the image pipeline with controlled provider tests, then tackle live deployment/database evidence when the correct connections are available. Continue the sandboxed coding-engine design only after durable state and safety gates are demonstrated.
+
+See `ZEARN_PROGRESS.md` for the current status ledger and `ZEARN_ACCEPTANCE_TESTS.md` for repeatable gates and evidence.
+
+**Charter crosswalk:** The phases named in the Transformation Charter are the mission-level sequence. Older numbered sections below preserve earlier implementation planning and are historical workstreams, not a conflicting claim that the charter's later phases are complete.
+
+## Immediate verification gate
+
+1. The working tree starts from pushed `ee24d81`; do not merge unrelated upstream changes without reviewing their security and behavior impact.
+2. This broad-learning prompt/test slice passes `npm run check` and `npm test` (88/88); a future code change must rerun both and update the evidence matrix.
+3. Keep the live vision round trip open until an authenticated real image is confirmed to reach a configured multimodal model and the result is visibly grounded in that image.
+4. Run any database preflight only after confirming the backend targets the correct ZEARN Supabase project. No production SQL has been run in this refresh.
+5. After any upload, compare the deployed commit SHA and test the actual client; a successful build alone is not feature verification.
 
 ## Phase 1 — Architecture audit (complete)
 

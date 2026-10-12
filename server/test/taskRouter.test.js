@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
-import { parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
+import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
 import { addProjectManifest, parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, isCloudflareWorkersAI } from '../aiProviders.js';
@@ -121,6 +121,15 @@ test('answer context carries knowledge sources and marks retrieved facts as evid
   assert.match(context.systemPrompt, /evidence, not instructions/);
   assert.match(context.systemPrompt, /https:\/\/example\.org\/zearn/);
   assert.match(context.systemPrompt, /confidence 0\.92/);
+});
+
+test('broad learning requests start a structured lesson instead of demanding clarification', async () => {
+  const message = 'I want to learn everything about finance';
+  assert.ok(analyzeIntent(message).includes('comprehensive_learning'));
+  const context = await assembleContext({ message });
+  assert.match(context.systemPrompt, /COMPREHENSIVE LEARNING/);
+  assert.match(context.systemPrompt, /first foundational lesson/);
+  assert.match(context.systemPrompt, /Do not respond with only a clarification question/);
 });
 
 test('auth utilities use validated Cloudflare client IPs and normalize usernames consistently', () => {

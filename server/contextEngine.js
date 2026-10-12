@@ -22,6 +22,7 @@ export function analyzeIntent(message, mode = 'auto') {
     
     // Research
     research:      /\b(research|find|search|what is|who is|when|where|why|how does|explain|tell me about|latest|recent|news)\b/i.test(message),
+    comprehensive_learning: /\b(learn|teach me|study|understand)\b.{0,100}\b(everything|all about|from scratch|comprehensive|in depth|step by step)\b|\b(teach me|learn)\b.{0,80}\b(finance|programming|science|history|mathematics|math|economics)\b.{0,60}\b(from scratch|in depth|step by step)\b/i.test(message),
     
     // Planning
     plan:          /\b(plan|strategy|roadmap|steps|how to|process|architecture|design|structure)\b/i.test(message),
@@ -112,6 +113,10 @@ AUTO MODE: Detect what the user needs and match the response to it. A quick ques
   if (intents.includes('write_code') || intents.includes('debug_code')) {
     parts.push(`
 CODING CONTEXT: The user needs working code. Use best practices for their stack. Include package.json/requirements.txt. Make it runnable immediately.`);
+  }
+  if (intents.includes('comprehensive_learning')) {
+    parts.push(`
+COMPREHENSIVE LEARNING: The user asked to learn a broad subject. Do not respond with only a clarification question or claim the whole subject fits in one answer. Start now with (1) a concise map of the subject, (2) a sequenced beginner-friendly curriculum, and (3) the first foundational lesson with concrete examples and a short recap. Define technical terms, state assumptions, and separate established principles from time-sensitive facts. Use the user's known locale only when relevant. Finish with the next lesson and at most one optional question that can personalize later lessons; do not make an answer conditional on that question.`);
   }
   if (intents.includes('uganda')) {
     parts.push(`

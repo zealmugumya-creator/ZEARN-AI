@@ -247,3 +247,31 @@ The prior continuity and new-chat progress fixes are pushed as `cc1c982`; the ac
 - No production database mutation or live deployment verification was performed. Startup DDL is additive, and the matching SQL migration is checked in.
 - Verification: `npm test` **72 passed, 0 failed**; `npm run check`, `npm run check:continuity`, focused client/migration tests, and `git diff --check` passed.
 - Next: push this slice, then verify Render deploy + `npm run db:check`; after live verification, move artifact bytes to a private object-storage bucket if growth warrants it and build the durable agent-run/sandbox layer.
+
+## Transformation Charter refresh — audit and broad-learning response
+
+**Date:** 2026-10-12
+**Status:** Phase 0 deliverables refreshed; first Phase 1 prompt-contract slice implemented and locally verified. Provider output and production behavior remain unverified.
+
+### Findings and changes
+
+- Read the active Transformation Charter and compared its required deliverables with the checked-out `main` source, current tests, and supplied Render/Supabase evidence. Existing system audit, roadmap, and phase reports predated the two latest commits and had stale gesture/test claims; the current-checkout delta now supersedes those historical snapshots.
+- Added `ZEARN_PROGRESS.md` as a dated progress ledger and `ZEARN_ACCEPTANCE_TESTS.md` as a PASS/PARTIAL/FAIL/NOT TESTED matrix. Production state is explicitly separated from source/unit-test evidence.
+- Fixed the specific Phase 1 prompt gap: `analyzeIntent` now recognizes broad learning requests such as “I want to learn everything about finance” and instructs the model to begin with a subject map, sequenced curriculum, and first lesson before any optional question.
+- Added a regression test for that intent and assembled-prompt contract. This does not prove that every configured provider generates a sufficiently helpful lesson; that needs provider-level evaluation.
+
+### Verification
+
+- `cd server; npm run check` — passed.
+- `cd server; npm test` — **88 passed, 0 failed**.
+- `git diff --check` — passed after removing Markdown trailing whitespace.
+- No live provider request, Render/Pages deployment, or Supabase query/migration was made in this stage.
+
+### Files changed
+
+- `server/contextEngine.js`, `server/test/taskRouter.test.js`
+- `ZEARN_SYSTEM_AUDIT.md`, `ZEARN_ROADMAP.md`, `ZEARN_PROGRESS.md`, `ZEARN_ACCEPTANCE_TESTS.md`, `ZEARN_PHASE_REPORT.md`
+
+### Next gate
+
+Evaluate this learning response with a configured model and record a reproducible acceptance case. Then implement controlled vision-provider contract tests and proceed to authenticated live verification only when the correct deployment/database targets are confirmed.

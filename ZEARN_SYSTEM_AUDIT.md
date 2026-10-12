@@ -5,7 +5,17 @@
 
 ## Audit refresh (2026-10-12)
 
-This refresh records evidence from the latest local checkout and the user's Render/Supabase screenshots and logs; it does not replace the earlier source map below.
+The sections below include an older source snapshot. This current-checkout delta supersedes any conflicting commit/test/gesture status below; the user's screenshots/logs remain user-provided evidence rather than direct production access.
+
+### Current-checkout delta (2026-10-12, after `ee24d81`)
+
+- `main` includes pushed commits `9354acb` (uploads/memory/operational persistence) and `ee24d81` (local MediaPipe gesture control). At this refresh, the working tree starts clean and matches `origin/main`; no Render, Pages, or Supabase production settings were inspected or changed.
+- `server/npm run check` passes. The full configured `server/npm test` suite passes **88/88** after a Phase 1 broad-learning fix. The newest test verifies intent detection and prompt assembly only; no real model answer was generated in this test.
+- Broad-learning prompt behavior now recognizes requests such as “I want to learn everything about finance” and instructs the model to give a subject map, sequenced curriculum, and first lesson before an optional question. Actual answer quality remains unverified.
+- Vision gesture source now pins `@mediapipe/tasks-vision` 1.1.0, runs recognizer plus hand-landmarker inference on live frames in the browser, requires an explicit metrics/privacy acknowledgement, shows tracking diagnostics, and opt-ins any in-app snapshot action. Mock runtime/lifecycle/stability tests pass. Webcam access, CDN/model download, browser performance, actual gesture accuracy, and deployment remain NOT TESTED.
+- The [MediaPipe Tasks Vision package](https://www.npmjs.com/package/@mediapipe/tasks-vision) is Apache-2.0 per its package metadata; this does not automatically settle the separate model asset, data, or distribution terms. Review those before commercial redistribution.
+- Supplied database screenshots/logs remain the latest direct evidence in this task: conversation messages/crawl cache/analytics have rows while several workflow-triggered tables are empty. No rows were fabricated and no migration or query was run against production during this refresh.
+- New tracking deliverables are `ZEARN_PROGRESS.md` and `ZEARN_ACCEPTANCE_TESTS.md`; both deliberately mark production/device/provider workflows partial or untested.
 
 - Local `main` was at `843a207` and one commit behind `origin/main` (`17f385f`). The remote commit adds a terminal `/api/vision/ask` handler, but also raises public auth limits from 8 to 30 attempts per 10 minutes and registration checks from 3 to 20 per hour. Do not merge that commit blindly. The local route chain already has a terminal handler in `serverPatch.js`, behind `requireVisionSession` and `validateVisionPayload`; client and route response contracts still need an HTTP-level test. Verify the deployed SHA before concluding that the remote handler caused or fixed the screenshot's text-only response.
 - `aiProviders.js` has an image-specific provider path that only calls configured multimodal providers; it does not intentionally fall through to the ordinary text-only provider chain. If no compatible vision provider is configured or all fail, it returns an explicit warning. This is source evidence, not proof that Render has a valid vision model/key or that captured image bytes arrived.
@@ -27,7 +37,7 @@ This refresh records evidence from the latest local checkout and the user's Rend
 | Web crawl/cache | HTTPS fetch/cache code; rows written on actual URL fetches | 285 cached rows, last crawl timestamp shown in screenshot | Cache has data; this does not prove each search call or freshness/expiry handling works |
 | Upload/document reading | Browser/backend paths; DOCX/PDF extraction dependencies declared | User reports uploads/read-code failing | Not verified; full deps/tests unavailable, file type and image OCR paths need separate end-to-end tests |
 | ZIP artifacts | Owner-scoped ZIP catalog and build flow | No artifact rows shown | Expected empty until a ZIP build succeeds; generic uploads are not artifacts |
-| Gesture recognition | Vision mode prompt exists | No evidence of landmarks/real-time gesture model | Not functional as a true live recognizer; MediaPipe integration remains roadmap work |
+| Gesture recognition | Current source has local MediaPipe recognizer + hand-landmarker loop, consent and diagnostics | No user-provided evidence of an actual successful webcam run | Unit-tested mock runtime; actual browser, camera, models and deployed build remain NOT TESTED |
 
 ## Executive finding
 
