@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `93c0ed6` (`origin` is GitHub; durable run-state checkpoint is pushed).
-**Working state:** implementing the owner-scoped project-run cancellation checkpoint.
+**Baseline:** `main` / `f76e8a5` (`origin` is GitHub; durable run-state and cancellation checkpoints are pushed).
+**Working state:** continuing Stage 2 with restart recovery and retry semantics.
 
 ## Current milestone — bounded static preview
 
@@ -28,7 +28,7 @@ Implemented, tested, pushed, and host health confirmed:
 
 The durable run record is persisted, but run execution is still model-driven and not yet an isolated runtime. Cancellation and restart recovery are tracked separately below; Stage 2 is not complete until recovery, retry/resume semantics, and the owner-isolation HTTP matrix pass.
 
-## Current checkpoint — cross-instance build cancellation (local, pending deploy)
+## Deployed checkpoint — cross-instance build cancellation
 
 Implemented locally:
 
@@ -38,7 +38,7 @@ Implemented locally:
 - Added a cancel button to the project-build stream; terminal build events remove the control. Cancellation is reported separately from build failure.
 - Added tests for owner/project-scoped cancellation monitoring and interruption of a live local model request.
 
-Verification: backend full suite **147 passed, 0 failed, 1 skipped** (route integration remains skipped because Express dependencies are absent); focused run/cancellation tests **12 passed**; backend syntax check passed; client production build passed and verified 14 pages plus 10 PWA/static assets. Deploy and live HTTP verification are pending this checkpoint's push.
+Verification: backend full suite **147 passed, 0 failed, 1 skipped** (route integration remains skipped because Express dependencies are absent); focused run/cancellation tests **12 passed**; backend syntax check passed; client production build passed and verified 14 pages plus 10 PWA/static assets. Commit `f76e8a5` is on `origin/main`; Pages returned HTTP 200 with the new cancel control, and Render `/health` returned `healthy`, `db: ok`, Node `v20.20.2` after restart.
 
 Not yet implemented: pause/resume, restart recovery/retry, a real owner-isolation HTTP test for the cancel endpoint, or durable continuation of interrupted model output. A cancelled request aborts active generation; a server restart does not resume the model call.
 
