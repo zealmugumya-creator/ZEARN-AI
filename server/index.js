@@ -56,6 +56,7 @@ import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
+import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -182,6 +183,8 @@ if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
 
 // ── Express setup ─────────────────────────────────────────────
 const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
+const e2bProjectRuntime = createE2BProjectRuntime({ logger: console });
+const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime };
 const app = express();
 
 app.use(cors({
@@ -1450,7 +1453,7 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 });
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
-registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity });
+registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
   try {
@@ -2564,7 +2567,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       files: projectFiles,
       requestedProvider: runtimeProvider,
       requirements: { os: 'linux', dataPolicy: 'standard' },
-      adapters: { daytona: daytonaProjectRuntime },
+      adapters: projectRuntimeAdapters,
       signal: buildController.signal,
     });
     assertNotCancelled();

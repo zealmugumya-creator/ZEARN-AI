@@ -4,19 +4,18 @@
 
 import { inspectProjectRuntimeConfig, selectProjectRuntime } from './projectRuntimeSelector.js';
 
-export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = process.env } = {}) {
+export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = process.env, adapters = {} } = {}) {
   if (!app || typeof app.get !== 'function' || typeof resolveIdentity !== 'function') {
     throw new TypeError('Project runtime status requires an app and identity middleware.');
   }
   app.get('/api/project-runtime/status', resolveIdentity, (_req, res) => {
     const status = inspectProjectRuntimeConfig(env);
-    const configuredDaytona = status.configured.daytona;
-    const selection = selectProjectRuntime({ requestedProvider: configuredDaytona ? 'daytona' : 'auto', env });
-    const adapterAvailable = selection.ok && selection.provider === 'daytona';
+    const selection = selectProjectRuntime({ requestedProvider: 'auto', env });
+    const adapterAvailable = selection.ok && typeof adapters[selection.provider]?.run === 'function';
     return res.json({
       executionEnabled: status.enabled,
       configurationReady: status.enabled,
-      executionMode: adapterAvailable ? 'daytona-opt-in-checks' : 'provider-selection-only',
+      executionMode: adapterAvailable ? `${selection.provider}-opt-in-checks` : 'provider-selection-only',
       executionAdapterAvailable: adapterAvailable,
       budgetPolicy: 'Configured amount is an operator declaration, not a ZEARN-enforced hard billing cap; set provider account spending limits separately.',
       providers: status.configured,
@@ -26,7 +25,7 @@ export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = 
       recommendedProvider: selection.ok ? selection.provider : null,
       reason: selection.ok
         ? adapterAvailable
-          ? 'Daytona checks are available only when a project build explicitly requests execution.'
+          ? `${selection.provider} checks are available only when a project build explicitly requests execution.`
           : `The ${selection.provider} provider is selected, but its ZEARN execution adapter is not yet available.`
         : selection.reason,
       diagnostics: status.reasons,

@@ -26,7 +26,10 @@ test('requested checks fail closed when execution is disabled or provider is una
   assert.match(disabled.reason, /disabled/);
 
   const configuredE2b = await runRequestedProjectChecks({
-    requested: true, files, env: { ...env, DAYTONA_API_KEY: '', E2B_API_KEY: 'hidden-test-token' },
+    requested: true, files, env: {
+      ...env, DAYTONA_API_KEY: '', DAYTONA_PROJECT_SNAPSHOT: '',
+      E2B_API_KEY: 'hidden-test-token', E2B_PROJECT_TEMPLATE: 'reviewed-template',
+    },
   });
   assert.equal(configuredE2b.status, 'blocked');
   assert.match(configuredE2b.reason, /no ZEARN execution adapter/);
@@ -53,14 +56,17 @@ test('Daytona check result records real pass/fail and bounds output', async () =
   assert.equal(failed.exitCode, 2);
 });
 
-test('automatic selection prefers the implemented Daytona adapter over an unimplemented E2B adapter', async () => {
-  const configured = { ...env, E2B_API_KEY: 'also-configured' };
+test('automatic selection uses the E2B adapter for ordinary Linux checks when it is ready', async () => {
+  const configured = { ...env, E2B_API_KEY: 'also-configured', E2B_PROJECT_TEMPLATE: 'reviewed-template' };
   const result = await runRequestedProjectChecks({
     requested: true, files, env: configured,
-    adapters: { daytona: { async run() { return { exitCode: 0, output: 'ok' }; } } },
+    adapters: {
+      e2b: { async run() { return { exitCode: 0, output: 'ok' }; } },
+      daytona: { async run() { throw new Error('should not select Daytona for ordinary Linux checks'); } },
+    },
   });
   assert.equal(result.status, 'passed');
-  assert.equal(result.provider, 'daytona');
+  assert.equal(result.provider, 'e2b');
 });
 
 test('unsupported or absent test commands are not represented as successful execution', async () => {

@@ -53,9 +53,11 @@ export function inspectProjectRuntimeConfig(env = process.env) {
     && ['linux', 'windows'].includes(localOs);
   const daytonaKeyPresent = nonEmpty(env.DAYTONA_API_KEY);
   const daytonaSnapshotPresent = nonEmpty(env.DAYTONA_PROJECT_SNAPSHOT);
+  const e2bKeyPresent = nonEmpty(env.E2B_API_KEY);
+  const e2bTemplatePresent = nonEmpty(env.E2B_PROJECT_TEMPLATE);
   const providers = {
     daytona: daytonaKeyPresent && daytonaSnapshotPresent,
-    e2b: nonEmpty(env.E2B_API_KEY),
+    e2b: e2bKeyPresent && e2bTemplatePresent,
     local: localConfigured,
   };
   const budgetUsd = positiveNumber(env.ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD);
@@ -67,6 +69,7 @@ export function inspectProjectRuntimeConfig(env = process.env) {
   if (budgetUsd === null) reasons.push('A positive monthly execution budget is not configured.');
   if (concurrency === null) reasons.push('A positive project-execution concurrency limit is not configured.');
   if (daytonaKeyPresent && !daytonaSnapshotPresent) reasons.push('Daytona requires a reviewed DAYTONA_PROJECT_SNAPSHOT before it can be selected.');
+  if (e2bKeyPresent && !e2bTemplatePresent) reasons.push('E2B requires a reviewed E2B_PROJECT_TEMPLATE before it can be selected.');
   if (providers.local === false && (env.ZEARN_LOCAL_RUNTIME_ENABLED === 'true' || nonEmpty(env.ZEARN_LOCAL_RUNTIME_URL))) {
     reasons.push('The local runner needs a private HTTPS URL, token, explicit enable flag, declared VM/microVM isolation, and an explicit OS capability.');
   }

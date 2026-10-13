@@ -32,12 +32,19 @@ test('preview HTTP routes serve the static app safely and only its owner can sto
 
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
+  const previousBackendUrl = process.env.BACKEND_URL;
+  const previousRenderUrl = process.env.RENDER_EXTERNAL_URL;
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  process.env.BACKEND_URL = origin;
   t.after(async () => {
     clearProjectPreviewsForTest();
+    if (previousBackendUrl === undefined) delete process.env.BACKEND_URL;
+    else process.env.BACKEND_URL = previousBackendUrl;
+    if (previousRenderUrl === undefined) delete process.env.RENDER_EXTERNAL_URL;
+    else process.env.RENDER_EXTERNAL_URL = previousRenderUrl;
     await new Promise(resolve => server.close(resolve));
   });
 
-  const origin = `http://127.0.0.1:${server.address().port}`;
   const createdResponse = await fetch(`${origin}/api/build/preview`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

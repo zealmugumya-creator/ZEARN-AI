@@ -22,12 +22,12 @@ test('execution is disabled by default and reports missing guardrails', () => {
 });
 
 test('auto selects E2B for ordinary Linux builds when available', () => {
-  const result = selectProjectRuntime({ env: { ...enabled, E2B_API_KEY: 'present', DAYTONA_API_KEY: 'present' } });
+  const result = selectProjectRuntime({ env: { ...enabled, E2B_API_KEY: 'present', E2B_PROJECT_TEMPLATE: 'reviewed-template', DAYTONA_API_KEY: 'present' } });
   assert.deepEqual(result, { ok: true, provider: 'e2b', reason: null });
 });
 
 test('auto selects Daytona for Windows or nested-Docker requirements', () => {
-  const env = { ...enabled, E2B_API_KEY: 'present', DAYTONA_API_KEY: 'present' };
+  const env = { ...enabled, E2B_API_KEY: 'present', E2B_PROJECT_TEMPLATE: 'reviewed-template', DAYTONA_API_KEY: 'present' };
   assert.equal(selectProjectRuntime({ env, requirements: { os: 'windows' } }).provider, 'daytona');
   assert.equal(selectProjectRuntime({ env, requirements: { needsDocker: true } }).provider, 'daytona');
 });
@@ -48,7 +48,7 @@ test('local-only policy selects only a declared isolated local runner', () => {
     ZEARN_LOCAL_RUNTIME_TOKEN: 'present',
     ZEARN_LOCAL_RUNTIME_ISOLATION: 'microvm',
     ZEARN_LOCAL_RUNTIME_OS: 'linux',
-    E2B_API_KEY: 'present',
+    E2B_API_KEY: 'present', E2B_PROJECT_TEMPLATE: 'reviewed-template',
   };
   const result = selectProjectRuntime({ env, requirements: { dataPolicy: 'local-only' } });
   assert.deepEqual(result, { ok: true, provider: 'local', reason: null });
@@ -56,7 +56,7 @@ test('local-only policy selects only a declared isolated local runner', () => {
 
 test('local-only policy never falls back to managed providers', () => {
   const result = selectProjectRuntime({
-    env: { ...enabled, E2B_API_KEY: 'present' }, requirements: { dataPolicy: 'local-only' },
+    env: { ...enabled, E2B_API_KEY: 'present', E2B_PROJECT_TEMPLATE: 'reviewed-template' }, requirements: { dataPolicy: 'local-only' },
   });
   assert.equal(result.ok, false);
   assert.equal(result.provider, null);
@@ -101,7 +101,7 @@ test('local-only runner rejects public endpoints even when they use HTTPS', () =
 
 test('status object never returns configured secret values', () => {
   const status = inspectProjectRuntimeConfig({
-    ...enabled, E2B_API_KEY: 'do-not-leak', DAYTONA_API_KEY: 'also-do-not-leak',
+    ...enabled, E2B_API_KEY: 'do-not-leak', E2B_PROJECT_TEMPLATE: 'reviewed-template', DAYTONA_API_KEY: 'also-do-not-leak',
   });
   assert.equal(JSON.stringify(status).includes('do-not-leak'), false);
   assert.deepEqual(status.configured, { daytona: true, e2b: true, local: false });

@@ -17,7 +17,9 @@ test('runtime status is identity-protected and reports configured provider adapt
       ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD: '20',
       ZEARN_PROJECT_EXECUTION_MAX_CONCURRENCY: '1',
       E2B_API_KEY: 'private-test-key',
+      E2B_PROJECT_TEMPLATE: 'reviewed-template',
     },
+    adapters: { e2b: { run() {} } },
   });
   const route = routes.get('/api/project-runtime/status');
   assert.equal(route.middleware, identity);
@@ -25,8 +27,8 @@ test('runtime status is identity-protected and reports configured provider adapt
   route.handler({}, { json(value) { payload = value; return this; } });
   assert.equal(payload.executionEnabled, true);
   assert.equal(payload.configurationReady, true);
-  assert.equal(payload.executionMode, 'provider-selection-only');
-  assert.equal(payload.executionAdapterAvailable, false);
+  assert.equal(payload.executionMode, 'e2b-opt-in-checks');
+  assert.equal(payload.executionAdapterAvailable, true);
   assert.equal(payload.recommendedProvider, 'e2b');
   assert.equal(JSON.stringify(payload).includes('private-test-key'), false);
 });
@@ -63,7 +65,7 @@ test('runtime status does not mark Daytona ready when its reviewed snapshot is m
   assert.equal(JSON.stringify(payload).includes('secret-value'), false);
 });
 
-test('runtime status exposes Daytona opt-in mode only with full config, without returning credentials', () => {
+test('runtime status exposes the selected managed provider opt-in mode only with full config', () => {
   const routes = new Map();
   registerProjectRuntimeStatusRoute({ get: (path, _middleware, handler) => routes.set(path, handler) }, {
     resolveIdentity: () => {}, env: {
@@ -73,6 +75,7 @@ test('runtime status exposes Daytona opt-in mode only with full config, without 
       DAYTONA_API_KEY: 'secret-value',
       DAYTONA_PROJECT_SNAPSHOT: 'reviewed-snapshot',
     },
+    adapters: { daytona: { run() {} } },
   });
   let payload;
   routes.get('/api/project-runtime/status')({}, { json(value) { payload = value; return this; } });

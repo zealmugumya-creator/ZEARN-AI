@@ -6,7 +6,7 @@
  * ZEARN server process.
  */
 
-import { inspectProjectRuntimeConfig, selectProjectRuntime } from './projectRuntimeSelector.js';
+import { selectProjectRuntime } from './projectRuntimeSelector.js';
 
 function chooseCheck(files) {
   const packageFile = files.find(file => file.path === 'package.json');
@@ -36,9 +36,7 @@ export async function runRequestedProjectChecks({
   const command = chooseCheck(files);
   if (!command) return { status: 'not-run', provider: null, reason: 'No supported test command was found in the project manifest.' };
 
-  const config = inspectProjectRuntimeConfig(env);
-  const provider = requestedProvider === 'auto' && config.configured.daytona ? 'daytona' : requestedProvider;
-  const selection = selectProjectRuntime({ requestedProvider: provider, requirements, env });
+  const selection = selectProjectRuntime({ requestedProvider, requirements, env });
   if (!selection.ok) return { status: 'blocked', provider: null, reason: selection.reason };
   const adapter = adapters[selection.provider];
   if (!adapter || typeof adapter.run !== 'function') {
