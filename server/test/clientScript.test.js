@@ -82,6 +82,23 @@ test('generated static previews use a restrictive iframe and provide owner-scope
     'the UI states that packages, backend code and tests are not executed');
 });
 
+test('project builder checks require an explicit opt-in and live Daytona readiness', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
+  assert.match(html, /id="project-execute-checks" type="checkbox" disabled/,
+    'sandbox checks begin disabled until the backend confirms provider readiness');
+  assert.match(html, /Generated source files are sent to Daytona; provider usage may incur charges/,
+    'the opt-in discloses source transfer and possible provider charges');
+  assert.match(html, /fetch\(API\+'\/api\/project-runtime\/status'/,
+    'the UI reads real backend runtime readiness');
+  assert.match(html, /executeChecks:projectRuntimeReady&&!!document\.getElementById\('project-execute-checks'\)\?\.checked/,
+    'only the checked opt-in submits a sandbox execution request');
+  assert.match(html, /p\.phase==='Execution'&&p\.checks/,
+    'actual runtime status and output are rendered in the project build transcript');
+});
+
 test('Vision chat restores owner-scoped persisted context and retains bounded follow-up context', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/vision-panel.html'), 'utf8');

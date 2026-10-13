@@ -673,6 +673,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <div id="inputbar">
       <div id="file-preview" style="display:none;padding:6px 12px;color:var(--cyan2);font-size:12px"><span id="file-preview-label"></span> <button type="button" onclick="clearImg()">Remove</button></div>
       <div id="img-preview"><img id="img-prev-img"/><button onclick="clearImg()">✕</button></div>
+      <div id="build-runtime-options" style="display:none;max-width:760px;margin:0 auto 8px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:11px;color:var(--text2)">
+        <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
+          <input id="project-execute-checks" type="checkbox" disabled style="margin-top:2px;accent-color:var(--cyan)"/>
+          <span>Run project tests in an isolated Daytona VM. Generated source files are sent to Daytona; provider usage may incur charges.</span>
+        </label>
+        <div id="project-runtime-status" role="status" aria-live="polite" style="margin:5px 0 0 22px">Checking isolated sandbox availability...</div>
+      </div>
       <div class="input-row">
         <div class="input-extra">
           <button class="icon-btn" onclick="triggerImg()" title="Upload image">🖼</button>
@@ -796,6 +803,23 @@ let monitorAdminToken='';
 let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
 let buildMode=false;
+let projectRuntimeReady=false;
+async function refreshProjectRuntimeStatus(){
+  const status=document.getElementById('project-runtime-status');
+  const checkbox=document.getElementById('project-execute-checks');
+  if(!status||!checkbox)return;
+  projectRuntimeReady=false;checkbox.disabled=true;status.textContent='Checking isolated sandbox availability...';
+  try{
+    const response=await fetch(API+'/api/project-runtime/status',{headers:H(),signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw new Error(response.status===401?'Sign in to check sandbox availability.':'Runtime status is unavailable.');
+    const data=await response.json();
+    projectRuntimeReady=data.executionEnabled===true&&data.executionAdapterAvailable===true&&data.recommendedProvider==='daytona';
+    checkbox.disabled=!projectRuntimeReady;
+    status.textContent=projectRuntimeReady
+      ? 'Ready when you opt in. ZEARN does not enforce a monthly spending cap; configure one in the provider account.'
+      : String(data.reason||data.diagnostics?.join(' ')||'Isolated test execution is not configured. Static checks remain available.');
+  }catch(error){status.textContent=error.message||'Could not verify the isolated runtime; checks remain off.';}
+}
 function toggleProjectBuild(){
   buildMode=!buildMode;
   const button=document.getElementById('build-btn');
@@ -804,6 +828,9 @@ function toggleProjectBuild(){
   if(input)input.placeholder=buildMode?'Describe the full project ZEARN should plan, build, validate and package…':'Ask anything — ZEARN picks the best agents automatically…';
   const hint=document.getElementById('input-hint');
   if(hint)hint.dataset.mode=buildMode?'project-builder':'chat';
+  const runtimeOptions=document.getElementById('build-runtime-options');
+  if(runtimeOptions)runtimeOptions.style.display=buildMode?'block':'none';
+  if(buildMode){const checks=document.getElementById('project-execute-checks');if(checks)checks.checked=false;refreshProjectRuntimeStatus();}
 }
 
 // ── AUTO GUEST: if no token, skip login and enter as guest ────
@@ -1305,7 +1332,7 @@ async function sendText(text,retryState=null,displayText=text){
   let submittedBody=null,submittedUrl=null,streamedWrap=null;
   try{
     // Build body
-    const body=retryState?.body||(buildMode?{task:text,language:'auto',projectId:activeProjectId}:{message:text||'[Image attached]',mode:activeMode,requestId:crypto.randomUUID()});
+    const body=retryState?.body||(buildMode?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:activeMode,requestId:crypto.randomUUID()});
     if(!retryState&&!buildMode&&imgData)body.image=imgData,body.imageMime=imgMime;
     submittedBody=body;
 
@@ -1380,6 +1407,19 @@ async function sendText(text,retryState=null,displayText=text){
             };
             controls.append(pauseButton,cancelButton);
             wrap.querySelector('.msg-body').appendChild(controls);
+          }
+          if(p.phase==='Execution'&&p.checks){
+            mountResponse();
+            const checkCard=document.createElement('section');
+            checkCard.style.cssText='margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:12px;';
+            const checkStatus=document.createElement('strong');
+            checkStatus.textContent=`Sandbox checks: ${String(p.checks.status||'unknown').toUpperCase()}${p.checks.provider?` | ${p.checks.provider}`:''}${p.checks.command?` | ${p.checks.command}`:''}`;
+            checkCard.appendChild(checkStatus);
+            const checkInfo=document.createElement('div');checkInfo.style.cssText='margin-top:5px;color:var(--text2);white-space:pre-wrap;';
+            checkInfo.textContent=p.checks.reason||`Exit code: ${Number.isInteger(p.checks.exitCode)?p.checks.exitCode:'not available'}`;
+            checkCard.appendChild(checkInfo);
+            if(p.checks.output){const output=document.createElement('pre');output.style.cssText='max-height:180px;overflow:auto;white-space:pre-wrap;';output.textContent=String(p.checks.output).slice(0,12000);checkCard.appendChild(output);}
+            wrap.querySelector('.msg-body').appendChild(checkCard);
           }
           if(p.text){
             mountResponse();
