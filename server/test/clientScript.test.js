@@ -56,6 +56,16 @@ test('the main inline browser script remains a single valid HTML script block', 
     'users can update task status from the project task list');
   assert.match(script, /projectId:activeProjectId/,
     'project builds are associated with the selected project');
+  assert.match(html, /id="project-build-mode"[\s\S]*?Build project/,
+    'project building is a visible first-class mode instead of an icon-only control');
+  assert.match(script, /function isProjectBuildRequest\(text\)[\s\S]*?return action&&deliverable/,
+    'complete app and website requests are routed through the project builder automatically');
+  assert.match(script, /if\(!buildMode&&isProjectBuildRequest\(text\)\)toggleProjectBuild\(\)/,
+    'users do not need to discover a hidden toggle before asking ZEARN to build an app');
+  assert.match(script, /function startProjectBuild\(promptText\)/,
+    'the welcome project starter activates the project workspace before sending');
+  assert.match(script, /const requestIsProjectBuild=retryState\?\.requestUrl\?\.includes\('\/api\/agent\/build'\)\|\|buildMode/,
+    'project retry and streaming behavior remains tied to the request even if the mode changes');
   assert.match(script, /if\(typeof p\.project_id==='string'&&p\.project_id\)\{\s*activeProjectId=p\.project_id/,
     'a generated project becomes the active workspace so its tasks and artifacts load immediately');
   assert.match(script, /fetch\(API\+'\/api\/artifacts'\+query/,

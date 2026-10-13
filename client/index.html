@@ -109,6 +109,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .mode-btn{flex-shrink:0;height:30px;padding:0 12px;border-radius:20px;border:1px solid transparent;background:transparent;color:var(--text2);font-size:11px;font-family:var(--font);font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:5px}
 .mode-btn.on{background:rgba(0,212,255,.1);border-color:rgba(0,212,255,.3);color:var(--cyan)}
 .mode-btn:hover:not(.on){background:rgba(255,255,255,.04);color:var(--text)}
+.mode-btn.project-build{border-color:rgba(0,255,195,.24);color:#78d9bf}
+.mode-btn.project-build.on{background:linear-gradient(135deg,rgba(0,255,195,.16),rgba(0,212,255,.1));border-color:rgba(0,255,195,.48);color:#00ffc3}
+.build-active-note{display:none;max-width:760px;margin:0 auto 8px;padding:9px 12px;border:1px solid rgba(0,255,195,.24);border-radius:12px;background:rgba(0,255,195,.055);font-size:11px;color:var(--text2)}
+.build-active-note strong{color:#00ffc3}
 
 /* ── CHAT AREA ── */
 #chat{flex:1;overflow-y:auto;padding:20px 0;scrollbar-width:thin;scrollbar-color:var(--border) transparent;position:relative}
@@ -639,6 +643,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
 
     <div id="modebar">
+      <button class="mode-btn project-build" id="project-build-mode" type="button" aria-pressed="false" onclick="toggleProjectBuild()">Build project</button>
       <button class="mode-btn on" data-m="auto" onclick="setMode('auto')" style="background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));border-color:rgba(123,97,255,.3);color:#c864ff">⚡ Auto</button>
       <button class="mode-btn" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
       <button class="mode-btn" data-m="code" onclick="setMode('code')">💻 Code</button>
@@ -660,7 +665,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
             <div class="chip" onclick="quickSend('Help me write a business proposal for a government tender in Uganda')">📝 Business Proposal</div>
           <div class="chip" onclick="quickSend('Review my code for bugs and security issues')">🔒 Code + Security Review</div>
           <div class="chip" onclick="quickSend('Help me start a tech business in Kampala')">🇺🇬 Start a Business</div>
-          <div class="chip" onclick="quickSend('Build me a complete web app with authentication')">💻 Build a Web App</div>
+          <div class="chip" onclick="startProjectBuild('Build a complete web app with authentication. Create project files, make core flows work, include setup and tests, and package it so I can run and iterate on it.')">💻 Build a Web App</div>
           <div class="chip" onclick="quickSend('Create a learning plan for me to become a software engineer')">🗺 Learning Plan</div>
           <div class="chip" onclick="quickSend('Research and write a report on East Africa fintech')">🔍 Research + Report</div>
           <div class="chip" onclick="openPage('/vision-panel.html')">👁 Open Vision Camera</div>
@@ -673,6 +678,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <div id="inputbar">
       <div id="file-preview" style="display:none;padding:6px 12px;color:var(--cyan2);font-size:12px"><span id="file-preview-label"></span> <button type="button" onclick="clearImg()">Remove</button></div>
       <div id="img-preview"><img id="img-prev-img"/><button onclick="clearImg()">✕</button></div>
+      <div class="build-active-note" id="build-active-note" role="status"><strong>Project workspace</strong> · ZEARN plans the project, creates a downloadable ZIP, saves it under Projects, and offers a preview when supported.</div>
       <div id="build-runtime-options" style="display:none;max-width:760px;margin:0 auto 8px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:11px;color:var(--text2)">
         <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
           <input id="project-execute-checks" type="checkbox" disabled style="margin-top:2px;accent-color:var(--cyan)"/>
@@ -823,14 +829,24 @@ async function refreshProjectRuntimeStatus(){
 function toggleProjectBuild(){
   buildMode=!buildMode;
   const button=document.getElementById('build-btn');
+  const modeButton=document.getElementById('project-build-mode');
   const input=document.getElementById('inp');
   if(button){button.style.color=buildMode?'#00ffc3':'';button.setAttribute('aria-pressed',String(buildMode));button.title=buildMode?'Project builder enabled':'Toggle complete project builder';}
+  if(modeButton){modeButton.classList.toggle('on',buildMode);modeButton.setAttribute('aria-pressed',String(buildMode));}
   if(input)input.placeholder=buildMode?'Describe the full project ZEARN should plan, build, validate and package…':'Ask anything — ZEARN picks the best agents automatically…';
   const hint=document.getElementById('input-hint');
   if(hint)hint.dataset.mode=buildMode?'project-builder':'chat';
+  const buildNote=document.getElementById('build-active-note');
+  if(buildNote)buildNote.style.display=buildMode?'block':'none';
   const runtimeOptions=document.getElementById('build-runtime-options');
   if(runtimeOptions)runtimeOptions.style.display=buildMode?'block':'none';
   if(buildMode){const checks=document.getElementById('project-execute-checks');if(checks)checks.checked=false;refreshProjectRuntimeStatus();}
+}
+function startProjectBuild(promptText){if(!buildMode)toggleProjectBuild();document.getElementById('inp').value=promptText;sendMsg();}
+function isProjectBuildRequest(text){
+  const action=/\b(build|create|make|scaffold|develop|generate)\b/i.test(text);
+  const deliverable=/\b(full[- ]stack|web app|mobile app|website|web site|dashboard|saas|platform|software|complete app|working app|game|desktop app)\b/i.test(text);
+  return action&&deliverable;
 }
 
 // ── AUTO GUEST: if no token, skip login and enter as guest ────
@@ -1122,6 +1138,7 @@ function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
 async function sendMsg(){
   const inp=document.getElementById('inp');
   const text=inp.value.trim();if(!text&&!imgData&&!attachmentText)return;if(busy||pendingRecovery)return;
+  if(!buildMode&&isProjectBuildRequest(text))toggleProjectBuild();
   inp.value='';autoResize();
   const promptText=attachmentText?`${text||'Please read and analyze this attached file.'}\n\n[Attached file: ${attachmentName}]\n<file_content>\n${attachmentText}\n</file_content>`:text;
   const shownText=attachmentText?`${text||'Please read and analyze this attached file.'}\nFile: ${attachmentName}`:text;
@@ -1307,6 +1324,7 @@ async function showMemory() {
 async function sendText(text,retryState=null,displayText=text){
   if(checkSpecialCommands(text))return;
   if(busy||pendingRecovery)return;busy=true;
+  const requestIsProjectBuild=retryState?.requestUrl?.includes('/api/agent/build')||buildMode;
   document.getElementById('send-btn').disabled=true;
   if(!retryState)document.getElementById('welcome').style.display='none';
 
@@ -1332,15 +1350,15 @@ async function sendText(text,retryState=null,displayText=text){
   let submittedBody=null,submittedUrl=null,streamedWrap=null;
   try{
     // Build body
-    const body=retryState?.body||(buildMode?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:activeMode,requestId:crypto.randomUUID()});
-    if(!retryState&&!buildMode&&imgData)body.image=imgData,body.imageMime=imgMime;
+    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:activeMode,requestId:crypto.randomUUID()});
+    if(!retryState&&!requestIsProjectBuild&&imgData)body.image=imgData,body.imageMime=imgMime;
     submittedBody=body;
 
     let res;
-    const requestUrl=retryState?.requestUrl||(buildMode?API+'/api/agent/build':API+'/api/chat/'+convId);
+    const requestUrl=retryState?.requestUrl||(requestIsProjectBuild?API+'/api/agent/build':API+'/api/chat/'+convId);
     submittedUrl=requestUrl;
-    try{res=await fetch(requestUrl,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(buildMode?300000:90000)})}
-    catch(err){throw new Error(buildMode?'Project build timed out or lost its connection. Check the chat before retrying to avoid creating a duplicate build.':'Connection failed. Check your connection and retry manually to avoid duplicate messages.')}
+    try{res=await fetch(requestUrl,{method:'POST',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(requestIsProjectBuild?300000:90000)})}
+    catch(err){throw new Error(requestIsProjectBuild?'Project build timed out or lost its connection. Check the chat before retrying to avoid creating a duplicate build.':'Connection failed. Check your connection and retry manually to avoid duplicate messages.')}
     if(res&&res.status===401){logout();return}
     if(res&&!res.ok){let detail=`Request failed (${res.status})`;try{const payload=await res.json();if(payload.error)detail=payload.error}catch{}throw new Error(detail)}
     clearImg();
@@ -1514,12 +1532,12 @@ async function sendText(text,retryState=null,displayText=text){
         }catch{}
       }
     }
-    if(streamError)full+=(full?'\n\n':'')+(buildMode?(streamCancelled?`⏹ ${streamError}`:streamPaused?`⏸ ${streamError}`:`⚠️ Project build failed: ${streamError}`):`⚠️ Request failed: ${streamError}`);
+    if(streamError)full+=(full?'\n\n':'')+(requestIsProjectBuild?(streamCancelled?`⏹ ${streamError}`:streamPaused?`⏸ ${streamError}`:`⚠️ Project build failed: ${streamError}`):`⚠️ Request failed: ${streamError}`);
     if(!full)full='The server returned an empty response. Please try again.';
     mountResponse();
     bubble.innerHTML=md(full);
     addActions(body2,bubble,full);
-    if(buildMode&&activeRun&&(streamPaused||(streamError&&!streamCancelled))){
+    if(requestIsProjectBuild&&activeRun&&(streamPaused||(streamError&&!streamCancelled))){
       const recoveryButton=document.createElement('button');recoveryButton.className='act-btn';recoveryButton.textContent=streamPaused?'Resume build':'Retry build';
       recoveryButton.onclick=async()=>{
         recoveryButton.disabled=true;recoveryButton.textContent=streamPaused?'Queueing resume…':'Queueing retry…';
@@ -1545,7 +1563,7 @@ async function sendText(text,retryState=null,displayText=text){
       const retryButton=document.createElement('button');retryButton.className='act-btn';retryButton.textContent='↻ Retry same request';
       retryButton.onclick=()=>sendText(text,{body:submittedBody,requestUrl:submittedUrl});
       failure.querySelector('.msg-body').appendChild(retryButton);
-    }else if(buildMode){
+    }else if(requestIsProjectBuild){
       const hint=document.createElement('div');hint.className='msg-actions';hint.textContent='Check the project before starting another build; build retries are not deduplicated yet.';
       failure.querySelector('.msg-body').appendChild(hint);
     }
