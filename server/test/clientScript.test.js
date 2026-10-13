@@ -64,14 +64,18 @@ test('the main inline browser script remains a single valid HTML script block', 
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });
 
-test('Vision chat sends and retains bounded same-page follow-up context', async () => {
+test('Vision chat restores owner-scoped persisted context and retains bounded follow-up context', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/vision-panel.html'), 'utf8');
   const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length > 0, 'Vision page has an inline script');
   for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
-  assert.match(html, /history:\s*visionChatHistory\.slice\(-8\)/,
-    'Vision sends recent chat context with each newly captured frame');
+  assert.match(html, /loadSavedVisionConversation\(\)/,
+    'Vision restores its saved text transcript on page load');
+  assert.match(html, /conversationId:\s*visionConversationId/,
+    'Vision sends its persisted conversation ID so the server loads canonical history');
+  assert.doesNotMatch(html, /history:\s*visionChatHistory\.slice\(-8\)/,
+    'the browser does not supply authoritative follow-up history');
   assert.match(html, /visionChatHistory\.push\(\{ role: 'user', content: q \}, \{ role: 'assistant', content: answer \}\)/,
     'successful user and assistant turns are retained for follow-up questions');
   assert.match(html, /visionChatHistory\.length > 8/,

@@ -10,6 +10,7 @@
 import crypto from 'crypto';
 import { getPool } from './db.js';
 import { getClientIp, normalizeUsername } from './authUtils.js';
+import { effectiveSecuritySeverity, isSessionUserAgentChanged } from './securitySignals.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -323,11 +324,25 @@ export async function validateSession(token, req) {
   // Update last activity
   await pool.query('UPDATE zearn_sessions SET last_activity=NOW() WHERE id=$1', [session.id]);
 
-  // Anomaly: fingerprint changed on same session (potential hijack)
-  const currentFp = buildDeviceFingerprint(req);
-  if (session.device_fingerprint && session.device_fingerprint !== currentFp) {
-    await logSecurityEvent(session.uid, session.id, 'SESSION_FINGERPRINT_MISMATCH', 'high',
-      `Fingerprint mismatch — possible session hijack`);
+  // IP and Accept-Encoding are part of the legacy fingerprint and can change
+  // normally. Treat a user-agent change only as a heuristic anomaly, not proof
+  // of compromise, and rate-limit repeated events per session.
+  const currentUserAgent = req.headers['user-agent'] || '';
+  if (isSessionUserAgentChanged(session.user_agent, currentUserAgent)) {
+    try {
+      const recent = await pool.query(
+        `SELECT 1 FROM zearn_security_events
+         WHERE session_id=$1 AND event_type='SESSION_USER_AGENT_CHANGED'
+           AND created_at > NOW() - INTERVAL '15 minutes' LIMIT 1`,
+        [session.id]
+      );
+      if (!recent.rows.length) {
+        await logSecurityEvent(session.uid, session.id, 'SESSION_USER_AGENT_CHANGED', 'medium',
+          'Session user-agent changed; heuristic anomaly, not confirmed account compromise', getClientIp(req));
+      }
+    } catch {
+      // Telemetry failure must not deny an otherwise valid authenticated request.
+    }
   }
 
   return session;
@@ -458,13 +473,26 @@ export async function getSecurityEvents(userId, limit = 50) {
 
 export async function getSystemSecuritySummary() {
   const [events, threats, sessions, users] = await Promise.all([
-    pool.query(`SELECT event_type, severity, COUNT(*) as c FROM zearn_security_events WHERE created_at > NOW() - INTERVAL '24 hours' GROUP BY event_type, severity ORDER BY c DESC LIMIT 20`),
-    pool.query(`SELECT COUNT(*) as c FROM zearn_security_events WHERE severity IN ('high','critical') AND created_at > NOW() - INTERVAL '24 hours'`),
+    pool.query(`SELECT event_type,
+      CASE WHEN event_type IN ('SESSION_FINGERPRINT_MISMATCH','SESSION_USER_AGENT_CHANGED')
+        AND severity IN ('high','critical') THEN 'medium' ELSE severity END AS severity,
+      COUNT(*) as c
+      FROM zearn_security_events WHERE created_at > NOW() - INTERVAL '24 hours'
+      GROUP BY event_type, CASE WHEN event_type IN ('SESSION_FINGERPRINT_MISMATCH','SESSION_USER_AGENT_CHANGED')
+        AND severity IN ('high','critical') THEN 'medium' ELSE severity END
+      ORDER BY c DESC LIMIT 20`),
+    pool.query(`SELECT COUNT(*) as c FROM zearn_security_events
+      WHERE severity IN ('high','critical')
+        AND event_type NOT IN ('SESSION_FINGERPRINT_MISMATCH','SESSION_USER_AGENT_CHANGED')
+        AND created_at > NOW() - INTERVAL '24 hours'`),
     pool.query(`SELECT COUNT(*) as c FROM zearn_sessions WHERE is_active=TRUE AND expires_at > NOW()`),
     pool.query(`SELECT COUNT(*) as c FROM zearn_users WHERE is_active=TRUE`),
   ]);
   return {
-    last24h: events.rows,
+    last24h: events.rows.map(event => ({
+      ...event,
+      severity: effectiveSecuritySeverity(event.event_type, event.severity),
+    })),
     highThreatCount: parseInt(threats.rows[0]?.c || 0),
     activeSessions: parseInt(sessions.rows[0]?.c || 0),
     totalUsers: parseInt(users.rows[0]?.c || 0),

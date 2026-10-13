@@ -47,6 +47,7 @@ import { randomUUID } from 'node:crypto';
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool, withTransaction } from './db.js';
 import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from './chatTurnStore.js';
+import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
 import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
@@ -1984,13 +1985,26 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
 const pool = getPool();
 app.post('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionPayload, async (req, res) => {
   try {
-    const { image, question, mode, source } = req.body;
+    const { image, question, mode, source, conversationId } = req.body;
+    if (typeof question !== 'string' || !question.trim()) {
+      return res.status(400).json({ error: 'A question about the supplied image is required.' });
+    }
+    if (conversationId != null && !isValidVisionConversationId(conversationId)) {
+      return res.status(400).json({ error: 'Invalid Vision conversation ID.' });
+    }
+    const ownerKey = `user:${req.userId}`;
+    let history = [];
+    if (conversationId) {
+      const saved = await loadVisionConversation({ query, ownerKey, conversationId });
+      if (!saved) return res.status(404).json({ error: 'Vision conversation not found.' });
+      history = saved.messages.slice(-8).map(({ role, content }) => ({ role, content }));
+    }
     const startedAt = Date.now();
     const result = await analyzeFrame(
       image,
       mode || 'analysis',
       callAI,
-      { mime: req.visionMime || 'image/jpeg', prompt: question, history: req.visionHistory, chat: true }
+      { mime: req.visionMime || 'image/jpeg', prompt: question, history, chat: true }
     );
     const scanId = randomUUID();
     try {
@@ -2010,7 +2024,11 @@ app.post('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionP
     }
     if (result?.error) return res.status(502).json({ error: `Vision chat failed: ${result.error}` });
     const answer = result.scene_description || result.description || result.answer || result.raw || JSON.stringify(result);
-    res.json({ answer, result, mode: mode || 'analysis', scanId });
+    const savedConversationId = await saveVisionExchange({
+      withTransaction, ownerKey, conversationId, question, answer,
+    });
+    if (!savedConversationId) return res.status(404).json({ error: 'Vision conversation not found.' });
+    res.json({ answer, result, mode: mode || 'analysis', scanId, conversationId: savedConversationId });
   } catch(e) {
     console.error('[Vision ask]', e.message);
     res.status(500).json({ error: 'Vision chat failed. Please try again.' });

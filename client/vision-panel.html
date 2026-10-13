@@ -224,6 +224,8 @@ let scanInFlight = false;
 let askInFlight = false;
 let frameCaptureInFlight = false;
 const visionChatHistory = [];
+let visionConversationId = null;
+let visionConversationRestore = Promise.resolve();
 const video = document.getElementById('live-video');
 const captureCanvas = document.getElementById('capture-canvas');
 const overlayCanvas = document.getElementById('live-canvas');
@@ -489,6 +491,39 @@ function visionHeaders() {
   return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, 'x-session-id': sid };
 }
 
+function visionConversationStorageKey() {
+  try {
+    const user = JSON.parse(localStorage.getItem('z_user') || 'null');
+    const identity = user?.id || user?.uid || user?.user_id || user?.username || user?.email;
+    return identity ? `z_vision_conversation_${String(identity).replace(/[^a-zA-Z0-9_.-]/g, '_')}` : null;
+  } catch { return null; }
+}
+
+async function loadSavedVisionConversation() {
+  const key = visionConversationStorageKey();
+  const savedId = key && localStorage.getItem(key);
+  if (!savedId) return;
+  visionConversationId = savedId;
+  try {
+    const response = await fetch(API + '/api/conversations/' + encodeURIComponent(savedId), {
+      headers: visionHeaders(), signal: AbortSignal.timeout(12000),
+    });
+    if (response.status === 404) { localStorage.removeItem(key); visionConversationId = null; return; }
+    if (!response.ok) return;
+    const data = await response.json();
+    visionConversationId = data.id;
+    const messages = (data.messages || []).filter(item => ['user', 'assistant'].includes(item.role)
+      && typeof item.content === 'string');
+    visionChatHistory.splice(0, visionChatHistory.length, ...messages.slice(-8)
+      .map(({ role, content }) => ({ role, content })));
+    for (const item of messages.slice(-30)) {
+      addResult(item.role === 'user' ? 'user' : 'ai', item.role === 'user' ? 'ðŸ’¬ You asked' : 'âš¡ ZEARN', esc(item.content));
+    }
+  } catch (error) {
+    console.warn('[Vision] Saved conversation could not be restored:', error.message);
+  }
+}
+
 async function loadVisionStats() {
   try {
     const response = await fetch(API + '/api/vision/stats', { headers: visionHeaders(), signal: AbortSignal.timeout(8000) });
@@ -666,6 +701,7 @@ async function askAboutFrame() {
   const inp = document.getElementById('chat-inp');
   const q = inp.value.trim();
   if (!q) return;
+  await visionConversationRestore;
   inp.value = '';
   askInFlight = true;
   let frame;
@@ -684,7 +720,7 @@ async function askAboutFrame() {
       body: JSON.stringify({
         image: frame,
         question: q,
-        history: visionChatHistory.slice(-8),
+        ...(visionConversationId ? { conversationId: visionConversationId } : {}),
         mode: currentMode,
         source: getVisionSource(),
         mime: 'image/jpeg'
@@ -694,6 +730,11 @@ async function askAboutFrame() {
     const d = await r.json();
     if (!r.ok || d.error) throw new Error(d.error || `Request failed (${r.status})`);
     const answer = d.answer || d.description || 'No response';
+    if (typeof d.conversationId === 'string') {
+      visionConversationId = d.conversationId;
+      const key = visionConversationStorageKey();
+      if (key) localStorage.setItem(key, visionConversationId);
+    }
     visionChatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: answer });
     if (visionChatHistory.length > 8) visionChatHistory.splice(0, visionChatHistory.length - 8);
     addResult('ai', '⚡ ZEARN', answer);
@@ -788,6 +829,7 @@ function emergencyStopGesture() {
   addResult('info', 'Emergency stop', 'Gesture recognition stopped and gesture-triggered actions disabled. Camera permission remains active until you press Stop.');
 }
 loadVisionStats();
+visionConversationRestore = loadSavedVisionConversation();
 </script>
 <script type="module" src="./vision-page.js"></script>
 <script type="module" src="./vision-ocr.js"></script>

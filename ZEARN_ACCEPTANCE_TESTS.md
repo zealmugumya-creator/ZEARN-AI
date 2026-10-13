@@ -1,6 +1,10 @@
 # ZEARN Acceptance Tests and Evidence Matrix
 
-**Updated:** 2026-10-13. Status distinguishes automated/source checks from real provider, device, database, and deployment demonstrations. No row is marked PASS solely because the application builds.
+## 2026-10-13 refresh
+
+Admin security metrics: PARTIAL. Historical fingerprint mismatch events now display as medium heuristic signals and are excluded from the high/critical KPI; new User-Agent changes are deduplicated for 15 minutes per session. The focused suite passes 3/3. Hosted deployment verification remains outstanding.
+
+**Updated:** 2026-10-13. The local checkout is based on pushed `62fef9b`; the security-metric fix remains local/uncommitted. Status distinguishes automated/source checks from real provider, device, database, and deployment demonstrations. No row is marked PASS solely because the application builds.
 
 | Workflow | Repeatable acceptance test | Current status | Evidence / gap |
 | --- | --- | --- | --- |
@@ -9,6 +13,7 @@
 | Persistent memory | Explicitly request “remember …”, verify owner-scoped saved memory; verify ordinary/code-heavy messages are not retained; test correction/deletion | PARTIAL | Consent/persistence unit tests exist. Production DB write, retrieval, correction, deletion UX not demonstrated. |
 | File upload and code reading | Upload representative `.js`, `.py`, `.pdf`, `.docx`, image; verify extracted bytes/text, model context, safe error on unsupported/oversized file | PARTIAL | Multipart and extraction helper tests exist; no full browser-to-live-backend round trip. Image OCR/scanned PDF reading not accepted yet. |
 | Vision image Q&A | Submit a real image; assert captured bytes and MIME reach a vision-capable provider; response identifies only supported visible evidence; log provider/model | PARTIAL | Mock-compatible-provider test verifies the exact JPEG data URL and response provider; offline/empty outputs remain errors. No live authenticated camera/upload request, model truthfulness evaluation, or UI evidence yet. |
+| Vision conversation history | Ask follow-up questions in Vision, reload the page, confirm text transcript and context restore for the same account, and reject another account's conversation | PARTIAL | Vision Q&A now persists owner-scoped question/answer text in the existing conversation tables; five store/ownership tests pass. Captured frames are not stored. Existing pre-fix Vision-only turns were never persisted and cannot be reconstructed; live database/browser verification remains. |
 | Gesture recognition | Deny camera; no device; start webcam; show landmarks/label/confidence/latency; switch mode/stop; verify no stale frame and no action without opt-in | PARTIAL | 87/87 prior suite includes mock runtime, missing/stale frame, stabilization, and loop tests. Actual browser/camera/model-load, action permissions, and source-switch device tests remain. |
 | Other Vision modes | Security, learning, code OCR, traffic tracking/line crossing, inventory OCR/user-confirmed updates, and deep analysis each process actual supplied input | PARTIAL | Code Vision Snap now runs Tesseract.js 7 English OCR in-browser, validates bounded JPEG/PNG/WebP data, reports progress/confidence, reuses one worker, and does not transmit the frame through its OCR path. Four OCR tests pass. This is OCR/text extraction, not code understanding or analysis. Real browser OCR, other mode-specific detectors/tracking, and structured evidence remain unverified. Tesseract.js is Apache-2.0; language/model data and CDN supply chain should be reviewed before distribution. |
 | Provider routing/fallback | With deterministic mock providers, verify capability-aware selection, compatible fallback, provider/model diagnostics, and explicit failure if no vision provider | PARTIAL | Task routing and image payload helper tests exist. Live secrets/model health, cost/latency and fallback are not verified. |
@@ -17,12 +22,12 @@
 | Curiosity/crawl | A scheduled cycle writes outcome/evidence or actionable error; real search populates/reuses cache and respects TTL | PARTIAL | Persistence helper tests and user Render logs/screenshots exist; current deployed scheduler/database mapping not verified. |
 | System self-awareness | Report actual configured provider/runtime/audit state with stale/unknown markers; never claim consciousness or unsupported access | PARTIAL | Operational awareness helper tests; live diagnostics and UI status are not demonstrated. |
 | Security/tenancy | Exercise unauthenticated and cross-owner requests across each private route; verify no secret leakage, prompt-injected content cannot authorize tools | PARTIAL | Selected auth/ownership/SSRF/file tests pass; complete HTTP route matrix and adversarial agent tests remain. |
-| Deployment/recovery | Record commit SHA, deploy, health check, interrupted-turn recovery, rollback path and visible UI behavior | NOT TESTED | GitHub main has `99e34e9`; Render/Pages deployment, live health, rollback, and visible UI behavior were not verified in this turn. |
+| Deployment/recovery | Record commit SHA, deploy, health check, interrupted-turn recovery, rollback path and visible UI behavior | NOT TESTED | GitHub `main` baseline is `62fef9b`; current local changes are not deployed. Render/Pages deployment, live health, rollback, and visible UI behavior were not verified in this turn. |
 
 ## Most recent local checks
 
-**Superseding verification (2026-10-13):** `server/npm run check`, `server/npm run check:vision`, the Vite client production build, and `server/npm test` passed; the serial suite passed **117/117** with loopback access enabled. This adds four local OCR lifecycle/wiring tests. The mock proves exact image data URL/MIME transport to a local compatible endpoint and that offline/empty provider results are errors, not visual findings. It does not verify OCR in an actual browser, an actual hosted provider, camera, or production deployment.
+**Superseding verification (2026-10-13):** After the admin security-metric and Vision-history changes, `server/npm run check`, Vite client production build, and static verification passed. The configured server suite passed **131/131** with loopback access enabled; the security-signal tests passed separately **3/3** (`npm run test:security-signals`). The five Vision-history tests are included in the 131. These checks do not verify live PostgreSQL, actual hosted model calls, camera hardware, or production deployment.
 
-- `cd server; npm run check` — passed after the current learning-intent edit.
-- `cd server; npm test` — **88 passed, 0 failed** after the current learning-intent edit; includes the broad-learning prompt contract test.
+- `cd server; npm run check` — passed after the admin security-signal repair.
+- `cd server; npm test` — **131 passed, 0 failed** with loopback access enabled after the admin security-signal and Vision-history changes. The focused security tests are separate: `npm run test:security-signals` — **3 passed, 0 failed**.
 - This tests intent detection and assembled guidance, not the quality of an actual configured model's answer. Live tests require real credentials/services and must be reported separately.

@@ -1,8 +1,12 @@
 # ZEARN Transformation Progress
 
-**Updated:** 2026-10-12  
+## Current stage (2026-10-13)
+
+**Phase 0 refresh + verified repairs:** Admin dashboard showed 39 fingerprint mismatch events as threats. Session changes are now treated as deduplicated medium-severity heuristics; historical rows are normalized in the summary, not mutated; high/critical KPI counts exclude those rows. Investigation of missing Vision history found Q&A was only held in page memory; successful Vision questions and answers now save to the existing owner-scoped conversation tables and restore on page reload, while captured images remain transient. Local checks: backend syntax passed, focused security tests 3/3, full configured server suite 131/131 after allowing loopback mocks, and client build/static verification passed. No production deployment or database was touched. Local changes remain uncommitted/unpushed.
+
+**Updated:** 2026-10-13
 **Mission:** Active; not accepted or complete.  
-**Source baseline:** `main`, latest pushed commit `99e34e9`.
+**Source baseline:** `main`, latest pushed commit `62fef9b`; local security repair is uncommitted and unpushed.
 
 ## Verified delivery
 
@@ -27,6 +31,7 @@
 6. Gesture recognition is locally implemented and unit-tested, but not demonstrated on the owner's PC/webcam. Built-in gestures only; no custom gesture training/configuration UI.
 7. Real sandboxed code execution, terminal, Git/worktree management, durable agent runs, previews, and evidence-backed build/test/fix loops do not exist as a complete workflow.
 8. Some database tables in the user screenshots are intentionally event-triggered and should not be backfilled with fabricated rows. Confirm each feature's intended write trigger before interpreting empty tables as defects.
+9. Admin security summary had overstated heuristic session fingerprint changes as high-severity threats; a source fix is locally tested, but the hosted admin page will retain old behavior until a reviewed deployment is made.
 
 ## Next actions
 
@@ -44,3 +49,9 @@
 | 2026-10-12 | Local gesture/Vision source lifecycle | Pushed, 87/87 suite and syntax passed; hardware/deploy unverified | `ee24d81`; `server/test/visionGesture.test.js` |
 | 2026-10-12 | Phase 0 refresh + broad-learning response | Audit/roadmap/progress/acceptance docs updated; prompt contract and test pass; provider output not yet evaluated | `ZEARN_SYSTEM_AUDIT.md`, `ZEARN_ROADMAP.md`, `ZEARN_ACCEPTANCE_TESTS.md`; 88/88 tests |
 | 2026-10-12 | Vision image contract and honest failure | Local compatible multimodal mock receives exact image data URL/MIME; offline and empty outputs fail explicitly; duplicate unguarded legacy ask route removed; 91/91 package tests serial | `server/test/visionAnalysis.test.js`; `server/visionResponse.js`; `server/zearnVision.js`; live provider/camera still unverified |
+| 2026-10-13 | Admin security-signal accuracy | Fingerprint changes downgraded/deduplicated as heuristics; historical summary normalization and KPI semantics fixed; focused 3 tests, existing suite 131/131, client build pass | `server/securitySignals.js`, `server/securitySystem.js`, `client/admin.html`; local only, no DB/deploy |
+| 2026-10-13 | Vision Q&A persistence | Owner-scoped question/answer text now persists and restores; images are not stored; 5 focused tests included in 131/131 suite; client build/static check passed | `server/visionConversationStore.js`, `server/index.js`, `client/vision-panel.html`; live DB/browser/deploy still unverified |
+
+## Current evidence note (2026-10-13)
+
+The standard chat store persists user and assistant messages transactionally, updates the conversation timestamp on completed turns, and the owner-scoped transcript route returns up to 500 messages. The current client loads at most 50 conversations from the server and renders at most 30 in the sidebar. Vision Q&A previously kept its text only in page memory; that source gap is now fixed locally using the same conversation tables. The user's database screenshots show messages in storage, but do not establish whether the currently deployed frontend/backend SHAs match this checkout. Pre-fix Vision turns were not saved and cannot be backfilled. Live authenticated browser and database verification remain open; no production data was modified.

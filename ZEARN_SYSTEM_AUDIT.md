@@ -1,6 +1,16 @@
 # ZEARN System Audit
 
-**Audit date:** 2026-10-12 (refresh; original source map below was completed 2026-10-06)
+## Audit refresh (2026-10-13)
+
+- Current source baseline before this repair was clean `main` at `62fef9b`, matching `origin/main`. No hosted environment, secrets, Supabase data, or production deployment was accessed.
+- The admin screenshot showed 39 `SESSION_FINGERPRINT_MISMATCH` events. Source inspection confirmed that validation compared a fingerprint containing IP address and `Accept-Encoding` on every authenticated request, logged each mismatch as `high`, and counted every high/critical row as a threat. Those values can change during normal use; this was not reliable evidence of 39 compromises.
+- A local repair now checks stored/current User-Agent only for the session anomaly, rate-limits that heuristic to one event per session per 15 minutes, classifies new anomalies as medium, normalizes historical fingerprint events to medium in the summary, and excludes these heuristic events from the high/critical KPI. It does not rewrite or delete historical rows.
+- Verification on this checkout: `npm run check` passed; client production build and static verification passed (14 HTML pages and 10 PWA/static files). The configured server suite passed 131/131 with loopback access enabled; security-signal tests passed separately 3/3; Vision conversation ownership/persistence tests (5) are included in the 131.
+- User screenshot is evidence that an admin token was entered and the page rendered backend counts; the token itself was masked. No credential was read or transmitted in this audit. The screenshot alone does not verify which deployment SHA served the page or whether displayed counts are current after this local repair.
+- Worktree now contains local modifications and is not yet committed or pushed. Render/Pages deployment remains unverified.
+- Vision Q&A previously kept its conversation only in the client page array and did not persist the question/answer text. It now uses the existing owner-scoped conversation tables, reloads server-owned history, and omits image bytes from persistence. Four helper tests cover ownership and transcript behavior. A deployed authenticated browser/database round trip remains unverified; text from pre-fix Vision sessions was not stored and cannot be reconstructed.
+
+**Audit date:** 2026-10-13 (refresh; original source map below was completed 2026-10-06)
 **Scope:** Checked-out `main` source in `ZEARN-AI`, plus official God’s Eye View and selected upstream documentation. This is a source-and-test audit, not a live production penetration test. Render dashboard settings/secrets and the live Pages deployment were not inspected.
 
 ## Audit refresh (2026-10-12)

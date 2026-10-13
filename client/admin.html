@@ -85,7 +85,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 <div class="grid-4" id="kpi-cards">
   <div class="stat-card"><div class="stat-num" style="color:var(--cyan)" id="kpi-sessions">—</div><div class="stat-lbl">Active Sessions</div><div class="stat-sub">Last 30 minutes</div></div>
   <div class="stat-card"><div class="stat-num" style="color:var(--green)" id="kpi-msgs">—</div><div class="stat-lbl">Messages Today</div><div class="stat-sub">Across all users</div></div>
-  <div class="stat-card"><div class="stat-num" style="color:var(--amber)" id="kpi-threats">—</div><div class="stat-lbl">Security Threats</div><div class="stat-sub">Last 24 hours</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:var(--amber)" id="kpi-threats">—</div><div class="stat-lbl">High/critical events</div><div class="stat-sub">Last 24h · heuristic session changes excluded</div></div>
   <div class="stat-card"><div class="stat-num" style="color:var(--purple)" id="kpi-users">—</div><div class="stat-lbl">Total Users</div><div class="stat-sub">Registered accounts</div></div>
 </div>
 
@@ -114,6 +114,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
   <!-- Security summary -->
   <div class="card">
     <div class="card-title">&#128274; Security Events (24h)</div>
+    <p style="font-size:10px;color:var(--text2);line-height:1.5">Session-agent changes are heuristic signals and can result from normal browser changes; they are not proof of account compromise.</p>
     <div id="security-events"><div class="loading">Loading...</div></div>
   </div>
 </div>

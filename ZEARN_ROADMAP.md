@@ -1,11 +1,11 @@
 # ZEARN 2.0 Roadmap
 
-**Status date:** 2026-10-12 (refreshed after commits `9354acb` and `ee24d81`). This roadmap is evidence-led: source/tests, user screenshots/logs, and live production state are separate. The mission remains open.
+**Status date:** 2026-10-13 (refreshed against local `main` at `62fef9b`). This roadmap is evidence-led: source/tests, user screenshots/logs, and live production state are separate. The mission remains open.
 
 ## Current delivery state
 
-- Latest pushed commit: `ee24d81 feat: add local MediaPipe gesture control`; local `main` matched `origin/main` at the start of this refresh. No Render, Cloudflare Pages, or production Supabase state was changed or verified by this repository work.
-- Latest local verification after this refresh: backend syntax check passed and the configured suite passed 88/88. The broad-learning test asserts the system prompt contract, not an actual provider's generated answer.
+- Latest pushed baseline: `62fef9b` (local `main` matches `origin/main`). The working tree now has an uncommitted security-metric repair and documentation updates. No Render, Cloudflare Pages, or production Supabase state was changed or verified by this repository work.
+- Latest local verification: `server/npm run check`, Vite client production build, static verification (14 HTML pages and 10 PWA/static files), configured server suite 131/131 with loopback access enabled, and focused security-signal tests 3/3. The security tests are a separate script and are not included in the 131-test suite. The broad-learning test asserts prompt construction, not an actual provider-generated answer.
 - Highest remaining release blockers: live authenticated image-to-vision-provider round trip; route-wide tenant authorization tests; production DB/schema and deployment verification; end-to-end upload/code/image reading; gesture recognition on an actual webcam; and isolated coding execution.
 - Next implementation order: evaluate the broad-learning response on an available configured provider, then verify the image pipeline with controlled provider tests, then tackle live deployment/database evidence when the correct connections are available. Continue the sandboxed coding-engine design only after durable state and safety gates are demonstrated.
 
@@ -15,8 +15,8 @@ See `ZEARN_PROGRESS.md` for the current status ledger and `ZEARN_ACCEPTANCE_TEST
 
 ## Immediate verification gate
 
-1. The working tree starts from pushed `ee24d81`; do not merge unrelated upstream changes without reviewing their security and behavior impact.
-2. This broad-learning prompt/test slice passes `npm run check` and `npm test` (88/88); a future code change must rerun both and update the evidence matrix.
+1. The working tree is based on pushed `62fef9b`; review uncommitted changes before any commit, merge, or release.
+2. Current local repairs pass the syntax, 131-test configured suite, focused 3-test security suite, and client build/static verification; rerun relevant checks after each code change and update the evidence matrix.
 3. Keep the live vision round trip open until an authenticated real image is confirmed to reach a configured multimodal model and the result is visibly grounded in that image.
 4. Run any database preflight only after confirming the backend targets the correct ZEARN Supabase project. No production SQL has been run in this refresh.
 5. After any upload, compare the deployed commit SHA and test the actual client; a successful build alone is not feature verification.
