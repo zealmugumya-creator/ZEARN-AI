@@ -53,6 +53,7 @@ import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js'
 import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
+import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -1446,6 +1447,7 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 });
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
+registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
   try {

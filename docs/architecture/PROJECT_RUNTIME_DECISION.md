@@ -1,6 +1,6 @@
 # Project Execution Runtime Decision
 
-**Status:** architecture recommendation only; no provider account, sandbox, or paid workload has been created.
+**Status:** multi-provider architecture authorized by the owner; no provider account, sandbox, or paid workload has been created.
 **Date:** 2026-10-13
 
 ## Context
@@ -39,11 +39,19 @@ E2B documents a Firecracker microVM boundary per sandbox. Its current pricing pa
 
 OpenHands' current runtime docs describe its agent-server container and local Docker sandbox. The supplied archive has a top-level MIT license; do not infer that separately distributed Enterprise products or code share that license. Only components present in the archive with clear notices should be considered. Integrating the whole application would duplicate ZEARN's existing project workflow and still require an independently operated Docker host. It is not selected as ZEARN's production sandbox provider.
 
-## Recommendation
+## Owner direction and routing policy
 
-Use a provider-neutral adapter contract and pilot a managed Daytona **Linux VM sandbox** only after the owner explicitly chooses the provider and configures a server-side API credential. Daytona is the current recommendation because it offers an explicit Linux VM class, per-run lifecycle/TTL controls, Docker within the VM, and published resource metering. This is a recommendation, not authorization to create an account, send source code to a vendor, or incur usage charges.
+The owner selected support for all three options—Daytona, E2B, and a local isolated runner—so ZEARN can choose the suitable configured runtime per project. This does not mean fan-out: a project is sent to at most one selected provider. Provider keys, credentials, network connectivity, budget, and concurrency limits are not yet verified in Render; therefore no project code has been sent to any provider.
 
-E2B is a reasonable alternative if Firecracker microVM isolation and a one-hour no-card hobby test are preferred over keeping a visible per-resource hourly cost envelope. The provider choice materially changes data handling and billing, so implementation must wait for explicit selection.
+Routing policy for the first implementation slice:
+
+- Ordinary untrusted Linux build: prefer E2B when configured; otherwise Daytona; local runner only as an explicitly isolated final option.
+- Windows or nested-Docker requirement: prefer Daytona; fail closed if no compatible configured runtime is available.
+- Local-only data policy: local runner only. Never fall back to a hosted provider.
+- Explicit provider request: use that provider only; do not silently fail over.
+- All execution stays disabled until the ZEARN feature flag, positive monthly budget, positive concurrency cap, and provider-specific credentials/configuration are present.
+
+The selector and authenticated `GET /api/project-runtime/status` endpoint are an orchestration foundation only. They do not execute code. The local runner is recognized only when explicitly enabled, token-configured, declared as VM/microVM/Firecracker isolated, given explicit OS/Docker capabilities, and addressed through a private/local HTTPS endpoint (HTTP loopback is accepted only outside production). The next code stage must implement each provider adapter behind this policy, then use mocks to verify payload limits, cleanup, timeouts, and no-secret transfer before any live sandbox trial. A live disposable-project proof still requires provider account setup and incurs the selected provider's terms/charges; check [Daytona billing](https://www.daytona.io/docs/billing) and [E2B pricing](https://e2b.dev/pricing) before enabling it.
 
 ## Required adapter contract and controls
 
@@ -56,13 +64,13 @@ E2B is a reasonable alternative if Firecracker microVM isolation and a one-hour 
 7. Add cancellation, cleanup-on-error, provider timeout/backoff, duplicate-request protection, spend caps, and audit events before enabling execution.
 8. Keep the existing static iframe preview as a no-provider fallback. If no runtime credential is configured, report execution as unavailable rather than pretending a build/test ran.
 
-## Decision gate
+## Remaining gate
 
-The next code slice is a narrow adapter plus a disposable one-run proof: create a VM, transfer a harmless sample project, run explicit checks, collect real output/exit status, and delete the VM. Before that slice, the owner must choose Daytona, E2B, or local-only and configure credentials/billing directly with the chosen provider. No secret should be sent in chat.
+Implement and test the provider adapters; keep live execution disabled by default. Before a live proof, configure the chosen provider credentials and limits directly in Render (never in chat), confirm the budget, and explicitly enable the feature. Then create one sandbox, transfer a harmless sample project, run explicit checks, collect actual output/exit status, and verify sandbox deletion. Do not report code execution as available until that proof passes.
 
 ## Official references
 
 - [Render Docker deployments](https://render.com/docs/docker) and [Render private services](https://render.com/docs/private-services)
 - [OpenHands current custom sandbox guide](https://docs.all-hands.dev/openhands/usage/advanced/custom-sandbox-guide) and [runtime architecture](https://github.com/OpenHands/docs/blob/main/openhands/usage/architecture/runtime.mdx)
-- [Daytona sandbox types and lifecycle](https://www.daytona.io/docs/sandboxes), [billing](https://www.daytona.io/docs/billing), and [limits](https://www.daytona.io/docs/limits)
-- [E2B security](https://changelog.e2b.dev/security) and [current pricing](https://e2b.dev/pricing)
+- [Daytona TypeScript SDK](https://www.daytona.io/docs/en/typescript-sdk/), [sandbox lifecycle](https://www.daytona.io/docs/sandboxes), [file system](https://www.daytona.io/docs/en/typescript-sdk/file-system/), [process execution](https://www.daytona.io/docs/en/typescript-sdk/process/), and [billing](https://www.daytona.io/docs/billing)
+- [E2B JavaScript SDK sandbox reference](https://e2b.dev/docs/sdk-reference/js-sdk/v2.6.2/sandbox), [security](https://changelog.e2b.dev/security), and [pricing](https://e2b.dev/pricing)

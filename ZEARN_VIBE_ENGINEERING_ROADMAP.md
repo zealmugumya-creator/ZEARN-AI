@@ -42,7 +42,7 @@ This plan is dependency-aware and incremental. The current release candidate is 
 
 **Exit evidence:** malicious-command/escape/secret-isolation tests and real build/start/stop integration in disposable runtime.
 
-**Architecture checkpoint (2026-10-13):** reviewed the user-supplied OpenHands, OpenCode, Frigate, Transformers, and Ollama source archives and compared current official runtime documentation. See `docs/architecture/PROJECT_RUNTIME_DECISION.md`. Daytona Linux VM is the recommended first managed pilot; E2B is an alternative. This is not authorization to send project files to either provider or incur charges. Provider selection is awaiting the owner; no generated commands are enabled.
+**Architecture and selector checkpoint (2026-10-13):** reviewed the user-supplied OpenHands, OpenCode, Frigate, Transformers, and Ollama source archives and compared current official runtime documentation. The owner requested Daytona, E2B, and local isolated runner support with best-fit selection. A tested provider selector and authenticated status endpoint are implemented; they do not execute code. Selection is single-provider, local-only data cannot fall back to hosted providers, and execution remains disabled by default. No source has been sent to a provider and no generated commands are enabled. See `docs/architecture/PROJECT_RUNTIME_DECISION.md`.
 
 ## Stage 4 — Real build/test/debug loop
 

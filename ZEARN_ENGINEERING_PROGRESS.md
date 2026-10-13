@@ -79,7 +79,16 @@ Verification: route-handler tests **3 passed**; backend syntax check passed; ful
 
 ## Runtime architecture evaluation
 
-Reviewed the five user-supplied source ZIPs in place (without extracting them into ZEARN) and recorded top-level licenses, roles, limits, and a safe runtime boundary in [PROJECT_RUNTIME_DECISION.md](docs/architecture/PROJECT_RUNTIME_DECISION.md). The recommendation is a provider-neutral interface with an optional managed Daytona Linux VM pilot; E2B is a viable alternative. No provider was provisioned, no source was sent to a runtime provider, and no paid sandbox was created. Implementation is awaiting the owner's provider choice because it affects project-data egress and spend.
+Reviewed the five user-supplied source ZIPs in place (without extracting them into ZEARN) and recorded top-level licenses, roles, limits, and a safe runtime boundary in [PROJECT_RUNTIME_DECISION.md](docs/architecture/PROJECT_RUNTIME_DECISION.md). The owner chose support for all options with best-fit selection (not fan-out). No provider was provisioned, no source was sent to a runtime provider, and no paid sandbox was created.
+
+## Runtime provider selection foundation
+
+- Added a provider-neutral selector for Daytona, E2B, and a separately operated local isolated runner. Auto mode prefers E2B for ordinary Linux builds, Daytona for Windows/nested-Docker needs, and a private local runner only for local-only data policy. Explicit provider requests do not silently fail over.
+- Added authenticated `GET /api/project-runtime/status`, which reports configuration readiness without returning secret values and explicitly says execution adapters are not active.
+- Runtime remains disabled unless the global execution flag, positive monthly budget, and concurrency limit are configured. The local runner also requires explicit enablement, token, declared VM/microVM isolation, OS/Docker capabilities, and a private/local HTTPS endpoint; plain HTTP loopback is allowed only outside production.
+- No provider API was called and no project source was transferred. The selector is not a claim that generated code has been run.
+
+Verification: selector and status-route tests **12 passed**; latest full backend suite **167 passed, 0 failed, 1 skipped** with local loopback enabled. The skipped test is the existing Express preview integration because server dependencies are not installed. One preceding run had intermittent localhost mock failures; the succeeding full rerun passed. Syntax checks and package JSON validation passed. Next: implement and mock-test actual adapters; live execution remains off pending provider credentials, spend limits, and a disposable sandbox proof.
 
 ## Verification performed before the durable run checkpoint
 
