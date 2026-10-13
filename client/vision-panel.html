@@ -132,7 +132,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <button class="src-btn" id="src-upload" onclick="document.getElementById('img-upload').click()">📁 Upload Image</button>
         <input type="file" id="img-upload" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadMedia(event)"/>
       </div>
-      <div class="privacy-notice">🔒 Live preview stays in this browser. When you press Snap or start Auto Scan, a downscaled frame is sent securely to ZEARN for analysis. No video is recorded or stored by this page; get consent before capturing others.</div>
+      <div class="privacy-notice">Live preview stays in this browser. Code Vision Snap runs English OCR on-device; first use downloads the OCR engine and language data. Other modes and Ask about this frame send a still image to ZEARN for analysis. No video is recorded or stored by this page; get consent before capturing others.</div>
       <div class="gesture-panel" id="gesture-panel">
         <strong>On-device gesture control</strong>
         <div id="gesture-status" role="status" aria-live="polite">Connect a live camera first. Gestures are processed on this device.</div>
@@ -484,6 +484,33 @@ async function analyzeCurrentFrame() {
   }
   frameCaptureInFlight = false;
   if (!frame) { addResult('info', '⚠ No Frame', 'No camera frame available. Connect a camera first.'); return; }
+  if (currentMode === 'code') {
+    scanInFlight = true;
+    scanCount++;
+    document.getElementById('stat-scans').textContent = scanCount;
+    const scanId = 'local_ocr_' + Date.now();
+    addResult('scanning', '💻 Local Code OCR', 'Loading on-device OCR…', scanId);
+    try {
+      if (typeof window.runLocalVisionOcr !== 'function') throw new Error('Local OCR did not load. Refresh and try again.');
+      const result = await window.runLocalVisionOcr(frame, progress => {
+        const body = document.querySelector(`#${scanId} .rc-body`);
+        if (body) body.textContent = `${progress.phase}: ${Math.round(progress.progress * 100)}%`;
+      });
+      document.getElementById(scanId)?.remove();
+      if (!result.text) {
+        addResult('info', 'No readable code or text found', 'Try a sharper, brighter screenshot with larger text. The frame was processed only on this device.');
+      } else {
+        const escaped = result.text.replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+        addResult('code', '💻 Extracted locally · ' + (result.confidence === null ? 'confidence unavailable' : `${Math.round(result.confidence)}% OCR confidence`), `<pre>${escaped}</pre><small>${result.engine}; image stayed in this browser.</small>`);
+      }
+    } catch (error) {
+      document.getElementById(scanId)?.remove();
+      addResult('error', 'Local OCR failed', error.message || 'Could not process this frame on-device.');
+    } finally {
+      scanInFlight = false;
+    }
+    return;
+  }
   scanInFlight = true;
   scanCount++;
   document.getElementById('stat-scans').textContent = scanCount;
@@ -719,5 +746,6 @@ function emergencyStopGesture() {
 loadVisionStats();
 </script>
 <script type="module" src="./vision-page.js"></script>
+<script type="module" src="./vision-ocr.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # ZEARN Acceptance Tests and Evidence Matrix
 
-**Updated:** 2026-10-12. Status distinguishes automated/source checks from real provider, device, database, and deployment demonstrations. No row is marked PASS solely because the application builds.
+**Updated:** 2026-10-13. Status distinguishes automated/source checks from real provider, device, database, and deployment demonstrations. No row is marked PASS solely because the application builds.
 
 | Workflow | Repeatable acceptance test | Current status | Evidence / gap |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@
 | File upload and code reading | Upload representative `.js`, `.py`, `.pdf`, `.docx`, image; verify extracted bytes/text, model context, safe error on unsupported/oversized file | PARTIAL | Multipart and extraction helper tests exist; no full browser-to-live-backend round trip. Image OCR/scanned PDF reading not accepted yet. |
 | Vision image Q&A | Submit a real image; assert captured bytes and MIME reach a vision-capable provider; response identifies only supported visible evidence; log provider/model | PARTIAL | Mock-compatible-provider test verifies the exact JPEG data URL and response provider; offline/empty outputs remain errors. No live authenticated camera/upload request, model truthfulness evaluation, or UI evidence yet. |
 | Gesture recognition | Deny camera; no device; start webcam; show landmarks/label/confidence/latency; switch mode/stop; verify no stale frame and no action without opt-in | PARTIAL | 87/87 prior suite includes mock runtime, missing/stale frame, stabilization, and loop tests. Actual browser/camera/model-load, action permissions, and source-switch device tests remain. |
-| Other Vision modes | Security, learning, code OCR, traffic tracking/line crossing, inventory OCR/user-confirmed updates, and deep analysis each process actual supplied input | FAIL / NOT IMPLEMENTED | UI modes and snapshot analysis exist; production-grade per-mode detectors/tracking/OCR and structured evidence are not demonstrated. |
+| Other Vision modes | Security, learning, code OCR, traffic tracking/line crossing, inventory OCR/user-confirmed updates, and deep analysis each process actual supplied input | PARTIAL | Code Vision Snap now runs Tesseract.js 7 English OCR in-browser, validates bounded JPEG/PNG/WebP data, reports progress/confidence, reuses one worker, and does not transmit the frame through its OCR path. Four OCR tests pass. This is OCR/text extraction, not code understanding or analysis. Real browser OCR, other mode-specific detectors/tracking, and structured evidence remain unverified. Tesseract.js is Apache-2.0; language/model data and CDN supply chain should be reviewed before distribution. |
 | Provider routing/fallback | With deterministic mock providers, verify capability-aware selection, compatible fallback, provider/model diagnostics, and explicit failure if no vision provider | PARTIAL | Task routing and image payload helper tests exist. Live secrets/model health, cost/latency and fallback are not verified. |
 | Agentic coding | From a user spec, create project, edit files, run in isolated sandbox, test/debug/review, produce preview and ZIP with evidence | FAIL / NOT IMPLEMENTED | Existing build generator statically validates and packages source; it does not run generated code or tests in a sandbox. |
 | Project/artifact continuity | Save project/tasks/ZIP, reload as same owner; deny cross-owner reads/deletes | PARTIAL | Helpers, migrations and tests exist; production schema and two-account live API verification remain. |
@@ -21,7 +21,7 @@
 
 ## Most recent local checks
 
-**Superseding verification (2026-10-12):** `npm run check` passed; `npm run check:vision` covers the new adapter and test; `npm test` passed **91/91** with serial test concurrency. The mock proves exact image data URL/MIME transport to a local compatible endpoint and that offline/empty provider results are errors, not visual findings. It does not verify an actual provider, camera, or production deployment.
+**Superseding verification (2026-10-13):** `server/npm run check`, `server/npm run check:vision`, the Vite client production build, and `server/npm test` passed; the serial suite passed **117/117** with loopback access enabled. This adds four local OCR lifecycle/wiring tests. The mock proves exact image data URL/MIME transport to a local compatible endpoint and that offline/empty provider results are errors, not visual findings. It does not verify OCR in an actual browser, an actual hosted provider, camera, or production deployment.
 
 - `cd server; npm run check` — passed after the current learning-intent edit.
 - `cd server; npm test` — **88 passed, 0 failed** after the current learning-intent edit; includes the broad-learning prompt contract test.
