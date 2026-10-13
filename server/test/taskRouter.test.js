@@ -10,6 +10,7 @@ import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assemb
 import { addProjectManifest, parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
+import { generate as generateDocument, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -132,6 +133,33 @@ test('formats office output guidance for workbook and slide generation', () => {
   assert.match(getOfficeGuidance('pdf'), /Do not fabricate/);
   assert.match(buildOfficeReviewPrompt('Revenue table', 'xlsx', 'create a sales workbook'), /USER REQUEST:[\s\S]*create a sales workbook/);
   assert.match(buildOfficeReviewPrompt('## Slide 1', 'pptx'), /coherent story/);
+});
+
+test('presentation parser keeps speaker notes separate and paginates dense sections', () => {
+  const pages = parsePresentationContent('## Market\n- One\n- Two\n- Three\n- Four\n- Five\n- Six\n- Seven\nSpeaker note: Explain the sample sizes.');
+  assert.equal(pages.length, 2);
+  assert.equal(pages[0].bullets.length, 5);
+  assert.equal(pages[1].bullets.length, 2);
+  assert.deepEqual(pages[0].notes, ['Explain the sample sizes.']);
+  assert.deepEqual(pages[1].notes, []);
+  assert.ok(pages[1].title.includes('continued'));
+  assert.ok(pages.every(page => page.bullets.every(bullet => !/^speaker note:/i.test(bullet))));
+});
+
+test('PPTX generation creates a non-empty PowerPoint package with the redesigned layout', async () => {
+  const userId = `pptx-test-${Date.now()}`;
+  let artifact;
+  try {
+    artifact = await generateDocument({
+      fmt: 'pptx', userId, title: 'ZEARN Presentation Test',
+      content: '## What changed\n- A clear title and supporting evidence\n- A concise implication\nSpeaker note: Explain the evidence limits.\n## Next step\n- Validate the change with users',
+    });
+    const bytes = readFileSync(artifact.path);
+    assert.equal(bytes.subarray(0, 2).toString(), 'PK');
+    assert.ok(bytes.length > 2000);
+  } finally {
+    if (artifact) removeGeneratedFile(artifact.filename, userId);
+  }
 });
 
 test('only treats a reviewer response beginning with APPROVED as approved', () => {

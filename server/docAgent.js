@@ -569,13 +569,78 @@ async function genZIP(filePath, title, content, meta) {
 // PUBLIC API
 // ══════════════════════════════════════════════════════════════════════════════
 
+function parsePresentationContent(content) {
+  const sections = [];
+  let current = null;
+  const ensureSection = () => (current ||= { title: 'Key points', bullets: [], notes: [] });
+  for (const rawLine of String(content || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const heading = line.match(/^#{1,3}\s+(.+)$/) || line.match(/^Slide\s+\d+\s*[:.-]\s*(.+)$/i);
+    if (heading) { if (current) sections.push(current); current = { title: heading[1].trim(), bullets: [], notes: [] }; continue; }
+    const section = ensureSection();
+    const note = line.match(/^\*{0,2}speaker note:\*{0,2}\s*(.*)$/i);
+    if (note) { if (note[1]) section.notes.push(note[1]); continue; }
+    section.bullets.push(line.replace(/^[-*•]\s+/, '').replace(/^\*\*(.+)\*\*$/, '$1'));
+  }
+  if (current) sections.push(current);
+  return sections.flatMap(section => {
+    const bullets = section.bullets.length ? section.bullets : ['No supporting points were provided for this section.'];
+    const pages = [];
+    for (let index = 0; index < bullets.length; index += 5) {
+      pages.push({ title: `${section.title}${index ? ' (continued)' : ''}`, bullets: bullets.slice(index, index + 5), notes: index ? [] : section.notes });
+    }
+    return pages;
+  });
+}
+
+async function genPPTXPolished(filePath, title, content, meta) {
+  const PptxGenJS = getPPTX();
+  const prs = new PptxGenJS();
+  prs.layout = 'LAYOUT_WIDE';
+  prs.theme = { headFontFace: 'Aptos Display', bodyFontFace: 'Aptos', lang: 'en-US' };
+  const C = { navy: '071827', deep: '0B2433', teal: '00C9A7', ink: '102A3A', muted: '547080', paper: 'F3F7FA', white: 'FFFFFF', line: 'DDE7ED' };
+  const sections = parsePresentationContent(content);
+  const deckTitle = String(title || 'Presentation').slice(0, 120);
+  const cover = prs.addSlide();
+  cover.background = { color: C.navy };
+  cover.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 0.18, h: 7.5, line: { color: C.teal, transparency: 100 }, fill: { color: C.teal } });
+  cover.addShape(prs.ShapeType.rect, { x: 9.55, y: 0.72, w: 3.1, h: 5.95, line: { color: C.deep, transparency: 100 }, fill: { color: C.deep, transparency: 8 } });
+  cover.addText('ZEARN  /  PRESENTATION', { x: 0.82, y: 0.76, w: 5.4, h: 0.28, fontFace: 'Aptos', fontSize: 11, bold: true, charSpacing: 2, color: C.teal, margin: 0 });
+  cover.addText(deckTitle, { x: 0.82, y: 1.7, w: 8.15, h: 2.2, fontFace: 'Aptos Display', fontSize: 34, bold: true, color: C.white, valign: 'mid', margin: 0.02, fit: 'shrink' });
+  const subtitle = typeof meta?.subtitle === 'string' ? meta.subtitle.trim().slice(0, 180) : '';
+  cover.addText(subtitle || (sections.length ? `${sections.length} focused sections · key points and speaker notes` : 'A concise briefing'), { x: 0.86, y: 4.12, w: 7.8, h: 0.8, fontFace: 'Aptos', fontSize: 17, color: 'B8CBD6', valign: 'top', margin: 0.02, fit: 'shrink' });
+  cover.addShape(prs.ShapeType.line, { x: 0.86, y: 5.35, w: 1.15, h: 0, line: { color: C.teal, width: 2.4 } });
+  cover.addText('Prepared with ZEARN AI', { x: 0.86, y: 5.55, w: 4.6, h: 0.32, fontFace: 'Aptos', fontSize: 11, color: '87A4B3', margin: 0 });
+
+  sections.forEach((section, index) => {
+    const slide = prs.addSlide();
+    slide.background = { color: C.paper };
+    slide.addShape(prs.ShapeType.rect, { x: 0, y: 0, w: 0.16, h: 7.5, line: { color: C.teal, transparency: 100 }, fill: { color: C.teal } });
+    slide.addText(`SECTION ${String(index + 1).padStart(2, '0')}`, { x: 0.72, y: 0.44, w: 2.2, h: 0.24, fontFace: 'Aptos', fontSize: 9, bold: true, charSpacing: 1.5, color: '008F79', margin: 0 });
+    slide.addText(section.title, { x: 0.72, y: 0.82, w: 11.7, h: 0.68, fontFace: 'Aptos Display', fontSize: 25, bold: true, color: C.ink, margin: 0.01, fit: 'shrink', valign: 'mid' });
+    slide.addShape(prs.ShapeType.line, { x: 0.72, y: 1.65, w: 11.8, h: 0, line: { color: C.line, width: 1 } });
+    section.bullets.forEach((bullet, bulletIndex) => {
+      const y = 1.93 + bulletIndex * 0.91;
+      slide.addShape(prs.ShapeType.ellipse, { x: 0.82, y: y + 0.04, w: 0.37, h: 0.37, line: { color: 'C5EEE6', transparency: 100 }, fill: { color: 'C5EEE6' } });
+      slide.addText(String(bulletIndex + 1).padStart(2, '0'), { x: 0.82, y: y + 0.13, w: 0.37, h: 0.14, fontFace: 'Aptos', fontSize: 8, bold: true, color: '007C69', align: 'center', margin: 0 });
+      slide.addText(bullet, { x: 1.42, y, w: 10.8, h: 0.58, fontFace: 'Aptos', fontSize: 17, color: C.ink, valign: 'mid', margin: 0.02, fit: 'shrink' });
+    });
+    slide.addShape(prs.ShapeType.line, { x: 0.72, y: 6.77, w: 11.8, h: 0, line: { color: C.line, width: 0.8 } });
+    slide.addText(deckTitle, { x: 0.72, y: 6.91, w: 8.8, h: 0.22, fontFace: 'Aptos', fontSize: 8, color: C.muted, margin: 0, fit: 'shrink' });
+    slide.addText(String(index + 2).padStart(2, '0'), { x: 11.65, y: 6.89, w: 0.7, h: 0.24, fontFace: 'Aptos', fontSize: 9, bold: true, color: '008F79', align: 'right', margin: 0 });
+    if (section.notes.length) slide.addNotes(section.notes.join('\n'));
+  });
+  await prs.writeFile({ fileName: filePath });
+}
+
 const SUPPORTED_FORMATS = new Set(['pdf','docx','xlsx','pptx','csv','json','xml','md','txt','zip']);
 
 const GENERATORS = {
   pdf:  genPDF,
   docx: genDOCX,
   xlsx: genXLSX,
-  pptx: genPPTX,
+  pptx: genPPTXPolished,
   csv:  genCSV,
   json: genJSON,
   xml:  genXML,
@@ -788,6 +853,7 @@ export {
   getFilePath,
   removeFile,
   detectFormat,
+  parsePresentationContent,
   detectInjection,
   getMimeType,
   SUPPORTED_FORMATS,
@@ -795,5 +861,5 @@ export {
 };
 
 // Default export for: import docAgent from './docAgent.js'
-const docAgent = { generate, generateProjectArchive, listFiles, getFilePath, removeFile, detectFormat, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
+const docAgent = { generate, generateProjectArchive, listFiles, getFilePath, removeFile, detectFormat, parsePresentationContent, detectInjection, getMimeType, SUPPORTED_FORMATS, DOCS_DIR };
 export default docAgent;
