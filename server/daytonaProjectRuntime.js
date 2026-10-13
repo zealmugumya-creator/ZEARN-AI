@@ -20,6 +20,7 @@ const MAX_RUN_SECONDS = 90;
 const COMMANDS = new Set(['npm test', 'npm run build', 'npm run lint', 'python -m unittest']);
 const SECRET_PATH = /(^|\/)(\.env(?:\..*)?|id_(?:rsa|ed25519)|[^/]*(?:credential|secret|private[-_]?key)[^/]*)$/i;
 const SECRET_CONTENT = /(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|["']?(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)["']?\s*[:=]\s*["']?[^\s"']{8,})/i;
+let activeExecutions = 0;
 
 function validateFiles(files) {
   if (!Array.isArray(files) || files.length < 1 || files.length > MAX_FILES) {
@@ -92,7 +93,11 @@ export function createDaytonaProjectRuntime({ env = process.env, fetchImpl = glo
     if (parsed.protocol !== 'https:' || parsed.hostname !== 'app.daytona.io' || parsed.username || parsed.password) {
       throw new Error('Daytona API URL must use the official HTTPS endpoint.');
     }
-    return { apiBase: parsed.origin + parsed.pathname.replace(/\/$/, ''), apiKey: env.DAYTONA_API_KEY };
+    return {
+      apiBase: parsed.origin + parsed.pathname.replace(/\/$/, ''),
+      apiKey: env.DAYTONA_API_KEY,
+      concurrencyLimit: Math.max(1, Math.floor(concurrency)),
+    };
   }
 
   async function run({ files, command, cwd = WORKSPACE, timeoutSeconds = 60, signal } = {}) {
@@ -103,6 +108,10 @@ export function createDaytonaProjectRuntime({ env = process.env, fetchImpl = glo
     if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > MAX_RUN_SECONDS) {
       throw new Error(`Execution timeout must be between 1 and ${MAX_RUN_SECONDS} seconds.`);
     }
+    if (activeExecutions >= settings.concurrencyLimit) {
+      throw new Error('Configured project execution concurrency limit has been reached.');
+    }
+    activeExecutions += 1;
 
     const runDeadline = AbortSignal.timeout(120_000);
     const abortSignal = signal ? AbortSignal.any([runDeadline, signal]) : runDeadline;
@@ -161,15 +170,19 @@ export function createDaytonaProjectRuntime({ env = process.env, fetchImpl = glo
       primaryError = error;
       throw error;
     } finally {
-      if (sandbox?.id) {
-        try {
-          await request(fetchImpl, `${settings.apiBase}/sandbox/${encodeURIComponent(sandbox.id)}`, {
-            method: 'DELETE', headers,
-          }, 12_000);
-        } catch (cleanupError) {
-          logger.error('[ProjectRuntime] Daytona cleanup failed; provider TTL remains active.', cleanupError.message);
-          if (!primaryError) throw new Error('Daytona sandbox could not be confirmed deleted; TTL cleanup is the fallback.');
+      try {
+        if (sandbox?.id) {
+          try {
+            await request(fetchImpl, `${settings.apiBase}/sandbox/${encodeURIComponent(sandbox.id)}`, {
+              method: 'DELETE', headers,
+            }, 12_000);
+          } catch (cleanupError) {
+            logger.error('[ProjectRuntime] Daytona cleanup failed; provider TTL remains active.', cleanupError.message);
+            if (!primaryError) throw new Error('Daytona sandbox could not be confirmed deleted; TTL cleanup is the fallback.');
+          }
         }
+      } finally {
+        activeExecutions -= 1;
       }
     }
   }

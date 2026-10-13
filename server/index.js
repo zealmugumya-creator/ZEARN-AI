@@ -54,6 +54,8 @@ import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, rec
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
+import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
+import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -179,6 +181,7 @@ if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
 }
 
 // ── Express setup ─────────────────────────────────────────────
+const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
 const app = express();
 
 app.use(cors({
@@ -2369,11 +2372,15 @@ app.get('/api/brain/state', async (req, res) => {
 app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (req, res) => {
   let { task, language = 'auto', framework = '' } = req.body || {};
   let { projectId = null, runId = null } = req.body || {};
+  let { executeChecks = false, runtimeProvider = 'auto' } = req.body || {};
   if (typeof task !== 'string' || !task.trim() || task.length > 8000) {
     return res.status(400).json({ error: 'task must be a non-empty string up to 8000 characters' });
   }
   if (typeof language !== 'string' || language.length > 50 || typeof framework !== 'string' || framework.length > 120) {
     return res.status(400).json({ error: 'language or framework is invalid or too long' });
+  }
+  if (typeof executeChecks !== 'boolean' || !['auto', 'daytona', 'e2b', 'local'].includes(runtimeProvider)) {
+    return res.status(400).json({ error: 'executeChecks or runtimeProvider is invalid' });
   }
   const sid = req.conversationOwnerKey;
   let safeTaskSummary = redactProjectRunText(task);
@@ -2408,6 +2415,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     safeTaskSummary = queuedRun.request_summary;
     language = queuedRun.runtime_profile?.requested_language || 'auto';
     framework = queuedRun.runtime_profile?.requested_framework || '';
+    executeChecks = queuedRun.runtime_profile?.execute_checks === true;
+    runtimeProvider = queuedRun.runtime_profile?.runtime_provider || 'auto';
     const phaseToResume = queuedRun.specification?.brief ? 'planned' : 'planning';
     const started = await updateProjectRun({
       query, ownerKey: sid, projectId, runId, expectedVersion: queuedRun.version,
@@ -2421,7 +2430,12 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       runResult = await createProjectRun({
         query, ownerKey: sid, projectId, id: crypto.randomUUID(), requestSummary: safeTaskSummary,
         specification: { summary: safeTaskSummary, acceptance_criteria: [] },
-        runtimeProfile: { requested_language: language, requested_framework: framework },
+        runtimeProfile: {
+          requested_language: language,
+          requested_framework: framework,
+          execute_checks: executeChecks,
+          runtime_provider: runtimeProvider,
+        },
       });
     } catch (error) {
       console.error('[AgentBuild] run record creation failed:', error.message);
@@ -2545,6 +2559,34 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     if (!validation.ok) throw new Error(`Project manifest validation failed: ${validation.issues.join('; ').slice(0, 1200)}`);
     assertNotCancelled();
 
+    const executionResult = await runRequestedProjectChecks({
+      requested: executeChecks,
+      files: projectFiles,
+      requestedProvider: runtimeProvider,
+      requirements: { os: 'linux', dataPolicy: 'standard' },
+      adapters: { daytona: daytonaProjectRuntime },
+      signal: buildController.signal,
+    });
+    assertNotCancelled();
+    if (executeChecks) {
+      await persistProjectRun({ checkpoint: {
+        phase: 'checks_complete',
+        checks: {
+          status: executionResult.status,
+          provider: executionResult.provider,
+          command: executionResult.command || null,
+          exit_code: Number.isInteger(executionResult.exitCode) ? executionResult.exitCode : null,
+          reason: redactProjectRunText(executionResult.reason || '').slice(0, 1000),
+          completed_at: new Date().toISOString(),
+        },
+      } });
+      res.write(`data: ${JSON.stringify({ phase: 'Execution', checks: {
+        ...executionResult,
+        reason: redactProjectRunText(executionResult.reason || '').slice(0, 1000),
+        output: redactProjectRunText(executionResult.output || '').slice(0, 12000),
+      } })}\n\n`);
+    }
+
     res.write(`data: ${JSON.stringify({ phase: 'Packaging', text: `\n📦 Packaging ${projectFiles.length} validated project files...\n` })}\n\n`);
     await persistProjectRun({ checkpoint: { phase: 'packaging', file_count: projectFiles.length } });
     assertNotCancelled();
@@ -2597,13 +2639,34 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       ? `\n\nA sandboxed static preview is ready for up to 1 hour. It does not install packages or execute backend code.`
       : `\n\nNo preview was started: ${archive.preview_reason}`;
     const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${previewSummary}`;
+    const executionDeliveryText = executionResult.status === 'passed'
+      ? deliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Project checks passed in ${executionResult.provider} (${executionResult.command}).`)
+      : executionResult.status === 'failed'
+        ? deliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Project checks ran in ${executionResult.provider || 'the selected runtime'} and failed${executionResult.exitCode === undefined ? '' : ` (exit ${executionResult.exitCode})`}. Review the Execution event before deployment.`)
+        : executionResult.status === 'blocked' || executionResult.status === 'not-run'
+          ? deliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Checks were requested but not run: ${executionResult.reason}`)
+          : deliveryText;
     assertNotCancelled();
-    res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: deliveryText, message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
+    archive.execution_checks = executeChecks ? {
+      status: executionResult.status,
+      provider: executionResult.provider,
+      command: executionResult.command || null,
+      exit_code: Number.isInteger(executionResult.exitCode) ? executionResult.exitCode : null,
+    } : null;
+    res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: executionDeliveryText, message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
     await persistProjectRun({
       status: 'completed',
-      checkpoint: { phase: 'completed', artifact_id: archive.artifact_id, preview_status: archive.preview_status, preview_expires_at: archive.preview_expires_at || null },
+      checkpoint: {
+        phase: 'completed', artifact_id: archive.artifact_id,
+        preview_status: archive.preview_status, preview_expires_at: archive.preview_expires_at || null,
+        checks: executeChecks ? {
+          status: executionResult.status, provider: executionResult.provider,
+          command: executionResult.command || null,
+          exit_code: Number.isInteger(executionResult.exitCode) ? executionResult.exitCode : null,
+        } : null,
+      },
     });
-    res.write(`data: ${JSON.stringify({ phase: 'Complete', text: deliveryText })}\n\n`);
+    res.write(`data: ${JSON.stringify({ phase: 'Complete', text: executionDeliveryText })}\n\n`);
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
   } catch (e) {
     const latestRun = await getProjectRun({ query, ownerKey: sid, projectId, runId: projectRun.id }).catch(() => null);

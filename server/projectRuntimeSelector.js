@@ -51,8 +51,10 @@ export function inspectProjectRuntimeConfig(env = process.env) {
     && nonEmpty(env.ZEARN_LOCAL_RUNTIME_TOKEN)
     && LOCAL_ISOLATION.has(isolation)
     && ['linux', 'windows'].includes(localOs);
+  const daytonaKeyPresent = nonEmpty(env.DAYTONA_API_KEY);
+  const daytonaSnapshotPresent = nonEmpty(env.DAYTONA_PROJECT_SNAPSHOT);
   const providers = {
-    daytona: nonEmpty(env.DAYTONA_API_KEY),
+    daytona: daytonaKeyPresent && daytonaSnapshotPresent,
     e2b: nonEmpty(env.E2B_API_KEY),
     local: localConfigured,
   };
@@ -64,6 +66,7 @@ export function inspectProjectRuntimeConfig(env = process.env) {
   if (!enabled) reasons.push('Project-code execution is disabled by ZEARN_PROJECT_EXECUTION_ENABLED.');
   if (budgetUsd === null) reasons.push('A positive monthly execution budget is not configured.');
   if (concurrency === null) reasons.push('A positive project-execution concurrency limit is not configured.');
+  if (daytonaKeyPresent && !daytonaSnapshotPresent) reasons.push('Daytona requires a reviewed DAYTONA_PROJECT_SNAPSHOT before it can be selected.');
   if (providers.local === false && (env.ZEARN_LOCAL_RUNTIME_ENABLED === 'true' || nonEmpty(env.ZEARN_LOCAL_RUNTIME_URL))) {
     reasons.push('The local runner needs a private HTTPS URL, token, explicit enable flag, declared VM/microVM isolation, and an explicit OS capability.');
   }

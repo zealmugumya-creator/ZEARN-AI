@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerProjectRuntimeStatusRoute } from '../projectRuntimeRoutes.js';
 
-test('runtime status is identity-protected and clearly reports selection-only state', () => {
+test('runtime status is identity-protected and reports configured provider adapter availability', () => {
   const routes = new Map();
   const identity = () => {};
   registerProjectRuntimeStatusRoute({ get: (path, middleware, handler) => routes.set(path, { middleware, handler }) }, {
@@ -23,9 +23,10 @@ test('runtime status is identity-protected and clearly reports selection-only st
   assert.equal(route.middleware, identity);
   let payload;
   route.handler({}, { json(value) { payload = value; return this; } });
-  assert.equal(payload.executionEnabled, false);
+  assert.equal(payload.executionEnabled, true);
   assert.equal(payload.configurationReady, true);
   assert.equal(payload.executionMode, 'provider-selection-only');
+  assert.equal(payload.executionAdapterAvailable, false);
   assert.equal(payload.recommendedProvider, 'e2b');
   assert.equal(JSON.stringify(payload).includes('private-test-key'), false);
 });
@@ -40,5 +41,44 @@ test('runtime status rejects incomplete provider config without leaking secret v
   assert.equal(payload.executionEnabled, false);
   assert.equal(payload.configurationReady, false);
   assert.equal(payload.recommendedProvider, null);
+  assert.equal(payload.executionAdapterAvailable, false);
   assert.equal(JSON.stringify(payload).includes('private-test-key'), false);
+});
+
+test('runtime status does not mark Daytona ready when its reviewed snapshot is missing', () => {
+  const routes = new Map();
+  registerProjectRuntimeStatusRoute({ get: (path, _middleware, handler) => routes.set(path, handler) }, {
+    resolveIdentity: () => {}, env: {
+      ZEARN_PROJECT_EXECUTION_ENABLED: 'true',
+      ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD: '10',
+      ZEARN_PROJECT_EXECUTION_MAX_CONCURRENCY: '1',
+      DAYTONA_API_KEY: 'secret-value',
+    },
+  });
+  let payload;
+  routes.get('/api/project-runtime/status')({}, { json(value) { payload = value; return this; } });
+  assert.equal(payload.executionAdapterAvailable, false);
+  assert.equal(payload.recommendedProvider, null);
+  assert.ok(payload.diagnostics.some(reason => reason.includes('DAYTONA_PROJECT_SNAPSHOT')));
+  assert.equal(JSON.stringify(payload).includes('secret-value'), false);
+});
+
+test('runtime status exposes Daytona opt-in mode only with full config, without returning credentials', () => {
+  const routes = new Map();
+  registerProjectRuntimeStatusRoute({ get: (path, _middleware, handler) => routes.set(path, handler) }, {
+    resolveIdentity: () => {}, env: {
+      ZEARN_PROJECT_EXECUTION_ENABLED: 'true',
+      ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD: '10',
+      ZEARN_PROJECT_EXECUTION_MAX_CONCURRENCY: '1',
+      DAYTONA_API_KEY: 'secret-value',
+      DAYTONA_PROJECT_SNAPSHOT: 'reviewed-snapshot',
+    },
+  });
+  let payload;
+  routes.get('/api/project-runtime/status')({}, { json(value) { payload = value; return this; } });
+  assert.equal(payload.executionAdapterAvailable, true);
+  assert.equal(payload.executionMode, 'daytona-opt-in-checks');
+  assert.equal(payload.recommendedProvider, 'daytona');
+  assert.equal(JSON.stringify(payload).includes('secret-value'), false);
+  assert.match(payload.budgetPolicy, /not a ZEARN-enforced hard billing cap/);
 });

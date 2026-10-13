@@ -11,6 +11,7 @@ const enabled = {
   ZEARN_PROJECT_EXECUTION_ENABLED: 'true',
   ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD: '25',
   ZEARN_PROJECT_EXECUTION_MAX_CONCURRENCY: '2',
+  DAYTONA_PROJECT_SNAPSHOT: 'reviewed-snapshot',
 };
 
 test('execution is disabled by default and reports missing guardrails', () => {

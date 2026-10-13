@@ -10,18 +10,24 @@ export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = 
   }
   app.get('/api/project-runtime/status', resolveIdentity, (_req, res) => {
     const status = inspectProjectRuntimeConfig(env);
-    const selection = selectProjectRuntime({ env });
+    const configuredDaytona = status.configured.daytona;
+    const selection = selectProjectRuntime({ requestedProvider: configuredDaytona ? 'daytona' : 'auto', env });
+    const adapterAvailable = selection.ok && selection.provider === 'daytona';
     return res.json({
-      executionEnabled: false,
+      executionEnabled: status.enabled,
       configurationReady: status.enabled,
-      executionMode: 'provider-selection-only',
+      executionMode: adapterAvailable ? 'daytona-opt-in-checks' : 'provider-selection-only',
+      executionAdapterAvailable: adapterAvailable,
+      budgetPolicy: 'Configured amount is an operator declaration, not a ZEARN-enforced hard billing cap; set provider account spending limits separately.',
       providers: status.configured,
       limits: status.limits,
       localIsolation: status.localIsolation,
       localCapabilities: status.localCapabilities,
       recommendedProvider: selection.ok ? selection.provider : null,
       reason: selection.ok
-        ? 'Selection policy is active, but provider execution adapters are not yet enabled.'
+        ? adapterAvailable
+          ? 'Daytona checks are available only when a project build explicitly requests execution.'
+          : `The ${selection.provider} provider is selected, but its ZEARN execution adapter is not yet available.`
         : selection.reason,
       diagnostics: status.reasons,
     });

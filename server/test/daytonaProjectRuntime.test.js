@@ -85,3 +85,27 @@ test('Daytona cleanup runs after a Toolbox operation fails and output is capped'
   assert.equal(result.output.length, 12_000);
   assert.equal(result.outputTruncated, true);
 });
+
+test('Daytona adapter enforces the configured active-run concurrency cap', async () => {
+  let releaseSandbox;
+  const sandboxGate = new Promise(resolve => { releaseSandbox = resolve; });
+  const fetchImpl = async (url, options = {}) => {
+    if (String(url).endsWith('/sandbox') && options.method === 'POST') {
+      await sandboxGate;
+      return { ok: true, status: 200, async json() { return { id: 'limited-sandbox', public: false }; } };
+    }
+    if (String(url).includes('/process/execute')) {
+      return { ok: true, status: 200, async json() { return { exitCode: 0, result: 'ok' }; } };
+    }
+    return { ok: true, status: 200, async json() { return {}; } };
+  };
+  const runtime = createDaytonaProjectRuntime({ env: readyEnv, fetchImpl });
+  const first = runtime.run({ files: [{ path: 'test.js', content: 'ok' }], command: 'npm test' });
+  await new Promise(resolve => setImmediate(resolve));
+  await assert.rejects(
+    runtime.run({ files: [{ path: 'test.js', content: 'ok' }], command: 'npm test' }),
+    /concurrency limit/,
+  );
+  releaseSandbox();
+  assert.equal((await first).exitCode, 0);
+});
