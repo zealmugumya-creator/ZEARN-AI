@@ -98,6 +98,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .menu-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:18px;cursor:pointer;display:none;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
 .menu-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
 .tb-title{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cyan);flex:1;letter-spacing:.04em}
+.tb-build-btn{height:34px;flex-shrink:0;border:1px solid rgba(0,255,195,.38);border-radius:10px;background:linear-gradient(135deg,rgba(0,255,195,.14),rgba(0,212,255,.09));color:#00ffc3;padding:0 12px;font:600 11px var(--font);white-space:nowrap;cursor:pointer}
+.tb-build-btn:hover,.tb-build-btn[aria-pressed="true"]{background:rgba(0,255,195,.2);border-color:rgba(0,255,195,.65)}
 .tb-actions{display:flex;align-items:center;gap:6px}
 .tb-btn{height:32px;border-radius:8px;border:1px solid var(--border-hi);background:rgba(0,0,0,.3);color:var(--text2);font-size:11px;font-family:var(--font);padding:0 10px;cursor:pointer;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:5px}
 .tb-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan);border-color:var(--border-hi)}
@@ -246,7 +248,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   .sb-close{display:flex}
   .menu-btn{display:flex}
   #topbar{padding:0 10px;gap:8px}
-  .tb-title{font-size:12px}
+  .tb-title{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb-build-btn{height:32px;padding:0 9px;font-size:10px}
+  .tb-actions .tb-btn:not(#talk-btn){display:none}
   #voice-sel{display:none}
   .msg-wrap{padding:8px 12px}
   .msg{max-width:92%;font-size:13px}
@@ -645,6 +649,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     <div id="topbar">
       <button class="menu-btn" onclick="openSidebar()">☰</button>
       <div class="tb-title" id="tb-title">ZEARN AI</div>
+      <button class="tb-build-btn" id="project-build-topbar" type="button" aria-pressed="false" onclick="toggleProjectBuild()">✦ Build project</button>
       <div class="tb-actions">
         <select id="voice-sel"></select>
         <button class="tb-btn" id="autospeak-btn" onclick="toggleAutoSpeak()">🔇</button>
@@ -662,7 +667,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
 
     <div id="modebar">
-      <button class="mode-btn project-build" id="project-build-mode" type="button" aria-pressed="false" onclick="toggleProjectBuild()">Build project</button>
       <button class="mode-btn on" data-m="auto" onclick="setMode('auto')" style="background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));border-color:rgba(123,97,255,.3);color:#c864ff">⚡ Auto</button>
       <button class="mode-btn" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
       <button class="mode-btn" data-m="code" onclick="setMode('code')">💻 Code</button>
@@ -848,10 +852,10 @@ async function refreshProjectRuntimeStatus(){
 function toggleProjectBuild(){
   buildMode=!buildMode;
   const button=document.getElementById('build-btn');
-  const modeButton=document.getElementById('project-build-mode');
+  const topbarButton=document.getElementById('project-build-topbar');
   const input=document.getElementById('inp');
   if(button){button.style.color=buildMode?'#00ffc3':'';button.setAttribute('aria-pressed',String(buildMode));button.title=buildMode?'Project builder enabled':'Toggle complete project builder';}
-  if(modeButton){modeButton.classList.toggle('on',buildMode);modeButton.setAttribute('aria-pressed',String(buildMode));}
+  if(topbarButton){topbarButton.setAttribute('aria-pressed',String(buildMode));topbarButton.textContent=buildMode?'✓ Project mode on':'✦ Build project';}
   if(input)input.placeholder=buildMode?(activeProjectId?`Describe the next change to ${activeProjectName||'this project'}…`:'Describe the project ZEARN should plan, build, validate and package…'):'Ask anything — ZEARN picks the best agents automatically…';
   const hint=document.getElementById('input-hint');
   if(hint)hint.dataset.mode=buildMode?'project-builder':'chat';
@@ -869,8 +873,8 @@ function continueProjectBuild(projectId,projectName){
   if(window.innerWidth<=700)closeSidebar();
 }
 function isProjectBuildRequest(text){
-  const action=/\b(build|create|make|scaffold|develop|generate)\b/i.test(text);
-  const deliverable=/\b(full[- ]stack|web app|mobile app|website|web site|dashboard|saas|platform|software|complete app|working app|game|desktop app|frontend|backend|component|feature|api|workflow|application)\b/i.test(text);
+  const action=/\b(build|code|complete|create|develop|finish|generate|implement|make|scaffold|write)\b/i.test(text);
+  const deliverable=/\b(full[- ]stack|web app|mobile app|website|web site|webpage|landing page|dashboard|saas|platform|software|complete app|working app|game|desktop app|frontend|backend|backend service|component|feature|api|workflow|application|plugin|tool|bot)\b/i.test(text);
   return action&&deliverable;
 }
 function isProjectChangeRequest(text){

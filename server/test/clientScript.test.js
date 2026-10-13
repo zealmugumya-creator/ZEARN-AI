@@ -56,10 +56,14 @@ test('the main inline browser script remains a single valid HTML script block', 
     'users can update task status from the project task list');
   assert.match(script, /projectId:activeProjectId/,
     'project builds are associated with the selected project');
-  assert.match(html, /id="project-build-mode"[\s\S]*?Build project/,
-    'project building is a visible first-class mode instead of an icon-only control');
+  assert.match(html, /id="project-build-topbar"[\s\S]*?Build project/,
+    'project building is a persistent top-bar action, not hidden in the horizontally scrolling mode strip');
+  assert.match(script, /topbarButton\.textContent=buildMode\?'✓ Project mode on':'✦ Build project'/,
+    'the top-bar action gives clear feedback when project-building mode is active');
   assert.match(script, /function isProjectBuildRequest\(text\)[\s\S]*?return action&&deliverable/,
     'complete app and website requests are routed through the project builder automatically');
+  assert.match(script, /const action=\/.*?complete\|create\|develop\|finish\|generate\|implement.*?write/,
+    'common implementation and completion verbs route application-sized work into the builder');
   assert.match(script, /if\(!buildMode&&\(isProjectBuildRequest\(text\)\|\|isProjectChangeRequest\(text\)\)\)toggleProjectBuild\(\)/,
     'app requests and code edits in an active project enter the project builder automatically');
   assert.match(script, /function startProjectBuild\(promptText\)/,
