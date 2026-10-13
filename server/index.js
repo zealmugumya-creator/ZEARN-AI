@@ -968,6 +968,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
           download_url: fileResult.download_url,
           expires_at:   fileResult.expires_at,
           preview_text: (fullResponse || trimmedMsg).slice(0, 600),
+          presentation_outline: detectedFmt === 'pptx' ? docAgent.parsePresentationContent(fullResponse || trimmedMsg).slice(0, 40).map(slide => ({ title: slide.title.slice(0, 160), bullets: slide.bullets.slice(0, 5).map(point => point.slice(0, 320)), note_count: slide.notes.length })) : undefined,
+          presentation_outline: detectedFmt === 'pptx' ? docAgent.parsePresentationContent(fullResponse || trimmedMsg).slice(0, 40).map(slide => ({ title: slide.title.slice(0, 160), bullets: slide.bullets.slice(0, 5).map(point => point.slice(0, 320)), note_count: slide.notes.length })) : undefined,
           message:      `✅ ${detectedFmt.toUpperCase()} ready — ${(fileResult.size_bytes/1024).toFixed(1)}KB`,
         })}\n\n`);
       }

@@ -70,6 +70,10 @@ test('the main inline browser script remains a single valid HTML script block', 
     'code-mode edits in the selected project reuse the project builder and its saved source');
   assert.match(script, /p\.project_files/,
     'generated project cards show a bounded file manifest instead of only a ZIP link');
+  assert.match(script, /p\.format==='pptx'&&Array\.isArray\(p\.presentation_outline\)/,
+    'PowerPoint downloads show an outline preview with slide structure and speaker-note counts');
+  assert.match(script, /presentation-slide-points/,
+    'presentation preview renders slide points as safe text in compact slide cards');
   assert.match(script, /const requestIsProjectBuild=retryState\?\.requestUrl\?\.includes\('\/api\/agent\/build'\)\|\|buildMode/,
     'project retry and streaming behavior remains tied to the request even if the mode changes');
   assert.match(script, /if\(typeof p\.project_id==='string'&&p\.project_id\)\{\s*activeProjectId=p\.project_id/,
