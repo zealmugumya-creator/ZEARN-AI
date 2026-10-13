@@ -1,0 +1,72 @@
+# ZEARN Vibe Engineering Roadmap
+
+This plan is dependency-aware and incremental. The current release candidate is only the static-project preview slice; the ultimate agentic engineering workflow is not yet delivered.
+
+## Stage 0 — Baseline and truthful delivery (done locally)
+
+- Audit existing frontend/backend/database/auth/provider/build/artifact paths.
+- Preserve the existing project generation and ZIP artifact flows.
+- Serve dependency-free static projects from actual generated files in an isolated browser iframe.
+- Add reload/stop UI, bounds, expiry, owner-scoped stop, and explicit unsupported-runtime messaging.
+- Record what is and is not verified. No production deploy is implied.
+
+**Exit evidence:** focused preview/client tests and syntax checks pass; backend full-suite rerun requires loopback-enabled test environment; no claim of dynamic runtime support.
+
+## Stage 1 — Make static preview an end-to-end reliable feature
+
+- Add HTTP-level route tests for preview creation, owner stop, expired/unknown IDs, MIME, traversal, CSP and redirects.
+- Add a browser acceptance test that builds a small dependency-free site, loads its real HTML/CSS/JS, clicks navigation/form controls and captures a screenshot.
+- Ensure UI correctly handles unsupported manifests, capacity limits, expiry, server restart and lost preview sessions.
+- Validate preview URLs derive from trusted configured origins; tighten malformed route behavior and make cleanup timer non-blocking in tests.
+- Verify ZIP integrity/extraction and reproducible README/setup instructions.
+
+**Exit evidence:** CI can reproduce tests; actual browser interactions pass. This stage still does not support package dependencies or server code.
+
+## Stage 2 — Durable project execution state
+
+- Define schema/migrations for project specification/acceptance criteria, runtime profile, task DAG, run/checkpoint state, agent/tool calls, command outputs, tests, logs, approvals and preview references.
+- Add owner-scoped APIs and idempotent pause/resume/cancel/retry transitions; test restart recovery and two-owner isolation.
+- Persist sanitized structured evidence and artifact manifests; avoid storing secrets or raw prompts where unnecessary.
+- Make project conversation a view of canonical project state, not its only storage.
+
+**Exit evidence:** migration tests plus a restart/recovery integration scenario and owner-isolation HTTP matrix.
+
+## Stage 3 — Isolated runtime adapters
+
+- Select and document an isolated runtime service (container or remote sandbox), threat model, supported capabilities, license and operating cost.
+- Add one adapter first (dependency-free static has already begun; next candidate: Node/Vite in a disposable container), with time/memory/CPU/disk/network limits, unique workspace, no host secrets, package policy, logs, health check and cleanup.
+- Add explicit runtime capability manifests for Node, Python and later Docker/mobile SDKs; unsupported toolchains must return a clear unsupported result.
+- Do not execute generated commands in the Express process or expose arbitrary host shell.
+
+**Exit evidence:** malicious-command/escape/secret-isolation tests and real build/start/stop integration in disposable runtime.
+
+## Stage 4 — Real build/test/debug loop
+
+- Derive a test plan from project acceptance criteria and runtime capabilities.
+- Implement a permissioned tool registry with JSON schemas, owner/workspace binding, timeouts, bounded output, audit events and cancellation.
+- Capture actual command exit status/stdout/stderr. Run build, relevant tests and static/security checks; distinguish pass/fail/skipped/unavailable.
+- Permit bounded, targeted repair from observed errors, with retry caps and regression reruns.
+- Keep model decisions separate from execution authority; require approval for destructive operations, paid resources and production actions.
+
+**Exit evidence:** controlled failure, inspected actual logs, targeted repair and demonstrated regression test; no fabricated tool output.
+
+## Stage 5 — Interactive preview and responsive verification
+
+- Proxy isolated runtime ports through project-scoped signed sessions, not raw dynamic host ports.
+- Add health/restart/stop, server and browser console logs, runtime error reporting, responsive viewport sizes and screenshot capture.
+- Add Playwright or equivalent for real navigation/forms/flows and accessibility checks; hot reload only when runtime supports it.
+- Make each preview short-lived, quota-bound, owner-isolated and cleaned after stop/expiry.
+
+**Exit evidence:** preview is the actual running app and automated interaction plus viewport checks pass.
+
+## Stage 6 — Complete artifacts, deployment and advanced orchestration
+
+- Artifact Center: source, validated ZIP, README, env example without secrets, migrations, test report, screenshots, manifest and known limitations.
+- Add explicitly authorized Git/provider integrations and preview deployment before production; show provider-confirmed logs/status and health check.
+- Add specialist agents only where tasks are independent, use canonical state and conflict controls, and require orchestrator verification.
+- Evaluate God's Eye View only for relevant geospatial projects; keep optional and independently secured.
+- Expand React/Vite, Next.js, Python, full-stack/database, PWA, Android/React Native, Flutter and Docker adapters one at a time after the runtime test contract exists.
+
+## Definition of done
+
+Track the 12 acceptance scenarios in `ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md`. A feature is complete only with implementation, integration, relevant repeatable tests, handled errors, security review, documentation and evidence. Overall mission remains open until every critical scenario has an evidence-backed PASS or an explicitly accepted scope boundary.

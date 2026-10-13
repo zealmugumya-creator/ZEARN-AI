@@ -131,6 +131,7 @@ import {
 } from './networkMonitor.js';
 
 // ── Server Patch Routes (notebook, files, preview) ────────────
+import { createProjectPreview } from './projectPreview.js';
 import { registerPatchRoutes } from './serverPatch.js';
 
 // ── Phase 5: Business Security OS ─────────────────────────────
@@ -2409,7 +2410,29 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     archive.expires_at = null;
     archive.download_url = `/api/artifacts/${encodeURIComponent(artifactResult.artifact.id)}/download`;
     const validationSummary = validation.checked.join(', ');
-    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.`;
+    let preview = null;
+    let previewError = null;
+    try {
+      preview = createProjectPreview({ files: projectFiles, ownerKey: sid, projectId });
+    } catch (error) {
+      previewError = error.message;
+      console.warn('[AgentBuild] static preview unavailable:', error.message);
+    }
+    if (preview) {
+      const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
+      archive.preview_id = preview.id;
+      archive.preview_url = `${baseUrl.replace(/\/$/, '')}/preview/${preview.id}`;
+      archive.preview_status = 'available';
+      archive.preview_runtime = 'sandboxed static files; no package installation or backend execution';
+      archive.preview_expires_at = preview.expiresAt;
+    } else {
+      archive.preview_status = 'unsupported';
+      archive.preview_reason = previewError || 'A dependency-free project with a root index.html is required for this preview runtime.';
+    }
+    const previewSummary = preview
+      ? `\n\nA sandboxed static preview is ready for up to 1 hour. It does not install packages or execute backend code.`
+      : `\n\nNo preview was started: ${archive.preview_reason}`;
+    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${previewSummary}`;
     res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: deliveryText, message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
     res.write(`data: ${JSON.stringify({ phase: 'Complete', text: deliveryText })}\n\n`);
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);

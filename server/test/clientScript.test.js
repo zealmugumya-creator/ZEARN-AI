@@ -64,6 +64,22 @@ test('the main inline browser script remains a single valid HTML script block', 
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });
 
+test('generated static previews use a restrictive iframe and provide owner-scoped stop controls', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, 'main application script exists');
+  for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
+  assert.match(html, /frame\.setAttribute\('sandbox','allow-scripts'\)/,
+    'the generated app can run UI scripts without same-origin privileges');
+  assert.doesNotMatch(html, /frame\.setAttribute\('sandbox','[^']*allow-same-origin/,
+    'the generated app never receives same-origin access');
+  assert.match(html, /\/api\/project-previews\/'\+encodeURIComponent\(p\.preview_id\)/,
+    'stop controls call the authenticated preview lifecycle endpoint');
+  assert.match(html, /Dependency-free static web preview only/,
+    'the UI states that packages, backend code and tests are not executed');
+});
+
 test('Vision chat restores owner-scoped persisted context and retains bounded follow-up context', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/vision-panel.html'), 'utf8');

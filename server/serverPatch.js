@@ -28,29 +28,30 @@ import { fileURLToPath } from 'url';
 import { fetchPublicHttpsUrl } from './urlSafety.js';
 import { isTextWithinByteLimit, readBoundedBody } from './uploadSafety.js';
 import { parseMultipartFile } from './multipartUpload.js';
+import {
+  cleanupProjectPreviews, createProjectPreview, getProjectPreview,
+  getProjectPreviewFile, removeProjectPreview,
+} from './projectPreview.js';
 import mammoth from 'mammoth';
 import pdfParse from 'pdf-parse';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Temp storage for previews and files (in-memory + /tmp)
-const previewStore = new Map();   // id → { html, created }
 const fileStore = new Map();      // id → { content, filename, mime, created }
 const MAX_NOTEBOOK_UPLOAD_BYTES = 12 * 1024 * 1024;
 const MAX_PREVIEW_BYTES = 1024 * 1024;
 const MAX_GENERATED_FILE_BYTES = 2 * 1024 * 1024;
 
 // Clean up old previews/files every hour
-setInterval(() => {
-  const oneHour = 60 * 60 * 1000;
+const cleanupTimer = setInterval(() => {
   const now = Date.now();
-  for (const [id, entry] of previewStore) {
-    if (now - entry.created > oneHour) previewStore.delete(id);
-  }
+  cleanupProjectPreviews(now);
   for (const [id, entry] of fileStore) {
-    if (now - entry.created > 2 * oneHour) fileStore.delete(id);
+    if (now - entry.created > 2 * 60 * 60 * 1000) fileStore.delete(id);
   }
 }, 30 * 60 * 1000);
+cleanupTimer.unref?.();
 
 // ── Helper: extract text from buffer by file type ────────────────────────────
 async function extractTextFromBuffer(buffer, filename) {
@@ -204,25 +205,54 @@ Content: ${content.slice(0, 6000)}`,
         return res.status(413).json({ error: 'Preview exceeds the 1 MB limit' });
       }
       
-      const id = 'prev_' + crypto.randomBytes(24).toString('hex');
-      previewStore.set(id, { html, title: title || 'ZEARN Preview', owner: req.conversationOwnerKey, created: Date.now() });
-      
+      const preview = createProjectPreview({ files: [{ path: 'index.html', content: html }], ownerKey: req.conversationOwnerKey });
       const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
-      res.json({ id, url: `${baseUrl}/preview/${id}`, message: 'Preview ready (expires in 1 hour)' });
+      res.json({ id: preview.id, title: typeof title === 'string' ? title.slice(0, 100) : 'ZEARN Preview', url: `${baseUrl.replace(/\/$/, '')}/preview/${preview.id}`, expires_at: preview.expiresAt, message: 'Sandboxed static preview ready (expires in 1 hour)' });
     } catch (e) {
-      res.json({ error: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
 
   // ── GET /preview/:id — serve hosted preview ──────────────────────────────────
-  app.get('/preview/:id', (req, res) => {
-    const entry = previewStore.get(req.params.id);
-    if (!entry) return res.status(404).send('<h1>Preview expired or not found</h1>');
-    res.setHeader('Content-Type', 'text/html');
-    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.send(entry.html);
+  app.delete('/api/project-previews/:id', resolveIdentity, (req, res) => {
+    if (!removeProjectPreview(req.params.id, req.conversationOwnerKey)) {
+      return res.status(404).json({ error: 'Preview not found or expired' });
+    }
+    res.status(204).end();
   });
+
+  function serveProjectPreview(req, res) {
+    const session = getProjectPreview(req.params.id);
+    if (!session) return res.status(404).type('text/plain').send('Preview expired or not found');
+    const requestedPath = req.params[0] || 'index.html';
+    let asset = getProjectPreviewFile(session, requestedPath);
+    if (!asset && !path.extname(requestedPath)) asset = getProjectPreviewFile(session, 'index.html');
+    if (!asset) return res.status(404).type('text/plain').send('Preview file not found');
+
+    const configuredBase = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL;
+    let resourceOrigin;
+    try { resourceOrigin = new URL(configuredBase || `${req.protocol}://${req.get('host')}`).origin; }
+    catch { return res.status(503).type('text/plain').send('Preview origin is not configured'); }
+    if (!['https:', 'http:'].includes(new URL(resourceOrigin).protocol)) {
+      return res.status(503).type('text/plain').send('Preview origin is not configured');
+    }
+    res.setHeader('Content-Type', asset.mime);
+    res.setHeader('Content-Security-Policy', `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' ${resourceOrigin}; style-src 'unsafe-inline' ${resourceOrigin}; img-src data: blob: ${resourceOrigin}; font-src data: blob: ${resourceOrigin}; connect-src 'none'; media-src data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.send(asset.content);
+  }
+
+  // Preview URLs are high-entropy bearer links. Embed them only in an iframe
+  // with sandbox="allow-scripts"; never grant same-origin or top navigation.
+  app.get('/preview/:id', (req, res) => {
+    if (!getProjectPreview(req.params.id)) return res.status(404).type('text/plain').send('Preview expired or not found');
+    res.redirect(302, `/preview/${encodeURIComponent(req.params.id)}/index.html`);
+  });
+  app.get('/preview/:id/*', serveProjectPreview);
 
   // ── POST /api/files/create — create downloadable file ────────────────────────
   app.post('/api/files/create', resolveIdentity, async (req, res) => {
