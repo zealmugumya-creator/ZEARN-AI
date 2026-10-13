@@ -56,6 +56,8 @@ test('the main inline browser script remains a single valid HTML script block', 
     'users can update task status from the project task list');
   assert.match(script, /projectId:activeProjectId/,
     'project builds are associated with the selected project');
+  assert.match(script, /if\(typeof p\.project_id==='string'&&p\.project_id\)\{\s*activeProjectId=p\.project_id/,
+    'a generated project becomes the active workspace so its tasks and artifacts load immediately');
   assert.match(script, /fetch\(API\+'\/api\/artifacts'\+query/,
     'the sidebar retrieves saved artifacts from the backend');
   assert.match(script, /saved to ZEARN/,

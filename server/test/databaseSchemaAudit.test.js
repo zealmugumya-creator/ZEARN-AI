@@ -95,6 +95,19 @@ test('project-artifact migration is additive, private-by-owner, and size-bounded
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
 });
 
+test('project-run migration persists bounded owner-scoped lifecycle and checkpoint data additively', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261013_002_project_runs.sql'), 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.zearn_project_runs/i);
+  assert.match(sql, /owner_key TEXT NOT NULL/i);
+  assert.match(sql, /specification JSONB NOT NULL/i);
+  assert.match(sql, /runtime_profile JSONB NOT NULL/i);
+  assert.match(sql, /checkpoint JSONB NOT NULL/i);
+  assert.match(sql, /version INTEGER NOT NULL DEFAULT 1/i);
+  assert.match(sql, /idx_zearn_project_runs_owner_project_created/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
 test('runtime knowledge cleanup keeps the newest exact duplicate, not shared-prefix facts', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const source = await readFile(path.resolve(testDir, '../knowledgeLoader.js'), 'utf8');

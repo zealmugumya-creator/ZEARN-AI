@@ -935,7 +935,7 @@ async function loadConvs(){
   try{const suffix=activeProjectId?'?projectId='+encodeURIComponent(activeProjectId):'';const r=await fetch(API+'/api/conversations'+suffix,{headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(`History request failed (${r.status})`);convs=await r.json();renderConvs()}catch(error){console.warn('[Chat] Conversation list unavailable:',error.message);const list=document.getElementById('conv-list');if(list&&!convs.length)list.innerHTML='<div class="conv-item">Conversation history is temporarily unavailable. Retry shortly.</div>'}
 }
 async function loadProjects(){
-  try{const r=await fetch(API+'/api/projects',{headers:H(),signal:AbortSignal.timeout(15000)});if(r.ok){const data=await r.json();projects=data.projects||[];renderProjects();loadProjectArtifacts()}}catch{}
+  try{const r=await fetch(API+'/api/projects',{headers:H(),signal:AbortSignal.timeout(15000)});if(r.ok){const data=await r.json();projects=data.projects||[];if(activeProjectId)activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects();loadProjectArtifacts()}}catch{}
 }
 function renderProjects(){
   const el=document.getElementById('project-list');if(!el)return;
@@ -1365,6 +1365,9 @@ async function sendText(text,retryState=null,displayText=text){
           // ── DocAgent file card ─────────────────────────────────
           if(p.type === 'file_generated'){
             mountResponse();
+            if(typeof p.project_id==='string'&&p.project_id){
+              activeProjectId=p.project_id;activeProjectName='';renderProjects();loadProjects();loadProjectTasks();loadProjectArtifacts();
+            }
             const card = document.createElement('div');
             card.className = 'zearn-file-card';
             const prevTxt = (p.preview_text || '').replace(/<[^>]+>/g, '').trim().slice(0, 400);

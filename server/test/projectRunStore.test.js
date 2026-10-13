@@ -1,0 +1,86 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createProjectRun, getProjectRun, listProjectRuns, updateProjectRun,
+  validateProjectRunInput, redactProjectRunText,
+} from '../projectRunStore.js';
+
+test('validates bounded owner-scoped run requests and structured objects', () => {
+  assert.equal(validateProjectRunInput({ ownerKey: 'user:a', projectId: 'p1', requestSummary: 'Build a site' }).ok, true);
+  assert.equal(validateProjectRunInput({ ownerKey: '', projectId: 'p1', requestSummary: 'Build a site' }).ok, false);
+  assert.equal(validateProjectRunInput({ ownerKey: 'user:a', projectId: 'p1', requestSummary: ' ' }).ok, false);
+  assert.equal(validateProjectRunInput({ ownerKey: 'user:a', projectId: 'p1', requestSummary: 'x'.repeat(8001) }).ok, false);
+  assert.equal(validateProjectRunInput({ ownerKey: 'user:a', projectId: 'p1', requestSummary: 'valid', specification: [] }).ok, false);
+  assert.equal(validateProjectRunInput({ ownerKey: 'user:a', projectId: 'p1', requestSummary: 'valid', runtimeProfile: { x: 'y'.repeat(9000) } }).ok, false);
+});
+
+test('redacts common credential forms before persisting run summaries', () => {
+  const text = redactProjectRunText('api_key=sk-live123 password: dont-save-me Authorization: Bearer eyJhbGciOi.test');
+  assert.doesNotMatch(text, /sk-live123|dont-save-me|eyJhbGciOi\.test/);
+  assert.match(text, /\[REDACTED\]/);
+});
+
+test('creates a run only for a project owned by the verified owner', async () => {
+  let call;
+  const created = await createProjectRun({
+    query: async (sql, params) => { call = { sql, params }; return { rowCount: 1, rows: [{ id: 'run-1', status: 'queued' }] }; },
+    id: 'run-1', ownerKey: 'user:a', projectId: 'project-a', requestSummary: 'Build a site',
+    specification: { summary: 'A small site' }, runtimeProfile: { language: 'html' },
+  });
+  assert.equal(created.run.status, 'queued');
+  assert.match(call.sql, /FROM zearn_projects p WHERE p\.id=\$3 AND p\.owner_key=\$2/);
+  assert.deepEqual(call.params, ['run-1', 'user:a', 'project-a', 'Build a site', '{"summary":"A small site"}', '{"language":"html"}']);
+
+  const missing = await createProjectRun({
+    query: async () => ({ rowCount: 0, rows: [] }), id: 'run-2', ownerKey: 'user:b',
+    projectId: 'project-a', requestSummary: 'Build another site',
+  });
+  assert.equal(missing.notFound, true);
+});
+
+test('lists and loads runs with owner and project predicates', async () => {
+  const calls = [];
+  const query = async (sql, params) => { calls.push({ sql, params }); return { rows: [{ id: 'run-1' }] }; };
+  assert.equal((await listProjectRuns({ query, ownerKey: 'user:a', projectId: 'p1', limit: 1000 })).length, 1);
+  assert.deepEqual(calls[0].params, ['user:a', 'p1', 100]);
+  assert.match(calls[0].sql, /WHERE owner_key=\$1 AND project_id=\$2/);
+  assert.equal((await getProjectRun({ query, ownerKey: 'user:a', projectId: 'p1', runId: 'r1' })).id, 'run-1');
+  assert.deepEqual(calls[1].params, ['r1', 'user:a', 'p1']);
+});
+
+test('uses optimistic versions and rejects invalid lifecycle transitions', async () => {
+  const calls = [];
+  const query = async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.includes('SELECT status, version')) return { rows: [{ status: 'running', version: 2 }] };
+    return { rowCount: 1, rows: [{ id: 'r1', status: params[4], version: 3 }] };
+  };
+  const updated = await updateProjectRun({
+    query, ownerKey: 'user:a', projectId: 'p1', runId: 'r1', expectedVersion: 2,
+    patch: { status: 'paused', checkpoint: { phase: 'building' } },
+  });
+  assert.equal(updated.run.status, 'paused');
+  assert.match(calls[0].sql, /id=\$1 AND owner_key=\$2 AND project_id=\$3/);
+  assert.match(calls[1].sql, /version=version\+1/);
+  assert.match(calls[1].sql, /version=\$4/);
+  assert.match(calls[1].sql, /failure_summary=CASE WHEN \$10 THEN \$9 ELSE failure_summary END/);
+  assert.equal(calls[1].params[9], false, 'checkpoint-only updates must preserve an existing failure summary');
+  assert.equal(calls[1].params[7], '{"phase":"building"}');
+
+  const stale = await updateProjectRun({ query, ownerKey: 'user:a', projectId: 'p1', runId: 'r1', expectedVersion: 1, patch: { status: 'cancelled' } });
+  assert.equal(stale.conflict, true);
+  const invalid = await updateProjectRun({ query, ownerKey: 'user:a', projectId: 'p1', runId: 'r1', expectedVersion: 2, patch: { status: 'queued' } });
+  assert.match(invalid.error, /cannot transition/);
+});
+
+test('rejects unsupported fields and oversized checkpoints', async () => {
+  const query = async () => ({ rows: [{ status: 'running', version: 1 }] });
+  const unsupported = await updateProjectRun({ query, ownerKey: 'u', projectId: 'p', runId: 'r', expectedVersion: 1, patch: { command: 'rm -rf' } });
+  assert.equal(unsupported.ok, false);
+  const oversized = await updateProjectRun({ query, ownerKey: 'u', projectId: 'p', runId: 'r', expectedVersion: 1, patch: { checkpoint: { data: 'x'.repeat(40 * 1024) } } });
+  assert.equal(oversized.ok, false);
+});
