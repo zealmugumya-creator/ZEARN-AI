@@ -1,6 +1,6 @@
 # ZEARN Engineering Acceptance Tests
 
-Statuses below reflect evidence available on 2026-10-13. **PASS means the complete scenario ran**, not that source code merely exists. The current static-preview slice does not satisfy the overall definition of done.
+Statuses below reflect evidence available on 2026-10-14. **PASS means the complete scenario ran**, not that source code merely exists. Project-run HTTP tests use a query double and do not satisfy production database/runtime acceptance.
 
 | ID | Scenario / required evidence | Current status | Evidence or gap |
 |---|---|---|---|
@@ -9,7 +9,7 @@ Statuses below reflect evidence available on 2026-10-13. **PASS means the comple
 | C | Interactive forms/navigation/filter/dashboard work in preview | **PARTIAL** | Browser iframe executes static project scripts under sandbox. No browser interaction test verifies a generated project. |
 | D | Controlled failure: capture actual error, inspect, repair, rerun relevant/regression tests | **NOT IMPLEMENTED** | No runtime/test/debug tool loop. |
 | E | Modify existing codebase without unrelated regression | **NOT TESTED** | No workspace checkout/edit/test agent lifecycle yet. |
-| F | Interrupt/resume while preserving requirements, task state, failures and outstanding work | **PARTIAL** | Owner-scoped pause/resume/retry now persists run state and reuses the sanitized request/planning brief. It restarts code generation; partial model output/task-graph continuation and restart integration are not implemented or verified. |
+| F | Interrupt/resume while preserving requirements, task state, failures and outstanding work | **PARTIAL** | Owner-scoped pause/resume/retry and lease-recovery logic have unit coverage. Project-run HTTP pause verifies unauthenticated (401), other-owner (404/no mutation), and owner success behavior using a query double. Production auth + PostgreSQL two-owner/restart integration and partial model-output/task-graph continuation remain unverified. |
 | G | Artifact integrity: inspect ZIP, extract, setup from README | **PARTIAL** | ZIP artifacts are stored/downloadable owner-scoped. This milestone did not extract and build a generated artifact end-to-end. |
 | H | Deployment requires provider confirmation, completed build and available health checks | **NOT IMPLEMENTED** | No generated-project deployment workflow. ZEARN source changes have been deployed, but that does not mean a generated project was built, provider-deployed, or health-checked. |
 | I | Security: unauthorized file/secret access and unsafe command attempts are blocked | **PARTIAL** | Static preview uses script-only iframe sandbox, restrictive CSP, bounded allowlisted files, high-entropy IDs and owner-only stop; no complete hostile-code/tenant HTTP matrix or runtime escape tests. |
@@ -22,9 +22,9 @@ Statuses below reflect evidence available on 2026-10-13. **PASS means the comple
 - Preview helper unit tests: **5/5 pass** (static eligibility, path safety, TTL/ownership, bounds).
 - Client source tests: **6/6 pass**, including iframe sandbox/stop wiring assertions.
 - Backend syntax check: **pass**.
-- Full backend suite with loopback enabled: **155 passed, 0 failed, 1 skipped** as of commit `7453bb3`. The skip is the Express route integration test because server dependencies are not installed in this checkout. The local npm install failed TLS verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); verification was not disabled. Local HTTP model mocks passed on the loopback-enabled rerun.
+- Full backend suite with loopback enabled: **187 passed, 0 failed, 0 skipped** in the current checkout, including Express preview routes and project-run HTTP owner-isolation. Project-run HTTP tests use a deterministic query double; they are not production database/auth integration tests.
 - Client production build and static verification: **pass** (14 HTML pages, 10 PWA/static files).
-- Owner-scoped project-run route handlers: **3 unit tests pass**; actual HTTP route integration remains skipped locally for missing server dependencies and **not verified**.
+- Owner-scoped project-run route handlers: **3 unit tests pass**; HTTP identity/owner behavior also passes in a local Express test using a query double. Live database, production identity middleware, and restart integration remain **not verified**.
 - Real browser automation and interaction/screenshot verification: **not yet run**.
 
 ## Acceptance evidence protocol

@@ -1,8 +1,17 @@
 # ZEARN Engineering Progress
 
-**Updated:** 2026-10-13
+**Updated:** 2026-10-14
 **Baseline:** GitHub `main`; see the checkpoint sections below for pushed revisions and deployment evidence.
-**Working state:** Stage 2 is incomplete pending real HTTP/two-owner and restart integration tests. Stage 3 runtime selection is documented; provider choice is pending and no provider has been provisioned.
+**Working state:** Project-run route HTTP identity behavior has a local Express test, but real PostgreSQL two-owner/restart integration remains incomplete. Daytona and E2B adapters are implemented behind explicit safety gates; no live sandbox call has been verified.
+
+## Checkpoint — project-run HTTP owner isolation (2026-10-14)
+
+- Added an Express HTTP integration test covering unauthenticated rejection (401), cross-owner hiding (404 without changing state), and the verified owner's versioned pause action.
+- Registered the test in the standard backend suite. It uses a deterministic query/store double; this verifies the HTTP/auth/route boundary, not a live PostgreSQL transaction or production identity middleware.
+- Verified the full backend suite: **187 passed, 0 failed, 0 skipped**, including the existing preview HTTP integration test. Local HTTP tests require loopback access; an unprivileged run in the restricted sandbox cannot reach its own mock servers.
+- Backend syntax check passed. Client production build passed and verified 14 HTML pages plus 10 PWA/static files.
+- This stage does not prove live Render/Supabase schema state, process-restart behavior against PostgreSQL, production auth configuration, or any sandbox provider call.
+- The latest production code deployment was reported by the owner as commit `f508e49`; the current test/docs changes are local until pushed.
 
 ## Current milestone — bounded static preview
 
