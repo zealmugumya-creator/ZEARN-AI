@@ -8,6 +8,7 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { callAI } from '../aiProviders.js';
 import { normalizeVisionResponse } from '../visionResponse.js';
+import { prepareVisionChat } from '../visionChat.js';
 
 const visionEnvKeys = [
   'LOCAL_LLM_URL', 'LOCAL_VISION_MODEL', 'CUSTOM_LLM_BASE_URL',
@@ -34,6 +35,10 @@ async function withVisionEnv(overrides, run) {
 test('real vision router sends image bytes and MIME to a compatible multimodal model', async () => {
   const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
   const mime = 'image/jpeg';
+  const history = [
+    { role: 'user', content: 'The person is called Zeal.' },
+    { role: 'assistant', content: 'I can use that as user-provided context, not verified identity.' },
+  ];
   let received;
   const server = http.createServer(async (req, res) => {
     const chunks = [];
@@ -53,7 +58,7 @@ test('real vision router sends image bytes and MIME to a compatible multimodal m
       CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
       CUSTOM_LLM_MODEL_VISION: 'test/multimodal',
     }, async () => {
-      const routed = await callAI('Describe visible objects.', 'What is visible?', [], {
+      const routed = await callAI('Answer about this image.', 'What is visible?', history, {
         image, imageMime: mime, taskType: 'vision', temperature: 0.2,
       });
       const result = normalizeVisionResponse(routed, 'analysis', '2026-10-12T00:00:00.000Z');
@@ -67,11 +72,25 @@ test('real vision router sends image bytes and MIME to a compatible multimodal m
   }
 
   assert.equal(received.path, '/v1/chat/completions');
+  assert.deepEqual(received.body.messages.slice(1, -1), history);
   const userContent = received.body.messages.at(-1).content;
   assert.equal(userContent[0].text, 'What is visible?');
   assert.deepEqual(userContent[1], {
     type: 'image_url', image_url: { url: `data:${mime};base64,${image}` },
   });
+});
+
+test('Vision chat prepares recent context and direct natural-language instructions for multimodal requests', () => {
+  const history = [
+    { role: 'user', content: 'The man you see is called Zeal.' },
+    { role: 'assistant', content: 'I can use that as context, but cannot verify identity from an image.' },
+  ];
+  const conversation = prepareVisionChat('Security Monitor', 'Do you recognize the man?', history);
+  assert.deepEqual(conversation.history, history);
+  assert.equal(conversation.question, 'Do you recognize the man?');
+  assert.match(conversation.system, /Answer the latest question directly in natural language/);
+  assert.match(conversation.system, /acknowledge any name the user supplied/);
+  assert.doesNotMatch(conversation.system, /Return ONLY valid JSON/);
 });
 
 test('Cloudflare Workers AI vision uses its OpenAI-compatible multimodal image content format', async () => {

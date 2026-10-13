@@ -62,6 +62,20 @@ test('the main inline browser script remains a single valid HTML script block', 
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });
 
+test('Vision chat sends and retains bounded same-page follow-up context', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/vision-panel.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, 'Vision page has an inline script');
+  for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
+  assert.match(html, /history:\s*visionChatHistory\.slice\(-8\)/,
+    'Vision sends recent chat context with each newly captured frame');
+  assert.match(html, /visionChatHistory\.push\(\{ role: 'user', content: q \}, \{ role: 'assistant', content: answer \}\)/,
+    'successful user and assistant turns are retained for follow-up questions');
+  assert.match(html, /visionChatHistory\.length > 8/,
+    'the in-page context stays bounded');
+});
+
 test('admin provider diagnostics inline script parses as JavaScript', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/admin.html'), 'utf8');

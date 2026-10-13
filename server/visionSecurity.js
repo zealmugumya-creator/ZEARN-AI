@@ -4,6 +4,9 @@
 
 const MAX_IMAGE_BASE64_CHARS = Math.ceil((4 * 1024 * 1024) / 3) * 4;
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_HISTORY_MESSAGES = 8;
+const MAX_HISTORY_MESSAGE_CHARS = 1000;
+const MAX_HISTORY_CHARS = 6000;
 
 export function createRequireVisionSession(validateSession, adminToken = '') {
   return async function requireVisionSession(req, res, next) {
@@ -27,7 +30,7 @@ export function createRequireVisionSession(validateSession, adminToken = '') {
 }
 
 export function validateVisionPayload(req, res, next) {
-  const { image, mime, mimeType, mode, question, prompt } = req.body || {};
+  const { image, mime, mimeType, mode, question, prompt, history } = req.body || {};
   if (typeof image !== 'string' || image.length < 100) {
     return res.status(400).json({ error: 'A camera image is required.' });
   }
@@ -52,6 +55,24 @@ export function validateVisionPayload(req, res, next) {
   if (prompt != null && (typeof prompt !== 'string' || prompt.length > 1000)) {
     return res.status(400).json({ error: 'Prompt must be 1,000 characters or fewer.' });
   }
+  if (history != null && (!Array.isArray(history) || history.length > MAX_HISTORY_MESSAGES)) {
+    return res.status(400).json({ error: `Conversation context must contain no more than ${MAX_HISTORY_MESSAGES} messages.` });
+  }
+  const safeHistory = [];
+  let historyChars = 0;
+  for (const item of history || []) {
+    if (!item || !['user', 'assistant'].includes(item.role)
+      || typeof item.content !== 'string' || !item.content.trim()
+      || item.content.length > MAX_HISTORY_MESSAGE_CHARS) {
+      return res.status(400).json({ error: 'Conversation context contains an invalid or oversized message.' });
+    }
+    historyChars += item.content.length;
+    if (historyChars > MAX_HISTORY_CHARS) {
+      return res.status(400).json({ error: 'Conversation context is too long.' });
+    }
+    safeHistory.push({ role: item.role, content: item.content.trim() });
+  }
   req.visionMime = normalizedMime;
+  req.visionHistory = safeHistory;
   return next();
 }

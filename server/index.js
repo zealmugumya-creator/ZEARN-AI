@@ -1973,7 +1973,7 @@ app.post('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionP
       image,
       mode || 'analysis',
       callAI,
-      { mime: req.visionMime || 'image/jpeg', prompt: question }
+      { mime: req.visionMime || 'image/jpeg', prompt: question, history: req.visionHistory, chat: true }
     );
     const scanId = randomUUID();
     try {

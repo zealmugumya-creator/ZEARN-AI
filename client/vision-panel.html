@@ -205,6 +205,7 @@ let scanCount = 0, alertCount = 0, factCount = 0;
 let scanInFlight = false;
 let askInFlight = false;
 let frameCaptureInFlight = false;
+const visionChatHistory = [];
 const video = document.getElementById('live-video');
 const captureCanvas = document.getElementById('capture-canvas');
 const overlayCanvas = document.getElementById('live-canvas');
@@ -647,12 +648,22 @@ async function askAboutFrame() {
     const r = await fetch(API + '/api/vision/ask', {
       method: 'POST',
       headers: visionHeaders(),
-      body: JSON.stringify({ image: frame, question: q, mode: currentMode, source: getVisionSource(), mime: 'image/jpeg' }),
+      body: JSON.stringify({
+        image: frame,
+        question: q,
+        history: visionChatHistory.slice(-8),
+        mode: currentMode,
+        source: getVisionSource(),
+        mime: 'image/jpeg'
+      }),
       signal: AbortSignal.timeout(25000)
     }).finally(() => { askInFlight = false; });
     const d = await r.json();
     if (!r.ok || d.error) throw new Error(d.error || `Request failed (${r.status})`);
-    addResult('ai', '⚡ ZEARN', d.answer || d.description || 'No response');
+    const answer = d.answer || d.description || 'No response';
+    visionChatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: answer });
+    if (visionChatHistory.length > 8) visionChatHistory.splice(0, visionChatHistory.length - 8);
+    addResult('ai', '⚡ ZEARN', answer);
   } catch(e) {
     addResult('error', '❌ Error', e.message);
   }
