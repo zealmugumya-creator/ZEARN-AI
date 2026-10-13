@@ -2,7 +2,7 @@
 
 **Updated:** 2026-10-13
 **Baseline:** `main` / `cd2ac91` (`origin` is GitHub; durable run-state, cancellation, and expired-lease recovery checkpoints are pushed).
-**Working state:** Stage 2 pause/resume/retry slice implemented locally; verification and deployment pending.
+**Working state:** Stage 2 pause/resume/retry checkpoint deployed as `6eeeac6`; route-level isolation verification remains pending.
 
 ## Current milestone — bounded static preview
 
@@ -57,7 +57,7 @@ This checkpoint does not implement pause/resume or automatic retry; those remain
 
 ## Local checkpoint - safe pause, resume, and retry
 
-Implemented locally (not yet pushed or deployed):
+Implemented, tested, and deployed:
 
 - Added owner/project-scoped pause, resume, and retry endpoints. State transitions use optimistic versions; only paused/blocked runs can resume and only failed runs can retry.
 - A running worker polls its durable state and aborts its active model request when paused. The lease heartbeat remains active only while the run is `running`.
@@ -65,7 +65,7 @@ Implemented locally (not yet pushed or deployed):
 - Resume/retry reuses the sanitized persisted request and planning brief, avoiding a duplicate planning call. It restarts code generation from the saved brief; it does not claim to recover partial model output or continue at an exact token/file boundary.
 - Added unit tests for allowed/disallowed lifecycle transitions, owner scope, and aborting a provider request after a persisted pause.
 
-Verification so far: focused run-store tests **9 passed**; focused cancellation/pause tests **3 passed**; backend syntax check passed; client production build passed and verified 14 HTML pages plus 10 static/PWA files. Full backend suite passed **152, failed 0, skipped 1** when localhost mocks were allowed. The one skip is the existing Express route integration test because server dependencies are not installed locally. This local checkpoint still needs deployment and health verification.
+Verification: focused run-store tests **9 passed**; focused cancellation/pause tests **3 passed**; backend syntax check passed; client production build passed and verified 14 HTML pages plus 10 static/PWA files. Full backend suite **152 passed, 0 failed, 1 skipped** with localhost mocks enabled. The skip is the existing Express route integration test because server dependencies are not installed locally. Commit `6eeeac6` is on `origin/main`; Cloudflare Pages returned HTTP 200 and its response contains the pause/resume/retry UI. Render restarted after the push and `/health` returned `healthy`, `db: ok`, Node `v20.20.2`. Live authenticated pause/resume/retry route behavior has not been exercised.
 
 ## Verification performed before the durable run checkpoint
 
@@ -98,7 +98,7 @@ Verification so far: focused run-store tests **9 passed**; focused cancellation/
 ## Next concrete actions
 
 1. Deploy and verify the cross-instance cancellation checkpoint.
-2. Deploy and verify the local pause/resume/retry checkpoint, then add owner-isolation HTTP tests in a dependency-enabled environment.
+2. Add owner-isolation HTTP tests for pause/resume/retry routes in a dependency-enabled environment.
 3. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
 4. Select and threat-model a separate isolated runtime before enabling dependencies or shell commands.
 

@@ -31,7 +31,7 @@ This plan is dependency-aware and incremental. The current release candidate is 
 
 **Exit evidence:** migration tests plus a restart/recovery integration scenario and owner-isolation HTTP matrix.
 
-**Checkpoint status (2026-10-13):** project-run persistence, cross-instance cancellation, and expired-lease restart recovery are deployed. Cancellation has an owner-scoped endpoint, DB polling, provider abort propagation, and UI control. Restart recovery uses renewable leases and reports interrupted model calls as non-resumable. Safe pause/resume/retry is implemented locally and under verification; it reuses the persisted brief and restarts code generation rather than restoring partial model output. Stage 2 remains incomplete until this slice is deployed and owner-isolation HTTP/restart integration tests pass.
+**Checkpoint status (2026-10-13):** project-run persistence, cross-instance cancellation, expired-lease restart recovery, and safe pause/resume/retry are deployed. Cancellation and pause have owner-scoped endpoints, DB polling, provider abort propagation, and UI controls. Restart recovery uses renewable leases and reports interrupted model calls as non-resumable. Resume/retry reuses the persisted brief and restarts code generation rather than restoring partial model output. Backend suite: 152 passed, 0 failed, 1 skipped; the Express route integration test is skipped because server dependencies are absent in the local checkout. Render health and Cloudflare Pages response were checked after commit `6eeeac6`. Stage 2 remains incomplete until owner-isolation HTTP and restart integration tests pass in a dependency-enabled environment.
 
 ## Stage 3 — Isolated runtime adapters
 
