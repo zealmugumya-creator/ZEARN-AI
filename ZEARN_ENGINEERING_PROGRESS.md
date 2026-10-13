@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `d04ea6f` (`origin` is GitHub; static preview checkpoint was pushed).
-**Working state:** the durable run-state checkpoint is verified locally and is ready to push.
+**Baseline:** `main` / `3c010fa` (`origin` is GitHub; durable run-state checkpoint is pushed).
+**Working state:** clean after the stage 2 checkpoint push.
 
 ## Current milestone — bounded static preview
 
@@ -18,7 +18,7 @@ The preview checkpoint is on GitHub `main` as `d04ea6f`. The cache-busted Pages 
 
 ## Current checkpoint — durable project run state
 
-Implemented and locally verified; awaiting push and host confirmation:
+Implemented, tested, pushed, and host health confirmed:
 
 - Additive PostgreSQL migration and startup schema for bounded project runs with owner/project scope, status, JSON specification/runtime profile/checkpoints, safe failure summary, timestamps, and optimistic versioning.
 - Owner-scoped list/get APIs; the project builder creates a project when necessary and persists run transitions/checkpoints through planning, build, review, validation/repair, packaging, completion or failure.
@@ -40,19 +40,25 @@ This checkpoint does **not** yet implement process-level pause/cancel, resumable
 - `cd client && npm run build`: **passed**; Vite and the static verifier checked 14 HTML pages and 10 PWA/static files, including the generated-project selection update.
 - No browser-driven preview interaction test, real provider, live database, migration, Pages or Render deployment was verified.
 
+## Current checkpoint deployment verification
+
+- Commit `3c010fa` is on `origin/main`.
+- Cloudflare Pages, cache-busted with the commit identifier, serves the updated generated-project selection code.
+- Render restarted after the push and `/health` returned `healthy` with `db: ok`; the application awaits startup schema setup before reporting ready. The new table has not been independently queried in the live database.
+- No generated project was built in production, and no restart-recovery or pause/cancel behavior is claimed.
+
 ## Not done / do not infer
 
 - No npm/pnpm install or generated server/project command execution.
 - No runtime for dependency-backed apps, Python, Docker, mobile SDKs or multi-service systems.
 - No persistent preview session across process restart or multiple backend instances.
 - No generated-project unit/e2e/security tests; static validation is not an execution test.
-- No production push, deployment, secret inspection or schema mutation.
+- No direct production database query or generated-project acceptance run was performed.
 - The complete acceptance matrix remains mostly not tested; see `ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md`.
 
 ## Next concrete actions
 
-1. Commit/push this project-run checkpoint and confirm Pages/Render deployment.
-2. Add restart recovery and process-level cancellation/pause/resume with idempotent tests.
+1. Add restart recovery and process-level cancellation/pause/resume with idempotent tests.
 3. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
 4. Select and threat-model a separate isolated runtime before enabling dependencies or shell commands.
 
