@@ -50,3 +50,14 @@ test('does not store without an owner session', async () => {
   assert.equal(stored, false);
   assert.equal(writes, 0);
 });
+
+test('does not fall back to a shared system session when an orchestrator omits its owner', async () => {
+  let writes = 0;
+  const stored = await MemoryAgent.store(
+    'Please remember this: a private preference',
+    'Understood.',
+    { query: async () => { writes++; return { rows: [] }; } }
+  );
+  assert.equal(stored, false);
+  assert.equal(writes, 0);
+});

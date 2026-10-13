@@ -27,7 +27,7 @@ export const MemoryAgent = {
     } catch { return { facts: [], episodic: [] }; }
   },
 
-  async store(query, response, pool, sessionId = 'agent-system') {
+  async store(query, response, pool, sessionId) {
     if (!pool || !sessionId || typeof query !== 'string' || typeof response !== 'string') return false;
     // Episodic memory is durable. Do not infer consent from message length,
     // code blocks, or words like "build"; only an explicit retention request
