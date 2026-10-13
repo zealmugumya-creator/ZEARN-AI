@@ -84,6 +84,13 @@ test('the main inline browser script remains a single valid HTML script block', 
     'persisted artifact cards do not claim temporary expiry');
   assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
+  const serverSource = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+  assert.match(serverSource, /\[MODE: CODE\].*?app-sized requests through ZEARN Project Builder/s,
+    'Code mode routes app-sized requests to the project builder instead of demanding every file in chat');
+  assert.doesNotMatch(serverSource, /Output every single file needed|write ALL pages completely|Always provide the full corrected file/,
+    'chat code and debug modes no longer force bulky full-project or full-file dumps');
+  assert.match(serverSource, /\[PROFESSIONAL ENGINEERING\].*?use Project Builder for application-sized deliverables/s,
+    'the shared implementation guidance preserves the boundary between focused patches and complete projects');
 });
 
 test('generated static previews use a restrictive iframe and provide owner-scoped stop controls', async () => {
