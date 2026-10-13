@@ -2647,6 +2647,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     catch (cleanupError) { console.warn('[AgentBuild] temporary package cleanup skipped:', cleanupError.message); }
     archive.artifact_id = artifactResult.artifact.id;
     archive.project_id = artifactResult.artifact.project_id;
+    archive.project_name = project?.name || safeTaskSummary;
+    archive.project_files = projectFiles.map(file => file.path);
     archive.run_id = projectRun.id;
     archive.persistent = true;
     archive.expires_at = null;
