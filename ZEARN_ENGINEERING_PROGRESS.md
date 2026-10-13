@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `3c010fa` (`origin` is GitHub; durable run-state checkpoint is pushed).
-**Working state:** clean after the stage 2 checkpoint push.
+**Baseline:** `main` / `93c0ed6` (`origin` is GitHub; durable run-state checkpoint is pushed).
+**Working state:** implementing the owner-scoped project-run cancellation checkpoint.
 
 ## Current milestone — bounded static preview
 
@@ -26,9 +26,23 @@ Implemented, tested, pushed, and host health confirmed:
 - Unit tests cover input bounds, owner-filtered queries, version conflicts, lifecycle transition validation, checkpoint bounds, additive migration, and frontend project selection.
 - Run summaries and saved planning briefs redact common credential forms before database persistence.
 
-This checkpoint does **not** yet implement process-level pause/cancel, resumable execution after restart, task DAGs, command/tool logs, or isolated execution. Durable status is not equivalent to durable execution.
+The durable run record is persisted, but run execution is still model-driven and not yet an isolated runtime. Cancellation and restart recovery are tracked separately below; Stage 2 is not complete until recovery, retry/resume semantics, and the owner-isolation HTTP matrix pass.
 
-## Verification performed before current checkpoint
+## Current checkpoint — cross-instance build cancellation (local, pending deploy)
+
+Implemented locally:
+
+- Added an owner-scoped `POST /api/projects/:projectId/runs/:runId/cancel` transition. It is idempotent for already-cancelled runs and rejects terminal runs.
+- Added a bounded database poller so a worker on any Render instance observes the durable `cancelled` state and aborts its active generation.
+- Threaded abort signals through text and vision model adapters. An aborted request stops provider fallback instead of starting another potentially billable provider call.
+- Added a cancel button to the project-build stream; terminal build events remove the control. Cancellation is reported separately from build failure.
+- Added tests for owner/project-scoped cancellation monitoring and interruption of a live local model request.
+
+Verification: backend full suite **147 passed, 0 failed, 1 skipped** (route integration remains skipped because Express dependencies are absent); focused run/cancellation tests **12 passed**; backend syntax check passed; client production build passed and verified 14 pages plus 10 PWA/static assets. Deploy and live HTTP verification are pending this checkpoint's push.
+
+Not yet implemented: pause/resume, restart recovery/retry, a real owner-isolation HTTP test for the cancel endpoint, or durable continuation of interrupted model output. A cancelled request aborts active generation; a server restart does not resume the model call.
+
+## Verification performed before the durable run checkpoint
 
 - `cd server && npm run test:project-preview`: **5 passed**.
 - `cd server && npm run test:client`: **6 passed**.
@@ -40,12 +54,12 @@ This checkpoint does **not** yet implement process-level pause/cancel, resumable
 - `cd client && npm run build`: **passed**; Vite and the static verifier checked 14 HTML pages and 10 PWA/static files, including the generated-project selection update.
 - No browser-driven preview interaction test, real provider, live database, migration, Pages or Render deployment was verified.
 
-## Current checkpoint deployment verification
+## Durable run checkpoint deployment verification
 
 - Commit `3c010fa` is on `origin/main`.
 - Cloudflare Pages, cache-busted with the commit identifier, serves the updated generated-project selection code.
 - Render restarted after the push and `/health` returned `healthy` with `db: ok`; the application awaits startup schema setup before reporting ready. The new table has not been independently queried in the live database.
-- No generated project was built in production, and no restart-recovery or pause/cancel behavior is claimed.
+- No generated project was built in production, and no restart-recovery or pause/cancel behavior was claimed at that checkpoint.
 
 ## Not done / do not infer
 
@@ -58,7 +72,8 @@ This checkpoint does **not** yet implement process-level pause/cancel, resumable
 
 ## Next concrete actions
 
-1. Add restart recovery and process-level cancellation/pause/resume with idempotent tests.
+1. Deploy and verify the cross-instance cancellation checkpoint.
+2. Add restart recovery and safe pause/resume/retry semantics with idempotent tests.
 3. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
 4. Select and threat-model a separate isolated runtime before enabling dependencies or shell commands.
 

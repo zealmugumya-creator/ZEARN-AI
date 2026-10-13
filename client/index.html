@@ -1332,7 +1332,7 @@ async function sendText(text,retryState=null,displayText=text){
     };
 
     const reader=res.body.getReader(),dec=new TextDecoder();
-    let buf='',full='',streamError='';
+    let buf='',full='',streamError='',streamCancelled=false;
     while(true){
       const{value,done}=await reader.read();if(done)break;
       buf+=dec.decode(value,{stream:true});
@@ -1343,7 +1343,25 @@ async function sendText(text,retryState=null,displayText=text){
         const raw=blk.slice(5).trim();if(raw==='[DONE]')break;
         try{
           const p=JSON.parse(raw);
+          if(p.cancelled){streamCancelled=true;streamError=p.error||'Project build cancelled.';continue}
           if(p.error){streamError=p.error;continue}
+          if(p.phase==='Complete'||p.done){wrap.querySelectorAll('[aria-label="Cancel this project build"]').forEach(button=>button.remove())}
+          if(p.phase==='Run'&&p.run_id&&p.project_id){
+            mountResponse();
+            const cancelButton=document.createElement('button');
+            cancelButton.type='button';cancelButton.className='act-btn';cancelButton.textContent='Cancel build';
+            cancelButton.setAttribute('aria-label','Cancel this project build');
+            cancelButton.onclick=async()=>{
+              cancelButton.disabled=true;cancelButton.textContent='Cancelling…';
+              try{
+                const response=await fetch(API+'/api/projects/'+encodeURIComponent(p.project_id)+'/runs/'+encodeURIComponent(p.run_id)+'/cancel',{method:'POST',headers:H(),signal:AbortSignal.timeout(15000)});
+                const result=await response.json().catch(()=>({}));
+                if(!response.ok)throw new Error(result.error||'Could not cancel this build');
+                cancelButton.textContent='Cancellation requested';
+              }catch(error){cancelButton.disabled=false;cancelButton.textContent='Cancel build';addMsg('assistant','Could not cancel project build: '+error.message);}
+            };
+            wrap.querySelector('.msg-body').appendChild(cancelButton);
+          }
           if(p.text){
             mountResponse();
             full+=p.text;
@@ -1437,7 +1455,7 @@ async function sendText(text,retryState=null,displayText=text){
         }catch{}
       }
     }
-    if(streamError)full+=(full?'\n\n':'')+(buildMode?`⚠️ Project build failed: ${streamError}`:`⚠️ Request failed: ${streamError}`);
+    if(streamError)full+=(full?'\n\n':'')+(buildMode?(streamCancelled?`⏹ ${streamError}`:`⚠️ Project build failed: ${streamError}`):`⚠️ Request failed: ${streamError}`);
     if(!full)full='The server returned an empty response. Please try again.';
     mountResponse();
     bubble.innerHTML=md(full);

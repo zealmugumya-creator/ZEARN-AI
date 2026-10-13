@@ -88,7 +88,7 @@ const SINGLE_PROVIDERS = [
   { name: 'Cohere',     key: () => e('COHERE_API_KEY'),     fn: (k, s, u, h, t, opts = {}) => cohere(k, s, u, h, t, opts) },
   { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t, opts = {}) => {
     const task = opts.taskType || classifyTask(u);
-    return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId, opts.onModelResolved);
+    return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId, opts);
   } },
   { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t, opts = {}) => openai(k, s, u, h, t, opts) },
   { name: 'Grok',       key: () => e('GROK_API_KEY'),       fn: (k, s, u, h, t, opts = {}) => grok(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime, opts) },
@@ -143,7 +143,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       run: () => isCloudflareWorkersAI(e('CUSTOM_LLM_BASE_URL'), e('CUSTOM_LLM_MODEL_VISION'))
         ? cloudflareWorkersAIVision(sys, userMessage, history, temp, options.image, mime, e('CUSTOM_LLM_MODEL_VISION'), options)
         : compatibleLLM(sys, userMessage, history, temp, {
-          image: options.image, imageMime: mime, taskType: 'vision', model: e('CUSTOM_LLM_MODEL_VISION'),
+          ...options, image: options.image, imageMime: mime, taskType: 'vision', model: e('CUSTOM_LLM_MODEL_VISION'),
         }),
     });
     // Groq's OpenAI-compatible vision path is enabled only with an explicit
@@ -167,7 +167,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
         ...options, taskType: 'vision', image: options.image, imageMime: mime,
       }) });
     if (orKey) providers.push({ id: 'openrouter', name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
-      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision'), options.onModelResolved) });
+      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision'), options) });
     if (togKey) providers.push({ id: 'together', name: 'Together (vision)', slot: 'TogetherVision',
       run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime, options) });
 
@@ -200,6 +200,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
         console.log(`✅ ${a.name} OK`);
         return { response: text, provider: a.name };
       } catch (err) {
+        throwIfAborted(options);
         visionTried.push(`${a.name} (${safeProviderErrorCategory(err)})`);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
         cooldown(a.slot, isRate ? RATE_CD : ERR_CD);
@@ -222,6 +223,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       const response = await localLLM(sys, userMessage, history, temp, options);
       return { response, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
     } catch (error) {
+      throwIfAborted(options);
       return { response: `Local: ${safeProviderErrorCategory(error)}`, provider: 'offline' };
     }
   }
@@ -241,6 +243,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelSuccess('LocalLLM', Date.now() - t0);
       return { response: text, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
     } catch (err) {
+      throwIfAborted(options);
       recordModelFailure('LocalLLM');
       console.error(`❌ Local LLM: ${safeProviderErrorCategory(err)} — falling back to cloud`);
     }
@@ -268,6 +271,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelSuccess(groqSlot.slot, Date.now() - t0);
       return { response: text, provider: `Groq (${groqSlot.slot})` };
     } catch (err) {
+      throwIfAborted(options);
       tried.push(groqSlot.slot);
       recordModelFailure(groqSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(err.message);
@@ -288,6 +292,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelSuccess(geminiSlot.slot, Date.now() - t0);
       return { response: text, provider: `Gemini (${geminiSlot.slot})` };
     } catch (err) {
+      throwIfAborted(options);
       tried.push(geminiSlot.slot);
       recordModelFailure(geminiSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
@@ -310,6 +315,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelSuccess(p.name, Date.now() - t0);
       return { response: text, provider: p.name };
     } catch (err) {
+      throwIfAborted(options);
       tried.push(p.name);
       recordModelFailure(p.name);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
@@ -407,7 +413,16 @@ function msgs(sys, user, hist, max) {
   return r;
 }
 
-function post(host, path, headers, body) {
+function requestSignal(options = {}, timeoutMs = 120000) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+}
+
+function throwIfAborted(options = {}) {
+  if (options.signal?.aborted) throw options.signal.reason || new Error('Request cancelled');
+}
+
+function post(host, path, headers, body, signal) {
   return new Promise((resolve, reject) => {
     const b = JSON.stringify(body);
     const req = https.request(
@@ -428,6 +443,10 @@ function post(host, path, headers, body) {
       }
     );
     req.on('error', reject);
+    const abortRequest = () => req.destroy(signal.reason || new Error('Request cancelled'));
+    if (signal?.aborted) abortRequest();
+    else signal?.addEventListener('abort', abortRequest, { once: true });
+    req.on('close', () => signal?.removeEventListener('abort', abortRequest));
     req.setTimeout(45000, () => req.destroy(new Error('Timeout after 45s')));
     req.write(b);
     req.end();
@@ -454,7 +473,7 @@ async function localLLM(sys, user, hist, temp = 0.5, options = {}) {
     headers,
     redirect: 'error',
     body: JSON.stringify({ model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000, stream: false }),
-    signal: AbortSignal.timeout(120000),
+    signal: requestSignal(options),
   });
   if (!resp.ok) throw new Error(`Local LLM HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
   const j = await resp.json();
@@ -495,7 +514,7 @@ async function cloudflareWorkersAIVision(sys, user, hist, temp, image, imageMime
   const response = await fetch(url, {
     method: 'POST', headers,
     body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096 }),
-    signal: AbortSignal.timeout(120000),
+    signal: requestSignal(options),
     redirect: 'error',
   });
   const payload = await response.json().catch(() => ({}));
@@ -527,7 +546,7 @@ async function compatibleLLM(sys, user, hist, temp = 0.65, options = {}) {
       messages: buildCompatibleMessages(sys, user, hist, options.image, options.imageMime),
       temperature: temp, max_tokens: 8192,
     }),
-    signal: AbortSignal.timeout(120000),
+    signal: requestSignal(options),
   });
   if (!response.ok) throw new Error(`Compatible model HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
   const payload = await response.json();
@@ -563,6 +582,7 @@ async function tryPrimaryProvider(taskType, sys, user, history, temp, options, t
     recordModelSuccess(candidate.name, Date.now() - started);
     return { response: text, provider: candidate.name };
   } catch (error) {
+    throwIfAborted(options);
     tried.push(candidate.name);
     recordModelFailure(candidate.name);
     const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
@@ -610,6 +630,7 @@ async function runBalancedProviderChain(taskType, sys, user, history, temp, opti
         providerCursors.set(taskType, (index + 1) % candidates.length);
         return { response, provider: candidate.name };
       } catch (error) {
+        throwIfAborted(options);
         tried.push(candidate.name);
         recordModelFailure(candidate.slot);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
@@ -647,7 +668,7 @@ async function localVision(sys, user, hist, temp, imageBase64, imageMime, option
     method: 'POST', headers,
     redirect: 'error',
     body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096, stream: false }),
-    signal: AbortSignal.timeout(180000),
+    signal: requestSignal(options, 180000),
   });
   if (!resp.ok) throw new Error(`Local vision HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
   const j = await resp.json();
@@ -671,7 +692,7 @@ async function groq(key, sys, user, hist, temp = 0.65, configuredModel, options 
       max_tokens: 16000,
     }),
     redirect: 'error',
-    signal: AbortSignal.timeout(120000),
+    signal: requestSignal(options),
   });
   if (!response.ok) throw new Error(`Groq HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
   const j = await response.json();
@@ -693,7 +714,7 @@ async function gemini(key, sys, user, hist, temp = 0.65, configuredModel, option
   const j = await post(
     'generativelanguage.googleapis.com',
     `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-2.0-flash')}:generateContent?key=${key}`,
-    {}, body
+    {}, body, requestSignal(options)
   );
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.modelVersion);
@@ -725,7 +746,7 @@ async function anthropic(key, sys, user, hist, temp = 0.65, taskType = 'general'
   const response = await post('api.anthropic.com', '/v1/messages', {
     'x-api-key': key,
     'anthropic-version': '2023-06-01',
-  }, body);
+  }, body, requestSignal(options));
   emitResolvedModel(options, response.model);
   const text = response.content?.filter(block => block.type === 'text').map(block => block.text).join('\n').trim();
   if (!text) throw new Error('Anthropic returned an empty response');
@@ -748,7 +769,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, 
   const j = await post(
     'generativelanguage.googleapis.com',
     `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-2.0-flash')}:generateContent?key=${key}`,
-    {}, body
+    {}, body, requestSignal(options)
   );
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.modelVersion);
@@ -760,7 +781,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, 
 // ── OPENROUTER (VISION) — free multimodal fallback when Gemini is out of quota ──
 // OpenRouter uses the OpenAI chat-completions shape with an image_url part,
 // and it wants the FULL data URI, not raw base64.
-async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel, onModelResolved) {
+async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel, options = {}) {
   const dataUri = `data:${imageMime};base64,${imageBase64}`;
   const messages = [];
   if (sys) messages.push({ role: 'system', content: sys });
@@ -774,9 +795,9 @@ async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMi
   });
   const j = await post('openrouter.ai', '/api/v1/chat/completions',
     { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://zearn-frontend.pages.dev', 'X-Title': 'ZEARN AI' },
-    { model: configuredModel || 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 });
+    { model: configuredModel || 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
-  if (typeof onModelResolved === 'function' && typeof j.model === 'string') onModelResolved(j.model);
+  if (typeof options.onModelResolved === 'function' && typeof j.model === 'string') options.onModelResolved(j.model);
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter vision: empty response');
   return text;
@@ -797,7 +818,7 @@ async function togetherVision(key, sys, user, hist, temp, imageBase64, imageMime
   });
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, messages, temperature: temp, max_tokens: 4096 });
+    { model, messages, temperature: temp, max_tokens: 4096 }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   const text = j.choices?.[0]?.message?.content;
@@ -810,7 +831,7 @@ async function together(key, sys, user, hist, temp = 0.65, options = {}) {
   const model = getConfiguredModel('together', options.taskType || classifyTask(user)) || 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free';
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
+    { model, messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
@@ -821,7 +842,7 @@ async function mistral(key, sys, user, hist, temp = 0.65, options = {}) {
   const model = getConfiguredModel('mistral', options.taskType || classifyTask(user)) || 'mistral-small-latest';
   const j = await post('api.mistral.ai', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
+    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 }, requestSignal(options));
   if (j.error || j.message) throw new Error(j.error?.message || j.message);
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
@@ -839,14 +860,14 @@ async function cohere(key, sys, user, hist, temp = 0.65, options = {}) {
       chat_history: hist.slice(-6).map(h => ({ role: h.role === 'user' ? 'USER' : 'CHATBOT', message: h.content })),
       temperature: temp,
       max_tokens: 16000,
-    });
+    }, requestSignal(options));
   if (!j.text) throw new Error(j.message || 'Cohere: no text');
   emitResolvedModel(options, j.model);
   return j.text;
 }
 
 // ── OPENROUTER ────────────────────────────────────────────────
-async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, taskType = 'general', sessionId, onModelResolved) {
+async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, taskType = 'general', sessionId, options = {}) {
   const model = configuredModel || 'meta-llama/llama-3.3-70b-instruct:free';
   const plugins = getOpenRouterPlugins(model, taskType);
   const payload = {
@@ -864,9 +885,9 @@ async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, ta
       'X-Title': 'ZEARN AI',
     },
     // FIX: upgraded from 3B → 70B free model (23x more capable, still free)
-    payload);
+    payload, requestSignal(options));
   if (j.error) throw new Error(JSON.stringify(j.error));
-  if (typeof onModelResolved === 'function' && typeof j.model === 'string') onModelResolved(j.model);
+  if (typeof options.onModelResolved === 'function' && typeof j.model === 'string') options.onModelResolved(j.model);
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter: empty response');
   console.log(`[ModelRouter] OpenRouter resolved model=${j.model || model} task=${taskType}`);
@@ -906,7 +927,7 @@ async function openai(key, sys, user, hist, temp = 0.65, options = {}) {
       max_tokens: 16000,
     }),
     redirect: 'error',
-    signal: AbortSignal.timeout(120000),
+    signal: requestSignal(options),
   });
   if (!response.ok) throw new Error(`OpenAI HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
   const j = await response.json();
@@ -925,7 +946,7 @@ async function grok(key, sys, user, hist, temp = 0.65, taskType = 'general', ima
       messages: buildCompatibleMessages(sys, user, hist, imageBase64, imageMime),
       temperature: temp,
       max_tokens: 8192,
-    });
+    }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   const text = j.choices?.[0]?.message?.content;
