@@ -1900,7 +1900,7 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
   if (providerId === 'custom_llm_vision' && taskType !== 'vision') {
     return res.status(400).json({ error: 'CompatibleLLM Vision requires the vision sample test.' });
   }
-  if (taskType === 'vision' && !['local', 'custom_llm_vision', 'gemini', 'grok', 'anthropic', 'openrouter', 'together'].includes(providerId)) {
+  if (taskType === 'vision' && !['local', 'custom_llm_vision', 'groq', 'gemini', 'grok', 'anthropic', 'openai', 'openrouter', 'together'].includes(providerId)) {
     return res.status(400).json({ error: 'This provider is not marked as supporting vision requests.' });
   }
 

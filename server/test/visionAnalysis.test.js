@@ -13,7 +13,8 @@ const visionEnvKeys = [
   'LOCAL_LLM_URL', 'LOCAL_VISION_MODEL', 'CUSTOM_LLM_BASE_URL',
   'CUSTOM_LLM_MODEL_VISION', 'CUSTOM_LLM_KEY', 'GEMINI_API_KEY',
   ...Array.from({ length: 7 }, (_, index) => `GEMINI_API_KEY_${index + 1}`),
-  'GROK_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'TOGETHER_API_KEY',
+  'GROQ_API_KEY', 'GROQ_API_KEY_1', 'GROQ_MODEL_VISION', 'GROK_API_KEY', 'ANTHROPIC_API_KEY',
+  'OPENAI_API_KEY', 'OPENAI_MODEL_VISION', 'OPENROUTER_API_KEY', 'TOGETHER_API_KEY',
 ];
 
 async function withVisionEnv(overrides, run) {
@@ -106,6 +107,71 @@ test('Cloudflare Workers AI vision uses its OpenAI-compatible multimodal image c
   assert.equal(request.url, 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1/chat/completions');
   assert.equal(request.options.headers.Authorization, 'Bearer test-token');
   assert.equal(request.body.model, '@cf/meta/llama-4-scout-17b-16e-instruct');
+  assert.deepEqual(request.body.messages.at(-1).content, [
+    { type: 'text', text: 'What is shown?' },
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${image}` } },
+  ]);
+});
+
+test('configured OpenAI vision fallback sends the actual image and selected vision model', async () => {
+  const image = 'c2FmZS1pbWFnZS1ieXRlcw==';
+  const previousFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      model: 'gpt-4o-mini-2026-01-01',
+      choices: [{ message: { content: '{"scene_description":"A red circle on white."}' } }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await withVisionEnv({ OPENAI_API_KEY: 'test-openai-key', OPENAI_MODEL_VISION: 'gpt-4o-mini' }, async () => {
+      let actualModel;
+      const result = await callAI('Describe the actual image.', 'What is shown?', [], {
+        image, imageMime: 'image/png', taskType: 'vision', onlyProvider: 'openai',
+        onModelResolved: model => { actualModel = model; },
+      });
+      assert.match(result.provider, /OpenAI/);
+      assert.match(result.response, /red circle/);
+      assert.equal(actualModel, 'gpt-4o-mini-2026-01-01');
+    });
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+  assert.equal(request.url, 'https://api.openai.com/v1/chat/completions');
+  assert.equal(request.options.headers.Authorization, 'Bearer test-openai-key');
+  assert.equal(request.body.model, 'gpt-4o-mini');
+  assert.deepEqual(request.body.messages.at(-1).content, [
+    { type: 'text', text: 'What is shown?' },
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${image}` } },
+  ]);
+});
+
+test('Groq only receives images when an explicit vision model is configured', async () => {
+  const image = 'c2FmZS1pbWFnZS1ieXRlcw==';
+  const previousFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      model: 'qwen/qwen3.8-27b',
+      choices: [{ message: { content: '{"scene_description":"A red circle."}' } }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await withVisionEnv({ GROQ_API_KEY_1: 'test-groq-key', GROQ_MODEL_VISION: 'qwen/qwen3.8-27b' }, async () => {
+      const result = await callAI('Describe the image.', 'What is shown?', [], {
+        image, imageMime: 'image/png', taskType: 'vision', onlyProvider: 'groq',
+      });
+      assert.match(result.provider, /Groq/);
+      assert.match(result.response, /red circle/);
+    });
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+  assert.equal(request.url, 'https://api.groq.com/openai/v1/chat/completions');
+  assert.equal(request.options.headers.Authorization, 'Bearer test-groq-key');
+  assert.equal(request.body.model, 'qwen/qwen3.8-27b');
   assert.deepEqual(request.body.messages.at(-1).content, [
     { type: 'text', text: 'What is shown?' },
     { type: 'image_url', image_url: { url: `data:image/png;base64,${image}` } },

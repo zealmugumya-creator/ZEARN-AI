@@ -131,6 +131,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const togKey = e('TOGETHER_API_KEY');
     const grokKey = e('GROK_API_KEY');
     const anthropicKey = e('ANTHROPIC_API_KEY');
+    const openaiKey = e('OPENAI_API_KEY');
 
     const providers = [];
     // Only attempt local vision when explicitly configured; a text-only local
@@ -145,12 +146,26 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
           image: options.image, imageMime: mime, taskType: 'vision', model: e('CUSTOM_LLM_MODEL_VISION'),
         }),
     });
+    // Groq's OpenAI-compatible vision path is enabled only with an explicit
+    // vision model override so a text-only default is never sent an image.
+    const groqVisionKey = getGroqKey(true);
+    if (groqVisionKey && getConfiguredModel('groq', 'vision')) providers.push({
+      id: 'groq', name: `Groq (${groqVisionKey.slot}, vision)`, slot: groqVisionKey.slot,
+      run: () => groq(groqVisionKey.key, sys, userMessage, history, temp,
+        getConfiguredModel('groq', 'vision'), { ...options, image: options.image, imageMime: mime }),
+    });
     if (gem) providers.push({ id: 'gemini', name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
       run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('gemini', 'vision'), options) });
     if (grokKey) providers.push({ id: 'grok', name: 'Grok (vision)', slot: 'Grok',
       run: () => grok(grokKey, sys, userMessage, history, temp, 'vision', options.image, mime, options) });
     if (anthropicKey) providers.push({ id: 'anthropic', name: 'Anthropic (vision)', slot: 'Anthropic',
       run: () => anthropic(anthropicKey, sys, userMessage, history, temp, 'vision', options.image, mime, options) });
+    // OpenAI chat-completions accepts image_url parts when the selected model
+    // supports vision; keep it in the fallback chain when its key is present.
+    if (openaiKey) providers.push({ id: 'openai', name: 'OpenAI (vision)', slot: 'OpenAI',
+      run: () => openai(openaiKey, sys, userMessage, history, temp, {
+        ...options, taskType: 'vision', image: options.image, imageMime: mime,
+      }) });
     if (orKey) providers.push({ id: 'openrouter', name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
       run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision'), options.onModelResolved) });
     if (togKey) providers.push({ id: 'together', name: 'Together (vision)', slot: 'TogetherVision',
@@ -158,7 +173,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
 
     if (providers.length === 0) {
       return {
-        response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working Gemini, Grok, Anthropic, OpenRouter, Together, or local vision provider.',
+        response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working OpenAI, Gemini, Grok, Anthropic, OpenRouter, Together, or local vision provider.',
         provider: 'offline',
       };
     }
@@ -644,12 +659,27 @@ async function localVision(sys, user, hist, temp, imageBase64, imageMime, option
 
 // ── GROQ ──────────────────────────────────────────────────────
 async function groq(key, sys, user, hist, temp = 0.65, configuredModel, options = {}) {
-  const j = await post('api.groq.com', '/openai/v1/chat/completions',
-    { Authorization: `Bearer ${key}` },
-    { model: configuredModel || 'llama-3.3-70b-versatile', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: configuredModel || 'llama-3.3-70b-versatile',
+      messages: options.image
+        ? buildCompatibleMessages(sys, user, hist, options.image, options.imageMime || 'image/jpeg')
+        : msgs(sys, user, hist, 8),
+      temperature: temp,
+      max_tokens: 16000,
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) throw new Error(`Groq HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  const j = await response.json();
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
-  return j.choices[0].message.content;
+  const text = j.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Groq returned an empty response');
+  return text;
 }
 
 // ── GEMINI ────────────────────────────────────────────────────
@@ -864,12 +894,27 @@ export function buildLocalModelHeaders({ baseUrl, apiKey = '', accessClientId = 
 // ── OPENAI ────────────────────────────────────────────────────
 async function openai(key, sys, user, hist, temp = 0.65, options = {}) {
   const model = getConfiguredModel('openai', options.taskType || classifyTask(user)) || 'gpt-4o-mini';
-  const j = await post('api.openai.com', '/v1/chat/completions',
-    { Authorization: `Bearer ${key}` },
-    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      messages: options.image
+        ? buildCompatibleMessages(sys, user, hist, options.image, options.imageMime || 'image/jpeg')
+        : msgs(sys, user, hist, 8),
+      temperature: temp,
+      max_tokens: 16000,
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) throw new Error(`OpenAI HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  const j = await response.json();
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
-  return j.choices[0].message.content;
+  const text = j.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error('OpenAI returned an empty response');
+  return text;
 }
 
 async function grok(key, sys, user, hist, temp = 0.65, taskType = 'general', imageBase64 = null, imageMime = 'image/jpeg', options = {}) {
