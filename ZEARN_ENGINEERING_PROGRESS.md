@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `557cbe8` (`origin` is GitHub; durable run-state and cancellation checkpoints are pushed).
-**Working state:** implementing the restart-recovery checkpoint; not yet deployed.
+**Baseline:** `main` / `8bfd9f8` (`origin` is GitHub; durable run-state, cancellation, and expired-lease recovery checkpoints are pushed).
+**Working state:** Stage 2 continues with safe retry and pause/resume semantics.
 
 ## Current milestone — bounded static preview
 
@@ -42,7 +42,7 @@ Verification: backend full suite **147 passed, 0 failed, 1 skipped** (route inte
 
 Not yet implemented: pause/resume, restart recovery/retry, a real owner-isolation HTTP test for the cancel endpoint, or durable continuation of interrupted model output. A cancelled request aborts active generation; a server restart does not resume the model call.
 
-## Local checkpoint — expired-lease restart recovery (pending verification/deploy)
+## Deployed checkpoint — expired-lease restart recovery
 
 Implemented locally:
 
@@ -51,7 +51,9 @@ Implemented locally:
 - Startup and a bounded 15-second recovery sweep atomically mark expired `running` rows `failed`, preserve the interrupted phase in a compact checkpoint, and explicitly record `resumable: false`. This avoids claiming model output can resume when that output was not durably checkpointed.
 - Added schema-audit/migration/store tests for the lease and restart transition.
 
-This local checkpoint has not yet passed its final full-suite/build rerun or been pushed. It does not implement pause/resume or automatic retry; those remain Stage 2 work.
+Verification: backend full suite **149 passed, 0 failed, 1 skipped**; the focused recovery/schema suite **19 passed** after the final SQL-bound refinement; backend syntax checks passed. Commit `8bfd9f8` is on `origin/main`; Render restarted and `/health` returned `healthy`, `db: ok`, Node `v20.20.2`; Pages returned HTTP 200. The live lease column was not independently queried; startup runs the additive `ALTER TABLE` and begins the recovery sweep only after database setup.
+
+This checkpoint does not implement pause/resume or automatic retry; those remain Stage 2 work.
 
 ## Verification performed before the durable run checkpoint
 

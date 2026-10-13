@@ -31,7 +31,7 @@ This plan is dependency-aware and incremental. The current release candidate is 
 
 **Exit evidence:** migration tests plus a restart/recovery integration scenario and owner-isolation HTTP matrix.
 
-**Checkpoint status (2026-10-13):** project-run persistence and cross-instance cancellation are deployed. Cancellation has an owner-scoped endpoint, DB polling, provider abort propagation, and UI control. Renewable worker leases and truthful restart-interruption handling are implemented locally but pending verification/deploy. Stage 2 is not complete: safe pause/resume/retry and cancel-route HTTP isolation tests remain.
+**Checkpoint status (2026-10-13):** project-run persistence, cross-instance cancellation, and expired-lease restart recovery are deployed. Cancellation has an owner-scoped endpoint, DB polling, provider abort propagation, and UI control. Restart recovery uses renewable leases and reports interrupted model calls as non-resumable. Stage 2 is not complete: safe pause/resume/retry and cancel-route HTTP isolation tests remain.
 
 ## Stage 3 — Isolated runtime adapters
 
