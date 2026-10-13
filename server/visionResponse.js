@@ -4,7 +4,12 @@
 
 export function normalizeVisionResponse(result, mode, timestamp = new Date().toISOString()) {
   if (result && typeof result === 'object' && result.provider === 'offline') {
-    return { error: result.response || 'No vision-capable provider could analyze this image', mode };
+    return {
+      error: result.response || 'No vision-capable provider could analyze this image',
+      mode,
+      provider: result.provider,
+      actualModel: null,
+    };
   }
 
   const raw = typeof result === 'string' ? result : result?.response;

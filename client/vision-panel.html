@@ -147,7 +147,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="stat-row">
         <div class="stat-box"><div class="stat-num" id="stat-scans">0</div><div class="stat-lbl">SCANS</div></div>
         <div class="stat-box"><div class="stat-num" id="stat-alerts">0</div><div class="stat-lbl">ALERTS</div></div>
-        <div class="stat-box"><div class="stat-num" id="stat-facts" style="color:var(--cyan2)">0</div><div class="stat-lbl">LEARNED</div></div>
+        <div class="stat-box"><div class="stat-num" id="stat-facts" style="color:var(--cyan2)">0</div><div class="stat-lbl">OBSERVATIONS</div></div>
         <div class="stat-box"><div class="stat-num" id="stat-mode" style="font-size:13px">🔒</div><div class="stat-lbl">MODE</div></div>
       </div>
     </div>
@@ -208,6 +208,14 @@ let frameCaptureInFlight = false;
 const video = document.getElementById('live-video');
 const captureCanvas = document.getElementById('capture-canvas');
 const overlayCanvas = document.getElementById('live-canvas');
+
+function getVisionSource() {
+  if (captureSource === 'image') return 'upload';
+  if (captureSource !== 'stream') return 'unknown';
+  if (document.getElementById('src-screen').classList.contains('connected')) return 'screen';
+  if (document.getElementById('src-phone').classList.contains('connected')) return 'phone';
+  return 'webcam';
+}
 
 const modeIntervals = { security:15000, learning:30000, code:10000, traffic:10000, inventory:20000, analysis:0, gesture:10000 };
 const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦', inventory:'📦', analysis:'🔬', gesture:'🎛' };
@@ -447,6 +455,21 @@ function visionHeaders() {
   return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, 'x-session-id': sid };
 }
 
+async function loadVisionStats() {
+  try {
+    const response = await fetch(API + '/api/vision/stats', { headers: visionHeaders(), signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return;
+    const { stats } = await response.json();
+    if (!stats) return;
+    scanCount = Number(stats.scans) || 0;
+    alertCount = Number(stats.alerts) || 0;
+    factCount = Number(stats.facts_learned) || 0;
+    document.getElementById('stat-scans').textContent = scanCount;
+    document.getElementById('stat-alerts').textContent = alertCount;
+    document.getElementById('stat-facts').textContent = factCount;
+  } catch { /* Stats are supplementary; do not block camera startup. */ }
+}
+
 // ── Analyse frame ──────────────────────────────────────────────────────────
 async function analyzeCurrentFrame() {
   if (currentMode === 'gesture') { addResult('info', 'Local gesture mode', 'Gesture recognition does not send frames to ZEARN. Start local tracking in the Gesture Control panel.'); return; }
@@ -471,7 +494,7 @@ async function analyzeCurrentFrame() {
     const r = await fetch(API + '/api/vision/analyze', {
       method: 'POST',
       headers: visionHeaders(),
-      body: JSON.stringify({ image: frame, mode: currentMode, mime: 'image/jpeg' }),
+      body: JSON.stringify({ image: frame, mode: currentMode, source: getVisionSource(), mime: 'image/jpeg' }),
       signal: AbortSignal.timeout(30000)
     });
     document.getElementById(scanId)?.remove();
@@ -545,7 +568,7 @@ function processResult(result) {
     }
     case 'traffic': {
       const v = result.vehicle_count||{};
-      const html = `<strong>Total:</strong> ${v.total||0} vehicles · <strong>Pedestrians:</strong> ${result.pedestrian_count||0}<br><strong>Density:</strong> ${result.traffic_density||'?'} · <strong>Flow:</strong> ${result.flow_direction||'?'}${result.violations?.length?`<br><strong style="color:var(--red)">Violations:</strong> ${result.violations.join(', ')}`:''}`;
+      const html = `<strong>Estimated visible count:</strong> ${v.total||0} vehicles · <strong>Pedestrians:</strong> ${result.pedestrian_count||0}<br><strong>Density:</strong> ${esc(result.traffic_density||'unknown')} · <strong>Flow:</strong> ${esc(result.flow_direction||'unknown')}<br><small>Single-frame estimates only; this does not track vehicles or determine rule violations.</small>`;
       addResult('traffic', '🚦 Traffic', html);
       break;
     }
@@ -553,7 +576,7 @@ function processResult(result) {
       const prods = result.products_visible||[];
       let html = `<strong>Stock Level:</strong> ${result.stock_level||'?'} · <strong>Persons:</strong> ${result.persons_count||0}<br>`;
       if (prods.length) html += `<strong>Products:</strong><ul style="margin:5px 0 0 14px">${prods.map(p=>`<li style="font-size:11px">${p.name||'?'} — ${p.quantity_estimate||'?'}</li>`).join('')}</ul>`;
-      if (result.unauthorized_activity) { html += `<div style="margin-top:7px;padding:7px;background:rgba(248,81,73,.1);border-radius:6px;color:var(--red);font-size:11px">⚠️ ${result.unauthorized_description}</div>`; alertCount++; document.getElementById('stat-alerts').textContent=alertCount; }
+      html += `<br><small>Rough visual estimate only; confirm stock and all movements manually. No authorization or intent is inferred.</small>`;
       addResult('inventory', '📦 Inventory', html);
       break;
     }
@@ -597,7 +620,7 @@ async function askAboutFrame() {
     const r = await fetch(API + '/api/vision/ask', {
       method: 'POST',
       headers: visionHeaders(),
-      body: JSON.stringify({ image: frame, question: q, mode: currentMode, mime: 'image/jpeg' }),
+      body: JSON.stringify({ image: frame, question: q, mode: currentMode, source: getVisionSource(), mime: 'image/jpeg' }),
       signal: AbortSignal.timeout(25000)
     }).finally(() => { askInFlight = false; });
     const d = await r.json();
@@ -693,6 +716,7 @@ function emergencyStopGesture() {
   window.stopGestureControl?.();
   addResult('info', 'Emergency stop', 'Gesture recognition stopped and gesture-triggered actions disabled. Camera permission remains active until you press Stop.');
 }
+loadVisionStats();
 </script>
 <script type="module" src="./vision-page.js"></script>
 </body>

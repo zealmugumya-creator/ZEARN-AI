@@ -86,7 +86,7 @@ import { MemoryAgent } from './Agents/memoryAgent.js';
 
 // ── Vision ────────────────────────────────────────────────────
 import {
-  setupVisionTables, analyzeFrame, processVisionResult,
+  setupVisionTables, analyzeFrame, recordVisionScan, getVisionStats,
 } from './zearnVision.js';
 
 // ── MCP Gateway ───────────────────────────────────────────────
@@ -1560,6 +1560,18 @@ app.get('/api/memory/:sessionId', resolveConversationIdentity, async (req, res) 
 // Require a real, active account session even when guest chat is enabled.
 const requireVisionSession = createRequireVisionSession(validateSession, ADMIN_TOKEN);
 
+function safeVisionErrorCategory(message) {
+  const text = String(message || '').toLowerCase();
+  if (/timeout|timed out/.test(text)) return 'timeout';
+  if (/429|rate.?limit|quota/.test(text)) return 'rate_limit';
+  if (/401|403|unauthorized|forbidden|credential/.test(text)) return 'authentication';
+  if (/404|not found|model.*missing/.test(text)) return 'not_found';
+  if (/invalid|unsupported|bad request/.test(text)) return 'invalid_request';
+  if (/network|fetch|socket|connect/.test(text)) return 'network_error';
+  if (/empty/.test(text)) return 'empty_response';
+  return 'provider_error';
+}
+
 const visionLimiter = makeLimiter({
   windowMs: 60 * 1000, max: 12,
   keyFn: req => String(req.userId || getClientIp(req)),
@@ -1568,10 +1580,27 @@ const visionLimiter = makeLimiter({
 
 app.post('/api/vision/analyze', requireVisionSession, visionLimiter, validateVisionPayload, async (req, res) => {
   try {
-    const { image, mode, mime, prompt } = req.body;
+    const { image, mode, mime, prompt, source } = req.body;
+    const startedAt = Date.now();
     const result = await analyzeFrame(image, mode || 'analysis', callAI, { mime: req.visionMime || mime, prompt });
+    const scanId = randomUUID();
+    try {
+      await recordVisionScan({
+        id: scanId,
+        ownerId: req.userId,
+        mode: mode || 'analysis',
+        source,
+        status: result?.error ? 'failed' : 'completed',
+        provider: result?.provider,
+        actualModel: result?.actualModel,
+        latencyMs: Date.now() - startedAt,
+        errorCategory: result?.error ? safeVisionErrorCategory(result.error) : null,
+      });
+    } catch (error) {
+      console.error('[Vision scan history] Metadata could not be saved:', error.message);
+    }
     if (result?.error) return res.status(502).json({ error: `Image analysis failed: ${result.error}` });
-    res.json({ result });
+    res.json({ result, scanId });
   } catch(e) { console.error('[Vision analyze]', e.message); res.status(500).json({ error: 'Camera analysis failed. Please try again.' }); }
 });
 
@@ -1938,19 +1967,45 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
 const pool = getPool();
 app.post('/api/vision/ask', requireVisionSession, visionLimiter, validateVisionPayload, async (req, res) => {
   try {
-    const { image, question, mode } = req.body;
+    const { image, question, mode, source } = req.body;
+    const startedAt = Date.now();
     const result = await analyzeFrame(
       image,
       mode || 'analysis',
       callAI,
       { mime: req.visionMime || 'image/jpeg', prompt: question }
     );
+    const scanId = randomUUID();
+    try {
+      await recordVisionScan({
+        id: scanId,
+        ownerId: req.userId,
+        mode: mode || 'analysis',
+        source,
+        status: result?.error ? 'failed' : 'completed',
+        provider: result?.provider,
+        actualModel: result?.actualModel,
+        latencyMs: Date.now() - startedAt,
+        errorCategory: result?.error ? safeVisionErrorCategory(result.error) : null,
+      });
+    } catch (error) {
+      console.error('[Vision scan history] Metadata could not be saved:', error.message);
+    }
     if (result?.error) return res.status(502).json({ error: `Vision chat failed: ${result.error}` });
     const answer = result.scene_description || result.description || result.answer || result.raw || JSON.stringify(result);
-    res.json({ answer, result, mode: mode || 'analysis' });
+    res.json({ answer, result, mode: mode || 'analysis', scanId });
   } catch(e) {
     console.error('[Vision ask]', e.message);
     res.status(500).json({ error: 'Vision chat failed. Please try again.' });
+  }
+});
+
+app.get('/api/vision/stats', requireVisionSession, async (req, res) => {
+  try {
+    res.json({ stats: await getVisionStats(req.userId) });
+  } catch (error) {
+    console.error('[Vision stats] Query failed:', error.message);
+    res.status(503).json({ error: 'Vision history is temporarily unavailable.' });
   }
 });
 registerPatchRoutes(app, pool, callAI, resolveConversationIdentity, requireAdmin);

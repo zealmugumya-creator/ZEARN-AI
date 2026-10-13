@@ -256,7 +256,7 @@ test('offline provider diagnostics are returned as an analysis error, not visual
     response: diagnostic,
     provider: 'offline',
   }, 'analysis');
-  assert.deepEqual(result, { error: diagnostic, mode: 'analysis' });
+  assert.deepEqual(result, { error: diagnostic, mode: 'analysis', provider: 'offline', actualModel: null });
   assert.equal(result.parsed, undefined);
   assert.equal(result.description, undefined);
 });
