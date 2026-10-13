@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns,
+  queueProjectRun,
   validateProjectRunInput, redactProjectRunText,
 } from '../projectRunStore.js';
 
@@ -96,4 +97,43 @@ test('restart recovery fails only expired running leases and preserves the inter
   assert.match(call.sql, /version=version\+1/);
   assert.match(call.sql, /RETURNING id, project_id, status, checkpoint/);
   assert.deepEqual(call.params, undefined);
+});
+
+test('resume queues a paused run from its saved phase, clearing failure state without sharing across owners', async () => {
+  const calls = [];
+  const query = async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('SELECT id, project_id')) return { rows: [{
+      id: 'run-paused', project_id: 'p1', status: 'paused', version: 4,
+      checkpoint: { phase: 'paused', resume_from: 'review', attempt: 1 },
+    }] };
+    if (sql.includes('SELECT status, version')) return { rows: [{ status: 'paused', version: 4 }] };
+    return { rowCount: 1, rows: [{ id: 'run-paused', status: 'queued', version: 5 }] };
+  };
+  const resumed = await queueProjectRun({ query, ownerKey: 'user:a', projectId: 'p1', runId: 'run-paused', action: 'resume' });
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.run.status, 'queued');
+  assert.match(calls[0].sql, /WHERE id=\$1 AND owner_key=\$2 AND project_id=\$3/);
+  assert.deepEqual(JSON.parse(calls[2].params[7]), {
+    phase: 'queued', resume_from: 'review', queued_from: 'paused', attempt: 2,
+    queued_at: JSON.parse(calls[2].params[7]).queued_at,
+  });
+  assert.equal(calls[2].params[9], true);
+
+  const hidden = await queueProjectRun({ query: async () => ({ rows: [] }), ownerKey: 'user:other', projectId: 'p1', runId: 'run-paused', action: 'resume' });
+  assert.equal(hidden.notFound, true);
+});
+
+test('retry queues failed runs only; it does not silently retry active or completed work', async () => {
+  let lookupStatus = 'failed';
+  const query = async sql => {
+    if (sql.startsWith('SELECT id, project_id')) return { rows: [{ id: 'r1', project_id: 'p1', status: lookupStatus, version: 1, checkpoint: { phase: 'interrupted', interrupted_phase: 'building' } }] };
+    if (sql.includes('SELECT status, version')) return { rows: [{ status: 'failed', version: 1 }] };
+    return { rowCount: 1, rows: [{ id: 'r1', status: 'queued' }] };
+  };
+  const queued = await queueProjectRun({ query, ownerKey: 'u', projectId: 'p1', runId: 'r1', action: 'retry' });
+  assert.equal(queued.ok, true);
+  lookupStatus = 'running';
+  const rejected = await queueProjectRun({ query, ownerKey: 'u', projectId: 'p1', runId: 'r1', action: 'retry' });
+  assert.equal(rejected.conflict, true);
 });

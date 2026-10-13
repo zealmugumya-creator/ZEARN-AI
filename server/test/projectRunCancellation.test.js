@@ -41,3 +41,18 @@ test('run cancellation monitor aborts if its durable record disappears', async (
   assert.match(controller.signal.reason.message, /record no longer exists/);
   stop();
 });
+
+test('run monitor interrupts the active provider request when a persisted pause is observed', async () => {
+  const controller = new AbortController();
+  const stop = monitorProjectRunCancellation({
+    query: async sql => sql.startsWith('UPDATE') ? { rows: [] } : { rows: [{ status: 'paused' }] },
+    ownerKey: 'user:one', projectId: 'project-1', runId: 'run-pause', controller,
+  });
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Pause was not observed')), 1000);
+    controller.signal.addEventListener('abort', () => { clearTimeout(timeout); resolve(); }, { once: true });
+  });
+  assert.equal(controller.signal.reason.name, 'AbortError');
+  assert.match(controller.signal.reason.message, /paused/);
+  stop();
+});

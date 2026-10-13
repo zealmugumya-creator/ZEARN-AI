@@ -31,6 +31,9 @@ export function monitorProjectRunCancellation({
       if (current.rows[0]?.status === 'cancelled') {
         controller.abort(new DOMException('Project build cancelled by user', 'AbortError'));
         stop();
+      } else if (current.rows[0]?.status === 'paused') {
+        controller.abort(new DOMException('Project build paused by user', 'AbortError'));
+        stop();
       } else if (!current.rows[0]) {
         controller.abort(new DOMException('Project run record no longer exists', 'AbortError'));
         stop();

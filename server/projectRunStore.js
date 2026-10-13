@@ -6,9 +6,9 @@ const RUN_STATUSES = new Set(['queued', 'running', 'paused', 'blocked', 'complet
 const RUN_TRANSITIONS = Object.freeze({
   queued: new Set(['running', 'failed', 'cancelled']),
   running: new Set(['running', 'paused', 'blocked', 'completed', 'failed', 'cancelled']),
-  paused: new Set(['running', 'cancelled']),
-  blocked: new Set(['running', 'cancelled']),
-  failed: new Set(['running', 'cancelled']),
+  paused: new Set(['queued', 'cancelled']),
+  blocked: new Set(['queued', 'cancelled']),
+  failed: new Set(['queued', 'cancelled']),
   completed: new Set(),
   cancelled: new Set(),
 });
@@ -167,4 +167,26 @@ export async function recoverExpiredProjectRuns({ query }) {
      RETURNING id, project_id, status, checkpoint`,
   );
   return result.rows;
+}
+
+export async function queueProjectRun({ query, ownerKey, projectId, runId, action = 'retry' }) {
+  const run = await getProjectRun({ query, ownerKey, projectId, runId });
+  if (!run) return { ok: false, notFound: true };
+  const allowed = action === 'resume' ? ['paused', 'blocked'] : ['failed'];
+  if (!allowed.includes(run.status)) return { ok: false, conflict: true, error: `A ${action} cannot start from ${run.status}.` };
+  const interruptedPhase = run.checkpoint?.resume_from || (run.checkpoint?.phase === 'interrupted'
+    ? run.checkpoint?.interrupted_phase
+    : run.checkpoint?.phase);
+  return updateProjectRun({
+    query, ownerKey, projectId, runId, expectedVersion: run.version,
+    patch: {
+      status: 'queued',
+      checkpoint: {
+        phase: 'queued', resume_from: interruptedPhase || 'planning', queued_from: run.status,
+        attempt: Math.max(1, Number(run.checkpoint?.attempt) || 1) + 1,
+        queued_at: new Date().toISOString(),
+      },
+      failureSummary: '',
+    },
+  });
 }

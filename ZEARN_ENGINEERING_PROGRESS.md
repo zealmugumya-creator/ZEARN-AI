@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `8bfd9f8` (`origin` is GitHub; durable run-state, cancellation, and expired-lease recovery checkpoints are pushed).
-**Working state:** Stage 2 continues with safe retry and pause/resume semantics.
+**Baseline:** `main` / `cd2ac91` (`origin` is GitHub; durable run-state, cancellation, and expired-lease recovery checkpoints are pushed).
+**Working state:** Stage 2 pause/resume/retry slice implemented locally; verification and deployment pending.
 
 ## Current milestone — bounded static preview
 
@@ -55,6 +55,18 @@ Verification: backend full suite **149 passed, 0 failed, 1 skipped**; the focuse
 
 This checkpoint does not implement pause/resume or automatic retry; those remain Stage 2 work.
 
+## Local checkpoint - safe pause, resume, and retry
+
+Implemented locally (not yet pushed or deployed):
+
+- Added owner/project-scoped pause, resume, and retry endpoints. State transitions use optimistic versions; only paused/blocked runs can resume and only failed runs can retry.
+- A running worker polls its durable state and aborts its active model request when paused. The lease heartbeat remains active only while the run is `running`.
+- The build stream exposes Pause and Cancel controls. Paused/failed streams offer a resume/retry action tied to the same project and run IDs.
+- Resume/retry reuses the sanitized persisted request and planning brief, avoiding a duplicate planning call. It restarts code generation from the saved brief; it does not claim to recover partial model output or continue at an exact token/file boundary.
+- Added unit tests for allowed/disallowed lifecycle transitions, owner scope, and aborting a provider request after a persisted pause.
+
+Verification so far: focused run-store tests **9 passed**; focused cancellation/pause tests **3 passed**; backend syntax check passed; client production build passed and verified 14 HTML pages plus 10 static/PWA files. Full backend suite passed **152, failed 0, skipped 1** when localhost mocks were allowed. The one skip is the existing Express route integration test because server dependencies are not installed locally. This local checkpoint still needs deployment and health verification.
+
 ## Verification performed before the durable run checkpoint
 
 - `cd server && npm run test:project-preview`: **5 passed**.
@@ -86,7 +98,7 @@ This checkpoint does not implement pause/resume or automatic retry; those remain
 ## Next concrete actions
 
 1. Deploy and verify the cross-instance cancellation checkpoint.
-2. Add restart recovery and safe pause/resume/retry semantics with idempotent tests.
+2. Deploy and verify the local pause/resume/retry checkpoint, then add owner-isolation HTTP tests in a dependency-enabled environment.
 3. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
 4. Select and threat-model a separate isolated runtime before enabling dependencies or shell commands.
 
