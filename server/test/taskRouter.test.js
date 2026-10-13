@@ -10,7 +10,8 @@ import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assemb
 import { addProjectManifest, parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
-import { generate as generateDocument, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
+import { generate as generateDocument, generateProjectArchive, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
+import { extractProjectArchive } from '../projectBuilder.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -159,6 +160,27 @@ test('PPTX generation creates a non-empty PowerPoint package with the redesigned
     assert.ok(bytes.length > 2000);
   } finally {
     if (artifact) removeGeneratedFile(artifact.filename, userId);
+  }
+});
+
+test('a saved project ZIP can be safely reopened as the source context for its next iteration', async () => {
+  const userId = `project-iteration-test-${Date.now()}`;
+  let archive;
+  try {
+    archive = await generateProjectArchive({
+      userId, title: 'Iteration Source Test',
+      files: [
+        { path: 'package.json', content: '{"name":"iteration-test","main":"src/main.js"}' },
+        { path: 'README.md', content: '# Iteration test\n\nInstall with npm install, start with npm start, and run assertions with npm test. This is a real project.' },
+        { path: 'src/main.js', content: 'export function greet(name) { return `Hello, ${name}`; }' },
+        { path: 'tests/main.test.js', content: 'test("greet formats a name", () => { assert.equal(greet("ZEARN"), "Hello, ZEARN"); });' },
+      ],
+    });
+    const recovered = await extractProjectArchive(readFileSync(archive.path));
+    assert.deepEqual(recovered.map(file => file.path).sort(), ['README.md', 'package.json', 'src/main.js', 'tests/main.test.js']);
+    assert.equal(recovered.find(file => file.path === 'src/main.js').content, 'export function greet(name) { return `Hello, ${name}`; }');
+  } finally {
+    if (archive) removeGeneratedFile(archive.filename, userId);
   }
 });
 

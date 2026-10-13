@@ -9,12 +9,46 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
 const execFileAsync = promisify(execFile);
+const require = createRequire(import.meta.url);
 const MAX_FILES = 100;
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
 const BLOCKED_SEGMENTS = new Set(['.git', 'node_modules']);
+const PROJECT_TEXT_EXTENSIONS = /\.(?:[cm]?js|jsx|tsx?|json|md|ya?ml|html?|css|scss|py|java|go|rs|php|rb|cs|cpp?|h|sql|xml|svg|toml|sh|gitignore|txt)$/i;
+
+/** Safely recover the latest generated source files from a ZEARN project ZIP. */
+export async function extractProjectArchive(content) {
+  if (!Buffer.isBuffer(content) || content.length === 0 || content.length > 6 * 1024 * 1024) {
+    throw new Error('Project archive is missing or exceeds the 6 MB limit');
+  }
+  const JSZip = require('jszip');
+  const zip = await JSZip.loadAsync(content, { checkCRC32: false, createFolders: false });
+  const entries = Object.values(zip.files).filter(file => !file.dir && PROJECT_TEXT_EXTENSIONS.test(file.name));
+  if (!entries.length || entries.length > MAX_FILES) throw new Error(`Project archive must contain 1 to ${MAX_FILES} supported source files`);
+  const files = [];
+  let totalBytes = 0;
+  for (const entry of entries) {
+    const declaredBytes = entry._data?.uncompressedSize;
+    if (!Number.isSafeInteger(declaredBytes) || declaredBytes < 0 || declaredBytes > MAX_FILE_BYTES) {
+      throw new Error(`Project archive contains an oversized or invalid source entry: ${entry.name}`);
+    }
+    totalBytes += declaredBytes;
+    if (totalBytes > MAX_TOTAL_BYTES) throw new Error('Project archive source exceeds the 5 MB context limit');
+    const bytes = await entry.async('uint8array');
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { continue; }
+    const rawPath = normalizeProjectPath(entry.name.replaceAll('\\', '/'));
+    const filePath = rawPath.includes('/') ? rawPath.slice(rawPath.indexOf('/') + 1) : rawPath;
+    if (!filePath) continue;
+    files.push({ path: normalizeProjectPath(filePath), content: text });
+  }
+  if (!files.length) throw new Error('Project archive contains no readable text source files');
+  return normalizeProjectFiles(files);
+}
 
 export function normalizeProjectPath(input) {
   if (typeof input !== 'string' || !input.trim() || input.length > 240 || input.includes('\0')) {
