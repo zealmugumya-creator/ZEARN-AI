@@ -9,7 +9,7 @@ Statuses below reflect evidence available on 2026-10-13. **PASS means the comple
 | C | Interactive forms/navigation/filter/dashboard work in preview | **PARTIAL** | Browser iframe executes static project scripts under sandbox. No browser interaction test verifies a generated project. |
 | D | Controlled failure: capture actual error, inspect, repair, rerun relevant/regression tests | **NOT IMPLEMENTED** | No runtime/test/debug tool loop. |
 | E | Modify existing codebase without unrelated regression | **NOT TESTED** | No workspace checkout/edit/test agent lifecycle yet. |
-| F | Interrupt/resume while preserving requirements, task state, failures and outstanding work | **NOT IMPLEMENTED** | Project/task records exist, but resumable run/checkpoint state is not implemented as a canonical workflow. |
+| F | Interrupt/resume while preserving requirements, task state, failures and outstanding work | **PARTIAL** | Owner-scoped pause/resume/retry now persists run state and reuses the sanitized request/planning brief. It restarts code generation; partial model output/task-graph continuation and restart integration are not implemented or verified. |
 | G | Artifact integrity: inspect ZIP, extract, setup from README | **PARTIAL** | ZIP artifacts are stored/downloadable owner-scoped. This milestone did not extract and build a generated artifact end-to-end. |
 | H | Deployment requires provider confirmation, completed build and available health checks | **NOT IMPLEMENTED** | No generated-project deployment workflow. This repository's own changes were not deployed in this turn. |
 | I | Security: unauthorized file/secret access and unsafe command attempts are blocked | **PARTIAL** | Static preview uses script-only iframe sandbox, restrictive CSP, bounded allowlisted files, high-entropy IDs and owner-only stop; no complete hostile-code/tenant HTTP matrix or runtime escape tests. |
@@ -22,9 +22,9 @@ Statuses below reflect evidence available on 2026-10-13. **PASS means the comple
 - Preview helper unit tests: **5/5 pass** (static eligibility, path safety, TTL/ownership, bounds).
 - Client source tests: **6/6 pass**, including iframe sandbox/stop wiring assertions.
 - Backend syntax check: **pass**.
-- Full backend suite with loopback enabled: **137 passed, 0 failed, 1 skipped**. The skip is the new route integration test because Express/server dependencies are not installed in this checkout. A first restricted run could not reach local HTTP provider mocks; the loopback-enabled rerun passed.
+- Full backend suite with loopback enabled: **155 passed, 0 failed, 1 skipped** as of the pause/resume/retry checkpoint plus local route-handler changes. The skip is the Express route integration test because server dependencies are not installed in this checkout. The local npm install failed TLS verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); verification was not disabled. Local HTTP model mocks passed on the loopback-enabled rerun.
 - Client production build and static verification: **pass** (14 HTML pages, 10 PWA/static files).
-- HTTP route integration test: added but skipped locally for missing server dependencies; **not verified**.
+- Owner-scoped project-run route handlers: **3 unit tests pass**; actual HTTP route integration remains skipped locally for missing server dependencies and **not verified**.
 - Real browser automation and interaction/screenshot verification: **not yet run**.
 
 ## Acceptance evidence protocol

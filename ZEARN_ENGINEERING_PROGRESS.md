@@ -67,6 +67,16 @@ Implemented, tested, and deployed:
 
 Verification: focused run-store tests **9 passed**; focused cancellation/pause tests **3 passed**; backend syntax check passed; client production build passed and verified 14 HTML pages plus 10 static/PWA files. Full backend suite **152 passed, 0 failed, 1 skipped** with localhost mocks enabled. The skip is the existing Express route integration test because server dependencies are not installed locally. Commit `6eeeac6` is on `origin/main`; Cloudflare Pages returned HTTP 200 and its response contains the pause/resume/retry UI. Render restarted after the push and `/health` returned `healthy`, `db: ok`, Node `v20.20.2`. Live authenticated pause/resume/retry route behavior has not been exercised.
 
+## Local checkpoint - project-run action route tests
+
+Implemented locally after `6eeeac6` (not yet pushed):
+
+- Extracted cancel, pause, resume, and retry registration into `server/projectRunRoutes.js`, preserving the same identity middleware and owner-scoped store calls.
+- Added dependency-free handler tests for registration/auth middleware binding, cross-owner 404 behavior, pause checkpoint/version handling, and distinct resume/retry transitions. These call registered handlers directly; they are **not** HTTP integration tests.
+- Added the route module to the backend syntax check and the new tests to `npm test`.
+
+Verification: route-handler tests **3 passed**; backend syntax check passed; full backend suite **155 passed, 0 failed, 1 skipped** with localhost mocks enabled. The Express HTTP integration test remains skipped. `npm ci --ignore-scripts --no-audit --no-fund` could not install dependencies because the npm registry connection fails TLS verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); TLS verification was not disabled. The actual HTTP/two-owner matrix remains pending a trusted CA configuration and dependency installation.
+
 ## Verification performed before the durable run checkpoint
 
 - `cd server && npm run test:project-preview`: **5 passed**.
@@ -98,7 +108,7 @@ Verification: focused run-store tests **9 passed**; focused cancellation/pause t
 ## Next concrete actions
 
 1. Deploy and verify the cross-instance cancellation checkpoint.
-2. Add owner-isolation HTTP tests for pause/resume/retry routes in a dependency-enabled environment.
+2. Push/deploy the route-handler testability checkpoint, then resolve the local npm trust-chain issue and run owner-isolation HTTP tests for all project-run actions.
 3. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
 4. Select and threat-model a separate isolated runtime before enabling dependencies or shell commands.
 

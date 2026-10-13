@@ -50,8 +50,9 @@ import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValid
 import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
 import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js';
-import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, queueProjectRun, redactProjectRunText } from './projectRunStore.js';
+import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
+import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -1444,75 +1445,7 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
   }
 });
 
-app.post('/api/projects/:projectId/runs/:runId/cancel', resolveConversationIdentity, async (req, res) => {
-  try {
-    const ownerKey = req.conversationOwnerKey;
-    const { projectId, runId } = req.params;
-    const run = await getProjectRun({ query, ownerKey, projectId, runId });
-    if (!run) return res.status(404).json({ error: 'Project run not found' });
-    if (run.status === 'cancelled') return res.json({ run, cancelled: true });
-    if (!['queued', 'running', 'paused', 'blocked'].includes(run.status)) {
-      return res.status(409).json({ error: `This run is already ${run.status}.` });
-    }
-    const updated = await updateProjectRun({
-      query, ownerKey, projectId, runId, expectedVersion: run.version,
-      patch: { status: 'cancelled', checkpoint: { ...run.checkpoint, phase: 'cancelled', cancelled_at: new Date().toISOString() } },
-    });
-    if (!updated.ok) return res.status(updated.notFound ? 404 : 409).json({ error: updated.error || 'Run changed while cancellation was being requested. Refresh and try again.' });
-    return res.json({ run: updated.run, cancelled: true });
-  } catch (error) {
-    console.error('[ProjectRuns] cancel failed:', error.message);
-    return res.status(500).json({ error: 'Could not cancel project run' });
-  }
-});
-
-app.post('/api/projects/:projectId/runs/:runId/pause', resolveConversationIdentity, async (req, res) => {
-  try {
-    const { projectId, runId } = req.params;
-    const ownerKey = req.conversationOwnerKey;
-    const run = await getProjectRun({ query, ownerKey, projectId, runId });
-    if (!run) return res.status(404).json({ error: 'Project run not found' });
-    if (run.status === 'paused') return res.json({ run, paused: true });
-    if (run.status !== 'running') return res.status(409).json({ error: `This run cannot be paused while ${run.status}.` });
-    const updated = await updateProjectRun({
-      query, ownerKey, projectId, runId, expectedVersion: run.version,
-      patch: { status: 'paused', checkpoint: { phase: 'paused', resume_from: run.checkpoint?.phase || 'planning', paused_at: new Date().toISOString() } },
-    });
-    if (!updated.ok) return res.status(updated.notFound ? 404 : 409).json({ error: updated.error || 'Run changed while pause was being requested. Refresh and try again.' });
-    return res.json({ run: updated.run, paused: true });
-  } catch (error) {
-    console.error('[ProjectRuns] pause failed:', error.message);
-    return res.status(500).json({ error: 'Could not pause project run' });
-  }
-});
-
-app.post('/api/projects/:projectId/runs/:runId/resume', resolveConversationIdentity, async (req, res) => {
-  try {
-    const queued = await queueProjectRun({
-      query, ownerKey: req.conversationOwnerKey, projectId: req.params.projectId, runId: req.params.runId, action: 'resume',
-    });
-    if (queued.notFound) return res.status(404).json({ error: 'Project run not found' });
-    if (!queued.ok) return res.status(queued.conflict ? 409 : 400).json({ error: queued.error });
-    return res.json({ run: queued.run, queued: true });
-  } catch (error) {
-    console.error('[ProjectRuns] resume failed:', error.message);
-    return res.status(500).json({ error: 'Could not resume project run' });
-  }
-});
-
-app.post('/api/projects/:projectId/runs/:runId/retry', resolveConversationIdentity, async (req, res) => {
-  try {
-    const queued = await queueProjectRun({
-      query, ownerKey: req.conversationOwnerKey, projectId: req.params.projectId, runId: req.params.runId, action: 'retry',
-    });
-    if (queued.notFound) return res.status(404).json({ error: 'Project run not found' });
-    if (!queued.ok) return res.status(queued.conflict ? 409 : 400).json({ error: queued.error });
-    return res.json({ run: queued.run, queued: true });
-  } catch (error) {
-    console.error('[ProjectRuns] retry failed:', error.message);
-    return res.status(500).json({ error: 'Could not retry project run' });
-  }
-});
+registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
   try {
