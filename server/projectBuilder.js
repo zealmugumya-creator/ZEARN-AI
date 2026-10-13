@@ -128,18 +128,41 @@ export async function validateProjectFiles(files) {
   const normalized = normalizeProjectFiles(files);
   const issues = [];
   const byPath = new Map(normalized.map(file => [file.path.toLowerCase(), file]));
-  if (!byPath.has('readme.md')) issues.push('Project is missing a root README.md with setup and usage instructions');
-  if (!normalized.some(file => /(?:^|\/)(?:test|tests|__tests__)\/|\.(?:test|spec)\.[^.]+$/i.test(file.path))) {
+  const readme = byPath.get('readme.md');
+  if (!readme || readme.content.trim().length < 80 || !/\b(run|start|install|test|setup|usage)\b/i.test(readme.content)) {
+    issues.push('Project needs a useful root README.md with concrete setup/run instructions');
+  }
+  const testFiles = normalized.filter(file => /(?:^|\/)(?:test|tests|__tests__)\/|\.(?:test|spec)\.[^.]+$/i.test(file.path));
+  if (!testFiles.length) {
     issues.push('Project is missing meaningful automated tests');
+  } else if (testFiles.every(file => file.content.trim().length < 40
+    || /\b(?:TODO|FIXME|placeholder|not implemented)\b/i.test(file.content)
+    || /(?:expect|assert)\s*\(\s*true\s*\)/i.test(file.content)
+    || /test\s*\([^\n]*,\s*\(\s*\)\s*=>\s*\{\s*\}\s*\)/i.test(file.content))) {
+    issues.push('Project tests are placeholders; include assertions that exercise real behavior');
   }
   const packageFile = byPath.get('package.json');
+  let packageManifest = null;
   if (packageFile) {
     try {
-      const manifest = JSON.parse(packageFile.content);
-      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('root must be an object');
+      packageManifest = JSON.parse(packageFile.content);
+      if (!packageManifest || typeof packageManifest !== 'object' || Array.isArray(packageManifest)) throw new Error('root must be an object');
     } catch (error) {
       issues.push(`package.json is invalid JSON: ${error.message}`);
     }
+  }
+  const hasRuntimeManifest = ['package.json', 'pyproject.toml', 'requirements.txt', 'cargo.toml', 'go.mod', 'pom.xml', 'composer.json']
+    .some(file => byPath.has(file)) || byPath.has('index.html');
+  if (!hasRuntimeManifest) issues.push('Project is missing a recognizable runtime manifest or root index.html');
+  const hasSource = normalized.some(file => /\.(?:[cm]?js|jsx|tsx?|py|java|go|rs|php|rb|cs|cpp?|html)$/i.test(file.path));
+  if (!hasSource) issues.push('Project is missing application source or an HTML entry point');
+  const declaredMain = typeof packageManifest?.main === 'string' ? packageManifest.main.replaceAll('\\', '/').toLowerCase() : '';
+  if (declaredMain && !byPath.has(declaredMain)) issues.push(`package.json main entry does not exist: ${declaredMain}`);
+  const sourceFiles = normalized.filter(file => /\.(?:[cm]?js|jsx|tsx?|py|java|go|rs|php|rb|cs|cpp?|html)$/i.test(file.path)
+    && !/(?:^|\/)(?:test|tests|__tests__)\//i.test(file.path) && !/\.(?:test|spec)\.[^.]+$/i.test(file.path));
+  const scaffoldMarker = /\b(?:TODO|FIXME|IMPLEMENT(?:\s+ME)?|NOT\s+IMPLEMENTED|PLACEHOLDER\s+IMPLEMENTATION)\b/i;
+  for (const file of sourceFiles) {
+    if (scaffoldMarker.test(file.content)) issues.push(`${file.path} still contains an unfinished implementation marker`);
   }
   for (const file of normalized) {
     if (file.path.toLowerCase().endsWith('.json') && file.path.toLowerCase() !== 'package.json') {

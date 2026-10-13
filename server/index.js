@@ -2546,7 +2546,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       res.write(`data: ${JSON.stringify({ phase: 'Repair', text: `\n⚠️ Validation found issues; applying one bounded repair pass...\n` })}\n\n`);
       await persistProjectRun({ checkpoint: { phase: 'repairing', attempt: attempt + 1, issues: validation.issues.slice(0, 10) } });
       const repair = await callAI(
-        `You are repairing a generated ${language} project after static validation. Correct only the listed parser/format/manifest issues. Preserve scope, return every complete project file using the exact ### FILE: path and fenced-code-block format, and never claim tests were executed.`,
+        `You are repairing a generated ${language} project after completeness and static validation. Correct every listed issue, especially missing runnable entry points, placeholder tests, unfinished implementation markers, setup instructions, and syntax/manifest errors. Preserve the requested scope, return every complete project file using the exact ### FILE: path and fenced-code-block format, and never claim tests were executed.`,
         `Task: ${task}\nFramework: ${framework}\nValidation issues:\n${validation.issues.join('\n')}\n\nPrevious project output:\n${codeText}`,
         [], { taskType: 'coding', sessionId: `${sid}:repair`, temperature: 0.1, signal: buildController.signal }
       );

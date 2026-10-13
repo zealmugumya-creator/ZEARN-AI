@@ -200,21 +200,42 @@ test('parses complete project file blocks and rejects path traversal and secrets
 
 test('validates project JSON and JS syntax without executing project code', async () => {
   const valid = await validateProjectFiles([
-    { path: 'package.json', content: '{"type":"module"}' },
-    { path: 'README.md', content: '# Example\n\nRun npm test.' },
+    { path: 'package.json', content: '{"type":"module","main":"src/main.js"}' },
+    { path: 'README.md', content: '# Example\n\nInstall dependencies with npm install, start the application with npm start, and run the test suite with npm test. This project provides a runnable example.' },
     { path: 'src/main.js', content: 'export const ready = true;' },
-    { path: 'tests/main.test.js', content: 'import { test } from "node:test"; test("works", () => {});' },
+    { path: 'tests/main.test.js', content: 'import { test } from "node:test"; import assert from "node:assert/strict"; test("works", () => { assert.equal(1 + 1, 2); });' },
   ]);
   assert.equal(valid.ok, true);
   assert.ok(valid.checked.includes('JavaScript syntax (no code executed)'));
 
   const invalid = await validateProjectFiles([
-    { path: 'README.md', content: '# Example' },
-    { path: 'tests/main.test.js', content: 'test("placeholder", () => {});' },
+    { path: 'package.json', content: '{"main":"src/main.js"}' },
+    { path: 'README.md', content: '# Example\n\nInstall with npm install, run with npm start, and check it using npm test. This is a sample.' },
+    { path: 'tests/main.test.js', content: 'test("works", () => { assert.equal(2 + 2, 4); });' },
     { path: 'src/main.js', content: 'const value = ;' },
   ]);
   assert.equal(invalid.ok, false);
-  assert.match(invalid.issues[0], /syntax check failed/);
+  assert.ok(invalid.issues.some(issue => /syntax check failed/.test(issue)));
+});
+
+test('project completeness gate rejects scaffolds with no runnable source or unfinished markers', async () => {
+  const missingEntry = await validateProjectFiles([
+    { path: 'package.json', content: '{"name":"empty","main":"src/main.js"}' },
+    { path: 'README.md', content: '# Empty\n\nInstall with npm install, run with npm start, and run tests with npm test. Setup instructions are here.' },
+    { path: 'tests/main.test.js', content: 'test("placeholder", () => {});' },
+  ]);
+  assert.equal(missingEntry.ok, false);
+  assert.ok(missingEntry.issues.some(issue => /source|main entry/.test(issue)));
+  assert.ok(missingEntry.issues.some(issue => /tests are placeholders/.test(issue)));
+
+  const unfinished = await validateProjectFiles([
+    { path: 'package.json', content: '{"main":"src/main.js"}' },
+    { path: 'README.md', content: '# Example\n\nInstall with npm install, run with npm start, and run tests with npm test. This project provides a runnable example.' },
+    { path: 'src/main.js', content: '// TODO: implement the application\nexport const ready = true;' },
+    { path: 'tests/main.test.js', content: 'test("has a meaningful assertion", () => { assert.equal(2 * 2, 4); });' },
+  ]);
+  assert.equal(unfinished.ok, false);
+  assert.ok(unfinished.issues.some(issue => /unfinished implementation marker/.test(issue)));
 });
 
 test('adds an honest project manifest with detected commands and unrun test status', () => {
