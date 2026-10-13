@@ -82,14 +82,14 @@ test('generated static previews use a restrictive iframe and provide owner-scope
     'the UI states that packages, backend code and tests are not executed');
 });
 
-test('project builder checks require an explicit opt-in and live Daytona readiness', async () => {
+test('project builder checks require an explicit opt-in and a live supported sandbox adapter', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
   assert.match(html, /id="project-execute-checks" type="checkbox" disabled/,
     'sandbox checks begin disabled until the backend confirms provider readiness');
-  assert.match(html, /Generated source files are sent to Daytona; provider usage may incur charges/,
+  assert.match(html, /sends the generated source files to the selected provider; usage may incur charges/,
     'the opt-in discloses source transfer and possible provider charges');
   assert.match(html, /fetch\(API\+'\/api\/project-runtime\/status'/,
     'the UI reads real backend runtime readiness');

@@ -676,7 +676,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div id="build-runtime-options" style="display:none;max-width:760px;margin:0 auto 8px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:11px;color:var(--text2)">
         <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
           <input id="project-execute-checks" type="checkbox" disabled style="margin-top:2px;accent-color:var(--cyan)"/>
-          <span>Run project tests in an isolated Daytona VM. Generated source files are sent to Daytona; provider usage may incur charges.</span>
+          <span>Run project tests in an isolated sandbox. ZEARN sends the generated source files to the selected provider; usage may incur charges.</span>
         </label>
         <div id="project-runtime-status" role="status" aria-live="polite" style="margin:5px 0 0 22px">Checking isolated sandbox availability...</div>
       </div>
@@ -813,7 +813,7 @@ async function refreshProjectRuntimeStatus(){
     const response=await fetch(API+'/api/project-runtime/status',{headers:H(),signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw new Error(response.status===401?'Sign in to check sandbox availability.':'Runtime status is unavailable.');
     const data=await response.json();
-    projectRuntimeReady=data.executionEnabled===true&&data.executionAdapterAvailable===true&&data.recommendedProvider==='daytona';
+    projectRuntimeReady=data.executionEnabled===true&&data.executionAdapterAvailable===true&&['daytona','e2b'].includes(data.recommendedProvider);
     checkbox.disabled=!projectRuntimeReady;
     status.textContent=projectRuntimeReady
       ? 'Ready when you opt in. ZEARN does not enforce a monthly spending cap; configure one in the provider account.'
