@@ -22,6 +22,7 @@
     "test:project-preview-routes": "node --check test/projectPreviewRoutes.test.js && node --test test/projectPreviewRoutes.test.js",
     "test:project-runs": "node --check projectRunStore.js && node --check test/projectRunStore.test.js && node --test test/projectRunStore.test.js",
     "test:run-cancellation": "node --check projectRunCancellation.js && node --check test/projectRunCancellation.test.js && node --test test/projectRunCancellation.test.js",
+    "test:project-recovery": "node --check projectRunStore.js && node --check projectRunCancellation.js && node --check databaseSchemaAudit.js && node --check test/projectRunStore.test.js && node --check test/databaseSchemaAudit.test.js && node --test test/projectRunStore.test.js test/databaseSchemaAudit.test.js",
     "check:ai-diagnostics": "node --check aiProviders.js && node --check aiDiagnostics.js && node --check taskRouter.js && node --check index.js && node --check test/aiDiagnostics.test.js",
     "db:check": "node checkDatabaseSchema.js",
     "test:smoke": "node test/smoke.mjs",

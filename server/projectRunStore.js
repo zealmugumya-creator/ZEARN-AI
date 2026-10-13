@@ -64,7 +64,7 @@ export async function createProjectRun({ query, ownerKey, projectId, id, request
      SELECT $1, $2, p.id, $4, $5::jsonb, $6::jsonb, '{"phase":"queued"}'::jsonb
      FROM zearn_projects p WHERE p.id=$3 AND p.owner_key=$2
      RETURNING id, owner_key, project_id, request_summary, specification, runtime_profile,
-               status, checkpoint, failure_summary, version, started_at, finished_at, created_at, updated_at`,
+               status, checkpoint, failure_summary, version, started_at, finished_at, lease_expires_at, created_at, updated_at`,
     [id, ownerKey, projectId, valid.requestSummary, valid.specificationJson, valid.runtimeProfileJson]
   );
   return result.rowCount ? { ok: true, run: result.rows[0] } : { ok: false, notFound: true };
@@ -74,7 +74,7 @@ export async function listProjectRuns({ query, ownerKey, projectId, limit = 30 }
   const boundedLimit = Number.isInteger(limit) ? Math.max(1, Math.min(limit, 100)) : 30;
   const result = await query(
     `SELECT id, project_id, request_summary, specification, runtime_profile, status, checkpoint,
-            failure_summary, version, started_at, finished_at, created_at, updated_at
+            failure_summary, version, started_at, finished_at, lease_expires_at, created_at, updated_at
      FROM zearn_project_runs
      WHERE owner_key=$1 AND project_id=$2
      ORDER BY created_at DESC LIMIT $3`,
@@ -86,7 +86,7 @@ export async function listProjectRuns({ query, ownerKey, projectId, limit = 30 }
 export async function getProjectRun({ query, ownerKey, projectId, runId }) {
   const result = await query(
     `SELECT id, project_id, request_summary, specification, runtime_profile, status, checkpoint,
-            failure_summary, version, started_at, finished_at, created_at, updated_at
+            failure_summary, version, started_at, finished_at, lease_expires_at, created_at, updated_at
      FROM zearn_project_runs WHERE id=$1 AND owner_key=$2 AND project_id=$3`,
     [runId, ownerKey, projectId]
   );
@@ -132,16 +132,39 @@ export async function updateProjectRun({ query, ownerKey, projectId, runId, expe
        checkpoint=COALESCE($8::jsonb, checkpoint),
        failure_summary=CASE WHEN $10 THEN $9 ELSE failure_summary END,
        version=version+1,
+       lease_expires_at=CASE WHEN $5='running' THEN NOW() + INTERVAL '45 seconds' ELSE NULL END,
        started_at=CASE WHEN $5='running' AND started_at IS NULL THEN NOW() ELSE started_at END,
        finished_at=CASE WHEN $5 IN ('completed','failed','cancelled') THEN NOW()
                         WHEN $5 IN ('running','paused','blocked') THEN NULL ELSE finished_at END,
        updated_at=NOW()
      WHERE id=$1 AND owner_key=$2 AND project_id=$3 AND version=$4
      RETURNING id, project_id, request_summary, specification, runtime_profile, status, checkpoint,
-               failure_summary, version, started_at, finished_at, created_at, updated_at`,
+               failure_summary, version, started_at, finished_at, lease_expires_at, created_at, updated_at`,
     [runId, ownerKey, projectId, expectedVersion, status,
       specification?.serialized ?? null, runtimeProfile?.serialized ?? null,
       checkpoint?.serialized ?? null, failureSummary, patch.failureSummary !== undefined]
   );
   return result.rowCount ? { ok: true, run: result.rows[0] } : { ok: false, conflict: true };
+}
+
+export async function recoverExpiredProjectRuns({ query }) {
+  const result = await query(
+    `UPDATE zearn_project_runs SET
+       status='failed',
+       checkpoint=jsonb_build_object(
+         'interrupted_phase', checkpoint->>'phase',
+         'phase', 'interrupted',
+         'recovery', 'worker_lease_expired',
+         'resumable', false,
+         'recovered_at', NOW()
+       ),
+       failure_summary='The build worker stopped before completion. ZEARN recorded the interrupted phase but did not resume an in-flight model request.',
+       version=version+1,
+       lease_expires_at=NULL,
+       finished_at=NOW(),
+       updated_at=NOW()
+     WHERE status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= NOW()
+     RETURNING id, project_id, status, checkpoint`,
+  );
+  return result.rows;
 }

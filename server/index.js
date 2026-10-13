@@ -50,7 +50,7 @@ import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValid
 import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
 import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js';
-import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, redactProjectRunText } from './projectRunStore.js';
+import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
@@ -405,11 +405,17 @@ async function setupConversationTables() {
     version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     started_at TIMESTAMPTZ,
     finished_at TIMESTAMPTZ,
+    lease_expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await query('ALTER TABLE zearn_project_runs ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMPTZ');
+  await query(`UPDATE zearn_project_runs SET lease_expires_at=NOW() + INTERVAL '10 minutes'
+    WHERE status='running' AND lease_expires_at IS NULL`);
   await query(`CREATE INDEX IF NOT EXISTS idx_zearn_project_runs_owner_project_created
     ON zearn_project_runs(owner_key, project_id, created_at DESC)`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_zearn_project_runs_lease_expiry
+    ON zearn_project_runs(lease_expires_at) WHERE status='running'`);
   await query(`CREATE TABLE IF NOT EXISTS zearn_artifacts (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
@@ -509,6 +515,18 @@ async function startupFast() {
       console.error('[Startup] Database subsystem setup failed:', result.reason?.message || result.reason);
     }
   }
+
+  const recoverInterruptedRuns = async () => {
+    try {
+      const recovered = await recoverExpiredProjectRuns({ query });
+      if (recovered.length) console.warn(`[ProjectRuns] Recovered ${recovered.length} expired worker lease(s) as interrupted; no model call was resumed`);
+    } catch (error) {
+      console.warn('[ProjectRuns] Restart recovery check failed:', error.message);
+    }
+  };
+  await recoverInterruptedRuns();
+  const runRecoveryTimer = setInterval(recoverInterruptedRuns, 15000);
+  runRecoveryTimer.unref?.();
 
   // Load local store (offline fallback) — fast, in-memory/file based
   try { await loadLocal(); } catch {}

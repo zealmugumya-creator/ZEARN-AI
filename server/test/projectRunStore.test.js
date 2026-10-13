@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createProjectRun, getProjectRun, listProjectRuns, updateProjectRun,
+  createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns,
   validateProjectRunInput, redactProjectRunText,
 } from '../projectRunStore.js';
 
@@ -83,4 +83,17 @@ test('rejects unsupported fields and oversized checkpoints', async () => {
   assert.equal(unsupported.ok, false);
   const oversized = await updateProjectRun({ query, ownerKey: 'u', projectId: 'p', runId: 'r', expectedVersion: 1, patch: { checkpoint: { data: 'x'.repeat(40 * 1024) } } });
   assert.equal(oversized.ok, false);
+});
+
+test('restart recovery fails only expired running leases and preserves the interrupted phase as explicitly non-resumable', async () => {
+  let call;
+  const rows = [{ id: 'run-expired', project_id: 'p1', status: 'failed', checkpoint: { phase: 'interrupted', resumable: false } }];
+  const recovered = await recoverExpiredProjectRuns({ query: async (sql, params) => { call = { sql, params }; return { rows }; } });
+  assert.equal(recovered.length, 1);
+  assert.match(call.sql, /status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= NOW\(\)/);
+  assert.match(call.sql, /'interrupted_phase', checkpoint->>'phase'/);
+  assert.match(call.sql, /'resumable', false/);
+  assert.match(call.sql, /version=version\+1/);
+  assert.match(call.sql, /RETURNING id, project_id, status, checkpoint/);
+  assert.deepEqual(call.params, undefined);
 });

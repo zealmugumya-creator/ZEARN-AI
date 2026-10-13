@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `f76e8a5` (`origin` is GitHub; durable run-state and cancellation checkpoints are pushed).
-**Working state:** continuing Stage 2 with restart recovery and retry semantics.
+**Baseline:** `main` / `557cbe8` (`origin` is GitHub; durable run-state and cancellation checkpoints are pushed).
+**Working state:** implementing the restart-recovery checkpoint; not yet deployed.
 
 ## Current milestone — bounded static preview
 
@@ -41,6 +41,17 @@ Implemented locally:
 Verification: backend full suite **147 passed, 0 failed, 1 skipped** (route integration remains skipped because Express dependencies are absent); focused run/cancellation tests **12 passed**; backend syntax check passed; client production build passed and verified 14 pages plus 10 PWA/static assets. Commit `f76e8a5` is on `origin/main`; Pages returned HTTP 200 with the new cancel control, and Render `/health` returned `healthy`, `db: ok`, Node `v20.20.2` after restart.
 
 Not yet implemented: pause/resume, restart recovery/retry, a real owner-isolation HTTP test for the cancel endpoint, or durable continuation of interrupted model output. A cancelled request aborts active generation; a server restart does not resume the model call.
+
+## Local checkpoint — expired-lease restart recovery (pending verification/deploy)
+
+Implemented locally:
+
+- Added an additive `lease_expires_at` column/index migration. Existing running rows receive a one-time 10-minute rollout grace period.
+- Running workers renew a 45-second lease while polling their owner-scoped run state; checkpoints also refresh the lease.
+- Startup and a bounded 15-second recovery sweep atomically mark expired `running` rows `failed`, preserve the interrupted phase in a compact checkpoint, and explicitly record `resumable: false`. This avoids claiming model output can resume when that output was not durably checkpointed.
+- Added schema-audit/migration/store tests for the lease and restart transition.
+
+This local checkpoint has not yet passed its final full-suite/build rerun or been pushed. It does not implement pause/resume or automatic retry; those remain Stage 2 work.
 
 ## Verification performed before the durable run checkpoint
 

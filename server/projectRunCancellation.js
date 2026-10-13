@@ -17,14 +17,21 @@ export function monitorProjectRunCancellation({
     checking = true;
     try {
       const result = await query(
-        `SELECT status FROM zearn_project_runs
-         WHERE id=$1 AND owner_key=$2 AND project_id=$3`,
+        `UPDATE zearn_project_runs
+         SET lease_expires_at=NOW() + INTERVAL '45 seconds'
+         WHERE id=$1 AND owner_key=$2 AND project_id=$3 AND status='running'
+         RETURNING status`,
         [runId, ownerKey, projectId]
       );
-      if (result.rows[0]?.status === 'cancelled') {
+      if (result.rows[0]?.status === 'running') return;
+      const current = await query(
+        `SELECT status FROM zearn_project_runs WHERE id=$1 AND owner_key=$2 AND project_id=$3`,
+        [runId, ownerKey, projectId]
+      );
+      if (current.rows[0]?.status === 'cancelled') {
         controller.abort(new DOMException('Project build cancelled by user', 'AbortError'));
         stop();
-      } else if (!result.rows[0]) {
+      } else if (!current.rows[0]) {
         controller.abort(new DOMException('Project run record no longer exists', 'AbortError'));
         stop();
       }

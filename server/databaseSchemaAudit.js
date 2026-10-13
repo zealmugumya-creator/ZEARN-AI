@@ -31,7 +31,7 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     ]),
     zearn_project_runs: Object.freeze([
       'id', 'owner_key', 'project_id', 'request_summary', 'specification', 'runtime_profile',
-      'status', 'checkpoint', 'failure_summary', 'version', 'started_at', 'finished_at', 'created_at', 'updated_at',
+      'status', 'checkpoint', 'failure_summary', 'version', 'started_at', 'finished_at', 'lease_expires_at', 'created_at', 'updated_at',
     ]),
     zearn_artifacts: Object.freeze([
       'id', 'owner_key', 'project_id', 'filename', 'format', 'size_bytes', 'content', 'created_at',
@@ -46,6 +46,7 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     'idx_conversations_project_updated',
     'idx_zearn_tasks_project_status',
     'idx_zearn_project_runs_owner_project_created',
+    'idx_zearn_project_runs_lease_expiry',
     'idx_zearn_artifacts_owner_project_created',
   ]),
 });

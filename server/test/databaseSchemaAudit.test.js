@@ -108,6 +108,16 @@ test('project-run migration persists bounded owner-scoped lifecycle and checkpoi
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
 });
 
+test('project-run lease migration adds a bounded restart-recovery index without deleting run history', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261013_003_project_run_leases.sql'), 'utf8');
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS lease_expires_at TIMESTAMPTZ/i);
+  assert.match(sql, /WHERE status = 'running' AND lease_expires_at IS NULL/i);
+  assert.match(sql, /INTERVAL '10 minutes'/i);
+  assert.match(sql, /idx_zearn_project_runs_lease_expiry/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
 test('runtime knowledge cleanup keeps the newest exact duplicate, not shared-prefix facts', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const source = await readFile(path.resolve(testDir, '../knowledgeLoader.js'), 'utf8');
