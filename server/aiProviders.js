@@ -140,7 +140,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     if (e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION')) providers.push({ id: 'custom_llm_vision',
       name: `CompatibleLLM Vision (${e('CUSTOM_LLM_MODEL_VISION')})`, slot: 'CompatibleLLMVision',
       run: () => isCloudflareWorkersAI(e('CUSTOM_LLM_BASE_URL'), e('CUSTOM_LLM_MODEL_VISION'))
-        ? cloudflareWorkersAIVision(sys, userMessage, history, temp, options.image, mime, e('CUSTOM_LLM_MODEL_VISION'))
+        ? cloudflareWorkersAIVision(sys, userMessage, history, temp, options.image, mime, e('CUSTOM_LLM_MODEL_VISION'), options)
         : compatibleLLM(sys, userMessage, history, temp, {
           image: options.image, imageMime: mime, taskType: 'vision', model: e('CUSTOM_LLM_MODEL_VISION'),
         }),
@@ -471,16 +471,15 @@ export function isCloudflareWorkersAI(baseUrl, model) {
   } catch { return false; }
 }
 
-async function cloudflareWorkersAIVision(sys, user, hist, temp, image, imageMime, model) {
+async function cloudflareWorkersAIVision(sys, user, hist, temp, image, imageMime, model, options = {}) {
   const base = new URL(e('CUSTOM_LLM_BASE_URL'));
-  const accountPath = base.pathname.replace(/\/ai\/v1\/?$/, '');
-  const url = new URL(`${accountPath}/ai/run/${model}`, base.origin);
+  const url = new URL(`${base.pathname.replace(/\/+$/, '')}/chat/completions`, base.origin);
   const headers = { 'Content-Type': 'application/json' };
   if (e('CUSTOM_LLM_KEY')) headers.Authorization = `Bearer ${e('CUSTOM_LLM_KEY')}`;
-  const messages = msgs(sys, user, Array.isArray(hist) ? hist : [], 8);
+  const messages = buildCompatibleMessages(sys, user, Array.isArray(hist) ? hist : [], image, imageMime);
   const response = await fetch(url, {
     method: 'POST', headers,
-    body: JSON.stringify({ messages, image: `data:${imageMime};base64,${image}`, temperature: temp, max_tokens: 2048 }),
+    body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096 }),
     signal: AbortSignal.timeout(120000),
     redirect: 'error',
   });
@@ -489,7 +488,11 @@ async function cloudflareWorkersAIVision(sys, user, hist, temp, image, imageMime
     const detail = payload.errors?.[0]?.message || payload.error?.message || `HTTP ${response.status}`;
     throw new Error(`Cloudflare Workers AI vision: ${detail}`);
   }
-  const text = payload.result?.response || payload.result?.text || payload.response || payload.choices?.[0]?.message?.content;
+  emitResolvedModel(options, payload.model);
+  const content = payload.choices?.[0]?.message?.content;
+  const text = typeof content === 'string' ? content
+    : Array.isArray(content) ? content.filter(part => part?.type === 'text').map(part => part.text).join('\n')
+      : payload.result?.response || payload.result?.text || payload.response;
   if (typeof text !== 'string' || !text.trim()) throw new Error('Cloudflare Workers AI vision returned an empty response');
   return text;
 }

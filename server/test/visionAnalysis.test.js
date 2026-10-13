@@ -73,6 +73,45 @@ test('real vision router sends image bytes and MIME to a compatible multimodal m
   });
 });
 
+test('Cloudflare Workers AI vision uses its OpenAI-compatible multimodal image content format', async () => {
+  const image = 'aGVsbG8taW1hZ2UtYnl0ZXM=';
+  const previousFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      model: '@cf/meta/llama-4-scout-17b-16e-instruct',
+      choices: [{ message: { content: '{"scene_description":"A red circle on white."}' } }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await withVisionEnv({
+      CUSTOM_LLM_BASE_URL: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1',
+      CUSTOM_LLM_MODEL_VISION: '@cf/meta/llama-4-scout-17b-16e-instruct',
+      CUSTOM_LLM_KEY: 'test-token',
+    }, async () => {
+      let actualModel;
+      const result = await callAI('Describe the actual image.', 'What is shown?', [], {
+        image, imageMime: 'image/png', taskType: 'vision',
+        onModelResolved: model => { actualModel = model; },
+      });
+      assert.match(result.provider, /CompatibleLLM Vision/);
+      assert.match(result.response, /red circle/);
+      assert.equal(actualModel, '@cf/meta/llama-4-scout-17b-16e-instruct');
+    });
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+
+  assert.equal(request.url, 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1/chat/completions');
+  assert.equal(request.options.headers.Authorization, 'Bearer test-token');
+  assert.equal(request.body.model, '@cf/meta/llama-4-scout-17b-16e-instruct');
+  assert.deepEqual(request.body.messages.at(-1).content, [
+    { type: 'text', text: 'What is shown?' },
+    { type: 'image_url', image_url: { url: `data:image/png;base64,${image}` } },
+  ]);
+});
+
 test('vision router skips a text-only refusal and continues to the next vision provider', async () => {
   const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
   const requests = [];
