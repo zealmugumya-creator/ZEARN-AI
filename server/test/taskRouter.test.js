@@ -4,11 +4,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
 import { addProjectManifest, parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
-import { buildCompatibleMessages, isCloudflareWorkersAI } from '../aiProviders.js';
+import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
 
 test('classifies task intents without treating generic requests as coding', () => {
   assert.equal(classifyTask('hello'), 'general');
@@ -56,6 +57,42 @@ test('selects a task-specific configured model, then provider default', () => {
   assert.equal(getConfiguredModel('openrouter', 'general', env), 'provider-default');
   assert.equal(getConfiguredModel('unknown', 'general', {}), null);
   assert.equal(getConfiguredModel('openrouter', 'coding', { OPENROUTER_AUTO_ROUTING: 'true' }), 'openrouter/auto');
+});
+
+test('provider model overrides match the runtime model selection for text and vision', () => {
+  const overrides = {
+    TOGETHER_MODEL: 'together-text-custom',
+    TOGETHER_MODEL_VISION: 'together-vision-custom',
+    MISTRAL_MODEL_CODING: 'mistral-coding-custom',
+    COHERE_MODEL: 'cohere-custom',
+    OPENAI_MODEL: 'openai-custom',
+    GROK_MODEL_VISION: 'grok-vision-custom',
+  };
+  const previous = Object.fromEntries(Object.keys(overrides).map(key => [key, process.env[key]]));
+  try {
+    Object.assign(process.env, overrides);
+    assert.equal(getSelectedModelForProvider('Together'), 'together-text-custom');
+    assert.equal(getSelectedModelForProvider('Together', 'general', true), 'together-vision-custom');
+    assert.equal(getSelectedModelForProvider('Mistral', 'coding'), 'mistral-coding-custom');
+    assert.equal(getSelectedModelForProvider('Cohere'), 'cohere-custom');
+    assert.equal(getSelectedModelForProvider('OpenAI'), 'openai-custom');
+    assert.equal(getSelectedModelForProvider('Grok', 'general', true), 'grok-vision-custom');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('provider credentials supported by the runtime are documented in the server environment template', () => {
+  const example = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  for (const key of [
+    'TOGETHER_API_KEY', 'COHERE_API_KEY',
+    'GROQ_API_KEY_1', 'GROQ_API_KEY_2', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4',
+    'GEMINI_API_KEY_1', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4',
+    'GEMINI_API_KEY_5', 'GEMINI_API_KEY_6', 'GEMINI_API_KEY_7',
+  ]) assert.match(example, new RegExp(`^${key}=`, 'm'), `${key} should be documented`);
 });
 
 test('compatible vision requests encode the image as an OpenAI-style data URL', () => {

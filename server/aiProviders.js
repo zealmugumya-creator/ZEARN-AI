@@ -153,7 +153,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       run: () => anthropic(anthropicKey, sys, userMessage, history, temp, 'vision', options.image, mime, options) });
     if (orKey) providers.push({ id: 'openrouter', name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
       run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision'), options.onModelResolved) });
-    if (togKey) providers.push({ id: 'together', name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
+    if (togKey) providers.push({ id: 'together', name: 'Together (vision)', slot: 'TogetherVision',
       run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime, options) });
 
     if (providers.length === 0) {
@@ -290,7 +290,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     try {
       console.log(`🤖 Trying ${p.name} (temp=${temp})...`);
       options.onModelResolved?.(null);
-      const text = await p.fn(key, sys, userMessage, history, temp, options);
+      const text = await p.fn(key, sys, userMessage, history, temp, { ...options, taskType });
       console.log(`✅ ${p.name} OK`);
       recordModelSuccess(p.name, Date.now() - t0);
       return { response: text, provider: p.name };
@@ -353,7 +353,7 @@ export function getProviderStatus() {
 
   for (const p of SINGLE_PROVIDERS) {
     const id = ({ CompatibleLLM: 'custom_llm', Together: 'together', Mistral: 'mistral', Cohere: 'cohere', OpenRouter: 'openrouter', OpenAI: 'openai', Grok: 'grok', Anthropic: 'anthropic' })[p.name];
-    const models = { custom_llm: getConfiguredModel('custom_llm', 'general') || e('CUSTOM_LLM_MODEL') || 'provider default', together: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', mistral: 'mistral-small-latest', cohere: 'command-r-08-2024', openrouter: getConfiguredModel('openrouter', 'general') || 'meta-llama/llama-3.3-70b-instruct:free', openai: 'gpt-4o-mini', grok: getConfiguredModel('grok', 'general') || 'grok-4.7', anthropic: getConfiguredModel('anthropic', 'general') || 'claude-sonnet-5-5' };
+    const models = { custom_llm: getConfiguredModel('custom_llm', 'general') || e('CUSTOM_LLM_MODEL') || 'provider default', together: getConfiguredModel('together', 'general') || 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', mistral: getConfiguredModel('mistral', 'general') || 'mistral-small-latest', cohere: getConfiguredModel('cohere', 'general') || 'command-r-08-2024', openrouter: getConfiguredModel('openrouter', 'general') || 'meta-llama/llama-3.3-70b-instruct:free', openai: getConfiguredModel('openai', 'general') || 'gpt-4o-mini', grok: getConfiguredModel('grok', 'general') || 'grok-4.7', anthropic: getConfiguredModel('anthropic', 'general') || 'claude-sonnet-5-5' };
     rows.push({ id, name: p.name, configured: !!p.key(), status: state(id, p.name, !!p.key()), model: models[id] });
   }
   const visionConfigured = !!(e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION'));
@@ -376,10 +376,10 @@ export function getSelectedModelForProvider(providerName, taskType = 'general', 
     || (hasImage ? 'meta-llama/llama-3.2-11b-vision-instruct:free' : 'meta-llama/llama-3.3-70b-instruct:free');
   if (provider.startsWith('grok')) return getConfiguredModel('grok', task) || 'grok-4.7';
   if (provider.startsWith('anthropic')) return getConfiguredModel('anthropic', task) || 'claude-sonnet-5-5';
-  if (provider.startsWith('together')) return hasImage ? 'meta-llama/Llama-3.2-11B-Vision-Instruct-Turbo' : 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free';
-  if (provider.startsWith('mistral')) return 'mistral-small-latest';
-  if (provider.startsWith('cohere')) return 'command-r-08-2024';
-  if (provider.startsWith('openai')) return 'gpt-4o-mini';
+  if (provider.startsWith('together')) return getConfiguredModel('together', task) || (hasImage ? 'meta-llama/Llama-3.2-11B-Vision-Instruct-Turbo' : 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free');
+  if (provider.startsWith('mistral')) return getConfiguredModel('mistral', task) || 'mistral-small-latest';
+  if (provider.startsWith('cohere')) return getConfiguredModel('cohere', task) || 'command-r-08-2024';
+  if (provider.startsWith('openai')) return getConfiguredModel('openai', task) || 'gpt-4o-mini';
   return null;
 }
 
@@ -751,6 +751,7 @@ async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMi
 
 // ── TOGETHER (VISION) — second free multimodal fallback ──
 async function togetherVision(key, sys, user, hist, temp, imageBase64, imageMime, options = {}) {
+  const model = getConfiguredModel('together', 'vision') || 'meta-llama/Llama-3.2-11B-Vision-Instruct-Turbo';
   const dataUri = `data:${imageMime};base64,${imageBase64}`;
   const messages = [];
   if (sys) messages.push({ role: 'system', content: sys });
@@ -763,7 +764,7 @@ async function togetherVision(key, sys, user, hist, temp, imageBase64, imageMime
   });
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'meta-llama/Llama-3.2-11B-Vision-Instruct-Turbo', messages, temperature: temp, max_tokens: 4096 });
+    { model, messages, temperature: temp, max_tokens: 4096 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   const text = j.choices?.[0]?.message?.content;
@@ -773,9 +774,10 @@ async function togetherVision(key, sys, user, hist, temp, imageBase64, imageMime
 
 // ── TOGETHER ──────────────────────────────────────────────────
 async function together(key, sys, user, hist, temp = 0.65, options = {}) {
+  const model = getConfiguredModel('together', options.taskType || classifyTask(user)) || 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free';
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
+    { model, messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
@@ -783,10 +785,10 @@ async function together(key, sys, user, hist, temp = 0.65, options = {}) {
 
 // ── MISTRAL ───────────────────────────────────────────────────
 async function mistral(key, sys, user, hist, temp = 0.65, options = {}) {
+  const model = getConfiguredModel('mistral', options.taskType || classifyTask(user)) || 'mistral-small-latest';
   const j = await post('api.mistral.ai', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    // FIX: upgraded from mistral-small to mistral-large for better code quality
-    { model: 'mistral-small-latest', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
+    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error || j.message) throw new Error(j.error?.message || j.message);
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
@@ -794,10 +796,11 @@ async function mistral(key, sys, user, hist, temp = 0.65, options = {}) {
 
 // ── COHERE ────────────────────────────────────────────────────
 async function cohere(key, sys, user, hist, temp = 0.65, options = {}) {
+  const model = getConfiguredModel('cohere', options.taskType || classifyTask(user)) || 'command-r-08-2024';
   const j = await post('api.cohere.com', '/v1/chat',
     { Authorization: `Bearer ${key}` },
     {
-      model: 'command-r-08-2024',
+      model,
       message: user,
       preamble: sys || undefined,
       chat_history: hist.slice(-6).map(h => ({ role: h.role === 'user' ? 'USER' : 'CHATBOT', message: h.content })),
@@ -857,9 +860,10 @@ export function buildLocalModelHeaders({ baseUrl, apiKey = '', accessClientId = 
 
 // ── OPENAI ────────────────────────────────────────────────────
 async function openai(key, sys, user, hist, temp = 0.65, options = {}) {
+  const model = getConfiguredModel('openai', options.taskType || classifyTask(user)) || 'gpt-4o-mini';
   const j = await post('api.openai.com', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model: 'gpt-4o-mini', messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
+    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
