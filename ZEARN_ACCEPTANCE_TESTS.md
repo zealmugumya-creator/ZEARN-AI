@@ -4,7 +4,7 @@
 
 Admin security metrics: PARTIAL. Historical fingerprint mismatch events now display as medium heuristic signals and are excluded from the high/critical KPI; new User-Agent changes are deduplicated for 15 minutes per session. The focused suite passes 3/3. Hosted deployment verification remains outstanding.
 
-**Updated:** 2026-10-13. The local checkout is based on pushed `62fef9b`; the security-metric fix remains local/uncommitted. Status distinguishes automated/source checks from real provider, device, database, and deployment demonstrations. No row is marked PASS solely because the application builds.
+**Updated:** 2026-10-13. The reviewed changes are pushed in `6326f64`. Live Pages content and Render health are verified, but exact backend SHA, authenticated Vision persistence, and CI result are not. Status distinguishes automated/source checks from real provider, device, database, and deployment demonstrations. No row is marked PASS solely because the application builds.
 
 | Workflow | Repeatable acceptance test | Current status | Evidence / gap |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Admin security metrics: PARTIAL. Historical fingerprint mismatch events now disp
 | Curiosity/crawl | A scheduled cycle writes outcome/evidence or actionable error; real search populates/reuses cache and respects TTL | PARTIAL | Persistence helper tests and user Render logs/screenshots exist; current deployed scheduler/database mapping not verified. |
 | System self-awareness | Report actual configured provider/runtime/audit state with stale/unknown markers; never claim consciousness or unsupported access | PARTIAL | Operational awareness helper tests; live diagnostics and UI status are not demonstrated. |
 | Security/tenancy | Exercise unauthenticated and cross-owner requests across each private route; verify no secret leakage, prompt-injected content cannot authorize tools | PARTIAL | Selected auth/ownership/SSRF/file tests pass; complete HTTP route matrix and adversarial agent tests remain. |
-| Deployment/recovery | Record commit SHA, deploy, health check, interrupted-turn recovery, rollback path and visible UI behavior | NOT TESTED | GitHub `main` baseline is `62fef9b`; current local changes are not deployed. Render/Pages deployment, live health, rollback, and visible UI behavior were not verified in this turn. |
+| Deployment/recovery | Record commit SHA, deploy, health check, interrupted-turn recovery, rollback path and visible UI behavior | PARTIAL | `6326f64` was pushed to `main`; the live Pages admin HTML contains the updated security-metric labels and Render `/health` returned 200 with `db: ok`. Exact Render deployed SHA, CI result, authenticated Vision persistence, and rollback remain unverified. |
 
 ## Most recent local checks
 
