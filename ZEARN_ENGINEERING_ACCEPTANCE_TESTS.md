@@ -22,7 +22,7 @@ Statuses below reflect evidence available on 2026-10-13. **PASS means the comple
 - Preview helper unit tests: **5/5 pass** (static eligibility, path safety, TTL/ownership, bounds).
 - Client source tests: **6/6 pass**, including iframe sandbox/stop wiring assertions.
 - Backend syntax check: **pass**.
-- Full backend suite with loopback enabled: **155 passed, 0 failed, 1 skipped** as of the pause/resume/retry checkpoint plus local route-handler changes. The skip is the Express route integration test because server dependencies are not installed in this checkout. The local npm install failed TLS verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); verification was not disabled. Local HTTP model mocks passed on the loopback-enabled rerun.
+- Full backend suite with loopback enabled: **155 passed, 0 failed, 1 skipped** as of commit `7453bb3`. The skip is the Express route integration test because server dependencies are not installed in this checkout. The local npm install failed TLS verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); verification was not disabled. Local HTTP model mocks passed on the loopback-enabled rerun.
 - Client production build and static verification: **pass** (14 HTML pages, 10 PWA/static files).
 - Owner-scoped project-run route handlers: **3 unit tests pass**; actual HTTP route integration remains skipped locally for missing server dependencies and **not verified**.
 - Real browser automation and interaction/screenshot verification: **not yet run**.
