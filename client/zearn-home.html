@@ -219,7 +219,7 @@ body{min-height:100vh;position:relative}
         <div class="row"><span class="row-l"><span class="ic">💚</span>Health</span><span class="v-g" id="ov-health">…</span></div>
         <div class="row"><span class="row-l"><span class="ic">🔒</span>Security</span><span class="v-g">Secure</span></div>
         <div class="row"><span class="row-l"><span class="ic">📚</span>Knowledge</span><span class="v-g" id="ov-facts">…</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🤖</span>Models ready</span><span class="v-g" id="ov-models">…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🤖</span>Providers tested</span><span class="v-g" id="ov-models">…</span></div>
       </div>
 
       <div class="card">
@@ -342,7 +342,7 @@ body{min-height:100vh;position:relative}
         <div class="card-title">INTELLIGENCE</div>
         <div class="row"><span class="row-l"><span class="ic">📚</span>Knowledge</span><span class="v-g" id="intel-facts">…</span></div>
         <div class="row"><span class="row-l"><span class="ic">🧬</span>Vector RAG</span><span class="v-g" id="intel-vectors">…</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🤖</span>Models ready</span><span class="v-g" id="intel-models">…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🤖</span>Providers tested</span><span class="v-g" id="intel-models">…</span></div>
         <div class="row" style="cursor:pointer" onclick="triggerLearning()"><span class="row-l"><span class="ic">🧠</span>Trigger Learning</span><span class="v-m">›</span></div>
         <div id="intel-msg" class="v-m" style="font-size:11px;margin-top:4px;min-height:14px"></div>
       </div>
@@ -590,11 +590,11 @@ async function checkBackend(){
   }catch{
     set('be-status','Waking','v-m'); set('ov-health','offline','v-m');
   }
-  // Models ready — real provider availability
+  // Only a successful explicit inference test counts as verified.
   try{
     const p = await (await fetch(`${API}/api/providers`,{signal:AbortSignal.timeout(8000)})).json();
-    const ready = p.filter(x=>x.status==='ready').length;
-    set('ov-models', ready + '/' + p.length + ' ready', ready>0 ? 'v-g' : 'v-m');
+    const tested = p.filter(x=>x.status==='tested-ok').length;
+    set('ov-models', tested + '/' + p.length + ' tested', tested>0 ? 'v-g' : 'v-m');
   }catch{}
 }
 checkBackend(); setInterval(checkBackend, 30000);
@@ -609,7 +609,7 @@ async function loadHomeIntel(){
   }catch{ set('intel-facts','—'); }
   try{
     const p=await (await fetch(`${API}/api/providers`,{signal:AbortSignal.timeout(8000)})).json();
-    set('intel-models', p.filter(x=>x.status==='ready').length+'/'+p.length+' ready');
+    set('intel-models', p.filter(x=>x.status==='tested-ok').length+'/'+p.length+' tested');
   }catch{}
   try{
     const t=await (await fetch(`${API}/api/thoughts`,{signal:AbortSignal.timeout(8000)})).json();

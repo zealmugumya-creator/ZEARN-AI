@@ -15,6 +15,7 @@ import https from 'https';
 import { createHash } from 'crypto';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getProviderOrder, getOpenRouterPlugins } from './taskRouter.js';
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
+import { getLastProviderTests, safeProviderErrorCategory } from './aiDiagnostics.js';
 
 const e = k => process.env[k];
 const SYS_MAX = 3200;
@@ -36,24 +37,24 @@ function cooldown(name, ms) {
 
 // ── MULTI-KEY SUPPORT ─────────────────────────────────────────
 // Returns first available key for providers that support multiple keys
-function getGroqKey() {
+function getGroqKey(ignoreCooldown = false) {
   for (let i = 1; i <= 4; i++) {
     const k = e(`GROQ_API_KEY_${i}`);
-    if (k && ready(`Groq_${i}`)) return { key: k, slot: `Groq_${i}` };
+    if (k && (ignoreCooldown || ready(`Groq_${i}`))) return { key: k, slot: `Groq_${i}` };
   }
   // Fallback to single GROQ_API_KEY
   const k = e('GROQ_API_KEY');
-  if (k && ready('Groq')) return { key: k, slot: 'Groq' };
+  if (k && (ignoreCooldown || ready('Groq'))) return { key: k, slot: 'Groq' };
   return null;
 }
 
-function getGeminiKey() {
+function getGeminiKey(ignoreCooldown = false) {
   for (let i = 1; i <= 7; i++) {
     const k = e(`GEMINI_API_KEY_${i}`);
-    if (k && ready(`Gemini_${i}`)) return { key: k, slot: `Gemini_${i}` };
+    if (k && (ignoreCooldown || ready(`Gemini_${i}`))) return { key: k, slot: `Gemini_${i}` };
   }
   const k = e('GEMINI_API_KEY');
-  if (k && ready('Gemini')) return { key: k, slot: 'Gemini' };
+  if (k && (ignoreCooldown || ready('Gemini'))) return { key: k, slot: 'Gemini' };
   return null;
 }
 
@@ -84,7 +85,7 @@ const SINGLE_PROVIDERS = [
   { name: 'Cohere',     key: () => e('COHERE_API_KEY'),     fn: (k, s, u, h, t) => cohere(k, s, u, h, t) },
   { name: 'OpenRouter', key: () => e('OPENROUTER_API_KEY'), fn: (k, s, u, h, t, opts = {}) => {
     const task = opts.taskType || classifyTask(u);
-    return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId);
+    return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId, opts.onModelResolved);
   } },
   { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t) => openai(k, s, u, h, t) },
   { name: 'Grok',       key: () => e('GROK_API_KEY'),       fn: (k, s, u, h, t, opts = {}) => grok(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime) },
@@ -131,9 +132,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const providers = [];
     // Only attempt local vision when explicitly configured; a text-only local
     // model URL must not incur a long timeout trying an uninstalled vision model.
-    if (e('LOCAL_LLM_URL') && e('LOCAL_VISION_MODEL')) providers.push({ name: `Local (${e('LOCAL_VISION_MODEL')})`, slot: 'LocalVision',
+    if (e('LOCAL_LLM_URL') && e('LOCAL_VISION_MODEL')) providers.push({ id: 'local', name: `Local (${e('LOCAL_VISION_MODEL')})`, slot: 'LocalVision',
       run: () => localVision(sys, userMessage, history, temp, options.image, mime) });
-    if (e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION')) providers.push({
+    if (e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION')) providers.push({ id: 'custom_llm_vision',
       name: `CompatibleLLM Vision (${e('CUSTOM_LLM_MODEL_VISION')})`, slot: 'CompatibleLLMVision',
       run: () => isCloudflareWorkersAI(e('CUSTOM_LLM_BASE_URL'), e('CUSTOM_LLM_MODEL_VISION'))
         ? cloudflareWorkersAIVision(sys, userMessage, history, temp, options.image, mime, e('CUSTOM_LLM_MODEL_VISION'))
@@ -141,15 +142,15 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
           image: options.image, imageMime: mime, taskType: 'vision', model: e('CUSTOM_LLM_MODEL_VISION'),
         }),
     });
-    if (gem) providers.push({ name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
+    if (gem) providers.push({ id: 'gemini', name: `Gemini (${gem.slot}, vision)`, slot: gem.slot,
       run: () => geminiVision(gem.k, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('gemini', 'vision')) });
-    if (grokKey) providers.push({ name: 'Grok (vision)', slot: 'Grok',
+    if (grokKey) providers.push({ id: 'grok', name: 'Grok (vision)', slot: 'Grok',
       run: () => grok(grokKey, sys, userMessage, history, temp, 'vision', options.image, mime) });
-    if (anthropicKey) providers.push({ name: 'Anthropic (vision)', slot: 'Anthropic',
+    if (anthropicKey) providers.push({ id: 'anthropic', name: 'Anthropic (vision)', slot: 'Anthropic',
       run: () => anthropic(anthropicKey, sys, userMessage, history, temp, 'vision', options.image, mime) });
-    if (orKey) providers.push({ name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
-      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision')) });
-    if (togKey) providers.push({ name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
+    if (orKey) providers.push({ id: 'openrouter', name: 'OpenRouter (Llama-3.2-Vision)', slot: 'OpenRouterVision',
+      run: () => openrouterVision(orKey, sys, userMessage, history, temp, options.image, mime, getConfiguredModel('openrouter', 'vision'), options.onModelResolved) });
+    if (togKey) providers.push({ id: 'together', name: 'Together (Llama-3.2-Vision)', slot: 'TogetherVision',
       run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime) });
 
     if (providers.length === 0) {
@@ -157,6 +158,12 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
         response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working Gemini, Grok, Anthropic, OpenRouter, Together, or local vision provider.',
         provider: 'offline',
       };
+    }
+
+    if (options.onlyProvider) {
+      const selected = providers.find(provider => provider.id === options.onlyProvider);
+      if (!selected) return { response: `Provider ${options.onlyProvider} is not configured for vision testing.`, provider: 'offline' };
+      providers.splice(0, providers.length, selected);
     }
 
     // Ready providers first, then cooled-down ones as a last resort.
@@ -174,10 +181,10 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
         console.log(`✅ ${a.name} OK`);
         return { response: text, provider: a.name };
       } catch (err) {
-        visionTried.push(`${a.name} (${summarizeVisionProviderError(err)})`);
+        visionTried.push(`${a.name} (${safeProviderErrorCategory(err)})`);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
         cooldown(a.slot, isRate ? RATE_CD : ERR_CD);
-        console.error(`❌ ${a.name}: ${String(err.message).slice(0, 120)}`);
+        console.error(`❌ ${a.name}: ${safeProviderErrorCategory(err)}`);
       }
     }
 
@@ -185,6 +192,22 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       response: `⚠️ I received the image but could not analyze it. Provider diagnostics: ${visionTried.join('; ') || 'no configured providers'}. Check the corresponding API key, quota, and vision-model setting in the backend environment.`,
       provider: 'offline',
     };
+  }
+
+  // Explicit administrator probes pin one provider so another fallback
+  // cannot make a broken credential look healthy.
+  if (options.onlyProvider === 'local') {
+    if (!e('LOCAL_LLM_URL')) return { response: 'Local model is not configured.', provider: 'offline' };
+    try {
+      const response = await localLLM(sys, userMessage, history, temp);
+      return { response, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
+    } catch (error) {
+      return { response: `Local: ${safeProviderErrorCategory(error)}`, provider: 'offline' };
+    }
+  }
+  if (options.onlyProvider) {
+    const selected = await tryPrimaryProvider(taskType, sys, userMessage, history, temp, options, tried, options.onlyProvider);
+    return selected || { response: `Provider ${options.onlyProvider} is not configured or did not respond.`, provider: 'offline' };
   }
 
   // Prefer the local/self-hosted model before any paid or hosted API.
@@ -198,7 +221,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       return { response: text, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
     } catch (err) {
       recordModelFailure('LocalLLM');
-      console.error(`❌ Local LLM: ${String(err.message).slice(0, 120)} — falling back to cloud`);
+      console.error(`❌ Local LLM: ${safeProviderErrorCategory(err)} — falling back to cloud`);
     }
   }
 
@@ -227,7 +250,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelFailure(groqSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(err.message);
       cooldown(groqSlot.slot, isRate ? RATE_CD : ERR_CD);
-      console.error(`❌ ${groqSlot.slot}: ${String(err.message).slice(0, 100)}`);
+      console.error(`❌ ${groqSlot.slot}: ${safeProviderErrorCategory(err)}`);
     }
   }
 
@@ -246,7 +269,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelFailure(geminiSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
       cooldown(geminiSlot.slot, isRate ? RATE_CD : ERR_CD);
-      console.error(`❌ ${geminiSlot.slot}: ${String(err.message).slice(0, 100)}`);
+      console.error(`❌ ${geminiSlot.slot}: ${safeProviderErrorCategory(err)}`);
     }
   }
 
@@ -267,7 +290,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelFailure(p.name);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
       cooldown(p.name, isRate ? RATE_CD : ERR_CD);
-      console.error(`❌ ${p.name}: ${String(err.message).slice(0, 100)}`);
+      console.error(`❌ ${p.name}: ${safeProviderErrorCategory(err)}`);
     }
   }
 
@@ -295,29 +318,37 @@ function summarizeVisionProviderError(error) {
 
 function isVisionCapabilityRefusal(text) {
   const output = typeof text === 'string' ? text.slice(0, 6000) : '';
-  return /\btext[- ]based\s+(?:AI\s+)?(?:assistant|model)\b|\b(?:can't|cannot|do not|don't)\s+(?:see|view|access|analyze)\s+(?:the\s+)?(?:image|photo|picture)\b|\b(?:no|not have)\s+(?:the\s+)?capability\s+to\s+(?:visually|view|analyze)\b|\bonly respond based on (?:the )?text input\b/i.test(output);
+  return /\btext[- ]based\s+(?:AI\s+)?(?:assistant|model)\b|\b(?:can't|cannot|do not|don't)\s+(?:see|view|access|analyze)\s+(?:the\s+)?(?:images?|photos?|pictures?)\b|\b(?:no|not have)\s+(?:the\s+)?capability\s+to\s+(?:visually|view|analyze)\b|\bonly respond based on (?:the )?text input\b/i.test(output);
 }
 
 export function getProviderStatus() {
   const rows = [];
-  if (e('LOCAL_LLM_URL')) rows.push({ name: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, configured: true, status: ready('LocalLLM') ? 'ready' : 'cooldown' });
+  const state = (id, slot, configured) => {
+    if (!configured) return 'not configured';
+    const test = getLastProviderTests()[id];
+    if (test) return test.success ? 'tested-ok' : 'test-failed';
+    return ready(slot) ? 'configured' : 'cooldown';
+  };
+  if (e('LOCAL_LLM_URL')) rows.push({ id: 'local', name: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, configured: true, status: state('local', 'LocalLLM', true), model: e('LOCAL_LLM_MODEL') || 'qwen2.5:7b' });
   for (let i = 1; i <= 4; i++) {
     const k = e(`GROQ_API_KEY_${i}`);
-    if (k) rows.push({ name: `Groq_${i}`, configured: true, status: ready(`Groq_${i}`) ? 'ready' : 'cooldown' });
+    if (k) rows.push({ id: 'groq', name: `Groq_${i}`, configured: true, status: state('groq', `Groq_${i}`, true), model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile' });
   }
-  if (e('GROQ_API_KEY')) rows.push({ name: 'Groq', configured: true, status: ready('Groq') ? 'ready' : 'cooldown' });
+  if (e('GROQ_API_KEY')) rows.push({ id: 'groq', name: 'Groq', configured: true, status: state('groq', 'Groq', true), model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile' });
 
   for (let i = 1; i <= 7; i++) {
     const k = e(`GEMINI_API_KEY_${i}`);
-    if (k) rows.push({ name: `Gemini_${i}`, configured: true, status: ready(`Gemini_${i}`) ? 'ready' : 'cooldown' });
+    if (k) rows.push({ id: 'gemini', name: `Gemini_${i}`, configured: true, status: state('gemini', `Gemini_${i}`, true), model: getConfiguredModel('gemini', 'general') || 'gemini-2.0-flash' });
   }
-  if (e('GEMINI_API_KEY')) rows.push({ name: 'Gemini', configured: true, status: ready('Gemini') ? 'ready' : 'cooldown' });
+  if (e('GEMINI_API_KEY')) rows.push({ id: 'gemini', name: 'Gemini', configured: true, status: state('gemini', 'Gemini', true), model: getConfiguredModel('gemini', 'general') || 'gemini-2.0-flash' });
 
   for (const p of SINGLE_PROVIDERS) {
-    rows.push({ name: p.name, configured: !!p.key(), status: !p.key() ? 'not configured' : !ready(p.name) ? 'cooldown' : 'ready' });
+    const id = ({ CompatibleLLM: 'custom_llm', Together: 'together', Mistral: 'mistral', Cohere: 'cohere', OpenRouter: 'openrouter', OpenAI: 'openai', Grok: 'grok', Anthropic: 'anthropic' })[p.name];
+    const models = { custom_llm: getConfiguredModel('custom_llm', 'general') || e('CUSTOM_LLM_MODEL') || 'provider default', together: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', mistral: 'mistral-small-latest', cohere: 'command-r-08-2024', openrouter: getConfiguredModel('openrouter', 'general') || 'meta-llama/llama-3.3-70b-instruct:free', openai: 'gpt-4o-mini', grok: getConfiguredModel('grok', 'general') || 'grok-4.7', anthropic: getConfiguredModel('anthropic', 'general') || 'claude-sonnet-5-5' };
+    rows.push({ id, name: p.name, configured: !!p.key(), status: state(id, p.name, !!p.key()), model: models[id] });
   }
   const visionConfigured = !!(e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION'));
-  rows.push({ name: 'CompatibleLLM Vision', configured: visionConfigured, status: !visionConfigured ? 'not configured' : !ready('CompatibleLLMVision') ? 'cooldown' : 'ready' });
+  rows.push({ id: 'custom_llm_vision', name: 'CompatibleLLM Vision', configured: visionConfigured, status: state('custom_llm_vision', 'CompatibleLLMVision', visionConfigured), model: e('CUSTOM_LLM_MODEL_VISION') || null });
   return rows;
 }
 
@@ -455,23 +486,23 @@ async function compatibleLLM(sys, user, hist, temp = 0.65, options = {}) {
   return text;
 }
 
-async function tryPrimaryProvider(taskType, sys, user, history, temp, options, tried) {
-  const provider = getPrimaryProvider(taskType);
+async function tryPrimaryProvider(taskType, sys, user, history, temp, options, tried, providerOverride = null) {
+  const provider = providerOverride || getPrimaryProvider(taskType);
   if (!provider) return null;
 
   let candidate;
   if (provider === 'groq') {
-    const slot = getGroqKey();
+    const slot = getGroqKey(Boolean(providerOverride));
     if (slot) candidate = { name: slot.slot, run: () => groq(slot.key, sys, user, history, temp, getConfiguredModel('groq', taskType)) };
   } else if (provider === 'gemini') {
-    const slot = getGeminiKey();
+    const slot = getGeminiKey(Boolean(providerOverride));
     if (slot) candidate = { name: slot.slot, run: () => gemini(slot.key, sys, user, history, temp, getConfiguredModel('gemini', taskType)) };
   } else {
     const tableName = ({ custom_llm: 'CompatibleLLM', openai: 'OpenAI' })[provider] || provider[0].toUpperCase() + provider.slice(1);
     const entry = SINGLE_PROVIDERS.find(item => item.name === tableName);
     if (entry && entry.key()) candidate = { name: entry.name, run: () => entry.fn(entry.key(), sys, user, history, temp, options) };
   }
-  if (!candidate || !ready(candidate.name)) return null;
+  if (!candidate || (!providerOverride && !ready(candidate.name))) return null;
 
   const started = Date.now();
   try {
@@ -483,8 +514,9 @@ async function tryPrimaryProvider(taskType, sys, user, history, temp, options, t
     tried.push(candidate.name);
     recordModelFailure(candidate.name);
     const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
-    cooldown(candidate.name, isRate ? RATE_CD : ERR_CD);
-    console.warn(`[ModelRouter] Preferred ${provider} failed; using fallback chain: ${String(error.message).slice(0, 120)}`);
+    if (!providerOverride) cooldown(candidate.name, isRate ? RATE_CD : ERR_CD);
+    console.warn(`[ModelRouter] Preferred ${provider} failed; using fallback chain: ${safeProviderErrorCategory(error)}`);
+    if (providerOverride) return { response: `${provider}: ${safeProviderErrorCategory(error)}`, provider: 'offline' };
     return null;
   }
 }
@@ -529,7 +561,7 @@ async function runBalancedProviderChain(taskType, sys, user, history, temp, opti
         recordModelFailure(candidate.slot);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
         cooldown(candidate.slot, isRate ? RATE_CD : ERR_CD);
-        console.warn(`[ModelRouter] ${candidate.name} failed; trying next configured provider: ${String(error.message).slice(0, 120)}`);
+        console.warn(`[ModelRouter] ${candidate.name} failed; trying next configured provider: ${safeProviderErrorCategory(error)}`);
       }
     }
   }
@@ -655,7 +687,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, 
 // ── OPENROUTER (VISION) — free multimodal fallback when Gemini is out of quota ──
 // OpenRouter uses the OpenAI chat-completions shape with an image_url part,
 // and it wants the FULL data URI, not raw base64.
-async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel) {
+async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMime, configuredModel, onModelResolved) {
   const dataUri = `data:${imageMime};base64,${imageBase64}`;
   const messages = [];
   if (sys) messages.push({ role: 'system', content: sys });
@@ -671,6 +703,7 @@ async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMi
     { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://zearn-frontend.pages.dev', 'X-Title': 'ZEARN AI' },
     { model: configuredModel || 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 });
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+  if (typeof onModelResolved === 'function' && typeof j.model === 'string') onModelResolved(j.model);
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter vision: empty response');
   return text;
@@ -733,7 +766,7 @@ async function cohere(key, sys, user, hist, temp = 0.65) {
 }
 
 // ── OPENROUTER ────────────────────────────────────────────────
-async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, taskType = 'general', sessionId) {
+async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, taskType = 'general', sessionId, onModelResolved) {
   const model = configuredModel || 'meta-llama/llama-3.3-70b-instruct:free';
   const plugins = getOpenRouterPlugins(model, taskType);
   const payload = {
@@ -753,6 +786,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, ta
     // FIX: upgraded from 3B → 70B free model (23x more capable, still free)
     payload);
   if (j.error) throw new Error(JSON.stringify(j.error));
+  if (typeof onModelResolved === 'function' && typeof j.model === 'string') onModelResolved(j.model);
   const text = j.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenRouter: empty response');
   console.log(`[ModelRouter] OpenRouter resolved model=${j.model || model} task=${taskType}`);

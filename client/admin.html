@@ -123,6 +123,23 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
   <div id="users-table"><div style="font-size:11px;color:var(--text3)">Enter admin token to view users</div></div>
 </div>
 
+<div class="card">
+  <div class="card-title">&#129302; AI Provider Diagnostics</div>
+  <p style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:12px">Configuration is not proof of a working key. Select a provider and run one real, minimal inference check. Vision checks use a generated 1-pixel sample image; no camera or user files are sent. Provider calls may incur charges.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+    <select class="minput" id="ai-provider" style="margin:0;flex:1;min-width:180px"><option value="">Load configured providers first</option></select>
+    <select class="minput" id="ai-task" style="margin:0;flex:0 1 180px">
+      <option value="general">General check</option><option value="coding">Coding route</option>
+      <option value="reasoning">Reasoning route</option><option value="summarization">Summarization route</option>
+      <option value="vision">Vision route (sample image)</option>
+    </select>
+    <button class="btn btn-p" id="ai-load" type="button">Load diagnostics</button>
+    <button class="btn btn-p" id="ai-test" type="button">Run selected test</button>
+  </div>
+  <div id="ai-diagnostic-status" role="status" style="font-size:11px;color:var(--text2);margin-bottom:8px">Use the Admin token above, then load diagnostics.</div>
+  <div style="overflow:auto"><table class="table"><thead><tr><th>Provider</th><th>Configured model</th><th>State</th><th>Last test</th><th>Latency</th><th>Result</th></tr></thead><tbody id="ai-providers"><tr><td colspan="6">No diagnostic data loaded.</td></tr></tbody></table></div>
+</div>
+
 </div>
 <script>
 const API='https://zearn-backend.onrender.com';
@@ -244,6 +261,62 @@ async function loadUsers(){
       </table>`;
   }catch(e){document.getElementById('users-table').innerHTML=`<div class="loading" style="color:var(--red)">${escH(e.message)}</div>`;}
 }
+
+const aiProviderSelect=document.getElementById('ai-provider');
+const aiStatus=document.getElementById('ai-diagnostic-status');
+function renderAIProviders(data){
+  const rows=Array.isArray(data.providers)?data.providers:[];
+  const selected=aiProviderSelect.value;
+  aiProviderSelect.replaceChildren(new Option('Select configured provider',''));
+  for(const p of rows){
+    const option=new Option(`${p.name} — ${p.configured?'configured':'not configured'}`,p.id);
+    option.disabled=!p.configured;
+    if(p.id==='custom_llm_vision'&&document.getElementById('ai-task').value!=='vision')option.disabled=true;
+    aiProviderSelect.add(option);
+  }
+  if(rows.some(p=>p.id===selected&&p.configured))aiProviderSelect.value=selected;
+  const body=document.getElementById('ai-providers');
+  body.replaceChildren();
+  if(!rows.length){body.innerHTML='<tr><td colspan="6">No providers configured.</td></tr>';return;}
+  for(const p of rows){
+    const test=p.lastTest;
+    const tr=document.createElement('tr');
+    for(const value of [p.name,p.model||'Not set',p.configured?p.status:'not configured',test?.testedAt?new Date(test.testedAt).toLocaleString():'Not tested',test?.latencyMs!=null?`${test.latencyMs} ms`:'—',test?(test.success?'Passed':test.category||'Failed'):'—']){
+      const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+}
+async function loadAIDiagnostics(){
+  const token=document.getElementById('admin-token').value.trim();
+  if(!token){aiStatus.textContent='Enter the Admin token above first.';return;}
+  aiStatus.textContent='Loading protected provider diagnostics…';
+  try{
+    const response=await fetch(`${API}/api/admin/ai/diagnostics`,{headers:{'x-admin-token':token},signal:AbortSignal.timeout(10000)});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);
+    renderAIProviders(data);aiStatus.textContent=`Routing: ${data.routingStrategy}. Configuration is reported separately from a successful test.`;
+  }catch(error){aiStatus.textContent=`Could not load diagnostics: ${error.message}`;}
+}
+async function runAIProviderTest(){
+  const token=document.getElementById('admin-token').value.trim();
+  const providerId=aiProviderSelect.value;
+  const taskType=document.getElementById('ai-task').value;
+  if(!token){aiStatus.textContent='Enter the Admin token above first.';return;}
+  if(!providerId){aiStatus.textContent='Choose a configured provider first.';return;}
+  const button=document.getElementById('ai-test');button.disabled=true;aiStatus.textContent='Sending one minimal test request to the selected provider…';
+  try{
+    const response=await fetch(`${API}/api/admin/ai/test`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-token':token},body:JSON.stringify({providerId,taskType}),signal:AbortSignal.timeout(190000)});
+    const data=await response.json();
+    await loadAIDiagnostics();
+    if(!response.ok)throw new Error(data.category||data.error||`HTTP ${response.status}`);
+    aiStatus.textContent=`Passed: ${data.actualProvider} · ${data.actualModel?`served ${data.actualModel}`:`submitted ${data.selectedModel}; provider did not report its resolved model`} · ${data.latencyMs} ms · request ${data.requestId}`;
+  }catch(error){aiStatus.textContent=`Provider test failed: ${error.message}`;}
+  finally{button.disabled=false;}
+}
+document.getElementById('ai-load').addEventListener('click',loadAIDiagnostics);
+document.getElementById('ai-test').addEventListener('click',runAIProviderTest);
+document.getElementById('ai-task').addEventListener('change',()=>{if(aiProviderSelect.value==='custom_llm_vision')aiProviderSelect.value='';loadAIDiagnostics();});
 
 function refreshAll(){loadDashboard();loadSecurity();}
 refreshAll();

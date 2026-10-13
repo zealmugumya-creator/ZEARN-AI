@@ -13,7 +13,7 @@ const TASK_PATTERNS = [
   ['creative', /\b(story|poem|creative|imagine|brainstorm|compose)\b/i],
   ['reasoning', /\b(analyze|reason|think|explain why|how does|what would|compare|evaluate|assess)\b/i],
 ];
-const TASK_TYPES = new Set(['coding', 'review', 'document', 'spreadsheet', 'presentation', 'research', 'planning', 'general', 'vision', 'math', 'creative']);
+const TASK_TYPES = new Set(['coding', 'review', 'document', 'spreadsheet', 'presentation', 'research', 'planning', 'general', 'vision', 'math', 'creative', 'reasoning', 'summarization']);
 const PROVIDERS = new Set(['openrouter', 'groq', 'gemini', 'grok', 'custom_llm', 'together', 'mistral', 'cohere', 'openai', 'anthropic']);
 
 const DEFAULT_PROVIDER_ORDER = ['groq', 'gemini', 'grok', 'openrouter', 'together', 'mistral', 'cohere', 'openai', 'anthropic', 'custom_llm'];

@@ -59,7 +59,8 @@ import {
 
 // ── AI Providers ──────────────────────────────────────────────
 import { callAI, getProviderStatus } from './aiProviders.js';
-import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt } from './taskRouter.js';
+import { getLastProviderTests, recordProviderTest, safeProviderErrorCategory } from './aiDiagnostics.js';
+import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
 import { addProjectManifest, parseProjectFiles, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
@@ -1795,7 +1796,118 @@ app.get('/api/thoughts', async (req, res) => {
 });
 
 app.get('/api/providers', (req, res) => {
-  res.json(getProviderStatus());
+  // Lightweight compatibility summary for the public home-page health chip.
+  // Detailed IDs, model selections, and test history are available only via
+  // the administrator-protected diagnostics endpoint below.
+  res.json(getProviderStatus().map(({ name, configured, status }) => ({ name, configured, status })));
+});
+
+const aiDiagnosticsLimiter = makeLimiter({
+  windowMs: 5 * 60 * 1000, max: 5, keyFn: ipKey,
+  message: 'AI provider diagnostics are limited to five test requests every five minutes.',
+});
+
+function getConfiguredModelForDiagnostics(providerId, taskType) {
+  const provider = providerId === 'custom_llm_vision' ? 'custom_llm' : providerId;
+  const model = getConfiguredModel(provider, taskType === 'summarization' ? 'general' : taskType);
+  if (model === 'openrouter/auto') return 'openrouter/auto (resolved model is captured on successful response)';
+  if (model) return model;
+  return ({
+    groq: 'llama-3.3-70b-versatile', gemini: 'gemini-2.0-flash',
+    openrouter: 'meta-llama/llama-3.3-70b-instruct:free', openai: 'gpt-4o-mini',
+    grok: 'grok-4.7', anthropic: 'claude-sonnet-5-5',
+    together: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free',
+    mistral: 'mistral-small-latest', cohere: 'command-r-08-2024',
+  })[providerId] || 'provider default';
+}
+
+app.get('/api/admin/ai/diagnostics', requireAdmin, (_req, res) => {
+  const lastTests = getLastProviderTests();
+  const byId = new Map();
+  for (const item of getProviderStatus()) {
+    const prior = byId.get(item.id);
+    if (!prior || (!prior.configured && item.configured)) byId.set(item.id, item);
+  }
+  res.json({
+    providers: [...byId.values()].map(provider => ({
+      ...provider,
+      lastTest: lastTests[provider.id] || null,
+    })),
+    routingStrategy: process.env.AI_ROUTING_STRATEGY || 'priority',
+    testedAt: new Date().toISOString(),
+  });
+});
+
+app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, res) => {
+  const providerId = String(req.body?.providerId || '').trim();
+  const taskType = String(req.body?.taskType || 'general').trim().toLowerCase();
+  const allowedTasks = new Set(['general', 'coding', 'reasoning', 'summarization', 'vision']);
+  const providers = getProviderStatus();
+  const configured = providers.find(provider => provider.id === providerId && provider.configured);
+  if (!configured) return res.status(400).json({ error: 'Choose a configured provider from the diagnostics list.' });
+  if (!allowedTasks.has(taskType)) return res.status(400).json({ error: 'Unsupported diagnostic task type.' });
+  if (providerId === 'custom_llm_vision' && taskType !== 'vision') {
+    return res.status(400).json({ error: 'CompatibleLLM Vision requires the vision sample test.' });
+  }
+  if (taskType === 'vision' && !['local', 'custom_llm_vision', 'gemini', 'grok', 'anthropic', 'openrouter', 'together'].includes(providerId)) {
+    return res.status(400).json({ error: 'This provider is not marked as supporting vision requests.' });
+  }
+
+  const requestId = randomUUID();
+  const startedAt = Date.now();
+  let modelReportedByProvider = null;
+  try {
+    const result = await callAI(
+      'You are running an administrator-requested provider connectivity check. Do not perform external actions.',
+      'Reply with exactly: ZEARN_PROVIDER_TEST_OK',
+      [],
+      {
+        taskType,
+        onlyProvider: providerId,
+        requestId,
+        onModelResolved: model => {
+          if (typeof model === 'string' && model.length <= 160) modelReportedByProvider = model;
+        },
+        ...(taskType === 'vision' ? {
+          image: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X9sAAAAASUVORK5CYII=',
+          imageMime: 'image/png',
+        } : {}),
+        temperature: 0,
+      }
+    );
+    const success = result.provider !== 'offline' && typeof result.response === 'string' && result.response.trim().length > 0;
+    const requestedModel = providerId === 'local'
+      ? (taskType === 'vision' ? process.env.LOCAL_VISION_MODEL || 'llama3.2-vision' : process.env.LOCAL_LLM_MODEL || 'qwen2.5:7b')
+      : providerId === 'custom_llm_vision'
+        ? process.env.CUSTOM_LLM_MODEL_VISION
+        : getConfiguredModelForDiagnostics(providerId, taskType);
+    const diagnostic = {
+      success,
+      latencyMs: Date.now() - startedAt,
+      category: success ? 'connection and inference succeeded' : safeProviderErrorCategory(result.response),
+      requestId,
+      actualProvider: success ? result.provider : null,
+      actualModel: success ? modelReportedByProvider : null,
+      selectedModel: requestedModel || configured.model || 'provider default',
+      // Probes are pinned to one adapter and never traverse the fallback chain.
+      fallbackUsed: false,
+    };
+    recordProviderTest(providerId, diagnostic);
+    res.status(success ? 200 : 502).json({ ...diagnostic, response: success ? result.response.slice(0, 400) : undefined });
+  } catch (error) {
+    const diagnostic = {
+      success: false,
+      latencyMs: Date.now() - startedAt,
+      category: safeProviderErrorCategory(error),
+      requestId,
+      actualProvider: null,
+      actualModel: null,
+      selectedModel: configured.model || 'provider default',
+      fallbackUsed: false,
+    };
+    recordProviderTest(providerId, diagnostic);
+    res.status(502).json(diagnostic);
+  }
 });
 
 // ═══════════════════════════════════════════════════════════════

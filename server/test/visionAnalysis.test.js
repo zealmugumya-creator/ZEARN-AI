@@ -117,6 +117,39 @@ test('vision router skips a text-only refusal and continues to the next vision p
   }
 });
 
+test('a pinned vision provider test never passes through a different fallback', async () => {
+  const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
+  let calls = 0;
+  const server = http.createServer(async (req, res) => {
+    calls++;
+    for await (const _chunk of req) { /* consume local mock request */ }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: 'I cannot see images.' } }] }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+
+  try {
+    await withVisionEnv({
+      LOCAL_LLM_URL: `http://127.0.0.1:${port}/v1`,
+      LOCAL_VISION_MODEL: 'test/local-fallback-that-must-not-run',
+      CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
+      CUSTOM_LLM_MODEL_VISION: 'test/pinned-provider',
+    }, async () => {
+      const routed = await callAI('Describe visible objects.', 'What is visible?', [], {
+        image, imageMime: 'image/jpeg', taskType: 'vision', onlyProvider: 'custom_llm_vision', temperature: 0.2,
+      });
+      assert.equal(calls, 1);
+      assert.equal(routed.provider, 'offline');
+      assert.match(routed.response, /text-only response/i);
+    });
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+});
+
 test('a text-only refusal never becomes a claimed visual finding', async () => {
   const image = `/9j/${'cGl4ZWwtZGF0YQ=='.repeat(12)}`;
   const server = http.createServer(async (req, res) => {

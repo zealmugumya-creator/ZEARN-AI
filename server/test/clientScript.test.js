@@ -57,3 +57,23 @@ test('the main inline browser script remains a single valid HTML script block', 
   assert.doesNotMatch(script, /body2\.appendChild\(bubble\);wrap\.appendChild\(aiDot\);wrap\.appendChild\(body2\);\s*tw\.replaceWith\(wrap\);/,
     'opening the stream alone does not replace the thinking state with a blank assistant bubble');
 });
+
+test('admin provider diagnostics inline script parses as JavaScript', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/admin.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, 'admin page script exists');
+  for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
+  assert.match(html, /\/api\/admin\/ai\/diagnostics/);
+  assert.match(html, /\/api\/admin\/ai\/test/);
+});
+
+test('console provider status treats configured as unverified and tested-ok as healthy', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/zearn-console.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, 'console page script exists');
+  for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
+  assert.match(html, /s === 'configured'.*s === 'cooldown'/);
+  assert.match(html, /x\.status === 'tested-ok'/);
+});

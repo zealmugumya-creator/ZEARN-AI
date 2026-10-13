@@ -23,6 +23,8 @@ test('classifies task intents without treating generic requests as coding', () =
   assert.equal(classifyTask('build me a web app'), 'coding');
   assert.equal(classifyTask('refactor the login module'), 'coding');
   assert.equal(classifyTask('a presentation', { taskType: 'coding' }), 'coding');
+  assert.equal(classifyTask('probe provider', { taskType: 'reasoning' }), 'reasoning');
+  assert.equal(classifyTask('probe provider', { taskType: 'summarization' }), 'summarization');
 });
 
 test('searches only when requested, fresh facts are needed, or an unknown fact question has no stored evidence', () => {
