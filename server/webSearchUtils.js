@@ -36,3 +36,24 @@ export function parseDuckDuckGoResults(html) {
   }
   return results;
 }
+
+export function isWebCapabilityRefusal(response = '') {
+  return /(?:i(?:'m| am) sorry[, ]*)?(?:i )?(?:can(?:not|'t)|don't) (?:browse|search|access|fetch) (?:the )?(?:web|internet)|no (?:web|internet) access/i.test(String(response));
+}
+
+export function formatWebEvidenceFallback(evidence = []) {
+  const safe = evidence.filter(item => {
+    try { return new URL(item?.url).protocol === 'https:'; } catch { return false; }
+  }).slice(0, 5).map(item => ({
+    title: String(item.title || 'Search result').replace(/\s+/g, ' ').replace(/[\[\]`*_]/g, '').slice(0, 180),
+    snippet: String(item.snippet || item.text || '').replace(/\s+/g, ' ').replace(/[\\`*_{}\[\]()#+!|<>]/g, '\\$&').slice(0, 500),
+    url: new URL(item.url).href,
+  }));
+  if (!safe.length) return 'I tried a live web lookup, but it returned no usable sources this time. That does not mean web search is unavailable; please retry later. I will not invent current news or citations.';
+  return [
+    'I searched the web, but the selected AI provider incorrectly declined as if it could not browse. Here is a limited digest of the search-result snippets I actually received (not a review of the full articles):',
+    ...safe.map(item => `- **${item.title}**${item.snippet ? ` — ${item.snippet}` : ''} [Source](${item.url})`),
+    '',
+    'Search snippets can be incomplete; open the linked sources for full details.',
+  ].join('\n');
+}

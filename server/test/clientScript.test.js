@@ -40,8 +40,10 @@ test('the main inline browser script remains a single valid HTML script block', 
     'recovered conversations refresh from canonical server messages');
   assert.match(script, /renderModelAttribution\(row,m\.model_calls\)/,
     'saved assistant messages display persisted provider/model provenance');
-  assert.match(script, /label\.textContent=calls\.slice\(0,8\)/,
+  assert.match(script, /label\.textContent='AI model · '\+calls\.slice\(0,8\)/,
     'provider metadata is rendered as text, not interpreted HTML');
+  assert.match(script, /AI model · /,
+    'provider/model provenance is clearly labeled as model metadata, not a source citation');
   assert.match(script, /fetch\(API\+'\/api\/projects'/,
     'the workspace loads owner-scoped projects from the backend');
   assert.match(script, /projectId:activeProjectId/,
@@ -74,6 +76,12 @@ test('Vision chat sends and retains bounded same-page follow-up context', async 
     'successful user and assistant turns are retained for follow-up questions');
   assert.match(html, /visionChatHistory\.length > 8/,
     'the in-page context stays bounded');
+  assert.match(html, /mobile-menu-btn/,
+    'mobile users have an explicit control for opening Vision modes and camera sources');
+  assert.match(html, /#sidebar\.mobile-open\{transform:translateX\(0\)\}/,
+    'the Vision source/mode sidebar opens as a mobile drawer');
+  assert.match(html, /id="src-upload"/,
+    'upload image remains available from the responsive source drawer');
 });
 
 test('admin provider diagnostics inline script parses as JavaScript', async () => {
@@ -84,6 +92,21 @@ test('admin provider diagnostics inline script parses as JavaScript', async () =
   for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
   assert.match(html, /\/api\/admin\/ai\/diagnostics/);
   assert.match(html, /\/api\/admin\/ai\/test/);
+  assert.match(html, /Render[\s\S]*ADMIN_TOKEN[\s\S]*Never send the token to me/,
+    'admin diagnostics explain where to find the token and warn users not to disclose it');
+  assert.match(html, /h\['x-admin-token'\]=token/,
+    'admin-only dashboard requests use the entered token');
+  assert.doesNotMatch(html, /localStorage\.setItem\(['"]admin-token/,
+    'the admin token is not stored in browser local storage');
+});
+
+test('home dashboard does not present synthetic device, security, or resource telemetry as real', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/zearn-home.html'), 'utf8');
+  assert.match(html, /LIVE SERVICE STATUS/);
+  assert.match(html, /No live security scan data/);
+  assert.match(html, /does not have a live device inventory/);
+  assert.doesNotMatch(html, /6 Connected|No Threats Detected|You have 3 tasks pending|id="m-cpu">18%/);
 });
 
 test('console provider status treats configured as unverified and tested-ok as healthy', async () => {

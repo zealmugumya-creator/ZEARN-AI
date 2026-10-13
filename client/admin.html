@@ -70,6 +70,17 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 
 <div id="content">
 
+<div class="card">
+  <div class="card-title">Unlock live admin data</div>
+  <p style="font-size:11px;color:var(--text2);line-height:1.6;margin-bottom:10px">On a computer: open the ZEARN backend service in Render → <strong>Environment</strong> → find <code>ADMIN_TOKEN</code> (or legacy <code>ZEARN_API_TOKEN</code>) and copy its value. Paste it below, then press <strong>Load live data</strong>. It is sent only to ZEARN over HTTPS and is not saved by this page. Never send the token to me or include it in a screenshot. If neither variable exists, do not guess or replace anything—tell me what variable names you see.</p>
+  <p style="font-size:11px;margin-bottom:10px"><a href="https://dashboard.render.com/" target="_blank" rel="noopener noreferrer">Open Render Dashboard</a></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <input class="minput" id="admin-token" type="password" autocomplete="off" placeholder="Paste admin token here (not in chat)" style="margin:0;flex:1;min-width:220px"/>
+    <button class="btn btn-p" type="button" onclick="refreshAll()">Load live data</button>
+  </div>
+  <div id="admin-access-status" role="status" style="font-size:11px;color:var(--text2);margin-top:8px">Admin-only analytics and security details are locked until a valid token is entered.</div>
+</div>
+
 <!-- KPI Cards -->
 <div class="grid-4" id="kpi-cards">
   <div class="stat-card"><div class="stat-num" style="color:var(--cyan)" id="kpi-sessions">—</div><div class="stat-lbl">Active Sessions</div><div class="stat-sub">Last 30 minutes</div></div>
@@ -116,15 +127,14 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 <!-- User management (admin only) -->
 <div class="card">
   <div class="card-title">&#128100; User Management</div>
-  <div style="display:flex;gap:8px;margin-bottom:12px">
-    <input class="minput" id="admin-token" type="password" placeholder="Admin token" style="margin:0;flex:1"/>
-    <button class="btn btn-p" onclick="loadUsers()">Load Users</button>
-  </div>
+  <p style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:12px">Use the admin token entered in the secure field at the top of this page.</p>
+  <button class="btn btn-p" onclick="loadUsers()">Load Users</button>
   <div id="users-table"><div style="font-size:11px;color:var(--text3)">Enter admin token to view users</div></div>
 </div>
 
 <div class="card">
   <div class="card-title">&#129302; AI Provider Diagnostics</div>
+  <p style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:10px">Step 1: enter the same admin token in the field above. Step 2: select <strong>Load diagnostics</strong>. Step 3: choose one configured provider and task, then select <strong>Run selected test</strong>. This makes one real provider request and may incur charges; it does not expose the API key.</p>
   <p style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:12px">Configuration is not proof of a working key. Select a provider and run one real, minimal inference check. Vision checks use a generated 1-pixel sample image; no camera or user files are sent. Provider calls may incur charges.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
     <select class="minput" id="ai-provider" style="margin:0;flex:1;min-width:180px"><option value="">Load configured providers first</option></select>
@@ -143,7 +153,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
 </div>
 <script>
 const API='https://zearn-backend.onrender.com';
-function H(){return{'Content-Type':'application/json','x-session-id':localStorage.getItem('z_sid')||'admin'}}
+function H(){const h={'Content-Type':'application/json','x-session-id':localStorage.getItem('z_sid')||'admin'};const token=document.getElementById('admin-token')?.value.trim();if(token)h['x-admin-token']=token;return h}
 function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function fmt(n){return Number(n||0).toLocaleString()}
 
@@ -151,6 +161,8 @@ async function loadDashboard(){
   try{
     const r=await fetch(API+'/api/analytics/dashboard',{headers:H()});
     const d=await r.json();
+    if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);
+    document.getElementById('admin-access-status').textContent='Live analytics loaded from ZEARN. Counts are backend records, not device telemetry.';
 
     // KPIs
     document.getElementById('kpi-sessions').textContent=fmt(d.today?.activeSessions);
@@ -212,7 +224,7 @@ async function loadDashboard(){
     } else { streamEl.innerHTML='<div class="loading">No events yet — start a conversation in ZEARN</div>'; }
 
     document.getElementById('last-refresh').textContent='Updated: '+new Date().toLocaleTimeString();
-  }catch(e){console.error('Dashboard error:',e);}
+  }catch(e){console.error('Dashboard error:',e);document.getElementById('admin-access-status').textContent=`Live admin data unavailable: ${e.message}. Check the token above and try again.`;}
 }
 
 async function loadSecurity(){
@@ -235,12 +247,12 @@ async function loadSecurity(){
         }).join('')}
       </div>`;
     } else { secEl.innerHTML='<div class="loading">No security events in last 24h ✅</div>'; }
-  }catch(e){ document.getElementById('security-events').innerHTML='<div class="loading">'+e.message+'</div>'; }
+  }catch(e){ document.getElementById('security-events').innerHTML='<div class="loading">Security events unavailable: '+escH(e.message)+'</div>'; }
 }
 
 async function loadUsers(){
   const token=document.getElementById('admin-token').value;
-  if(!token){alert('Enter admin token');return;}
+  if(!token){document.getElementById('users-table').innerHTML='<div class="loading">Enter the token in the secure field at the top of this page first.</div>';return;}
   try{
     const r=await fetch(API+'/api/admin/users',{headers:{...H(),'x-admin-token':token}});
     const d=await r.json();
@@ -289,7 +301,7 @@ function renderAIProviders(data){
 }
 async function loadAIDiagnostics(){
   const token=document.getElementById('admin-token').value.trim();
-  if(!token){aiStatus.textContent='Enter the Admin token above first.';return;}
+  if(!token){aiStatus.textContent='Enter the admin token in the secure field at the top of this page first.';return;}
   aiStatus.textContent='Loading protected provider diagnostics…';
   try{
     const response=await fetch(`${API}/api/admin/ai/diagnostics`,{headers:{'x-admin-token':token},signal:AbortSignal.timeout(10000)});
@@ -302,7 +314,7 @@ async function runAIProviderTest(){
   const token=document.getElementById('admin-token').value.trim();
   const providerId=aiProviderSelect.value;
   const taskType=document.getElementById('ai-task').value;
-  if(!token){aiStatus.textContent='Enter the Admin token above first.';return;}
+  if(!token){aiStatus.textContent='Enter the admin token in the secure field at the top of this page first.';return;}
   if(!providerId){aiStatus.textContent='Choose a configured provider first.';return;}
   const button=document.getElementById('ai-test');button.disabled=true;aiStatus.textContent='Sending one minimal test request to the selected provider…';
   try{

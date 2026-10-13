@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
 <title>ZEARN Vision</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
@@ -95,13 +95,30 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .modal-box{width:min(460px,93vw);background:var(--s);border:1px solid var(--bhi);border-radius:15px;padding:22px}
 .modal-title{font-family:var(--mono);font-size:12px;color:var(--cyan);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
 .minput{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--bhi);border-radius:7px;padding:8px 11px;color:var(--text);font-size:12px;font-family:var(--font);outline:none;margin-bottom:8px}
-@media(max-width:580px){#sidebar{display:none}#video-wrap{height:200px}}
+.mobile-menu-btn{display:none;width:30px;height:30px;border:1px solid var(--bhi);border-radius:7px;background:transparent;color:var(--cyan);font-size:17px;cursor:pointer;align-items:center;justify-content:center}
+#sidebar-overlay{display:none}
+@media(max-width:580px){
+  #topbar{height:48px;padding:0 8px;gap:6px}
+  .mobile-menu-btn{display:flex;flex-shrink:0}
+  #conn-status,#topbar .tb-btn:not(.primary){display:none}
+  #topbar .tb-btn.primary{padding:0 8px;font-size:9px}
+  #sidebar{display:flex;position:fixed;z-index:101;left:0;top:48px;bottom:0;width:min(84vw,310px);transform:translateX(-105%);transition:transform .2s ease;box-shadow:12px 0 28px rgba(0,0,0,.4);padding-bottom:env(safe-area-inset-bottom)}
+  #sidebar.mobile-open{transform:translateX(0)}
+  #sidebar-overlay.show{display:block;position:fixed;z-index:100;inset:48px 0 0;background:rgba(0,0,0,.58)}
+  #video-wrap{height:clamp(150px,26vh,220px)}
+  #bottom-bar{padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:5px}
+  #chat-inp{min-width:0;padding:8px;font-size:11px}
+  #scan-btn{padding:0 9px;font-size:10px}
+  .send-btn{width:32px;height:32px}
+  #scan-result{padding:9px}
+}
 </style>
 </head>
 <body>
 <canvas id="bg"></canvas>
 <div id="app">
   <div id="topbar">
+    <button class="mobile-menu-btn" type="button" aria-label="Open Vision modes and sources" aria-expanded="false" onclick="toggleVisionMenu()">☰</button>
     <a href="/" class="tb-logo">⚡ ZEARN</a>
     <span style="color:var(--text3)">›</span>
     <span style="font-size:11px;color:var(--text2)">Vision</span>
@@ -111,6 +128,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <button class="tb-btn primary" onclick="takeSingleSnap()">📸 Snap & Analyse</button>
     </div>
   </div>
+  <div id="sidebar-overlay" onclick="closeVisionMenu()" aria-hidden="true"></div>
   <div id="body">
     <div id="sidebar">
       <div class="sb-sec">Vision Mode</div>
@@ -125,11 +143,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       </div>
       <div class="sb-sec">Camera Source</div>
       <div class="src-grid">
-        <button class="src-btn" id="src-laptop" onclick="connectWebcam('user')">💻 Laptop Webcam</button>
-        <button class="src-btn" id="src-phone" onclick="connectPhoneCamera()">📱 Phone Camera (Rear)</button>
-        <button class="src-btn" id="src-screen" onclick="connectScreen()">🖥 Screen Capture</button>
-        <button class="src-btn" id="src-ip" onclick="showIPModal()">🌐 IP Camera / DVR</button>
-        <button class="src-btn" id="src-upload" onclick="document.getElementById('img-upload').click()">📁 Upload Image</button>
+        <button class="src-btn" id="src-laptop" onclick="closeVisionMenu();connectWebcam('user')">💻 Laptop Webcam</button>
+        <button class="src-btn" id="src-phone" onclick="closeVisionMenu();connectPhoneCamera()">📱 Phone Camera (Rear)</button>
+        <button class="src-btn" id="src-screen" onclick="closeVisionMenu();connectScreen()">🖥 Screen Capture</button>
+        <button class="src-btn" id="src-ip" onclick="closeVisionMenu();showIPModal()">🌐 IP Camera / DVR</button>
+        <button class="src-btn" id="src-upload" onclick="closeVisionMenu();document.getElementById('img-upload').click()">📁 Upload Image</button>
         <input type="file" id="img-upload" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadMedia(event)"/>
       </div>
       <div class="privacy-notice">Live preview stays in this browser. Code Vision Snap runs English OCR on-device; first use downloads the OCR engine and language data. Other modes and Ask about this frame send a still image to ZEARN for analysis. No video is recorded or stored by this page; get consent before capturing others.</div>
@@ -210,6 +228,20 @@ const video = document.getElementById('live-video');
 const captureCanvas = document.getElementById('capture-canvas');
 const overlayCanvas = document.getElementById('live-canvas');
 
+function toggleVisionMenu() {
+  const sidebar = document.getElementById('sidebar');
+  const open = !sidebar.classList.contains('mobile-open');
+  sidebar.classList.toggle('mobile-open', open);
+  document.getElementById('sidebar-overlay').classList.toggle('show', open);
+  document.querySelector('.mobile-menu-btn')?.setAttribute('aria-expanded', String(open));
+}
+function closeVisionMenu() {
+  document.getElementById('sidebar')?.classList.remove('mobile-open');
+  document.getElementById('sidebar-overlay')?.classList.remove('show');
+  document.querySelector('.mobile-menu-btn')?.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closeVisionMenu(); });
+
 function getVisionSource() {
   if (captureSource === 'image') return 'upload';
   if (captureSource !== 'stream') return 'unknown';
@@ -231,6 +263,7 @@ const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦
 
 // ── Mode ───────────────────────────────────────────────────────────────────
 function setMode(m) {
+  closeVisionMenu();
   if (currentMode === 'gesture' && m !== 'gesture') window.setGestureMode?.(false);
   currentMode = m;
   document.querySelectorAll('.mode-item').forEach(el => el.classList.toggle('active', el.dataset.m === m));

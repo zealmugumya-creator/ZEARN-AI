@@ -267,7 +267,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .agent-pill.vision{background:rgba(255,150,0,.1);color:#ff9600;border-color:rgba(255,150,0,.3)}
 .agent-pill.notebook{background:rgba(100,200,100,.1);color:#64c864;border-color:rgba(100,200,100,.3)}
 .agent-pill.active{animation:agent-pulse 1s ease-in-out infinite}
-.model-attribution{margin-top:8px;color:#7894a8;font-size:11px;line-height:1.5}
+.model-attribution{margin-top:8px;color:#7894a8;font-size:10px;line-height:1.5;opacity:.9}
 @keyframes agent-pulse{0%,100%{opacity:1}50%{opacity:.5}}
 .task-label{font-size:10px;color:var(--text3);margin-left:2px;font-style:italic}
 .orch-thinking{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);padding:4px 10px;background:rgba(123,97,255,.08);border-radius:8px;border:1px solid rgba(123,97,255,.2)}
@@ -1029,10 +1029,11 @@ function renderModelAttribution(row,calls){
   const body=row.querySelector('.msg-body');if(!body)return;
   let label=body.querySelector('.model-attribution');
   if(!label){label=document.createElement('div');label.className='model-attribution';body.appendChild(label);}
-  label.textContent=calls.slice(0,8).map(call=>{
-    const stage=call.stage==='review'?'review':'answer';
-    const name=[call.provider,call.actualModel?`provider-reported ${call.actualModel}`:(call.selectedModel?`requested ${call.selectedModel}`:'model unreported')].filter(Boolean).join(' · ');
-    return `${stage}: ${name}`;
+  label.setAttribute('aria-label','AI model information. This is not a cited source.');
+  label.textContent='AI model · '+calls.slice(0,8).map(call=>{
+    const stage=call.stage==='review'?'review':'response';
+    const model=call.actualModel||call.selectedModel||'model not reported';
+    return `${stage}: ${[call.provider,model].filter(Boolean).join(' · ')}`;
   }).join('  |  ');
 }
 async function recoverPendingConversation(id,generation,requestIds){

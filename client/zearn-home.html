@@ -216,48 +216,43 @@ body{min-height:100vh;position:relative}
 
       <div class="card">
         <div class="card-title">SYSTEM OVERVIEW</div>
-        <div class="row"><span class="row-l"><span class="ic">💚</span>Health</span><span class="v-g" id="ov-health">…</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🔒</span>Security</span><span class="v-g">Secure</span></div>
+        <div class="row"><span class="row-l"><span class="ic">💚</span>Backend API</span><span class="v-m" id="ov-health">Checking…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🔒</span>Security scan</span><span class="v-m">No live scan</span></div>
         <div class="row"><span class="row-l"><span class="ic">📚</span>Knowledge</span><span class="v-g" id="ov-facts">…</span></div>
         <div class="row"><span class="row-l"><span class="ic">🤖</span>Providers tested</span><span class="v-g" id="ov-models">…</span></div>
       </div>
 
       <div class="card">
-        <div class="card-title">AI AGENTS</div>
-        <div class="row"><span class="row-l"><span class="ic">◎</span>Orchestrator</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🛡️</span>Security Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">⚙️</span>DevOps Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">💻</span>Coding Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🔎</span>Research Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🧠</span>Memory Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">👁️</span>Vision Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🎙️</span>Voice Agent</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">📟</span>Device Agent</span><span class="v-g">Active</span></div>
+        <div class="card-title">AGENT CATALOG</div>
+        <div class="row"><span class="row-l"><span class="ic">◎</span>Orchestrator</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🛡️</span>Security</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">⚙️</span>DevOps</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">💻</span>Coding</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🔎</span>Research</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🧠</span>Memory</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">👁️</span>Vision</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🎙️</span>Voice</span><span class="v-m">Configured</span></div>
+        <div class="row"><span class="row-l"><span class="ic">📟</span>Device</span><span class="v-m">Configured</span></div>
       </div>
 
       <div class="card">
         <div class="card-title">SECURITY CENTER</div>
         <div class="sec-box">
           <div class="shield">🛡️</div>
-          <div class="l1">No Threats Detected</div>
-          <div class="l2">All Systems Protected</div>
+          <div class="l1" style="color:var(--muted)">No live security scan data</div>
+          <div class="l2">This panel does not monitor threats</div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">ACTIVE PROJECTS</div>
-        <div class="row"><span class="row-l"><span class="ic">📁</span>Zearn Core</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">📁</span>Zearn OS</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">📁</span>Zearn Security</span><span class="v-g">Active</span></div>
-        <div class="row"><span class="row-l"><span class="ic">📁</span>Zearn Analytics</span><span class="v-g">Active</span></div>
+        <div class="card-title">PROJECT ACTIVITY</div>
+        <div class="row"><span class="v-m">Project activity is not connected to this panel.</span></div>
       </div>
 
       <div class="card">
-        <div class="card-title">DEPLOYMENTS</div>
-        <div class="row"><span class="row-l"><span class="ic">🖥️</span>Backend API</span><span class="v-g">Live</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🌐</span>Frontend Web</span><span class="v-g">Live</span></div>
-        <div class="row"><span class="row-l"><span class="ic">📱</span>Mobile App</span><span class="v-g">Live</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🧩</span>AI Services</span><span class="v-g">Live</span></div>
+        <div class="card-title">DEPLOYMENT CHECKS</div>
+        <div class="row"><span class="row-l"><span class="ic">🖥️</span>Backend API</span><span class="v-m" id="deployment-backend">Checking…</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🧩</span>AI provider tests</span><span class="v-m" id="deployment-providers">Not checked</span></div>
       </div>
     </div>
 
@@ -269,7 +264,7 @@ body{min-height:100vh;position:relative}
 
         <div id="bubble">
           <div class="hd"><span class="em">🙂</span><span id="greet-name">Good evening, Zeal.</span></div>
-          <p id="greet-text">I understand your environment. Your systems are healthy. You have 3 tasks pending. Shall we continue?</p>
+          <p id="greet-text">Welcome to ZEARN. Live service status is loading; unverified device, security, and task information will not be guessed.</p>
           <div id="voicebar">
             <span class="lbl" id="vb-lbl">VOICE ACTIVE</span>
             <div class="wave" id="wave"><span></span><span></span><span></span><span></span><span></span></div>
@@ -298,43 +293,37 @@ body{min-height:100vh;position:relative}
     <div id="right">
       <div class="card">
         <div class="card-title">MEMORY INSIGHTS</div>
-        <div class="row" style="align-items:flex-start"><span class="row-l"><span class="ic">🧠</span></span><span class="v-m" style="text-align:right">You were working on Zearn Core Security.</span></div>
-        <div class="row" style="align-items:flex-start"><span class="row-l"><span class="ic">⭐</span></span><span class="v-m" style="text-align:right">You like clean architecture and high performance.</span></div>
-        <div class="row" style="align-items:flex-start"><span class="row-l"><span class="ic">⚡</span></span><span class="v-m" style="text-align:right">You prefer fast, direct answers.</span></div>
+        <div class="row"><span class="v-m">Personal memory summary is not connected to this panel.</span></div>
       </div>
 
       <div class="card">
-        <div class="card-title">SYSTEM MONITOR</div>
-        <div class="bar-row"><div class="top"><span>CPU</span><span class="val" id="m-cpu">18%</span></div><div class="bar-track"><div class="bar-fill" id="b-cpu" style="width:18%"></div></div></div>
-        <div class="bar-row"><div class="top"><span>RAM</span><span class="val" id="m-ram">42%</span></div><div class="bar-track"><div class="bar-fill" id="b-ram" style="width:42%"></div></div></div>
-        <div class="bar-row"><div class="top"><span>DISK</span><span class="val" id="m-disk">35%</span></div><div class="bar-track"><div class="bar-fill" id="b-disk" style="width:35%"></div></div></div>
-        <div class="bar-row"><div class="top"><span>NETWORK</span><span class="val" id="m-net">12%</span></div><div class="bar-track"><div class="bar-fill" id="b-net" style="width:12%"></div></div></div>
-        <svg id="spark" viewBox="0 0 200 34" preserveAspectRatio="none"><polyline id="spark-line" fill="none" stroke="#00ffa3" stroke-width="1.5" points=""/></svg>
+        <div class="card-title">LIVE SERVICE STATUS</div>
+        <div class="row"><span class="row-l">Backend API</span><span class="v-m" id="m-backend">Checking…</span></div>
+        <div class="row"><span class="row-l">Database</span><span class="v-m" id="m-database">Checking…</span></div>
+        <div class="row"><span class="row-l">Provider tests</span><span class="v-m" id="m-providers">Not checked</span></div>
+        <div class="row"><span class="row-l">Backend uptime</span><span class="v-m" id="m-uptime">—</span></div>
       </div>
 
       <div class="card">
-        <div class="card-title">ENVIRONMENT</div>
-        <div class="row"><span class="row-l"><span class="ic">📍</span>Location</span><span class="v-m">Office</span></div>
+        <div class="card-title">BROWSER SESSION</div>
+        <div class="row"><span class="row-l"><span class="ic">📍</span>Location</span><span class="v-m">Not shared</span></div>
         <div class="row"><span class="row-l"><span class="ic">🕐</span>Time</span><span class="v-m" id="env-time">17:20</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🔗</span>Devices</span><span class="v-m">6 Connected</span></div>
+        <div class="row"><span class="row-l"><span class="ic">🔗</span>Device registry</span><span class="v-m">Not connected</span></div>
         <div class="row"><span class="row-l"><span class="ic">👤</span>User</span><span class="v-g">Zeal</span></div>
       </div>
 
       <div class="card">
         <div class="card-title">QUICK ACTIONS</div>
-        <div class="row" style="cursor:pointer" onclick="processInput('Run a security scan and report findings')"><span class="row-l"><span class="ic">🛡️</span>Run Security Scan</span><span class="v-m">›</span></div>
-        <div class="row" style="cursor:pointer" onclick="openPage('/mcp-panel.html')"><span class="row-l"><span class="ic">🚀</span>Deploy Project</span><span class="v-m">›</span></div>
-        <div class="row" style="cursor:pointer" onclick="processInput('Optimize the system')"><span class="row-l"><span class="ic">⚙️</span>Optimize System</span><span class="v-m">›</span></div>
-        <div class="row" style="cursor:pointer" onclick="processInput('Back up my data')"><span class="row-l"><span class="ic">💾</span>Backup Data</span><span class="v-m">›</span></div>
-        <div class="row" style="cursor:pointer" onclick="processInput('Generate a status report')"><span class="row-l"><span class="ic">📄</span>Generate Report</span><span class="v-m">›</span></div>
+        <div class="row" style="cursor:pointer" onclick="openPage('/vision-panel.html')"><span class="row-l"><span class="ic">👁️</span>Open Vision</span><span class="v-m">›</span></div>
+        <div class="row" style="cursor:pointer" onclick="openPage('/admin.html')"><span class="row-l"><span class="ic">🛡️</span>Admin diagnostics</span><span class="v-m">›</span></div>
+        <div class="row" style="cursor:pointer" onclick="openPage('/notebook.html')"><span class="row-l"><span class="ic">📚</span>Open knowledge notebook</span><span class="v-m">›</span></div>
+        <div class="row" style="cursor:pointer" onclick="openPage('/zearn-monitor.html')"><span class="row-l"><span class="ic">📟</span>Open service monitor</span><span class="v-m">›</span></div>
       </div>
 
       <div class="card">
-        <div class="card-title">CONNECTED DEVICES</div>
-        <div class="row"><span class="row-l"><span class="ic">🖥️</span>DESKTOP-01</span><span class="v-g">Online</span></div>
-        <div class="row"><span class="row-l"><span class="ic">📱</span>Galaxy S22</span><span class="v-g">Online</span></div>
-        <div class="row"><span class="row-l"><span class="ic">🗄️</span>Zearn Server</span><span class="v-g" id="be-status">Online</span></div>
-        <div class="row"><span class="row-l"><span class="ic">☁️</span>Cloud Instance</span><span class="v-g">Online</span></div>
+        <div class="card-title">DEVICE CONNECTIONS</div>
+        <div class="row"><span class="row-l"><span class="ic">🗄️</span>ZEARN backend</span><span class="v-m" id="be-status">Checking…</span></div>
+        <div class="row"><span class="v-m">This page does not have a live device inventory.</span></div>
       </div>
 
       <!-- Merged from the old Command Center — intelligence & controls -->
@@ -546,56 +535,43 @@ function fmtTime(){ const d=new Date(); return d.toTimeString().slice(0,5); }
 document.getElementById('env-time').textContent = fmtTime();
 setInterval(()=>{ document.getElementById('env-time').textContent = fmtTime(); }, 30000);
 
-const sparkData = Array.from({length:30},()=>20+Math.random()*10);
-function drawSpark(){
-  const w=200,h=34;
-  const pts = sparkData.map((v,i)=>`${(i/(sparkData.length-1))*w},${h-v}`).join(' ');
-  document.getElementById('spark-line').setAttribute('points', pts);
+function formatUptime(seconds){
+  const value=Math.max(0,Number(seconds)||0),h=Math.floor(value/3600),m=Math.floor((value%3600)/60);
+  return h?`${h}h ${m}m`:m?`${m}m ${Math.floor(value%60)}s`:`${Math.floor(value)}s`;
 }
-drawSpark();
-
-// REAL system metrics from the backend (was faked with Math.random).
-// "NET" gauge now shows real backend round-trip latency.
-async function jitterMetrics(){
-  const set=(m,b,v)=>{const e=document.getElementById(m);if(e)e.textContent=v;const f=document.getElementById(b);if(f)f.style.width=(parseInt(v)||0)+'%';};
-  const t0=performance.now();
-  try{
-    const r=await fetch(`${API}/api/system/metrics`,{signal:AbortSignal.timeout(8000)});
-    const latency=Math.round(performance.now()-t0);
-    if(!r.ok)throw new Error('metrics '+r.status);
-    const m=await r.json();
-    set('m-cpu','b-cpu',(m.cpuPct??0)+'%');
-    set('m-ram','b-ram',(m.sysMemPct??0)+'%');
-    set('m-disk','b-disk',(m.diskPct!=null?m.diskPct:0)+'%');
-    // NET gauge → real latency (ms shown; bar scaled so <200ms reads healthy)
-    const netEl=document.getElementById('m-net');if(netEl)netEl.textContent=latency+'ms';
-    const netBar=document.getElementById('b-net');if(netBar)netBar.style.width=Math.min(100,Math.round(latency/5))+'%';
-    sparkData.shift(); sparkData.push(Math.max(4,Math.min(60,m.cpuPct||10)));
-    drawSpark();
-  }catch{
-    // backend unreachable — show dashes rather than fake numbers
-    ['m-cpu','m-ram','m-disk','m-net'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='—';});
-  }
-}
-jitterMetrics(); setInterval(jitterMetrics, 8000);
-
 async function checkBackend(){
   const set=(id,txt,cls)=>{const e=document.getElementById(id);if(e){e.textContent=txt;if(cls)e.className=cls;}};
   try{
     const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(8000) });
-    const h = r.ok ? await r.json() : {};
-    set('be-status', r.ok ? 'Online' : 'Waking', r.ok ? 'v-g' : 'v-m');
-    set('ov-health', h.status === 'healthy' ? 'Healthy' : (h.status || 'degraded'), h.status === 'healthy' ? 'v-g' : 'v-m');
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const h = await r.json();
+    const backend=h.status==='healthy'?'Online':'Degraded';
+    set('be-status', backend, h.status==='healthy'?'v-g':'v-m');
+    set('deployment-backend',backend,h.status==='healthy'?'v-g':'v-m');
+    set('ov-health', backend, h.status==='healthy'?'v-g':'v-m');
+    set('m-backend',backend,h.status==='healthy'?'v-g':'v-m');
+    set('m-database',h.db==='ok'?'Connected':'Unavailable',h.db==='ok'?'v-g':'v-m');
+    set('m-uptime',formatUptime(h.uptime),'v-m');
     if (h.facts != null) set('ov-facts', Number(h.facts).toLocaleString() + ' facts', 'v-g');
   }catch{
-    set('be-status','Waking','v-m'); set('ov-health','offline','v-m');
+    set('be-status','Offline / unavailable','v-m'); set('ov-health','Offline','v-m');
+    set('deployment-backend','Unavailable','v-m');
+    set('m-backend','Unavailable','v-m'); set('m-database','Unknown','v-m'); set('m-uptime','—','v-m');
   }
-  // Only a successful explicit inference test counts as verified.
   try{
-    const p = await (await fetch(`${API}/api/providers`,{signal:AbortSignal.timeout(8000)})).json();
-    const tested = p.filter(x=>x.status==='tested-ok').length;
-    set('ov-models', tested + '/' + p.length + ' tested', tested>0 ? 'v-g' : 'v-m');
-  }catch{}
+    const response=await fetch(`${API}/api/providers`,{signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw new Error(`HTTP ${response.status}`);
+    const providers=await response.json();
+    const list=Array.isArray(providers)?providers:[];
+    const tested=list.filter(x=>x.status==='tested-ok').length;
+    const status=list.length?`${tested}/${list.length} have a recorded passing test`:'No provider status available';
+    set('ov-models',list.length?`${tested}/${list.length} passed`:'Unavailable',tested?'v-g':'v-m');
+    set('m-providers',status,tested?'v-g':'v-m');
+    set('deployment-providers',list.length?`${tested}/${list.length} last passed`:'Unavailable',tested?'v-g':'v-m');
+  }catch{
+    set('ov-models','Unavailable','v-m'); set('m-providers','Unavailable','v-m');
+    set('deployment-providers','Unavailable','v-m');
+  }
 }
 checkBackend(); setInterval(checkBackend, 30000);
 
@@ -640,7 +616,8 @@ const hr = new Date().getHours();
 const greetWord = hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
 document.getElementById('greet-name').textContent = `${greetWord}, ${CREATOR.split(' ').pop()}.`;
 setTimeout(()=>{
-  speak(`${greetWord}, ${CREATOR.split(' ').pop()}. I understand your environment. Your systems are healthy. You have three tasks pending. Shall we continue?`);
+  const greeting=document.getElementById('greet-text');
+  if(greeting) greeting.textContent=`${greetWord}. Welcome back. The live service status is shown on this page; ask me if you want help checking it.`;
 }, 1000);
 </script>
 </body>

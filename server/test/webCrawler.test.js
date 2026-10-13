@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDuckDuckGoResults } from '../webSearchUtils.js';
+import { formatWebEvidenceFallback, isWebCapabilityRefusal, parseDuckDuckGoResults } from '../webSearchUtils.js';
 
 test('parses titled DuckDuckGo results, decodes snippets, and unwraps safe HTTPS links', () => {
   const html = `<div class="result results_links">
@@ -24,4 +24,20 @@ test('parses titled DuckDuckGo results, decodes snippets, and unwraps safe HTTPS
 test('returns no results for unrelated HTML or malformed links', () => {
   assert.deepEqual(parseDuckDuckGoResults('<html><body>no search entries</body></html>'), []);
   assert.deepEqual(parseDuckDuckGoResults('<div class="result"><a class="result__a" href="javascript:alert(1)">bad</a></div>'), []);
+});
+
+test('detects a model web-access refusal so retrieved search evidence can still be presented', () => {
+  assert.equal(isWebCapabilityRefusal("I'm sorry, but I can't browse the web to fetch or summarize the latest AI news."), true);
+  assert.equal(isWebCapabilityRefusal('Here is a summary of the retrieved sources.'), false);
+});
+
+test('formats a refusal fallback only from retrieved HTTPS search evidence', () => {
+  const result = formatWebEvidenceFallback([
+    { title: 'Latest model update', snippet: 'The lab announced a new model.', url: 'https://news.example/article' },
+    { title: 'Unsafe item', snippet: 'Do not cite this.', url: 'http://bad.example/' },
+  ]);
+  assert.match(result, /Latest model update/);
+  assert.match(result, /https:\/\/news\.example\/article/);
+  assert.doesNotMatch(result, /Unsafe item|Do not cite this/);
+  assert.match(formatWebEvidenceFallback([]), /no usable sources/);
 });
