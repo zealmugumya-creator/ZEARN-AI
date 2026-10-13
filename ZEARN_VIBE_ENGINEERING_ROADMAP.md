@@ -31,7 +31,7 @@ This plan is dependency-aware and incremental. The current release candidate is 
 
 **Exit evidence:** migration tests plus a restart/recovery integration scenario and owner-isolation HTTP matrix.
 
-**Checkpoint status (2026-10-13):** project-run persistence, cross-instance cancellation, expired-lease restart recovery, and safe pause/resume/retry are deployed. Cancellation and pause have owner-scoped endpoints, DB polling, provider abort propagation, and UI controls. Restart recovery uses renewable leases and reports interrupted model calls as non-resumable. Resume/retry reuses the persisted brief and restarts code generation rather than restoring partial model output. Backend suite: 155 passed, 0 failed, 1 skipped; new action route-handler tests pass, but the Express HTTP integration test is skipped because backend dependencies are absent locally. A lockfile install was blocked by npm registry TLS chain verification; TLS was not weakened. Commit `7453bb3` was pushed; Render restarted healthy with the database connected and Pages returned HTTP 200. Stage 2 remains incomplete until owner-isolation HTTP and restart integration tests pass in a dependency-enabled environment.
+**Checkpoint status (2026-10-13):** project-run persistence, cross-instance cancellation, expired-lease restart recovery, and safe pause/resume/retry are deployed. Cancellation and pause have owner-scoped endpoints, DB polling, provider abort propagation, and UI controls. Restart recovery uses renewable leases and reports interrupted model calls as non-resumable. Resume/retry reuses the persisted brief and restarts code generation rather than restoring partial model output. Backend suite: 155 passed, 0 failed, 1 skipped; action route-handler tests pass, but the Express HTTP integration test is skipped because backend dependencies are absent locally. A lockfile install was blocked by npm registry TLS chain verification; TLS was not weakened. Commit `7453bb3` was pushed; Render restarted healthy with the database connected and Pages returned HTTP 200. Stage 2 remains incomplete until owner-isolation HTTP and restart integration tests pass in a dependency-enabled environment.
 
 ## Stage 3 — Isolated runtime adapters
 
@@ -41,6 +41,8 @@ This plan is dependency-aware and incremental. The current release candidate is 
 - Do not execute generated commands in the Express process or expose arbitrary host shell.
 
 **Exit evidence:** malicious-command/escape/secret-isolation tests and real build/start/stop integration in disposable runtime.
+
+**Architecture checkpoint (2026-10-13):** reviewed the user-supplied OpenHands, OpenCode, Frigate, Transformers, and Ollama source archives and compared current official runtime documentation. See `docs/architecture/PROJECT_RUNTIME_DECISION.md`. Daytona Linux VM is the recommended first managed pilot; E2B is an alternative. This is not authorization to send project files to either provider or incur charges. Provider selection is awaiting the owner; no generated commands are enabled.
 
 ## Stage 4 — Real build/test/debug loop
 

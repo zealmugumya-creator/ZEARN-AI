@@ -1,0 +1,68 @@
+# Project Execution Runtime Decision
+
+**Status:** architecture recommendation only; no provider account, sandbox, or paid workload has been created.
+**Date:** 2026-10-13
+
+## Context
+
+ZEARN currently generates bounded project files, validates some static syntax/metadata, stores ZIP artifacts, and can preview eligible dependency-free sites in a sandboxed browser iframe. It does not install project dependencies or execute generated shell commands. Project files and model output are untrusted input; executing them in the Express/Render process or mounting service secrets into a worker would cross the existing security boundary.
+
+Render supports Docker-based service deployments and private services. That is useful for hosting a separate adapter, but does not by itself provide a per-project sandbox or justify giving generated code access to a shared host/container runtime. ZEARN's backend should remain the control plane; build execution belongs in a separate, short-lived runtime with an API boundary.
+
+## Review of user-supplied source archives
+
+The five supplied ZIP files are source trees, not preconfigured production services. Their top-level license files identify:
+
+| Archive | Top-level code license | Relevant role | Not a substitute for |
+|---|---|---|---|
+| `OpenHands-main.zip` | MIT | Agent framework/runtime implementation; current docs describe an agent-server sandbox and Docker-based local execution. | A managed, tenant-isolated runtime reachable from ZEARN on Render. Local Docker operation needs an independently secured host. |
+| `opencode-dev.zip` | MIT | Coding-agent application/tooling. | A per-run isolation boundary or production runtime service. |
+| `frigate-dev.zip` | MIT | NVR and local camera/object-detection system. | General code execution; keep as a separate future Vision/IP-camera evaluation. |
+| `transformers-main.zip` | Apache-2.0 | Model/inference library. | A hosted sandbox. Individual model weights, datasets, and add-on packages may have separate terms. |
+| `ollama-main.zip` | MIT | Local model server/runtime. | A remote project build sandbox; model licenses remain model-specific. |
+
+These are top-level repository licenses only. Before distributing modified code, preserve notices and inspect nested directories, bundled assets, dependencies, model cards, and model/dataset terms. No source archive was extracted into the application by this decision.
+
+## Candidates
+
+### Daytona managed VM
+
+Daytona documents Linux VM sandboxes with dedicated resources, lifecycle controls, and Docker support inside a VM. Its API can be called from ZEARN while the project executes outside the Render web process. The sandbox should use an ephemeral Linux VM class, explicit TTL, strict resource limits, and a restricted egress policy; the default container class is not the recommended boundary for hostile code.
+
+Current public billing documentation describes pay-as-you-go resource billing. The published homepage rates observed on 2026-10-13 were $0.0504 per vCPU-hour and $0.0162 per GiB-hour of RAM; disk is separately priced, with the first 5 GiB shown as free. A 1-vCPU/1-GiB active sandbox is therefore roughly $0.0666/hour before applicable disk/tax/plan details, or about $66.60 per 1,000 active hours. Actual billing and eligibility must be reconfirmed in the provider account before use. The documented tier table also indicates higher resource limits require a credit-card link and top-up; no such account action has been taken.
+
+### E2B managed microVM
+
+E2B documents a Firecracker microVM boundary per sandbox. Its current pricing page lists a free Hobby tier with a one-time $100 usage credit, sessions up to one hour, and 20 concurrent sandboxes; Pro is listed at $150/month plus usage. That is convenient for a bounded pilot, but code/files leave ZEARN's provider and any usage beyond credits can bill. E2B Embed is a different self-hosted product; its published setup requires a dedicated Linux x86-64 host with KVM and Docker, so it is not something to assume can run inside the existing Render Node service or the user's Windows desktop deployment.
+
+### OpenHands local Docker runtime
+
+OpenHands' current runtime docs describe its agent-server container and local Docker sandbox. The supplied archive has a top-level MIT license; do not infer that separately distributed Enterprise products or code share that license. Only components present in the archive with clear notices should be considered. Integrating the whole application would duplicate ZEARN's existing project workflow and still require an independently operated Docker host. It is not selected as ZEARN's production sandbox provider.
+
+## Recommendation
+
+Use a provider-neutral adapter contract and pilot a managed Daytona **Linux VM sandbox** only after the owner explicitly chooses the provider and configures a server-side API credential. Daytona is the current recommendation because it offers an explicit Linux VM class, per-run lifecycle/TTL controls, Docker within the VM, and published resource metering. This is a recommendation, not authorization to create an account, send source code to a vendor, or incur usage charges.
+
+E2B is a reasonable alternative if Firecracker microVM isolation and a one-hour no-card hobby test are preferred over keeping a visible per-resource hourly cost envelope. The provider choice materially changes data handling and billing, so implementation must wait for explicit selection.
+
+## Required adapter contract and controls
+
+1. Create one sandbox per owner-scoped project run; store only the provider's opaque sandbox ID and bounded status metadata in ZEARN.
+2. Upload only the selected project files and explicit build instructions. Never mount the Render filesystem, database credentials, provider API keys, model API keys, or unrelated user files.
+3. Execute only a bounded build/test plan with an allowlisted runtime profile; no arbitrary production deployment, privileged operations, or host command execution.
+4. Enforce CPU, RAM, disk, wall-clock timeout, maximum output, file count/bytes, concurrency, retry budget, and automatic TTL cleanup outside the model.
+5. Default egress to denied. If dependency downloads are needed, allow only configured package registries and block private, loopback, link-local, and cloud-metadata destinations. Do not pass user secrets into the sandbox.
+6. Use signed, short-lived, owner-scoped preview ingress; never expose raw sandbox ports publicly. Return actual exit codes, bounded logs, test statuses, and limitations.
+7. Add cancellation, cleanup-on-error, provider timeout/backoff, duplicate-request protection, spend caps, and audit events before enabling execution.
+8. Keep the existing static iframe preview as a no-provider fallback. If no runtime credential is configured, report execution as unavailable rather than pretending a build/test ran.
+
+## Decision gate
+
+The next code slice is a narrow adapter plus a disposable one-run proof: create a VM, transfer a harmless sample project, run explicit checks, collect real output/exit status, and delete the VM. Before that slice, the owner must choose Daytona, E2B, or local-only and configure credentials/billing directly with the chosen provider. No secret should be sent in chat.
+
+## Official references
+
+- [Render Docker deployments](https://render.com/docs/docker) and [Render private services](https://render.com/docs/private-services)
+- [OpenHands current custom sandbox guide](https://docs.all-hands.dev/openhands/usage/advanced/custom-sandbox-guide) and [runtime architecture](https://github.com/OpenHands/docs/blob/main/openhands/usage/architecture/runtime.mdx)
+- [Daytona sandbox types and lifecycle](https://www.daytona.io/docs/sandboxes), [billing](https://www.daytona.io/docs/billing), and [limits](https://www.daytona.io/docs/limits)
+- [E2B security](https://changelog.e2b.dev/security) and [current pricing](https://e2b.dev/pricing)

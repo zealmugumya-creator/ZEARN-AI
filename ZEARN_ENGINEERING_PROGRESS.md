@@ -1,8 +1,8 @@
 # ZEARN Engineering Progress
 
 **Updated:** 2026-10-13
-**Baseline:** `main` / `cd2ac91` (`origin` is GitHub; durable run-state, cancellation, and expired-lease recovery checkpoints are pushed).
-**Working state:** Stage 2 pause/resume/retry checkpoint deployed as `6eeeac6`; route-level isolation verification remains pending.
+**Baseline:** GitHub `main`; see the checkpoint sections below for pushed revisions and deployment evidence.
+**Working state:** Stage 2 is incomplete pending real HTTP/two-owner and restart integration tests. Stage 3 runtime selection is documented; provider choice is pending and no provider has been provisioned.
 
 ## Current milestone — bounded static preview
 
@@ -55,7 +55,7 @@ Verification: backend full suite **149 passed, 0 failed, 1 skipped**; the focuse
 
 This checkpoint does not implement pause/resume or automatic retry; those remain Stage 2 work.
 
-## Local checkpoint - safe pause, resume, and retry
+## Deployed checkpoint - safe pause, resume, and retry
 
 Implemented, tested, and deployed:
 
@@ -76,6 +76,10 @@ Implemented and pushed as `7453bb3`:
 - Added the route module to the backend syntax check and the new tests to `npm test`.
 
 Verification: route-handler tests **3 passed**; backend syntax check passed; full backend suite **155 passed, 0 failed, 1 skipped** with localhost mocks enabled. The Express HTTP integration test remains skipped. `npm ci --ignore-scripts --no-audit --no-fund` could not install dependencies because the npm registry connection fails TLS verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); TLS verification was not disabled. After commit `7453bb3`, Render restarted and `/health` reported `healthy`, `db: ok`, Node `v20.20.2`; Pages returned HTTP 200. The actual HTTP/two-owner matrix remains pending a trusted CA configuration and dependency installation.
+
+## Runtime architecture evaluation
+
+Reviewed the five user-supplied source ZIPs in place (without extracting them into ZEARN) and recorded top-level licenses, roles, limits, and a safe runtime boundary in [PROJECT_RUNTIME_DECISION.md](docs/architecture/PROJECT_RUNTIME_DECISION.md). The recommendation is a provider-neutral interface with an optional managed Daytona Linux VM pilot; E2B is a viable alternative. No provider was provisioned, no source was sent to a runtime provider, and no paid sandbox was created. Implementation is awaiting the owner's provider choice because it affects project-data egress and spend.
 
 ## Verification performed before the durable run checkpoint
 
@@ -107,9 +111,9 @@ Verification: route-handler tests **3 passed**; backend syntax check passed; ful
 
 ## Next concrete actions
 
-1. Deploy and verify the cross-instance cancellation checkpoint.
-2. Push/deploy the route-handler testability checkpoint, then resolve the local npm trust-chain issue and run owner-isolation HTTP tests for all project-run actions.
-3. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
-4. Select and threat-model a separate isolated runtime before enabling dependencies or shell commands.
+1. Resolve the local npm trust-chain issue and run owner-isolation HTTP plus restart integration tests for project runs.
+2. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
+3. After the owner chooses a sandbox provider, implement and threat-model a disposable isolated runtime; do not enable generated shell/dependency execution before then.
+4. Continue the acceptance matrix in `ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md`.
 
 See `ZEARN_ENGINEERING_AUDIT.md`, `ZEARN_VIBE_ENGINEERING_ROADMAP.md`, and `docs/architecture/WORKSPACE_ARCHITECTURE.md` for the baseline and design.
