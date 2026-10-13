@@ -58,7 +58,7 @@ import {
 } from './localStore.js';
 
 // ── AI Providers ──────────────────────────────────────────────
-import { callAI, getProviderStatus } from './aiProviders.js';
+import { callAI, getProviderStatus, getSelectedModelForProvider } from './aiProviders.js';
 import { getLastProviderTests, recordProviderTest, safeProviderErrorCategory } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
 import { addProjectManifest, parseProjectFiles, validateProjectFiles } from './projectBuilder.js';
@@ -439,10 +439,12 @@ async function setupConversationTables() {
     status TEXT NOT NULL CHECK (status IN ('processing', 'completed', 'failed')),
     user_content TEXT NOT NULL,
     assistant_content TEXT NOT NULL DEFAULT '',
+    model_calls JSONB NOT NULL DEFAULT '[]'::jsonb,
     attempts INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await query("ALTER TABLE chat_turns ADD COLUMN IF NOT EXISTS model_calls JSONB NOT NULL DEFAULT '[]'::jsonb");
   await query('CREATE INDEX IF NOT EXISTS idx_chat_turns_conversation ON chat_turns(conversation_id, status, updated_at DESC)');
   await query(`CREATE INDEX IF NOT EXISTS idx_conversations_session_updated ON conversations(session_id, updated_at DESC)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_convmsgs_conversation ON conversation_messages(conversation_id, id)`);
@@ -590,7 +592,11 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders();
-      res.write(`data: ${JSON.stringify({ text: claim.response })}\n\ndata: [DONE]\n\n`);
+      res.write(`data: ${JSON.stringify({ text: claim.response })}\n\n`);
+      if (Array.isArray(claim.modelCalls) && claim.modelCalls.length) {
+        res.write(`data: ${JSON.stringify({ type: 'model_metadata', model_calls: claim.modelCalls })}\n\n`);
+      }
+      res.write('data: [DONE]\n\n');
       return res.end();
     }
     histSlice = claim.history;
@@ -798,14 +804,21 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     // agentRouter.js (imported above) where needed.
 
     // ── AI call with SSE streaming ────────────────────────────
+    let resolvedModel = null;
     const { response: rawResponse, provider } = await callAI(systemPrompt, trimmedMsg, histSlice, {
       temperature: effectiveMode === 'code' ? 0.15 : effectiveMode === 'creative' ? 0.85 : 0.65,
       image: image || null,
       imageMime: imageMime || 'image/jpeg',
       taskType,
       sessionId: sid,
+      onModelResolved: (model) => { resolvedModel = typeof model === 'string' ? model : null; },
     });
     usedProvider = provider;
+    const modelCalls = [{
+      stage: 'answer', taskType, provider,
+      selectedModel: getSelectedModelForProvider(provider, taskType, Boolean(image)),
+      actualModel: resolvedModel,
+    }];
     let response = rawResponse;
     if (provider === 'offline') {
       response = buildGroundedKnowledgeFallback(ragContext) || rawResponse;
@@ -820,10 +833,18 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
         const critiquePrompt = detectedFormat
           ? buildOfficeReviewPrompt(response, detectedFormat, trimmedMsg)
           : buildCritiquePrompt(response, CRITIQUE_MODES[effectiveMode]);
-        const { response: evalResponse } = await callAI(
+        let reviewResolvedModel = null;
+        const { response: evalResponse, provider: reviewProvider } = await callAI(
           'You are a strict quality reviewer. Be concise.',
-          critiquePrompt, [], { temperature: 0.1, taskType: 'review', sessionId: `${sid}:review:${detectedFormat || CRITIQUE_MODES[effectiveMode]}` }
+          critiquePrompt, [], {
+            temperature: 0.1, taskType: 'review', sessionId: `${sid}:review:${detectedFormat || CRITIQUE_MODES[effectiveMode]}`,
+            onModelResolved: (model) => { reviewResolvedModel = typeof model === 'string' ? model : null; },
+          }
         );
+        modelCalls.push({
+          stage: 'review', taskType: 'review', provider: reviewProvider,
+          selectedModel: getSelectedModelForProvider(reviewProvider, 'review'), actualModel: reviewResolvedModel,
+        });
         const evalResult = parseEvaluationResult(evalResponse);
         if (!evalResult.approved && evalResult.improved) {
           console.log(`[Critique] mode=${effectiveMode} — response improved (was: "${evalResult.critique?.slice(0,120)}")`);
@@ -887,13 +908,14 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
     try {
       await completeChatTurn({
-        withTransaction, conversationId, sessionId: sid, requestId, assistantContent: fullResponse || '',
+        withTransaction, conversationId, sessionId: sid, requestId, assistantContent: fullResponse || '', modelCalls,
       });
     } catch (persistError) {
       console.error('[ConversationStore] assistant turn persistence failed:', persistError.message);
       throw persistError;
     }
 
+    res.write(`data: ${JSON.stringify({ type: 'model_metadata', model_calls: modelCalls })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();

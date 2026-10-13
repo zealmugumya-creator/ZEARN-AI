@@ -4,7 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLocalModelHeaders } from '../aiProviders.js';
+import { createServer } from 'node:http';
+import { buildLocalModelHeaders, callAI, getSelectedModelForProvider } from '../aiProviders.js';
 
 test('builds the required Cloudflare Access service-token headers for HTTPS only', () => {
   const headers = buildLocalModelHeaders({
@@ -31,4 +32,43 @@ test('refuses incomplete Access credentials but keeps ordinary local Ollama auth
     baseUrl: 'http://localhost:11434/v1',
     apiKey: 'local-key',
   }), { 'Content-Type': 'application/json', Authorization: 'Bearer local-key' });
+});
+
+test('records the model reported by a successful local OpenAI-compatible response', async () => {
+  let submittedModel = null;
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      submittedModel = JSON.parse(body).model;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ model: 'resolved-local-model', choices: [{ message: { content: 'local answer' } }] }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const envKeys = ['LOCAL_LLM_URL', 'LOCAL_LLM_MODEL', 'LOCAL_LLM_KEY', 'LOCAL_LLM_CF_ACCESS_CLIENT_ID', 'LOCAL_LLM_CF_ACCESS_CLIENT_SECRET'];
+  const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+  try {
+    process.env.LOCAL_LLM_URL = `http://127.0.0.1:${server.address().port}/v1`;
+    process.env.LOCAL_LLM_MODEL = 'requested-local-model';
+    delete process.env.LOCAL_LLM_KEY;
+    delete process.env.LOCAL_LLM_CF_ACCESS_CLIENT_ID;
+    delete process.env.LOCAL_LLM_CF_ACCESS_CLIENT_SECRET;
+    let actualModel = null;
+    const result = await callAI('system', 'hello', [], {
+      onlyProvider: 'local', taskType: 'general',
+      onModelResolved: (model) => { actualModel = typeof model === 'string' ? model : null; },
+    });
+    assert.equal(result.response, 'local answer');
+    assert.equal(submittedModel, 'requested-local-model');
+    assert.equal(actualModel, 'resolved-local-model');
+    assert.equal(getSelectedModelForProvider(result.provider), 'requested-local-model');
+    assert.equal(getSelectedModelForProvider('offline'), null);
+  } finally {
+    for (const key of envKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });

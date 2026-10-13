@@ -20,7 +20,7 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     ]),
     chat_turns: Object.freeze([
       'request_id', 'conversation_id', 'session_id', 'payload_hash', 'status',
-      'user_content', 'assistant_content', 'attempts', 'created_at', 'updated_at',
+      'user_content', 'assistant_content', 'model_calls', 'attempts', 'created_at', 'updated_at',
     ]),
     zearn_projects: Object.freeze([
       'id', 'owner_key', 'name', 'description', 'created_at', 'updated_at',

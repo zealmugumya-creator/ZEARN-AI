@@ -38,6 +38,10 @@ test('the main inline browser script remains a single valid HTML script block', 
     'the composer cannot create conflicting turns while a recovered turn is active');
   assert.match(script, /snapshot\.messages\|\|\[\]/,
     'recovered conversations refresh from canonical server messages');
+  assert.match(script, /renderModelAttribution\(row,m\.model_calls\)/,
+    'saved assistant messages display persisted provider/model provenance');
+  assert.match(script, /label\.textContent=calls\.slice\(0,8\)/,
+    'provider metadata is rendered as text, not interpreted HTML');
   assert.match(script, /fetch\(API\+'\/api\/projects'/,
     'the workspace loads owner-scoped projects from the backend');
   assert.match(script, /projectId:activeProjectId/,

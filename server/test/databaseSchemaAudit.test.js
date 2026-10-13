@@ -57,6 +57,13 @@ test('chat-turn migration is additive and does not contain destructive cleanup',
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
 });
 
+test('model provenance migration adds a defaulted JSONB column without destructive cleanup', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261013_001_ai_model_provenance.sql'), 'utf8');
+  assert.match(sql, /ALTER TABLE public\.chat_turns\s+ADD COLUMN IF NOT EXISTS model_calls JSONB NOT NULL DEFAULT '\[\]'::jsonb/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
 test('project migration preserves existing conversations and uses an owner-scoped project key', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261007_001_projects.sql'), 'utf8');

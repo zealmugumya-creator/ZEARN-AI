@@ -35,7 +35,7 @@ export async function claimChatTurn({ withTransaction, conversationId, sessionId
 
     const existing = await client.query(
       `SELECT request_id, conversation_id, session_id, payload_hash, status,
-              assistant_content, updated_at
+              assistant_content, model_calls, updated_at
        FROM chat_turns WHERE request_id=$1 FOR UPDATE`,
       [requestId]
     );
@@ -46,7 +46,7 @@ export async function claimChatTurn({ withTransaction, conversationId, sessionId
     if (turn) {
       const disposition = classifyExistingChatTurn(turn, payloadHash);
       if (disposition === 'key_reused') return { state: disposition };
-      if (disposition === 'replay') return { state: 'replay', response: turn.assistant_content || '' };
+      if (disposition === 'replay') return { state: 'replay', response: turn.assistant_content || '', modelCalls: turn.model_calls || [] };
       if (disposition === 'processing') return { state: 'processing' };
       const active = await client.query(
         `SELECT request_id FROM chat_turns
@@ -97,7 +97,19 @@ export async function claimChatTurn({ withTransaction, conversationId, sessionId
   });
 }
 
-export async function completeChatTurn({ withTransaction, conversationId, sessionId, requestId, assistantContent }) {
+function sanitizeModelCalls(modelCalls) {
+  if (!Array.isArray(modelCalls)) return [];
+  return modelCalls.slice(0, 8).map((call) => ({
+    stage: String(call?.stage || '').slice(0, 24),
+    taskType: String(call?.taskType || '').slice(0, 32),
+    provider: String(call?.provider || '').slice(0, 80),
+    selectedModel: typeof call?.selectedModel === 'string' ? call.selectedModel.slice(0, 160) : null,
+    actualModel: typeof call?.actualModel === 'string' ? call.actualModel.slice(0, 160) : null,
+  })).filter((call) => call.stage && call.provider);
+}
+
+export async function completeChatTurn({ withTransaction, conversationId, sessionId, requestId, assistantContent, modelCalls = [] }) {
+  const safeModelCalls = sanitizeModelCalls(modelCalls);
   return withTransaction(async (client) => {
     await client.query(
       `INSERT INTO conversation_messages (conversation_id, role, content, request_id)
@@ -106,10 +118,10 @@ export async function completeChatTurn({ withTransaction, conversationId, sessio
       [conversationId, assistantContent.slice(0, 64000), requestId]
     );
     const updated = await client.query(
-      `UPDATE chat_turns SET status='completed', assistant_content=$4, updated_at=NOW()
+      `UPDATE chat_turns SET status='completed', assistant_content=$4, model_calls=$5::jsonb, updated_at=NOW()
        WHERE request_id=$1 AND conversation_id=$2 AND session_id=$3 AND status='processing'
        RETURNING request_id`,
-      [requestId, conversationId, sessionId, assistantContent.slice(0, 64000)]
+      [requestId, conversationId, sessionId, assistantContent.slice(0, 64000), JSON.stringify(safeModelCalls)]
     );
     if (!updated.rowCount) throw new Error('Chat turn state changed before completion');
     await client.query('UPDATE conversations SET updated_at=NOW() WHERE id=$1 AND session_id=$2',
@@ -134,9 +146,12 @@ export async function loadConversationSnapshot({ query, conversationId, sessionI
 
   const [messages, pending] = await Promise.all([
     query(
-      `SELECT m.role, m.content, m.created_at, m.request_id
+      `SELECT m.role, m.content, m.created_at, m.request_id,
+              CASE WHEN m.role='assistant' THEN t.model_calls ELSE NULL END AS model_calls
        FROM conversation_messages m
        JOIN conversations c ON c.id=m.conversation_id
+       LEFT JOIN chat_turns t ON t.request_id=m.request_id
+         AND t.conversation_id=m.conversation_id AND t.session_id=c.session_id
        WHERE c.id=$1 AND c.session_id=$2
        ORDER BY m.id ASC LIMIT 500`,
       [conversationId, sessionId]

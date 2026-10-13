@@ -267,6 +267,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .agent-pill.vision{background:rgba(255,150,0,.1);color:#ff9600;border-color:rgba(255,150,0,.3)}
 .agent-pill.notebook{background:rgba(100,200,100,.1);color:#64c864;border-color:rgba(100,200,100,.3)}
 .agent-pill.active{animation:agent-pulse 1s ease-in-out infinite}
+.model-attribution{margin-top:8px;color:#7894a8;font-size:11px;line-height:1.5}
 @keyframes agent-pulse{0%,100%{opacity:1}50%{opacity:.5}}
 .task-label{font-size:10px;color:var(--text3);margin-left:2px;font-style:italic}
 .orch-thinking{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);padding:4px 10px;background:rgba(123,97,255,.08);border-radius:8px;border:1px solid rgba(123,97,255,.2)}
@@ -1018,7 +1019,21 @@ async function openConv(id,title,projectId=null){
 }
 function renderConversationMessages(messages){
   const chat=document.getElementById('chat');chat.innerHTML='';
-  messages.forEach(m=>addMsg(m.role==='user'?'user':'assistant',m.content));
+  messages.forEach(m=>{
+    const row=addMsg(m.role==='user'?'user':'assistant',m.content);
+    if(m.role==='assistant'&&Array.isArray(m.model_calls))renderModelAttribution(row,m.model_calls);
+  });
+}
+function renderModelAttribution(row,calls){
+  if(!row||!Array.isArray(calls)||!calls.length)return;
+  const body=row.querySelector('.msg-body');if(!body)return;
+  let label=body.querySelector('.model-attribution');
+  if(!label){label=document.createElement('div');label.className='model-attribution';body.appendChild(label);}
+  label.textContent=calls.slice(0,8).map(call=>{
+    const stage=call.stage==='review'?'review':'answer';
+    const name=[call.provider,call.actualModel?`provider-reported ${call.actualModel}`:(call.selectedModel?`requested ${call.selectedModel}`:'model unreported')].filter(Boolean).join(' · ');
+    return `${stage}: ${name}`;
+  }).join('  |  ');
 }
 async function recoverPendingConversation(id,generation,requestIds){
   pendingRecovery=true;document.getElementById('send-btn').disabled=true;
@@ -1334,6 +1349,7 @@ async function sendText(text,retryState=null,displayText=text){
             bubble.innerHTML=md(full);
             wrap.scrollIntoView({block:'end'});
           }
+          if(p.type==='model_metadata')renderModelAttribution(wrap,p.model_calls);
           // Show agent pills when we get agent info
           if(p.agents && p.agents.length > 1 && !wrap.querySelector('.agent-bar')){
             const bar = document.createElement('div');
