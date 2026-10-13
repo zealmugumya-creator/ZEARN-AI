@@ -44,6 +44,8 @@ This plan is dependency-aware and incremental. The current release candidate is 
 
 **Architecture and selector checkpoint (2026-10-13):** reviewed the user-supplied OpenHands, OpenCode, Frigate, Transformers, and Ollama source archives and compared current official runtime documentation. The owner requested Daytona, E2B, and local isolated runner support with best-fit selection. A tested provider selector and authenticated status endpoint are implemented; they do not execute code. Selection is single-provider, local-only data cannot fall back to hosted providers, and execution remains disabled by default. No source has been sent to a provider and no generated commands are enabled. See `docs/architecture/PROJECT_RUNTIME_DECISION.md`.
 
+**Daytona adapter foundation (2026-10-13):** implemented the first provider adapter behind an explicit disabled-by-default boundary. It uses Daytona's documented API with private Linux VM creation, blocked outbound networking, tiny bounded inputs, allowlisted checks, output/time caps, and cleanup/TTL; all tests are mocked, and no Daytona request has been sent. This is an adapter foundation only: no run worker or UI calls it yet. Continue with owner-scoped worker integration, then E2B and local adapters, budget/concurrency enforcement, cancellation, and live disposable-project acceptance before enabling.
+
 ## Stage 4 — Real build/test/debug loop
 
 - Derive a test plan from project acceptance criteria and runtime capabilities.

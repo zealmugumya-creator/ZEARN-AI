@@ -81,6 +81,8 @@ Verification: route-handler tests **3 passed**; backend syntax check passed; ful
 
 Reviewed the five user-supplied source ZIPs in place (without extracting them into ZEARN) and recorded top-level licenses, roles, limits, and a safe runtime boundary in [PROJECT_RUNTIME_DECISION.md](docs/architecture/PROJECT_RUNTIME_DECISION.md). The owner chose support for all options with best-fit selection (not fan-out). No provider was provisioned, no source was sent to a runtime provider, and no paid sandbox was created.
 
+**Runtime adapter stage (2026-10-13):** Added a native-fetch Daytona adapter with private Linux VM creation, outbound network blocked by default, bounded text-only project uploads, a small allowlist of build/test commands, result clipping, timeouts, and cleanup with provider TTL as a fallback. Added mocked adapter tests to the focused and normal test commands. No Daytona account was contacted and no code execution path is enabled. The npm registry certificate failure prevented installing the official Daytona SDK, so this adapter uses only Daytona's documented REST/Toolbox interfaces and Node's built-in fetch. The adapter is not yet called by a project-run worker or UI; that is the next stage, followed by E2B and local runner adapters. Before activation, verify account tier/network policy and run a disposable sample with explicit owner approval.
+
 ## Runtime provider selection foundation
 
 - Added a provider-neutral selector for Daytona, E2B, and a separately operated local isolated runner. Auto mode prefers E2B for ordinary Linux builds, Daytona for Windows/nested-Docker needs, and a private local runner only for local-only data policy. Explicit provider requests do not silently fail over.
