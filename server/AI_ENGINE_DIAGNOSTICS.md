@@ -27,7 +27,7 @@ The exact production Render environment values and live provider health are not 
 4. Use the returned category: authentication/permission (401/403), model/endpoint missing (404), rejected model/request capability (400), quota/rate limit (429), provider service error (5xx), timeout, or network failure. Correct the server-side configuration and redeploy, then run that provider's check again.
 5. The actual provider is the one pinned for the request. `selectedModel` is the model ID ZEARN submitted. `actualModel` is populated only when the upstream response identifies the served model; it is blank otherwise.
 
-The public `/api/providers` endpoint remains a small compatibility summary for existing status widgets; detailed model names and test metadata are on the admin-protected endpoint. Test history is in memory only. Probe rate limits are per process/IP and may reset on restart.
+The existing `/api/providers` endpoint remains a small compatibility summary for status widgets and is subject to ZEARN's global login gate; detailed model names and test metadata are on the admin-protected endpoint. Test history is in memory only. Probe rate limits are per process/IP and may reset on restart.
 
 ## Integration decisions and boundaries
 

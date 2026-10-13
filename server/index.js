@@ -1796,7 +1796,7 @@ app.get('/api/thoughts', async (req, res) => {
 });
 
 app.get('/api/providers', (req, res) => {
-  // Lightweight compatibility summary for the public home-page health chip.
+  // Lightweight compatibility summary for existing home-page health chips.
   // Detailed IDs, model selections, and test history are available only via
   // the administrator-protected diagnostics endpoint below.
   res.json(getProviderStatus().map(({ name, configured, status }) => ({ name, configured, status })));
