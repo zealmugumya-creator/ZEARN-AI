@@ -15,13 +15,30 @@ import https from 'https';
 import { createHash } from 'crypto';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getProviderOrder, getOpenRouterPlugins } from './taskRouter.js';
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
-import { getLastProviderTests, safeProviderErrorCategory } from './aiDiagnostics.js';
+import { getLastProviderTests, reportProviderAttempt, safeProviderErrorCategory } from './aiDiagnostics.js';
 
 const e = k => process.env[k];
 const SYS_MAX = 3200;
 const trim = p => !p || p.length <= SYS_MAX ? (p || '') : p.slice(0, SYS_MAX - 150) + '\n[...]\n' + p.slice(-150);
 function emitResolvedModel(options, model) {
   if (typeof model === 'string' && model.length <= 160) options?.onModelResolved?.(model);
+}
+
+async function runTrackedProvider(options, provider, run, { imageIncluded = false } = {}) {
+  const startedAt = Date.now();
+  const base = { stage: options?.diagnosticStage || 'answer', provider, imageIncludedInAdapterRequest: imageIncluded };
+  reportProviderAttempt(options, { ...base, outcome: 'started' });
+  try {
+    const result = await run();
+    reportProviderAttempt(options, { ...base, outcome: 'succeeded', latencyMs: Date.now() - startedAt });
+    return result;
+  } catch (error) {
+    reportProviderAttempt(options, {
+      ...base, outcome: 'failed', latencyMs: Date.now() - startedAt,
+      category: safeProviderErrorCategory(error),
+    });
+    throw error;
+  }
 }
 
 // ── COOLDOWNS ─────────────────────────────────────────────────
@@ -191,8 +208,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       try {
         options.onModelResolved?.(null);
         console.log(`🤖 Trying ${a.name} (vision, temp=${temp})...`);
-        const text = await a.run();
+        const text = await runTrackedProvider(options, a.name, a.run, { imageIncluded: true });
         if (isVisionCapabilityRefusal(text)) {
+          reportProviderAttempt(options, { stage: options.diagnosticStage || 'answer', provider: a.name, outcome: 'rejected', imageIncludedInAdapterRequest: true, category: 'text-only response' });
           visionTried.push(`${a.name} (text-only response)`);
           console.warn(`[Vision] ${a.name} returned a text-only refusal; trying the next vision provider`);
           continue;
@@ -220,7 +238,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     if (!e('LOCAL_LLM_URL')) return { response: 'Local model is not configured.', provider: 'offline' };
     try {
       options.onModelResolved?.(null);
-      const response = await localLLM(sys, userMessage, history, temp, options);
+      const response = await runTrackedProvider(options, `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, () => localLLM(sys, userMessage, history, temp, options));
       return { response, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
     } catch (error) {
       throwIfAborted(options);
@@ -238,7 +256,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     try {
       console.log(`🤖 Trying local model (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})...`);
       options.onModelResolved?.(null);
-      const text = await localLLM(sys, userMessage, history, temp, options);
+      const text = await runTrackedProvider(options, `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, () => localLLM(sys, userMessage, history, temp, options));
       console.log('✅ Local LLM OK');
       recordModelSuccess('LocalLLM', Date.now() - t0);
       return { response: text, provider: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})` };
@@ -266,7 +284,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     try {
       console.log(`🤖 Trying ${groqSlot.slot} (temp=${temp})...`);
       options.onModelResolved?.(null);
-      const text = await groq(groqSlot.key, sys, userMessage, history, temp, getConfiguredModel('groq', taskType), options);
+      const text = await runTrackedProvider(options, groqSlot.slot, () => groq(groqSlot.key, sys, userMessage, history, temp, getConfiguredModel('groq', taskType), options));
       console.log(`✅ ${groqSlot.slot} OK`);
       recordModelSuccess(groqSlot.slot, Date.now() - t0);
       return { response: text, provider: `Groq (${groqSlot.slot})` };
@@ -287,7 +305,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     try {
       console.log(`🤖 Trying ${geminiSlot.slot} (temp=${temp})...`);
       options.onModelResolved?.(null);
-      const text = await gemini(geminiSlot.key, sys, userMessage, history, temp, getConfiguredModel('gemini', taskType), options);
+      const text = await runTrackedProvider(options, geminiSlot.slot, () => gemini(geminiSlot.key, sys, userMessage, history, temp, getConfiguredModel('gemini', taskType), options));
       console.log(`✅ ${geminiSlot.slot} OK`);
       recordModelSuccess(geminiSlot.slot, Date.now() - t0);
       return { response: text, provider: `Gemini (${geminiSlot.slot})` };
@@ -310,7 +328,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     try {
       console.log(`🤖 Trying ${p.name} (temp=${temp})...`);
       options.onModelResolved?.(null);
-      const text = await p.fn(key, sys, userMessage, history, temp, { ...options, taskType });
+      const text = await runTrackedProvider(options, p.name, () => p.fn(key, sys, userMessage, history, temp, { ...options, taskType }));
       console.log(`✅ ${p.name} OK`);
       recordModelSuccess(p.name, Date.now() - t0);
       return { response: text, provider: p.name };
@@ -578,7 +596,7 @@ async function tryPrimaryProvider(taskType, sys, user, history, temp, options, t
   try {
     console.log(`[ModelRouter] Preferred ${provider} for ${taskType}`);
     options.onModelResolved?.(null);
-    const text = await candidate.run();
+    const text = await runTrackedProvider(options, candidate.name, candidate.run, { imageIncluded: Boolean(options.image) });
     recordModelSuccess(candidate.name, Date.now() - started);
     return { response: text, provider: candidate.name };
   } catch (error) {
@@ -625,7 +643,7 @@ async function runBalancedProviderChain(taskType, sys, user, history, temp, opti
       try {
         console.log(`[ModelRouter] Trying ${candidate.name} for ${taskType} (round-robin)`);
         options.onModelResolved?.(null);
-        const response = await candidate.run();
+        const response = await runTrackedProvider(options, candidate.name, candidate.run, { imageIncluded: Boolean(options.image) });
         recordModelSuccess(candidate.slot, Date.now() - started);
         providerCursors.set(taskType, (index + 1) % candidates.length);
         return { response, provider: candidate.name };

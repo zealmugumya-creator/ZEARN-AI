@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLastProviderTests, recordProviderTest, safeProviderErrorCategory } from '../aiDiagnostics.js';
+import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory } from '../aiDiagnostics.js';
 
 test('provider diagnostics retain bounded, secret-free explicit test metadata', () => {
   recordProviderTest('test-provider', {
@@ -35,4 +35,42 @@ test('provider errors are categorized without echoing upstream content', () => {
   assert.equal(safeProviderErrorCategory(new Error('HTTP 429: private quota metadata')), 'provider quota or rate limit reached (HTTP 429)');
   assert.equal(safeProviderErrorCategory(new Error('Timeout after 45s')), 'provider timed out');
   assert.equal(safeProviderErrorCategory(new Error('Configured model returned a text-only response')), 'configured model returned a text-only refusal');
+  assert.equal(safeProviderErrorCategory(Object.assign(new TypeError('fetch failed'), { cause: { code: 'EACCES' } })), 'provider network connection failed');
+});
+
+test('recent AI request traces retain bounded operational metadata only', () => {
+  recordAIRequestTrace({
+    requestId: 'trace-redaction-test', mode: 'vision', taskType: 'vision', finalProvider: 'Local',
+    selectedModel: 'moondream', actualModel: 'moondream:latest', imageAttached: true,
+    knowledgeItems: 5, knowledgeUsed: 2, webSources: 1, latencyMs: 321, outputChars: 87,
+    prompt: 'private prompt', image: 'private image bytes', response: 'private response', secret: 'private key',
+    attempts: [
+      { stage: 'answer', provider: 'Local', outcome: 'started', imageIncludedInAdapterRequest: true },
+      { stage: 'answer', provider: 'Local', outcome: 'failed', latencyMs: 31, category: 'provider timed out', imageIncludedInAdapterRequest: true, prompt: 'private prompt' },
+      { stage: 'answer', provider: 'Local', outcome: 'succeeded', latencyMs: 290, imageIncludedInAdapterRequest: true },
+    ],
+  });
+  const [trace] = getRecentAIRequestTraces(1);
+  assert.equal(trace.requestId, 'trace-redaction-test');
+  assert.equal(trace.imagePayloadAttempted, true);
+  assert.equal(trace.knowledgeItems, 5);
+  assert.equal(trace.attempts.length, 3);
+  assert.doesNotMatch(JSON.stringify(trace), /private prompt|private image bytes|private response|private key/);
+  for (let index = 0; index < 105; index++) recordAIRequestTrace({ requestId: `bounded-${index}` });
+  const bounded = getRecentAIRequestTraces(100);
+  assert.equal(bounded.length, 100);
+  assert.equal(bounded[0].requestId, 'bounded-104');
+  assert.equal(bounded.at(-1).requestId, 'bounded-5');
+});
+
+test('provider-attempt events are bounded and do not forward arbitrary fields', async () => {
+  const { reportProviderAttempt } = await import('../aiDiagnostics.js');
+  const events = [];
+  reportProviderAttempt({ onProviderAttempt: event => events.push(event) }, {
+    provider: 'x'.repeat(200), outcome: 'failed', category: 'safe category', prompt: 'must not escape',
+    imageIncludedInAdapterRequest: true,
+  });
+  assert.equal(events[0].provider.length, 100);
+  assert.equal(events[0].imageIncludedInAdapterRequest, true);
+  assert.doesNotMatch(JSON.stringify(events), /must not escape/);
 });

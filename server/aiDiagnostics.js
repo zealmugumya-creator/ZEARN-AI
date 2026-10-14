@@ -9,6 +9,65 @@
 
 const MAX_PROVIDERS = 32;
 const lastTests = new Map();
+const MAX_REQUEST_TRACES = 100;
+const requestTraces = [];
+
+function boundedString(value, max = 120) {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+}
+
+/** Store only operational metadata; never retain user content or credentials. */
+export function recordAIRequestTrace(input = {}) {
+  const requestId = boundedString(input.requestId, 80);
+  if (!requestId) return;
+  const attempts = (Array.isArray(input.attempts) ? input.attempts : []).slice(0, 48).map(attempt => ({
+    stage: boundedString(attempt?.stage, 24),
+    provider: boundedString(attempt?.provider, 100),
+    outcome: ['started', 'succeeded', 'failed', 'rejected'].includes(attempt?.outcome) ? attempt.outcome : 'unknown',
+    latencyMs: Number.isFinite(attempt?.latencyMs) ? Math.max(0, Math.round(attempt.latencyMs)) : null,
+    category: boundedString(attempt?.category, 120),
+    imageIncludedInAdapterRequest: Boolean(attempt?.imageIncludedInAdapterRequest),
+  }));
+  const trace = {
+    requestId,
+    recordedAt: new Date().toISOString(),
+    mode: boundedString(input.mode, 30),
+    taskType: boundedString(input.taskType, 30),
+    outcome: input.outcome === 'error' ? 'error' : 'completed',
+    finalProvider: boundedString(input.finalProvider, 120),
+    selectedModel: boundedString(input.selectedModel, 160),
+    actualModel: boundedString(input.actualModel, 160),
+    imageAttached: Boolean(input.imageAttached),
+    imagePayloadAttempted: attempts.some(attempt => attempt.imageIncludedInAdapterRequest),
+    knowledgeItems: Number.isFinite(input.knowledgeItems) ? Math.max(0, Math.min(1000, Math.round(input.knowledgeItems))) : 0,
+    knowledgeUsed: Number.isFinite(input.knowledgeUsed) ? Math.max(0, Math.min(1000, Math.round(input.knowledgeUsed))) : 0,
+    webSources: Number.isFinite(input.webSources) ? Math.max(0, Math.min(1000, Math.round(input.webSources))) : 0,
+    latencyMs: Number.isFinite(input.latencyMs) ? Math.max(0, Math.round(input.latencyMs)) : null,
+    outputChars: Number.isFinite(input.outputChars) ? Math.max(0, Math.min(2_000_000, Math.round(input.outputChars))) : 0,
+    failureCategory: boundedString(input.failureCategory, 120),
+    attempts,
+  };
+  requestTraces.push(trace);
+  if (requestTraces.length > MAX_REQUEST_TRACES) requestTraces.splice(0, requestTraces.length - MAX_REQUEST_TRACES);
+}
+
+export function getRecentAIRequestTraces(limit = 50) {
+  const count = Math.max(1, Math.min(100, Math.floor(Number(limit) || 50)));
+  return requestTraces.slice(-count).reverse().map(trace => ({ ...trace, attempts: trace.attempts.map(attempt => ({ ...attempt })) }));
+}
+
+export function reportProviderAttempt(options, event) {
+  if (typeof options?.onProviderAttempt !== 'function') return;
+  const safeEvent = {
+    stage: boundedString(event?.stage, 24) || 'answer',
+    provider: boundedString(event?.provider, 100),
+    outcome: ['started', 'succeeded', 'failed', 'rejected'].includes(event?.outcome) ? event.outcome : 'unknown',
+    latencyMs: Number.isFinite(event?.latencyMs) ? Math.max(0, Math.round(event.latencyMs)) : null,
+    category: boundedString(event?.category, 120),
+    imageIncludedInAdapterRequest: Boolean(event?.imageIncludedInAdapterRequest),
+  };
+  try { options.onProviderAttempt(safeEvent); } catch {}
+}
 
 export function recordProviderTest(providerId, result) {
   if (typeof providerId !== 'string' || !providerId || providerId.length > 80) return;
@@ -40,7 +99,7 @@ export function safeProviderErrorCategory(error) {
   if (status === 400) return 'request rejected; check model and request capability (HTTP 400)';
   if (status >= 500) return `provider service error (HTTP ${status})`;
   if (/timeout|timed out/i.test(message)) return 'provider timed out';
-  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET/i.test(message)) return 'provider network connection failed';
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|EACCES/i.test(`${message} ${String(error?.cause?.code || '')}`)) return 'provider network connection failed';
   if (/text-only response/i.test(message)) return 'configured model returned a text-only refusal';
   if (/empty response/i.test(message)) return 'provider returned an empty response';
   if (/not configured/i.test(message)) return 'provider is not configured';

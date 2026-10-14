@@ -69,7 +69,7 @@ import {
 
 // ── AI Providers ──────────────────────────────────────────────
 import { callAI, getProviderStatus, getSelectedModelForProvider } from './aiProviders.js';
-import { getLastProviderTests, recordProviderTest, safeProviderErrorCategory } from './aiDiagnostics.js';
+import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
 import { addProjectManifest, classifyProjectReview, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
 
@@ -619,6 +619,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   const { message, mode = 'auto', image, imageMime } = req.body;
   const suppliedRequestId = req.body?.requestId;
   const requestId = suppliedRequestId == null || suppliedRequestId === '' ? randomUUID() : String(suppliedRequestId);
+  const requestStartedAt = Date.now();
 
   if (!message?.trim() && !image) return res.status(400).json({ error: 'message or image required' });
   if (!isValidChatRequestId(requestId)) return res.status(400).json({ error: 'requestId must be a UUID v4' });
@@ -685,6 +686,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 20000);
   const cleanup = () => { clearInterval(heartbeat); };
   req.on('close', cleanup);
+  let aiRequestTrace = null;
 
   try {
     const activeMode = String(mode).toLowerCase();
@@ -697,6 +699,10 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       : detectedFormat === 'pptx' ? 'presentation'
       : detectedFormat ? 'document'
       : classifyTask(trimmedMsg, { image: Boolean(image) });
+    aiRequestTrace = {
+      requestId, mode: effectiveMode, taskType,
+      imageAttached: Boolean(image), attempts: [],
+    };
     let usedProvider = 'unknown';
     let fullResponse = '';
 
@@ -880,6 +886,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       imageMime: imageMime || 'image/jpeg',
       taskType,
       sessionId: sid,
+      diagnosticStage: 'answer',
+      onProviderAttempt: event => aiRequestTrace?.attempts.push(event),
       onModelResolved: (model) => { resolvedModel = typeof model === 'string' ? model : null; },
     });
     usedProvider = provider;
@@ -910,6 +918,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
           'You are a strict quality reviewer. Be concise.',
           critiquePrompt, [], {
             temperature: 0.1, taskType: 'review', sessionId: `${sid}:review:${detectedFormat || CRITIQUE_MODES[effectiveMode]}`,
+            diagnosticStage: 'review',
+            onProviderAttempt: event => aiRequestTrace?.attempts.push(event),
             onModelResolved: (model) => { reviewResolvedModel = typeof model === 'string' ? model : null; },
           }
         );
@@ -989,6 +999,15 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       throw persistError;
     }
 
+    recordAIRequestTrace({
+      requestId, mode: effectiveMode, taskType, outcome: 'completed', finalProvider: usedProvider,
+      selectedModel: modelCalls[0]?.selectedModel, actualModel: modelCalls[0]?.actualModel,
+      imageAttached: Boolean(image), attempts: aiRequestTrace?.attempts,
+      knowledgeItems: ragContext.length, knowledgeUsed: ctxResult.knowledgeUsed,
+      webSources: webEvidenceItems.length, latencyMs: Date.now() - requestStartedAt,
+      outputChars: fullResponse.length,
+    });
+
     res.write(`data: ${JSON.stringify({ type: 'model_metadata', model_calls: modelCalls })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
@@ -1031,6 +1050,12 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
   } catch (e) {
     console.error('[Chat]', e.message);
+    if (aiRequestTrace) recordAIRequestTrace({
+      requestId, mode: aiRequestTrace.mode, taskType: aiRequestTrace.taskType,
+      outcome: 'error', imageAttached: Boolean(image),
+      attempts: aiRequestTrace.attempts, latencyMs: Date.now() - requestStartedAt,
+      failureCategory: safeProviderErrorCategory(e),
+    });
     await failChatTurn({ query, conversationId, sessionId: sid, requestId }).catch(() => {});
     res.write(`data: ${JSON.stringify({ text: `Error: ${e.message}` })}\n\n`);
     // ── DocAgent: auto-generate file if requested ────────────
@@ -1989,6 +2014,7 @@ app.get('/api/admin/ai/diagnostics', requireAdmin, (_req, res) => {
       lastTest: lastTests[provider.id] || null,
     })),
     routingStrategy: process.env.AI_ROUTING_STRATEGY || 'priority',
+    recentRequests: getRecentAIRequestTraces(50),
     testedAt: new Date().toISOString(),
   });
 });

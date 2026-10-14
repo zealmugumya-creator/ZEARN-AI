@@ -58,13 +58,17 @@ test('real vision router sends image bytes and MIME to a compatible multimodal m
       CUSTOM_LLM_BASE_URL: `http://127.0.0.1:${port}/v1`,
       CUSTOM_LLM_MODEL_VISION: 'test/multimodal',
     }, async () => {
+      const providerAttempts = [];
       const routed = await callAI('Answer about this image.', 'What is visible?', history, {
         image, imageMime: mime, taskType: 'vision', temperature: 0.2,
+        onProviderAttempt: event => providerAttempts.push(event),
       });
       const result = normalizeVisionResponse(routed, 'analysis', '2026-10-12T00:00:00.000Z');
       assert.equal(result.parsed, true);
       assert.equal(result.scene_description, 'A red mug on a table.');
       assert.match(result.provider, /CompatibleLLM Vision/);
+      assert.deepEqual(providerAttempts.map(event => event.outcome), ['started', 'succeeded']);
+      assert.equal(providerAttempts[0].imageIncludedInAdapterRequest, true);
     });
   } finally {
     server.close();
