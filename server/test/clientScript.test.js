@@ -74,6 +74,14 @@ test('the main inline browser script remains a single valid HTML script block', 
     'code-mode edits in the selected project reuse the project builder and its saved source');
   assert.match(script, /p\.project_files/,
     'generated project cards show a bounded file manifest instead of only a ZIP link');
+  assert.match(script, /function openProjectSourceWorkspace\(projectId,projectName\)/,
+    'generated applications open in a navigable in-app source workspace');
+  assert.match(script, /\/api\/projects\/.*\/source/,
+    'the source workspace fetches only the active project source endpoint');
+  assert.match(script, /code\.textContent=String\(file\.content\?\?''\)/,
+    'project source is displayed as text rather than interpreted HTML');
+  assert.match(script, /sourceButton\.textContent='Open source workspace'/,
+    'project artifact cards provide an explicit source-workspace action');
   assert.match(script, /p\.format==='pptx'&&Array\.isArray\(p\.presentation_outline\)/,
     'PowerPoint downloads show an outline preview with slide structure and speaker-note counts');
   assert.match(script, /presentation-slide-points/,

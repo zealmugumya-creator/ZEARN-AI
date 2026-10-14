@@ -123,6 +123,17 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .project-workbench-file{max-width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,.2);color:var(--text2);font:10px var(--mono);overflow-wrap:anywhere}
 .project-workbench-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .project-workbench-actions .zfc-dl,.project-workbench-actions .zfc-sec{min-height:34px}
+.project-source-dialog{width:min(1100px,96vw);height:min(82vh,820px);padding:0;border:1px solid var(--border-hi);border-radius:16px;background:var(--bg2);color:var(--text);box-shadow:0 24px 90px rgba(0,0,0,.65)}
+.project-source-dialog::backdrop{background:rgba(0,4,12,.78);backdrop-filter:blur(5px)}
+.project-source-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border)}
+.project-source-head h2{margin:0;font-size:16px}.project-source-status{color:var(--text2);font-size:12px}
+.project-source-layout{height:calc(100% - 118px);min-height:0;display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr)}
+.project-source-list{overflow:auto;border-right:1px solid var(--border);padding:8px}
+.project-source-file{width:100%;display:block;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--text2);font:12px var(--mono);overflow-wrap:anywhere;cursor:pointer}
+.project-source-file:hover,.project-source-file.active{background:rgba(0,212,255,.12);color:var(--cyan)}
+.project-source-code{margin:0;padding:16px;overflow:auto;white-space:pre;tab-size:2;font:12px/1.6 var(--mono);color:var(--text);background:#030912}
+.project-source-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--text2)}
+@media(max-width:620px){.project-source-dialog{width:100vw;height:90dvh;max-height:90dvh;margin:auto 0 0;border-radius:16px 16px 0 0}.project-source-layout{grid-template-columns:125px minmax(0,1fr);height:calc(100% - 140px)}.project-source-file{font-size:10px;padding:8px 6px}.project-source-code{font-size:10px;padding:10px}.project-source-foot{align-items:flex-start;flex-direction:column}}
 .presentation-workbench{margin-top:12px;padding:14px;border:1px solid rgba(123,97,255,.28);border-radius:14px;background:linear-gradient(135deg,rgba(123,97,255,.075),rgba(0,212,255,.035))}
 .presentation-workbench-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .presentation-workbench-title{font-size:14px;font-weight:700;color:var(--text)}
@@ -872,6 +883,32 @@ function continueProjectBuild(projectId,projectName){
   const input=document.getElementById('inp');input.placeholder=`Describe the next change to ${activeProjectName}…`;input.focus();
   if(window.innerWidth<=700)closeSidebar();
 }
+async function openProjectSourceWorkspace(projectId,projectName){
+  const id=String(projectId||'');if(!id)return;
+  let dialog=document.getElementById('project-source-dialog');
+  if(!dialog){
+    dialog=document.createElement('dialog');dialog.id='project-source-dialog';dialog.className='project-source-dialog';
+    dialog.innerHTML='<div class="project-source-head"><div><h2 id="project-source-title">Project source</h2><div id="project-source-status" class="project-source-status">Loading saved sourceâ€¦</div></div><button class="zfc-sec" type="button" data-source-close>Close</button></div><div class="project-source-layout"><nav id="project-source-list" class="project-source-list" aria-label="Project files"></nav><pre id="project-source-code" class="project-source-code"><code>Select a file to inspect its contents.</code></pre></div><div class="project-source-foot"><span>Read-only source view. Ask ZEARN for changes; your saved archive remains unchanged until the next build succeeds.</span><button class="zfc-dl" type="button" data-source-continue>Continue vibe-coding</button></div>';
+    document.body.append(dialog);
+    dialog.querySelector('[data-source-close]').addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+    dialog.querySelector('[data-source-continue]').addEventListener('click',()=>{const current=dialog.dataset.projectId;const name=dialog.dataset.projectName;dialog.close();continueProjectBuild(current,name)});
+  }
+  dialog.dataset.projectId=id;dialog.dataset.projectName=String(projectName||'Project');
+  dialog.querySelector('#project-source-title').textContent=dialog.dataset.projectName;
+  const status=dialog.querySelector('#project-source-status'),list=dialog.querySelector('#project-source-list'),code=dialog.querySelector('#project-source-code code');
+  status.textContent='Loading the latest saved sourceâ€¦';list.replaceChildren();code.textContent='';
+  if(!dialog.open)dialog.showModal();
+  try{
+    const response=await fetch(API+'/api/projects/'+encodeURIComponent(id)+'/source',{headers:H(),signal:AbortSignal.timeout(20000)});
+    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Project source could not be loaded');
+    if(dialog.dataset.projectId!==id)return;
+    const files=Array.isArray(data.files)?data.files:[];if(!files.length)throw new Error('The saved project has no readable source files.');
+    status.textContent=`${files.length} files Â· latest saved project archive`;
+    const showFile=(file,button)=>{list.querySelectorAll('.project-source-file').forEach(item=>item.classList.remove('active'));button.classList.add('active');code.textContent=String(file.content??'')};
+    files.forEach((file,index)=>{const button=document.createElement('button');button.type='button';button.className='project-source-file';button.textContent=String(file.path||'unnamed file');button.addEventListener('click',()=>showFile(file,button));list.append(button);if(index===0)showFile(file,button)});
+  }catch(error){if(dialog.dataset.projectId===id){status.textContent='Source unavailable';code.textContent=String(error.message||'Could not load the saved project source.')}}
+}
 function isProjectBuildRequest(text){
   const action=/\b(build|code|complete|create|develop|finish|generate|implement|make|scaffold|write)\b/i.test(text);
   const deliverable=/\b(full[- ]stack|web app|mobile app|website|web site|webpage|landing page|dashboard|saas|platform|software|complete app|working app|game|desktop app|frontend|backend|backend service|component|feature|api|workflow|application|plugin|tool|bot)\b/i.test(text);
@@ -1532,8 +1569,9 @@ async function sendText(text,retryState=null,displayText=text){
               if(p.project_files.length>16){const more=document.createElement('span');more.className='project-workbench-file';more.textContent=`+${p.project_files.length-16} more in ZIP`;fileList.append(more)}
               workbench.append(fileList);
               const actions=document.createElement('div');actions.className='project-workbench-actions';
+              const sourceButton=document.createElement('button');sourceButton.type='button';sourceButton.className='zfc-sec';sourceButton.textContent='Open source workspace';sourceButton.onclick=()=>openProjectSourceWorkspace(p.project_id,projectName);
               const iterate=document.createElement('button');iterate.type='button';iterate.className='zfc-dl';iterate.textContent='Continue vibe-coding';iterate.onclick=()=>continueProjectBuild(p.project_id,projectName);
-              actions.append(iterate);workbench.append(actions);card.appendChild(workbench);
+              actions.append(sourceButton,iterate);workbench.append(actions);card.appendChild(workbench);
             }
             if(p.format==='pptx'&&Array.isArray(p.presentation_outline)){
               const outline=p.presentation_outline;

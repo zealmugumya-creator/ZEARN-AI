@@ -54,6 +54,7 @@ import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, rec
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
+import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
@@ -1456,6 +1457,9 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters });
+registerProjectSourceRoute(app, {
+  resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
+});
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
   try {
