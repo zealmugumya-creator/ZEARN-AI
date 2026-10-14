@@ -8,7 +8,7 @@
  */
 
 import { getPool } from './db.js';
-import { searchWeb, searchWikipediaWithDiagnostics } from './webCrawler.js';
+import { searchOpenAlex, searchWeb, searchWikipediaWithDiagnostics } from './webCrawler.js';
 import { filterSourcedFacts } from './learningSafety.js';
 import { recordCuriosityAttempt } from './curiosityPersistence.js';
 import { formatSourceDiagnostics } from './webSearchUtils.js';
@@ -39,7 +39,10 @@ let cycleDay = new Date().toISOString().slice(0, 10);
 let curiosityTimer = null;
 
 const learningIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.ZEARN_LEARNING_INTERVAL_MS) || 30 * 60 * 1000);
-const dailyCycleLimit = Math.max(1, Number(process.env.ZEARN_LEARNING_DAILY_LIMIT) || 24);
+// Keep autonomous work predictably bounded; changing this limit beyond 24
+// would exceed the anonymous OpenAlex free-search allowance if every cycle
+// needed the scholarly fallback.
+const dailyCycleLimit = Math.max(1, Math.min(24, Number(process.env.ZEARN_LEARNING_DAILY_LIMIT) || 24));
 
 export function enqueueCuriosityTopic(topic) {
   if (typeof topic !== 'string') throw new Error('A research topic is required');
@@ -49,6 +52,60 @@ export function enqueueCuriosityTopic(topic) {
   if (curiosityQueue.length >= 50) return { queued: false, full: true };
   curiosityQueue.unshift(normalized);
   return { queued: true };
+}
+
+function isHttpsUrl(value) {
+  try { return new URL(value).protocol === 'https:'; } catch { return false; }
+}
+
+/** Collect evidence from free public sources; injected adapters make fallback behavior testable. */
+export async function collectCuriositySources(question, adapters = {}) {
+  const searchWebFn = adapters.searchWeb || searchWeb;
+  const searchWikipediaFn = adapters.searchWikipediaWithDiagnostics || searchWikipediaWithDiagnostics;
+  const searchOpenAlexFn = adapters.searchOpenAlex || searchOpenAlex;
+  const sources = [];
+  const diagnostics = {};
+  try {
+    const web = await searchWebFn(question);
+    Object.assign(diagnostics, web?.diagnostics || {});
+    if (web?.abstract?.length > 30 && isHttpsUrl(web.abstractURL)) {
+      sources.push({ url: web.abstractURL, text: web.abstract, title: web.abstractSource || 'Web search result' });
+    }
+    for (const item of web?.results || []) {
+      if (item.title && isHttpsUrl(item.url)) sources.push({ url: item.url, text: `${item.title}: ${item.snippet || ''}`, title: item.title });
+    }
+    for (const item of web?.relatedTopics || []) {
+      if (item.text?.length > 30 && isHttpsUrl(item.url)) sources.push({ url: item.url, text: item.text, title: 'Related source' });
+    }
+  } catch { diagnostics.web_search = 'request_failed'; }
+  try {
+    const { result: wiki, diagnostics: wikiDiagnostics } = await searchWikipediaFn(question.replace(/[?!]/g, '').slice(0, 80));
+    Object.assign(diagnostics, wikiDiagnostics || {});
+    if (wiki?.extract?.length > 30 && isHttpsUrl(wiki.url)) {
+      sources.push({ url: wiki.url, text: wiki.extract, title: wiki.title || 'Wikipedia' });
+    }
+  } catch { diagnostics.wikipedia = 'request_failed'; }
+
+  // Scholarly abstracts are a useful, keyless research fallback, but are not
+  // treated as breaking-news coverage or as sources for non-scholarly claims.
+  if (!sources.length) {
+    try {
+      const openAlex = await searchOpenAlexFn(question, 3);
+      diagnostics.openalex = openAlex?.diagnostic || 'unknown';
+      for (const item of openAlex?.results || []) {
+        if (!isHttpsUrl(item.url) || !item.title || !item.abstract) continue;
+        sources.push({
+          url: item.url,
+          text: `${item.title}${item.publicationYear ? ` (published ${item.publicationYear})` : ''}: ${item.abstract}`,
+          title: item.title,
+        });
+      }
+    } catch { diagnostics.openalex = 'request_failed'; }
+  }
+  return {
+    sources: [...new Map(sources.map(source => [source.url, source])).values()].slice(0, 5),
+    diagnostics,
+  };
 }
 
 // ── Initialize curiosity tables ───────────────────────────────
@@ -173,33 +230,9 @@ export async function runCuriosityLoop(callAI) {
     dailyCycles++;
     console.log(`\n🤔 [Curiosity #${learningCycles}] ZEARN wonders: "${question}"`);
 
-    // Search existing cached web connectors and retain the URLs used as evidence.
-    const sources = [];
-    const sourceDiagnostics = {};
-    try {
-      const web = await searchWeb(question);
-      Object.assign(sourceDiagnostics, web?.diagnostics || {});
-      if (web?.abstract?.length > 30 && web.abstractURL) {
-        sources.push({ url: web.abstractURL, text: web.abstract, title: web.abstractSource || 'Web search result' });
-      }
-      for (const item of web?.results || []) {
-        if (item.title && item.url?.startsWith('https://')) {
-          sources.push({ url: item.url, text: `${item.title}: ${item.snippet || ''}`, title: item.title });
-        }
-      }
-      for (const item of web?.relatedTopics || []) {
-        if (item.text?.length > 30 && item.url?.startsWith('https://')) sources.push({ url: item.url, text: item.text, title: 'Related source' });
-      }
-    } catch (error) { sourceDiagnostics.web_search = 'request_failed'; }
-    try {
-      const { result: wiki, diagnostics } = await searchWikipediaWithDiagnostics(question.replace(/[?!]/g, '').slice(0, 80));
-      Object.assign(sourceDiagnostics, diagnostics || {});
-      if (wiki?.extract?.length > 30 && wiki.url?.startsWith('https://')) {
-        sources.push({ url: wiki.url, text: wiki.extract, title: wiki.title || 'Wikipedia' });
-      }
-    } catch (error) { sourceDiagnostics.wikipedia = 'request_failed'; }
-
-    const uniqueSources = [...new Map(sources.map(s => [s.url, s])).values()].slice(0, 5);
+    // Prefer live general-web and encyclopedia results, then try OpenAlex when
+    // public search is challenged or exact-phrase lookups find no page.
+    const { sources: uniqueSources, diagnostics: sourceDiagnostics } = await collectCuriositySources(question);
     const sourceText = uniqueSources.map((s, i) => `[Source ${i + 1}] ${s.title}\nURL: ${s.url}\nEvidence: ${s.text}`).join('\n\n');
 
     if (!sourceText || sourceText.length < 30) {

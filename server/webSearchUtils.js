@@ -41,6 +41,7 @@ export function parseDuckDuckGoResults(html) {
 // response bodies, search queries, URLs, or exception text.
 export function categorizeSourceFailure(error) {
   const message = String(error?.message || error || '');
+  const causeCode = String(error?.cause?.code || '');
   const status = Number(message.match(/\bHTTP\s+(\d{3})\b/i)?.[1]);
   if (status === 401 || status === 403) return `http_${status}_denied`;
   if (status === 404) return 'http_404_not_found';
@@ -49,8 +50,8 @@ export function categorizeSourceFailure(error) {
   if (status >= 500) return `http_${status}_server_error`;
   if (status >= 400) return `http_${status}_rejected`;
   if (/timeout|timed out|aborterror/i.test(message)) return 'timeout';
-  if (/TLS|CERT|certificate|unable to verify/i.test(message)) return 'tls_error';
-  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|fetch failed|network/i.test(message)) return 'network_error';
+  if (/TLS|CERT|certificate|unable to verify|UNABLE_TO_VERIFY/i.test(`${message} ${causeCode}`)) return 'tls_error';
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|EACCES|fetch failed|network/i.test(`${message} ${causeCode}`)) return 'network_error';
   return 'request_failed';
 }
 

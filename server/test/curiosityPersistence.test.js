@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordCuriosityAttempt } from '../curiosityPersistence.js';
+import { collectCuriositySources } from '../curiosityEngine.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +27,38 @@ test('curiosity attempts persist outcome, evidence links, and errors even when n
     'Why did learning return no facts?', '', 0,
     'https://docs.example.test/evidence', 'model_empty', 'Research model returned no extraction.',
   ]);
+});
+
+test('curiosity falls back to cited scholarly abstracts when public search returns no evidence', async () => {
+  let openAlexCalls = 0;
+  const collected = await collectCuriositySources('latest AI reasoning research', {
+    searchWeb: async () => ({ results: [], diagnostics: { instant_answer: 'no_answer', html_search: 'http_202_server_error' } }),
+    searchWikipediaWithDiagnostics: async () => ({ result: null, diagnostics: { wikipedia_search: 'no_results' } }),
+    searchOpenAlex: async () => {
+      openAlexCalls++;
+      return { diagnostic: 'results', results: [{
+        title: 'A study of reasoning systems', publicationYear: 2025,
+        url: 'https://doi.org/10.1000/reasoning', abstract: 'This abstract contains direct scholarly evidence about reasoning systems and their measured performance.',
+      }] };
+    },
+  });
+  assert.equal(openAlexCalls, 1);
+  assert.equal(collected.sources.length, 1);
+  assert.equal(collected.sources[0].url, 'https://doi.org/10.1000/reasoning');
+  assert.match(collected.sources[0].text, /published 2025/);
+  assert.equal(collected.diagnostics.openalex, 'results');
+});
+
+test('curiosity does not use scholarly fallback when web evidence is already available', async () => {
+  let openAlexCalls = 0;
+  const collected = await collectCuriositySources('a research question', {
+    searchWeb: async () => ({ results: [{ title: 'A public source', snippet: 'Evidence snippet', url: 'https://docs.example.org/page' }] }),
+    searchWikipediaWithDiagnostics: async () => ({ result: null, diagnostics: {} }),
+    searchOpenAlex: async () => { openAlexCalls++; return { results: [] }; },
+  });
+  assert.equal(openAlexCalls, 0);
+  assert.equal(collected.sources.length, 1);
+  assert.equal(collected.sources[0].url, 'https://docs.example.org/page');
 });
 
 test('operational migration repairs old curiosity and crawl-cache schemas and creates artifact storage', async () => {

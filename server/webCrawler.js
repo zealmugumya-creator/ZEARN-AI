@@ -143,21 +143,23 @@ export async function setupCrawlTables() {
 // ── Core fetch with caching ───────────────────────────────────
 async function cachedFetch(url, options = {}, platform = 'unknown') {
   // Check cache first
-  try {
-    const cached = await pool.query(
-      `SELECT content FROM crawl_cache
-       WHERE url = $1 AND expires_at > NOW()`,
-      [url]
-    );
-    if (cached.rows.length) {
-      await pool.query(
-        'UPDATE crawl_cache SET hit_count = hit_count + 1 WHERE url = $1',
+  if (pool) {
+    try {
+      const cached = await pool.query(
+        `SELECT content FROM crawl_cache
+         WHERE url = $1 AND expires_at > NOW()`,
         [url]
       );
-      return { cached: true, content: cached.rows[0].content };
+      if (cached.rows.length) {
+        await pool.query(
+          'UPDATE crawl_cache SET hit_count = hit_count + 1 WHERE url = $1',
+          [url]
+        );
+        return { cached: true, content: cached.rows[0].content };
+      }
+    } catch (error) {
+      console.warn('[Crawler] Cache lookup failed:', error.message);
     }
-  } catch (error) {
-    console.warn('[Crawler] Cache lookup failed:', error.message);
   }
 
   // Fetch fresh
@@ -179,13 +181,15 @@ async function cachedFetch(url, options = {}, platform = 'unknown') {
       : await res.text();
 
     // Cache the result
-    await pool.query(
-      `INSERT INTO crawl_cache (url, platform, content, expires_at)
-       VALUES ($1, $2, $3, NOW() + INTERVAL '6 hours')
-       ON CONFLICT (url) DO UPDATE
-       SET content = $3, crawled_at = NOW(), expires_at = NOW() + INTERVAL '6 hours'`,
-      [url, platform, content.slice(0, 50000)]
-      ).catch(error => console.warn('[Crawler] Cache write failed:', error.message));
+    if (pool) {
+      await pool.query(
+        `INSERT INTO crawl_cache (url, platform, content, expires_at)
+         VALUES ($1, $2, $3, NOW() + INTERVAL '6 hours')
+         ON CONFLICT (url) DO UPDATE
+         SET content = $3, crawled_at = NOW(), expires_at = NOW() + INTERVAL '6 hours'`,
+        [url, platform, content.slice(0, 50000)]
+        ).catch(error => console.warn('[Crawler] Cache write failed:', error.message));
+    }
 
     return { cached: false, content: content.slice(0, 50000) };
   } catch (e) {
@@ -348,6 +352,70 @@ export async function searchWikipediaWithDiagnostics(topic) {
   } catch {
     diagnostics.wikipedia_summary = 'invalid_response';
     return { result: null, diagnostics };
+  }
+}
+
+export function reconstructOpenAlexAbstract(index, maxWords = 5000) {
+  if (!index || typeof index !== 'object' || Array.isArray(index)) return '';
+  const words = [];
+  for (const [word, positions] of Object.entries(index)) {
+    if (typeof word !== 'string' || !Array.isArray(positions)) continue;
+    for (const position of positions) {
+      if (Number.isInteger(position) && position >= 0 && position < maxWords) words[position] = word;
+    }
+  }
+  return words.filter(word => typeof word === 'string').join(' ').slice(0, 12000);
+}
+
+export function normalizeOpenAlexWorks(payload, { limit = 3 } = {}) {
+  const results = [];
+  for (const work of Array.isArray(payload?.results) ? payload.results : []) {
+    const title = String(work?.title || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const abstract = reconstructOpenAlexAbstract(work?.abstract_inverted_index);
+    if (!title || abstract.length < 40) continue;
+    const doi = String(work?.doi || '');
+    const id = String(work?.id || '');
+    let url = '';
+    for (const candidate of [doi, id]) {
+      try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol === 'https:' && (parsed.hostname === 'doi.org' || parsed.hostname === 'openalex.org')) {
+          url = parsed.href;
+          break;
+        }
+      } catch {}
+    }
+    if (!url) continue;
+    const year = Number(work.publication_year);
+    results.push({
+      title,
+      abstract,
+      publicationYear: Number.isInteger(year) && year >= 1800 && year <= 2200 ? year : null,
+      url,
+    });
+    if (results.length >= Math.max(1, Math.min(5, limit)) ) break;
+  }
+  return results;
+}
+
+/** Keyless research-catalog fallback for scholarly evidence when web search is blocked. */
+export async function searchOpenAlex(topic, limit = 3) {
+  const query = String(topic || '').trim().replace(/\s+/g, ' ').slice(0, 200);
+  if (!query) return { results: [], diagnostic: 'empty_query' };
+  const params = new URLSearchParams({
+    search: query,
+    'per-page': String(Math.max(1, Math.min(5, Number(limit) || 3))),
+    select: 'id,title,publication_year,doi,abstract_inverted_index',
+  });
+  const response = await cachedFetch(`https://api.openalex.org/works?${params.toString()}`, {
+    headers: { Accept: 'application/json' },
+  }, 'openalex');
+  if (response.error || !response.content) return { results: [], diagnostic: categorizeSourceFailure(response.error || 'empty response') };
+  try {
+    const results = normalizeOpenAlexWorks(JSON.parse(response.content), { limit });
+    return { results, diagnostic: results.length ? 'results' : 'no_abstracts' };
+  } catch {
+    return { results: [], diagnostic: 'invalid_response' };
   }
 }
 
