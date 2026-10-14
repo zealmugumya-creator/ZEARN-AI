@@ -58,6 +58,7 @@ import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
+import { createE2BProjectPreview } from './e2bProjectPreview.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -185,6 +186,7 @@ if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
 // ── Express setup ─────────────────────────────────────────────
 const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
 const e2bProjectRuntime = createE2BProjectRuntime({ logger: console });
+const e2bProjectPreviewRuntime = createE2BProjectPreview({ logger: console });
 const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime };
 const app = express();
 
@@ -1456,9 +1458,10 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 });
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
-registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters });
+registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
+  previewRuntime: e2bProjectPreviewRuntime,
 });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
@@ -2126,7 +2129,7 @@ app.get('/api/vision/stats', requireVisionSession, async (req, res) => {
     res.status(503).json({ error: 'Vision history is temporarily unavailable.' });
   }
 });
-registerPatchRoutes(app, pool, callAI, resolveConversationIdentity, requireAdmin);
+registerPatchRoutes(app, pool, callAI, resolveConversationIdentity, requireAdmin, e2bProjectPreviewRuntime);
 
 // ═══════════════════════════════════════════════════════════════
 // HEALTH CHECK

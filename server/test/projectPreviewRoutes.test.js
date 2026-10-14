@@ -28,7 +28,13 @@ test('preview HTTP routes serve the static app safely and only its owner can sto
     req.conversationOwnerKey = req.get('x-test-owner') || 'user:one';
     next();
   };
-  registerPatchRoutes(app, null, async () => '', identity, (_req, _res, next) => next());
+  const runtimeStops = [];
+  registerPatchRoutes(app, null, async () => '', identity, (_req, _res, next) => next(), {
+    async stop({ id, ownerKey }) {
+      runtimeStops.push({ id, ownerKey });
+      return id === 'e2b-preview-id' && ownerKey === 'user:one';
+    },
+  });
 
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -76,4 +82,15 @@ test('preview HTTP routes serve the static app safely and only its owner can sto
   assert.equal(stopped.status, 204);
   const expired = await fetch(preview.url);
   assert.equal(expired.status, 404);
+
+  const deniedRuntimeStop = await fetch(`${origin}/api/project-previews/e2b-preview-id`, {
+    method: 'DELETE', headers: { 'x-test-owner': 'user:other' },
+  });
+  assert.equal(deniedRuntimeStop.status, 404);
+  const runtimeStopped = await fetch(`${origin}/api/project-previews/e2b-preview-id`, { method: 'DELETE' });
+  assert.equal(runtimeStopped.status, 204);
+  assert.deepEqual(runtimeStops.filter(stop => stop.id === 'e2b-preview-id'), [
+    { id: 'e2b-preview-id', ownerKey: 'user:other' },
+    { id: 'e2b-preview-id', ownerKey: 'user:one' },
+  ]);
 });

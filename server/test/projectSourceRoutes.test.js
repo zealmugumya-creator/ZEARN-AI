@@ -9,7 +9,11 @@ import { registerProjectSourceRoute } from '../projectSourceRoutes.js';
 function makeRoute(overrides = {}) {
   const routes = new Map();
   const resolveIdentity = () => {};
-  registerProjectSourceRoute({ get: (path, middleware, handler) => routes.set(path, { middleware, handler }) }, {
+  const app = {
+    get: (path, middleware, handler) => routes.set(`GET ${path}`, { middleware, handler }),
+    post: (path, middleware, handler) => routes.set(`POST ${path}`, { middleware, handler }),
+  };
+  registerProjectSourceRoute(app, {
     resolveIdentity,
     query: () => {},
     getProject: async () => ({ id: 'project-1', name: 'Private app' }),
@@ -21,7 +25,11 @@ function makeRoute(overrides = {}) {
     extractProjectArchive: async () => [{ path: 'index.html', content: '<h1>App</h1>' }],
     ...overrides,
   });
-  return { route: routes.get('/api/projects/:projectId/source'), resolveIdentity };
+  return {
+    route: routes.get('GET /api/projects/:projectId/source'),
+    previewRoute: routes.get('POST /api/projects/:projectId/interactive-preview'),
+    resolveIdentity,
+  };
 }
 
 function response() {
@@ -51,7 +59,7 @@ test('project source route does not disclose a project belonging to another owne
   const res = response();
   await route.handler({ conversationOwnerKey: 'user:owner-b', params: { projectId: 'project-1' } }, res);
   assert.equal(res.code, 404);
-  assert.equal(res.body.error, 'Project not found.');
+  assert.equal(res.body.error, 'Project source archive not found.');
 });
 
 test('project source route rejects a mismatched archive even when an owner-scoped artifact lookup returns it', async () => {
@@ -59,4 +67,39 @@ test('project source route rejects a mismatched archive even when an owner-scope
   const res = response();
   await route.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' } }, res);
   assert.equal(res.code, 404);
+});
+
+test('interactive preview is created from the owner-scoped saved project ZIP, never request-supplied files', async () => {
+  let input;
+  const { previewRoute, resolveIdentity } = makeRoute({
+    previewRuntime: { async start(value) { input = value; return { id: 'eprev_abc', url: 'https://4173-test.e2b.app', expiresAt: '2026-10-14T12:00:00.000Z', provider: 'e2b' }; } },
+  });
+  assert.equal(previewRoute.middleware, resolveIdentity);
+  const res = response();
+  await previewRoute.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' }, body: { files: [{ path: 'pwned', content: 'ignored' }] } }, res);
+  assert.equal(res.code, 201);
+  assert.equal(input.ownerKey, 'user:owner-a');
+  assert.equal(input.projectId, 'project-1');
+  assert.deepEqual(input.files, [{ path: 'index.html', content: '<h1>App</h1>' }]);
+  assert.deepEqual(res.body, {
+    preview_id: 'eprev_abc', project_id: 'project-1', preview_url: 'https://4173-test.e2b.app',
+    preview_expires_at: '2026-10-14T12:00:00.000Z', preview_provider: 'e2b',
+  });
+});
+
+test('interactive preview hides another owner project and fails clearly if preview runtime is not configured', async () => {
+  let called = false;
+  const { previewRoute: denied } = makeRoute({
+    getProject: async () => null,
+    previewRuntime: { async start() { called = true; } },
+  });
+  const deniedResponse = response();
+  await denied.handler({ conversationOwnerKey: 'user:owner-b', params: { projectId: 'project-1' } }, deniedResponse);
+  assert.equal(deniedResponse.code, 404);
+  assert.equal(called, false);
+
+  const { previewRoute: unavailable } = makeRoute();
+  const unavailableResponse = response();
+  await unavailable.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' } }, unavailableResponse);
+  assert.equal(unavailableResponse.code, 503);
 });

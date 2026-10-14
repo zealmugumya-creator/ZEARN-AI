@@ -115,16 +115,23 @@ test('generated static previews use a restrictive iframe and provide owner-scope
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const script = scripts.map(([, source]) => source).join('\n');
   assert.ok(scripts.length > 0, 'main application script exists');
   for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script));
-  assert.match(html, /frame\.setAttribute\('sandbox','allow-scripts'\)/,
-    'the generated app can run UI scripts without same-origin privileges');
+  assert.match(html, /frame\.setAttribute\('sandbox','allow-scripts allow-forms'\)/,
+    'the generated preview can run scripts and submit forms without same-origin privileges');
   assert.doesNotMatch(html, /frame\.setAttribute\('sandbox','[^']*allow-same-origin/,
     'the generated app never receives same-origin access');
   assert.match(html, /\/api\/project-previews\/'\+encodeURIComponent\(p\.preview_id\)/,
     'stop controls call the authenticated preview lifecycle endpoint');
   assert.match(html, /Dependency-free static web preview only/,
     'the UI states that packages, backend code and tests are not executed');
+  assert.match(script, /interactivePreview\.onclick=\(\)=>startProjectInteractivePreview\(p\.project_id,card,interactivePreview\)/,
+    'a saved project exposes an explicit action to build and run an interactive preview');
+  assert.match(script, /\/interactive-preview/,
+    'the preview action asks the authenticated backend to use the saved source archive');
+  assert.match(script, /temporary and may be accessible to anyone who has it/,
+    'the E2B public preview URL is explicitly described as a temporary bearer link');
 });
 
 test('project builder checks require an explicit opt-in and a live supported sandbox adapter', async () => {

@@ -27,6 +27,16 @@ Statuses below reflect evidence available on 2026-10-14. **PASS means the comple
 - Owner-scoped project-run route handlers: **3 unit tests pass**; HTTP identity/owner behavior also passes in a local Express test using a query double. Live database, production identity middleware, and restart integration remain **not verified**.
 - Real browser automation and interaction/screenshot verification: **not yet run**.
 
+## 2026-10-14 interactive E2B preview checkpoint
+
+- Interactive Vite preview implementation: **implemented, provider disabled by default**. Requires operator-configured `ZEARN_PROJECT_PREVIEW_ENABLED`, `ZEARN_PROJECT_EXECUTION_ENABLED`, positive `ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD` (declaration only), `ZEARN_PROJECT_EXECUTION_MAX_CONCURRENCY`, `E2B_API_KEY`, and a separate reviewed `E2B_PROJECT_PREVIEW_TEMPLATE`.
+- Backend suite: **202 passed, 0 failed, 0 skipped** using `npm test` with local loopback permission. The route test used the project's local test identity middleware and the app's mocked storage; it does not prove deployed auth/database behavior.
+- Client source tests: **7 passed** using `npm run test:client`.
+- Client build: **passed** using `npm run build`; 14 HTML pages and 10 PWA/static files verified.
+- Runtime syntax gate: **passed** using `npm run check:project-runtime`.
+- Mock-based E2B preview tests: pass for restricted npm egress, fixed install/build/serve commands, health readiness, fail-closed config, per-process concurrency, owner-scoped stop, and cleanup. These do not contact E2B.
+- Real E2B preview, production Render configuration, browser Playwright interaction, generated project network isolation, and restart cleanup: **NOT TESTED**. Do not call acceptance complete based on this checkpoint.
+
 ## Acceptance evidence protocol
 
 For each future PASS record commit SHA, exact command/test, environment capability, output, artifact/session ID (not bearer secrets), and any manual browser steps. Record `BLOCKED` only when the capability is explicitly unavailable; use `NOT TESTED` when not run. Keep build, tests, preview, interactive checks, security review and deployment as separate statuses.

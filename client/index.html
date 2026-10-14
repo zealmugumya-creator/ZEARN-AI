@@ -914,6 +914,25 @@ async function openProjectSourceWorkspace(projectId,projectName){
     files.forEach((file,index)=>{const button=document.createElement('button');button.type='button';button.className='project-source-file';button.textContent=String(file.path||'unnamed file');button.addEventListener('click',()=>showFile(file,button));list.append(button);if(index===0)showFile(file,button)});
   }catch(error){if(dialog.dataset.projectId===id){status.textContent='Source unavailable';code.textContent=String(error.message||'Could not load the saved project source.')}}
 }
+async function startProjectInteractivePreview(projectId,card,button){
+  if(!projectId||!card||!button)return;
+  button.disabled=true;button.textContent='Starting isolated preview…';
+  const status=document.createElement('p');status.className='presentation-workbench-meta';status.textContent='Loading the saved project into an isolated E2B sandbox, installing dependencies without install scripts, building Vite, then checking the preview server.';card.append(status);
+  try{
+    const response=await fetch(API+'/api/projects/'+encodeURIComponent(projectId)+'/interactive-preview',{method:'POST',headers:H(),signal:AbortSignal.timeout(240000)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'Interactive preview could not start.');
+    if(typeof data.preview_url!=='string'||typeof data.preview_id!=='string')throw new Error('Preview service returned incomplete session details.');
+    const box=document.createElement('section');box.className='project-live-preview';box.style.cssText='margin-top:12px;padding:10px;border:1px solid var(--border-hi);border-radius:12px;background:var(--surface);';
+    const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:var(--cyan);';
+    const label=document.createElement('span');label.textContent='Interactive app preview · E2B isolated sandbox';
+    const stop=document.createElement('button');stop.className='zfc-sec';stop.type='button';stop.textContent='Stop preview';heading.append(label,stop);
+    const frame=document.createElement('iframe');frame.title='Interactive generated application preview';frame.setAttribute('sandbox','allow-scripts allow-forms');frame.setAttribute('referrerpolicy','no-referrer');frame.style.cssText='display:block;width:100%;height:min(68vh,680px);min-height:360px;border:1px solid var(--border);border-radius:8px;background:#fff;';frame.src=data.preview_url;
+    const note=document.createElement('p');note.className='presentation-workbench-meta';note.textContent='Production Vite build served from a temporary isolated sandbox; npm install scripts and non-registry network access are blocked. The preview URL is temporary and may be accessible to anyone who has it. Stop it when finished.';
+    stop.onclick=async()=>{stop.disabled=true;try{const result=await fetch(API+'/api/project-previews/'+encodeURIComponent(data.preview_id),{method:'DELETE',headers:H(),signal:AbortSignal.timeout(15000)});if(!result.ok)throw new Error('Could not stop this preview.');frame.src='about:blank';box.replaceChildren(document.createTextNode('Preview stopped.'));button.disabled=false;button.textContent='Run interactive preview';}catch(error){stop.disabled=false;note.textContent=String(error.message||'Could not stop preview.')}};
+    box.append(heading,frame,note);status.replaceWith(box);button.textContent='Preview running';
+  }catch(error){status.textContent=String(error.message||'Interactive preview could not start.');button.disabled=false;button.textContent='Run interactive preview';}
+}
 function isProjectBuildRequest(text){
   const action=/\b(build|code|complete|create|develop|finish|generate|implement|make|scaffold|write)\b/i.test(text);
   const deliverable=/\b(full[- ]stack|web app|mobile app|website|web site|webpage|landing page|dashboard|saas|platform|software|complete app|working app|game|desktop app|frontend|backend|backend service|component|feature|api|workflow|application|plugin|tool|bot)\b/i.test(text);
@@ -1576,7 +1595,8 @@ async function sendText(text,retryState=null,displayText=text){
               const actions=document.createElement('div');actions.className='project-workbench-actions';
               const sourceButton=document.createElement('button');sourceButton.type='button';sourceButton.className='zfc-sec';sourceButton.textContent='Open source workspace';sourceButton.onclick=()=>openProjectSourceWorkspace(p.project_id,projectName);
               const iterate=document.createElement('button');iterate.type='button';iterate.className='zfc-dl';iterate.textContent='Continue vibe-coding';iterate.onclick=()=>continueProjectBuild(p.project_id,projectName);
-              actions.append(sourceButton,iterate);workbench.append(actions);card.appendChild(workbench);
+              const interactivePreview=document.createElement('button');interactivePreview.type='button';interactivePreview.className='zfc-sec';interactivePreview.textContent='Run interactive preview';interactivePreview.title='Build the saved Vite project in a temporary isolated sandbox. Dependency downloads and sandbox use may incur charges.';interactivePreview.onclick=()=>startProjectInteractivePreview(p.project_id,card,interactivePreview);
+              actions.append(sourceButton,iterate,interactivePreview);workbench.append(actions);card.appendChild(workbench);
             }
             if(p.format==='pptx'&&Array.isArray(p.presentation_outline)){
               const outline=p.presentation_outline;
@@ -1630,7 +1650,7 @@ async function sendText(text,retryState=null,displayText=text){
               previewActions.append(refreshPreview,stopPreview);previewHeading.append(previewLabel,previewActions);
               const frame=document.createElement('iframe');
               frame.title='Generated project live preview';
-              frame.setAttribute('sandbox','allow-scripts');
+              frame.setAttribute('sandbox','allow-scripts allow-forms');
               frame.setAttribute('referrerpolicy','no-referrer');
               frame.style.cssText='display:block;width:100%;height:min(65vh,560px);min-height:320px;border:1px solid var(--border);border-radius:8px;background:#fff;';
               frame.src=apiUrl(p.preview_url);

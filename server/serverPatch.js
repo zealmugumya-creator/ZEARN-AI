@@ -88,7 +88,7 @@ async function extractTextFromBuffer(buffer, filename) {
 }
 
 // ── Main registration function ────────────────────────────────────────────────
-export function registerPatchRoutes(app, pool, callAI, resolveIdentity, requireAdmin) {
+export function registerPatchRoutes(app, pool, callAI, resolveIdentity, requireAdmin, projectPreviewRuntime = null) {
   
   // ── POST /api/notebook/extract — extract text from uploaded file ────────────
   app.post('/api/notebook/extract', resolveIdentity, async (req, res) => {
@@ -214,7 +214,10 @@ Content: ${content.slice(0, 6000)}`,
   });
 
   // ── GET /preview/:id — serve hosted preview ──────────────────────────────────
-  app.delete('/api/project-previews/:id', resolveIdentity, (req, res) => {
+  app.delete('/api/project-previews/:id', resolveIdentity, async (req, res) => {
+    if (projectPreviewRuntime && await projectPreviewRuntime.stop({ id: req.params.id, ownerKey: req.conversationOwnerKey })) {
+      return res.status(204).end();
+    }
     if (!removeProjectPreview(req.params.id, req.conversationOwnerKey)) {
       return res.status(404).json({ error: 'Preview not found or expired' });
     }

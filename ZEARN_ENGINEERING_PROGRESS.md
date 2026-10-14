@@ -146,3 +146,17 @@ Verification for this integration stage: runtime execution tests and status test
 4. Continue the acceptance matrix in `ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md`.
 
 See `ZEARN_ENGINEERING_AUDIT.md`, `ZEARN_VIBE_ENGINEERING_ROADMAP.md`, and `docs/architecture/WORKSPACE_ARCHITECTURE.md` for the baseline and design.
+
+## Interactive React/Vite preview runtime checkpoint (2026-10-14)
+
+Implemented an opt-in preview path for saved owner-owned Vite projects:
+
+- The authenticated API loads source files from the owner's saved ZIP; it does not trust client-provided source. Project ownership and stop actions remain owner-scoped.
+- A dedicated E2B microVM template is required. Preview is disabled unless the operator explicitly enables both preview and project execution, configures a positive declared budget and concurrency, an E2B key, and the reviewed secret-free preview template. The declared budget is **not** a provider-enforced spend cap.
+- The runtime accepts only the bounded safe text files allowed by the existing project runtime validator, requires root `package.json`, root `index.html`, and Vite, installs dependencies with lifecycle scripts disabled, and builds with a fixed Vite command. Network egress is constrained to `registry.npmjs.org`; no app/provider secrets are passed into the sandbox.
+- The UI starts the preview only after an explicit click and backend health check. It embeds the preview in a script/forms-only sandboxed iframe, discloses that its temporary link is accessible to anyone who obtains it, and provides an authenticated Stop control. Sessions expire after at most 10 minutes.
+- Operational caveat: session handles are in-process. If the Render process restarts, the preview may persist until E2B's configured TTL, but ZEARN may no longer have a session ID to stop it early. The provider TTL is the cleanup backstop.
+
+Verification: `npm run check:project-runtime` passed; client tests **7/7 passed**; focused preview/runtime/source tests passed after rerun; `npm test` **202 passed, 0 failed, 0 skipped** with loopback enabled; client production build passed and verified 14 HTML pages plus 10 PWA/static files; `git diff --check` passed before this documentation-only update. Mocked E2B tests verify expected SDK calls, host checks, readiness, owner checks, safety limits, and cleanup. **No real E2B sandbox, Render credentials/template configuration, live generated project, or real browser interaction was exercised.** Therefore this is not end-to-end acceptance and generated preview is unavailable until the operator configures the required Render variables/template. The preview URL is temporarily public to anyone who has it; avoid sensitive/demo-private project data.
+
+Next stage: inspect current production configuration without exposing secrets, implement an automated Playwright browser-acceptance path for a synthetic safe Vite project, and separately document the operator's E2B template/configuration steps. Do not turn on the provider integration until the dedicated template and billing controls have been reviewed.

@@ -20,7 +20,7 @@ const SECRET_PATH = /(^|\/)(\.env(?:\..*)?|id_(?:rsa|ed25519)|[^/]*(?:credential
 const SECRET_CONTENT = /(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|["']?(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)["']?\s*[:=]\s*["']?[^\s"']{8,})/i;
 let activeExecutions = 0;
 
-function validateFiles(files) {
+export function validateProjectRuntimeFiles(files) {
   if (!Array.isArray(files) || files.length < 1 || files.length > MAX_FILES) {
     throw new Error(`Project must contain between 1 and ${MAX_FILES} files.`);
   }
@@ -80,7 +80,7 @@ export function createE2BProjectRuntime({
 
   async function run({ files, command, cwd = WORKSPACE, timeoutSeconds = 60, signal } = {}) {
     const settings = config();
-    const projectFiles = validateFiles(files);
+    const projectFiles = validateProjectRuntimeFiles(files);
     if (!COMMANDS.has(command)) throw new Error('Build command is not in the approved check list.');
     if (cwd !== WORKSPACE) throw new Error('Build working directory must be the isolated project workspace.');
     if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > MAX_RUN_SECONDS) {

@@ -4,7 +4,7 @@
 
 import { inspectProjectRuntimeConfig, selectProjectRuntime } from './projectRuntimeSelector.js';
 
-export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = process.env, adapters = {} } = {}) {
+export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = process.env, adapters = {}, previewRuntime = null } = {}) {
   if (!app || typeof app.get !== 'function' || typeof resolveIdentity !== 'function') {
     throw new TypeError('Project runtime status requires an app and identity middleware.');
   }
@@ -19,6 +19,7 @@ export function registerProjectRuntimeStatusRoute(app, { resolveIdentity, env = 
       executionAdapterAvailable: adapterAvailable,
       budgetPolicy: 'Configured amount is an operator declaration, not a ZEARN-enforced hard billing cap; set provider account spending limits separately.',
       providers: status.configured,
+      interactivePreview: previewRuntime?.inspect?.() || { available: false, reason: 'Interactive preview runtime is not configured.' },
       limits: status.limits,
       localIsolation: status.localIsolation,
       localCapabilities: status.localCapabilities,

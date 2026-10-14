@@ -20,6 +20,7 @@ test('runtime status is identity-protected and reports configured provider adapt
       E2B_PROJECT_TEMPLATE: 'reviewed-template',
     },
     adapters: { e2b: { run() {} } },
+    previewRuntime: { inspect() { return { available: false, provider: null, reason: 'Interactive preview is disabled.' }; } },
   });
   const route = routes.get('/api/project-runtime/status');
   assert.equal(route.middleware, identity);
@@ -30,6 +31,7 @@ test('runtime status is identity-protected and reports configured provider adapt
   assert.equal(payload.executionMode, 'e2b-opt-in-checks');
   assert.equal(payload.executionAdapterAvailable, true);
   assert.equal(payload.recommendedProvider, 'e2b');
+  assert.equal(payload.interactivePreview.available, false);
   assert.equal(JSON.stringify(payload).includes('private-test-key'), false);
 });
 
