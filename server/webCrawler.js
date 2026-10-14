@@ -9,7 +9,7 @@
 
 import { getPool } from './db.js';
 import { filterSourcedFacts } from './learningSafety.js';
-import { parseDuckDuckGoResults } from './webSearchUtils.js';
+import { categorizeSourceFailure, parseDuckDuckGoResults } from './webSearchUtils.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -266,10 +266,12 @@ export async function searchWeb(query) {
   const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(normalizedQuery)}&format=json&no_html=1`;
   const result = await cachedFetch(url, {}, 'duckduckgo');
   let instantAnswer = { abstract: '', abstractURL: '', abstractSource: '', relatedTopics: [] };
+  let instantAnswerParsed = false;
 
   if (!result.error && result.content) {
     try {
       const data = JSON.parse(result.content);
+      instantAnswerParsed = true;
       instantAnswer = {
         abstract: data.AbstractText || '',
         abstractURL: data.AbstractURL || '',
@@ -285,38 +287,68 @@ export async function searchWeb(query) {
   // DuckDuckGo's Instant Answer API commonly has no answer for ordinary queries.
   // Fall back to its HTML results page so ZEARN can still summarize actual results.
   let results = [];
+  let htmlResult = null;
   try {
-    const html = await cachedFetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(normalizedQuery)}`, {
+    htmlResult = await cachedFetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(normalizedQuery)}`, {
       headers: { Accept: 'text/html' },
     }, 'duckduckgo-html');
-    if (!html.error && html.content) results = parseDuckDuckGoResults(html.content);
-  } catch {}
+    if (!htmlResult.error && htmlResult.content) results = parseDuckDuckGoResults(htmlResult.content);
+  } catch (error) { htmlResult = { error: error?.message || 'request failed' }; }
 
-  return { ...instantAnswer, results };
+  return {
+    ...instantAnswer,
+    results,
+    diagnostics: {
+      instant_answer: result.error
+        ? categorizeSourceFailure(result.error)
+        : instantAnswerParsed
+          ? (instantAnswer.abstract || instantAnswer.relatedTopics.length ? 'results' : 'no_answer')
+          : result.content ? 'invalid_response' : 'empty_response',
+      html_search: htmlResult?.error
+        ? categorizeSourceFailure(htmlResult.error)
+        : results.length ? 'results' : htmlResult?.content ? 'no_results' : 'empty_response',
+    },
+  };
 }
 
 // Wikipedia
 export async function searchWikipedia(topic) {
+  return (await searchWikipediaWithDiagnostics(topic)).result;
+}
+
+export async function searchWikipediaWithDiagnostics(topic) {
+  const diagnostics = { wikipedia_search: 'not_run', wikipedia_summary: 'not_run' };
   const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(topic)}&limit=1&namespace=0&format=json`;
   const search = await cachedFetch(searchUrl, {}, 'wikipedia');
   let title = '';
   if (!search.error && search.content) {
     try { title = JSON.parse(search.content)?.[1]?.[0] || ''; } catch {}
   }
+  diagnostics.wikipedia_search = search.error
+    ? categorizeSourceFailure(search.error)
+    : title ? 'results' : search.content ? 'no_results' : 'empty_response';
   const page = title || String(topic || '').trim();
-  if (!page) return null;
+  if (!page) return { result: null, diagnostics };
   const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(page)}`;
   const result = await cachedFetch(url, {}, 'wikipedia');
-  if (result.error || !result.content) return null;
+  if (result.error || !result.content) {
+    diagnostics.wikipedia_summary = result.error ? categorizeSourceFailure(result.error) : 'empty_response';
+    return { result: null, diagnostics };
+  }
 
   try {
     const data = JSON.parse(result.content);
-    return {
+    const pageResult = {
       title: data.title,
       extract: data.extract,
       url: data.content_urls?.desktop?.page,
     };
-  } catch { return null; }
+    diagnostics.wikipedia_summary = pageResult.extract ? 'results' : 'no_extract';
+    return { result: pageResult, diagnostics };
+  } catch {
+    diagnostics.wikipedia_summary = 'invalid_response';
+    return { result: null, diagnostics };
+  }
 }
 
 export function learnFromWebSources(sources, callAI) {

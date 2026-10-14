@@ -4,6 +4,21 @@
 **Baseline:** GitHub `main`; see the checkpoint sections below for pushed revisions and deployment evidence.
 **Working state:** Project-run route HTTP identity behavior has a local Express test, but real PostgreSQL two-owner/restart integration remains incomplete. Daytona and E2B adapters are implemented behind explicit safety gates; no live sandbox call has been verified.
 
+## Learning-source diagnostics stage (2026-10-15)
+
+Inspected the deployed startup/curiosity logs and the source path. The log's `no usable HTTPS sources` outcome could not identify whether DuckDuckGo returned no results, its HTML fallback was blocked, or Wikipedia failed: the curiosity loop swallowed both search errors, and the crawler discarded upstream status details. This is the verified observability defect; the external cause of the empty results is not yet proven.
+
+Implemented locally:
+
+- DuckDuckGo and Wikipedia lookups now return bounded source-health categories (results, no results, HTTP/rate limit, timeout, TLS, network, invalid response) alongside their existing content.
+- Curiosity no-source logs and `curiosity_log.error_message` record those categories instead of suppressing them. Arbitrary exception text, query URLs, response bodies, and credentials are not persisted.
+- Existing `searchWikipedia()` callers retain their original return shape; the detailed result is opt-in through a separate helper.
+- Source URLs still must be HTTPS and model-extracted facts still must point to the exact evidence URL. This is diagnostics, not a claim that self-learning now succeeds.
+
+Verification on the local PC: focused learning/search tests **11 passed**; backend suite **205 passed, 0 failed** when local mock-server networking was enabled; backend syntax check passed; client production build passed (14 HTML pages and 10 PWA/static files). The restricted run without loopback permission failed local mock-server tests, as expected. Ollama is installed but its local `127.0.0.1:11434` endpoint was unreachable during this audit, so no local model call or benchmark was possible. Changes are local and not yet pushed/deployed.
+
+Artifact inspection remains blocked: the exact Claude conversation/artifact link currently redirects to login/reauthentication. No sign-in was automated and no artifact design was inferred.
+
 ## Deployed checkpoint — presentation outline navigation (2026-10-14)
 
 - Replaced the dense grid of tiny presentation cards with a responsive, large slide-by-slide outline viewer.

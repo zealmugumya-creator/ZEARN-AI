@@ -37,6 +37,34 @@ export function parseDuckDuckGoResults(html) {
   return results;
 }
 
+// Keep operational diagnostics useful without persisting arbitrary upstream
+// response bodies, search queries, URLs, or exception text.
+export function categorizeSourceFailure(error) {
+  const message = String(error?.message || error || '');
+  const status = Number(message.match(/\bHTTP\s+(\d{3})\b/i)?.[1]);
+  if (status === 401 || status === 403) return `http_${status}_denied`;
+  if (status === 404) return 'http_404_not_found';
+  if (status === 408 || status === 504) return 'http_timeout';
+  if (status === 429) return 'http_429_rate_limited';
+  if (status >= 500) return `http_${status}_server_error`;
+  if (status >= 400) return `http_${status}_rejected`;
+  if (/timeout|timed out|aborterror/i.test(message)) return 'timeout';
+  if (/TLS|CERT|certificate|unable to verify/i.test(message)) return 'tls_error';
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|fetch failed|network/i.test(message)) return 'network_error';
+  return 'request_failed';
+}
+
+export function formatSourceDiagnostics(diagnostics = {}) {
+  return Object.entries(diagnostics)
+    .filter(([name]) => /^[a-z][a-z0-9_]{0,39}$/i.test(name))
+    .slice(0, 8)
+    .map(([name, status]) => {
+      const safeStatus = /^[a-z][a-z0-9_]{0,59}$/i.test(String(status)) ? String(status) : 'unknown';
+      return `${name}: ${safeStatus}`;
+    })
+    .join('; ');
+}
+
 export function isWebCapabilityRefusal(response = '') {
   return /(?:i(?:'m| am) sorry[, ]*)?(?:i )?(?:can(?:not|'t)|don't) (?:browse|search|access|fetch) (?:the )?(?:web|internet)|no (?:web|internet) access/i.test(String(response));
 }

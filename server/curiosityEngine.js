@@ -8,9 +8,10 @@
  */
 
 import { getPool } from './db.js';
-import { searchWeb, searchWikipedia } from './webCrawler.js';
+import { searchWeb, searchWikipediaWithDiagnostics } from './webCrawler.js';
 import { filterSourcedFacts } from './learningSafety.js';
 import { recordCuriosityAttempt } from './curiosityPersistence.js';
+import { formatSourceDiagnostics } from './webSearchUtils.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -174,8 +175,10 @@ export async function runCuriosityLoop(callAI) {
 
     // Search existing cached web connectors and retain the URLs used as evidence.
     const sources = [];
+    const sourceDiagnostics = {};
     try {
       const web = await searchWeb(question);
+      Object.assign(sourceDiagnostics, web?.diagnostics || {});
       if (web?.abstract?.length > 30 && web.abstractURL) {
         sources.push({ url: web.abstractURL, text: web.abstract, title: web.abstractSource || 'Web search result' });
       }
@@ -187,20 +190,22 @@ export async function runCuriosityLoop(callAI) {
       for (const item of web?.relatedTopics || []) {
         if (item.text?.length > 30 && item.url?.startsWith('https://')) sources.push({ url: item.url, text: item.text, title: 'Related source' });
       }
-    } catch {}
+    } catch (error) { sourceDiagnostics.web_search = 'request_failed'; }
     try {
-      const wiki = await searchWikipedia(question.replace(/[?!]/g, '').slice(0, 80));
+      const { result: wiki, diagnostics } = await searchWikipediaWithDiagnostics(question.replace(/[?!]/g, '').slice(0, 80));
+      Object.assign(sourceDiagnostics, diagnostics || {});
       if (wiki?.extract?.length > 30 && wiki.url?.startsWith('https://')) {
         sources.push({ url: wiki.url, text: wiki.extract, title: wiki.title || 'Wikipedia' });
       }
-    } catch {}
+    } catch (error) { sourceDiagnostics.wikipedia = 'request_failed'; }
 
     const uniqueSources = [...new Map(sources.map(s => [s.url, s])).values()].slice(0, 5);
     const sourceText = uniqueSources.map((s, i) => `[Source ${i + 1}] ${s.title}\nURL: ${s.url}\nEvidence: ${s.text}`).join('\n\n');
 
     if (!sourceText || sourceText.length < 30) {
-      console.warn(`[Curiosity] No usable HTTPS sources found for: "${question}"; nothing was learned`);
-      await recordAttempt({ status: 'no_sources', error: 'No usable HTTPS evidence returned by web search or Wikipedia.' });
+      const detail = formatSourceDiagnostics(sourceDiagnostics) || 'no source diagnostics available';
+      console.warn(`[Curiosity] No usable HTTPS sources; nothing was learned (${detail})`);
+      await recordAttempt({ status: 'no_sources', error: `No usable HTTPS evidence. ${detail}` });
       return;
     }
 

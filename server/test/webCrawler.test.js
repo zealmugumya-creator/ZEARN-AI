@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatWebEvidenceFallback, isWebCapabilityRefusal, parseDuckDuckGoResults } from '../webSearchUtils.js';
+import { categorizeSourceFailure, formatSourceDiagnostics, formatWebEvidenceFallback, isWebCapabilityRefusal, parseDuckDuckGoResults } from '../webSearchUtils.js';
 
 test('parses titled DuckDuckGo results, decodes snippets, and unwraps safe HTTPS links', () => {
   const html = `<div class="result results_links">
@@ -24,6 +24,25 @@ test('parses titled DuckDuckGo results, decodes snippets, and unwraps safe HTTPS
 test('returns no results for unrelated HTML or malformed links', () => {
   assert.deepEqual(parseDuckDuckGoResults('<html><body>no search entries</body></html>'), []);
   assert.deepEqual(parseDuckDuckGoResults('<div class="result"><a class="result__a" href="javascript:alert(1)">bad</a></div>'), []);
+});
+
+test('categorizes search failures without retaining upstream message content', () => {
+  assert.equal(categorizeSourceFailure('HTTP 429 from https://private.example/?token=secret'), 'http_429_rate_limited');
+  assert.equal(categorizeSourceFailure(new Error('fetch failed')), 'network_error');
+  assert.equal(categorizeSourceFailure('certificate verify failed'), 'tls_error');
+  assert.equal(categorizeSourceFailure('request exceeded timeout'), 'timeout');
+});
+
+test('formats source diagnostics from bounded labels and safe status codes only', () => {
+  const diagnostic = formatSourceDiagnostics({
+    html_search: 'http_429_rate_limited',
+    wikipedia_summary: 'no_results',
+    'unsafe name; token=secret': 'raw upstream response',
+    other: 'https://private.example/?api_key=secret',
+  });
+  assert.match(diagnostic, /html_search: http_429_rate_limited/);
+  assert.match(diagnostic, /wikipedia_summary: no_results/);
+  assert.doesNotMatch(diagnostic, /secret|private\.example|raw upstream response/);
 });
 
 test('detects a model web-access refusal so retrieved search evidence can still be presented', () => {
