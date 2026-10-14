@@ -16,6 +16,66 @@ export function filterSourcedFacts(facts, sources) {
   }));
 }
 
+const RESEARCH_STOP_WORDS = new Set([
+  'about', 'after', 'also', 'and', 'are', 'been', 'before', 'being', 'between', 'both', 'could',
+  'does', 'during', 'each', 'from', 'have', 'into', 'latest', 'more', 'most', 'other', 'over',
+  'same', 'some', 'such', 'than', 'that', 'their', 'there', 'these', 'they', 'this', 'those',
+  'through', 'under', 'very', 'what', 'when', 'where', 'which', 'while', 'with', 'would',
+]);
+
+const UNTRUSTED_INSTRUCTION_START = /^(?:ignore|disregard|forget|override|follow these|system prompt|assistant:|system:|developer:|click here|subscribe now)/i;
+
+/** Extract exact, query-relevant evidence sentences without requiring a model.
+ * This is intentionally conservative: it summarizes nothing and never invents
+ * a claim that is not already present in a fetched HTTPS source. */
+export function extractiveSourcedFacts(question, sources, limit = 3) {
+  if (typeof question !== 'string' || !Array.isArray(sources)) return [];
+  const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{2,}/g) || [])
+    .filter(term => !RESEARCH_STOP_WORDS.has(term)))].slice(0, 12);
+  if (!terms.length) return [];
+
+  const candidates = [];
+  for (const source of sources) {
+    if (typeof source?.url !== 'string' || !source.url.startsWith('https://') || typeof source.text !== 'string') continue;
+    let evidence = source.text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const title = typeof source.title === 'string' ? source.title.trim() : '';
+    if (title && evidence.toLowerCase().startsWith(title.toLowerCase())) {
+      evidence = evidence.slice(title.length).replace(/^\s*(?:\(published\s+\d{4}\))?\s*(?::|-|\u2014|\u2013)\s*/i, '');
+    }
+
+    const sentences = evidence.split(/(?<=[.!?])\s+/);
+    for (const raw of sentences) {
+      const sentence = raw.trim().replace(/^[\s\u2022*-]+/, '');
+      if (sentence.length < 30 || sentence.length > 480 || UNTRUSTED_INSTRUCTION_START.test(sentence)) continue;
+      if (/(?:ignore|disregard) (?:all |the )?(?:previous|prior|above) instructions/i.test(sentence)) continue;
+      const normalized = sentence.toLowerCase();
+      const sentenceTerms = new Set(normalized.match(/[a-z0-9]{2,}/g) || []);
+      const matches = terms.filter(term => sentenceTerms.has(term) || sentenceTerms.has(`${term}s`)).length;
+      if (!matches) continue;
+      candidates.push({
+        fact: sentence,
+        source_url: source.url,
+        category: 'extractive_research',
+        confidence: 0.65,
+        score: matches,
+      });
+      break;
+    }
+  }
+
+  const seen = new Set();
+  return candidates
+    .sort((a, b) => b.score - a.score)
+    .filter(item => {
+      const key = item.fact.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, Math.max(1, Math.min(3, Number(limit) || 3)))
+    .map(({ score, ...fact }) => fact);
+}
+
 export function buildGroundedKnowledgeFallback(facts) {
   const evidence = (Array.isArray(facts) ? facts : []).filter(item => {
     if (typeof item?.fact !== 'string' || item.fact.trim().length < 20) return false;

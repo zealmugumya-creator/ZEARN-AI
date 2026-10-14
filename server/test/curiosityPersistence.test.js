@@ -51,6 +51,15 @@ test('admin research request rejects invalid topic shapes without scheduling wor
   assert.equal(calls, 0);
 });
 
+test('admin research can start the model-free path without a configured model function', async () => {
+  let startedWith = 'not-started';
+  const result = requestCuriosityRun(null, '', (provider) => { startedWith = provider; });
+  assert.equal(result.accepted, true);
+  assert.equal(result.started, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(startedWith, null);
+});
+
 test('learning workflow forwards the topic, keeps the admin token in a header, and reports measured status', async () => {
   const workflow = await readFile(path.resolve(testDir, '../../.github/workflows/zearn-learn.yml'), 'utf8');
   assert.match(workflow, /REQUESTED_TOPIC:\s*\$\{\{ github\.event\.inputs\.topic/);
