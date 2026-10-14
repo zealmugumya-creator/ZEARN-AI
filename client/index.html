@@ -2109,6 +2109,7 @@ async function monTriggerLearn(){
   try{
     const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':monitorAdminToken}});
     const d=await r.json();
+    if(!r.ok||d.accepted===false){log.textContent='Research not accepted: '+(d.error||d.status||('HTTP '+r.status));return;}
     log.innerHTML='['+new Date().toLocaleTimeString()+'] ✅ '+d.message+'\n'+log.innerHTML;
   }catch(e){log.innerHTML='[ERR] '+e.message+'\n'+log.innerHTML}
 }

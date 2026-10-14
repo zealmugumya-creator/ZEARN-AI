@@ -293,7 +293,7 @@ $('#run-learn').onclick = async () => {
   if (!t) return showOut('Enter your admin token first.');
   showOut('Triggering learning cycle…');
   try {
-    const r = await fetch(API + '/api/admin/learn', { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders() }, body: JSON.stringify({ key: t }) });
+    const r = await fetch(API + '/api/admin/learn', { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders() } });
     const j = await r.json();
     showOut(r.ok ? '✅ ' + JSON.stringify(j, null, 2) : '❌ ' + (j.error || r.status));
     if (r.ok) { loadBrain(); loadThoughts(); }

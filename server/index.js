@@ -83,7 +83,7 @@ import {
   setupMemoryTables, buildMemoryContext,
   extractMemoriesFromConversation, getMemories, getProfile, summarizeConversation,
 } from './memorySystem.js';
-import { setupCuriosityTables, startCuriosityScheduler, getCuriosityStats, getZearnThoughts, enqueueCuriosityTopic } from './curiosityEngine.js';
+import { setupCuriosityTables, startCuriosityScheduler, getCuriosityStats, getZearnThoughts, requestCuriosityRun } from './curiosityEngine.js';
 import { setupSelfAuditTables, startSelfAuditScheduler, runSelfAudit, getLatestSelfAudit } from './selfAudit.js';
 
 // ── Agents & Orchestration ─────────────────────────────────────
@@ -1255,24 +1255,39 @@ app.post('/api/admin/knowledge/batch', requireAdmin, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
-// POST /api/admin/learn — trigger a knowledge reload cycle
+// POST /api/admin/learn — start one bounded, source-backed research cycle.
 app.post('/api/admin/learn', requireAdmin, async (req, res) => {
   try {
-    const topic = req.body?.topic;
-    const research = topic ? enqueueCuriosityTopic(topic) : null;
-    if (research?.full) return res.status(503).json({ error: 'Research queue is full; try again later' });
-    const loaded = await loadKnowledgeFiles();
-    const total = await countFacts();
-    res.json({ triggered: true, research, loaded: loaded ?? 'ok', total_facts: total });
+    const run = requestCuriosityRun(callAI, req.body?.topic ?? '');
+    if (!run.accepted) {
+      const status = run.status === 'daily_limit' ? 429 : run.status === 'invalid_topic' ? 400 : 503;
+      return res.status(status).json({ accepted: false, status: run.status, research: run.research });
+    }
+    res.status(run.started ? 202 : 200).json({
+      accepted: true,
+      started: run.started,
+      status: run.status,
+      research: run.research,
+      message: run.started ? 'Research cycle started in the background.' : 'Research topic queued behind the active cycle.',
+    });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // POST /api/admin/trigger-learning — alias used by the monitor page
 app.post('/api/admin/trigger-learning', requireAdmin, async (req, res) => {
   try {
-    const loaded = await loadKnowledgeFiles();
-    const total = await countFacts();
-    res.json({ triggered: true, message: `Learning cycle complete — ${total} facts in brain`, loaded: loaded ?? 'ok' });
+    const run = requestCuriosityRun(callAI, req.body?.topic ?? '');
+    if (!run.accepted) {
+      const status = run.status === 'daily_limit' ? 429 : run.status === 'invalid_topic' ? 400 : 503;
+      return res.status(status).json({ accepted: false, status: run.status, research: run.research });
+    }
+    res.status(run.started ? 202 : 200).json({
+      accepted: true,
+      started: run.started,
+      status: run.status,
+      research: run.research,
+      message: run.started ? 'Research cycle started in the background.' : 'Research topic queued behind the active cycle.',
+    });
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1578,9 +1593,9 @@ app.get('/genesis/status', async (req, res) => {
     const curiosity = await getCuriosityStats();
     res.json({
       version: '4.0.0',
-      self_sufficiency_score: { score: Math.min(100, Math.round(facts / 200)), facts },
-      knowledge_domains: localCountFacts(),
-      reasoning_modes: 6,
+      knowledge: { fact_count: facts, score: null, score_status: 'not_measured' },
+      routing_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
+      reasoning_modes: Object.keys(REASONING_MODES).length,
       curiosity,
       timestamp: new Date().toISOString(),
     });

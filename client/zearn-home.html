@@ -604,9 +604,9 @@ async function triggerLearning(){
   if(!tok)return;
   const msg=document.getElementById('intel-msg'); if(msg)msg.textContent='Triggering…';
   try{
-    const r=await fetch(`${API}/api/admin/learn`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-token':tok},body:JSON.stringify({key:tok})});
+    const r=await fetch(`${API}/api/admin/learn`,{method:'POST',headers:{'x-admin-token':tok}});
     const j=await r.json();
-    if(msg)msg.textContent = r.ok ? ('✓ '+(j.total_facts?Number(j.total_facts).toLocaleString()+' facts':'done')) : ('✗ '+(j.error||('HTTP '+r.status)));
+    if(msg)msg.textContent = r.ok ? ('✓ '+(j.message||j.status||'Research accepted')) : ('✗ '+(j.error||('HTTP '+r.status)));
     if(r.ok) loadHomeIntel();
   }catch(e){ if(msg)msg.textContent='✗ '+e.message; }
 }

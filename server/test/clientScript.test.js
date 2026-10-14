@@ -209,3 +209,20 @@ test('console provider status treats configured as unverified and tested-ok as h
   assert.match(html, /s === 'configured'.*s === 'cooldown'/);
   assert.match(html, /x\.status === 'tested-ok'/);
 });
+
+test('learning trigger browser scripts parse and rely on response acceptance rather than claiming completion', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  for (const file of ['index.html', 'zearn-home.html', 'zearn-monitor.html', 'zearn-console.html']) {
+    const html = await readFile(path.resolve(testDir, `../../client/${file}`), 'utf8');
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(scripts.length > 0, `${file} contains inline JavaScript`);
+    for (const [, script] of scripts) assert.doesNotThrow(() => new Function(script), `${file} script parses`);
+  }
+
+  const home = await readFile(path.resolve(testDir, '../../client/zearn-home.html'), 'utf8');
+  assert.match(home, /j\.message\|\|j\.status\|\|'Research accepted'/);
+  const monitor = await readFile(path.resolve(testDir, '../../client/zearn-monitor.html'), 'utf8');
+  assert.match(monitor, /d\.accepted === false/);
+  const console = await readFile(path.resolve(testDir, '../../client/zearn-console.html'), 'utf8');
+  assert.doesNotMatch(console, /JSON\.stringify\(\{ key: t \}\)/);
+});

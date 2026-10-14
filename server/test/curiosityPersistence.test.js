@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordCuriosityAttempt } from '../curiosityPersistence.js';
-import { collectCuriositySources } from '../curiosityEngine.js';
+import { collectCuriositySources, requestCuriosityRun } from '../curiosityEngine.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +27,43 @@ test('curiosity attempts persist outcome, evidence links, and errors even when n
     'Why did learning return no facts?', '', 0,
     'https://docs.example.test/evidence', 'model_empty', 'Research model returned no extraction.',
   ]);
+});
+
+test('admin research request queues its topic and invokes the bounded cycle immediately', async () => {
+  const callAI = async () => ({ response: '' });
+  let startedWith;
+  const result = requestCuriosityRun(callAI, 'ZEARN immediate trigger contract test', (provider) => {
+    startedWith = provider;
+  });
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.started, true);
+  assert.equal(result.status, 'started');
+  assert.equal(result.research.queued, true);
+  assert.equal(startedWith, callAI);
+});
+
+test('admin research request rejects invalid topic shapes without scheduling work', () => {
+  let calls = 0;
+  const startRun = () => { calls++; };
+  assert.equal(requestCuriosityRun(async () => {}, 42, startRun).status, 'invalid_topic');
+  assert.equal(requestCuriosityRun(async () => {}, ' x ', startRun).status, 'invalid_topic');
+  assert.equal(calls, 0);
+});
+
+test('learning workflow forwards the topic, keeps the admin token in a header, and reports measured status', async () => {
+  const workflow = await readFile(path.resolve(testDir, '../../.github/workflows/zearn-learn.yml'), 'utf8');
+  assert.match(workflow, /REQUESTED_TOPIC:\s*\$\{\{ github\.event\.inputs\.topic/);
+  assert.match(workflow, /json\.dumps\(\{"topic": os\.environ\["TOPIC"\]\}\)/);
+  assert.match(workflow, /x-admin-token: \$ZEARN_ADMIN_TOKEN/);
+  assert.doesNotMatch(workflow, /json\.dumps\(\{[^\n]*ADMIN_TOKEN/);
+  assert.doesNotMatch(workflow, /self_sufficiency_score/);
+
+  const index = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+  assert.match(index, /knowledge: \{ fact_count: facts, score: null, score_status: 'not_measured' \}/);
+  assert.match(index, /routing_domains: Object\.keys\(KNOWLEDGE_DOMAINS\)\.length/);
+  assert.match(index, /reasoning_modes: Object\.keys\(REASONING_MODES\)\.length/);
+  assert.doesNotMatch(index, /self_sufficiency_score: \{ score: Math\.min\(100, Math\.round\(facts \/ 200\)\)/);
 });
 
 test('curiosity falls back to cited scholarly abstracts when public search returns no evidence', async () => {

@@ -332,6 +332,39 @@ export async function runCuriosityLoop(callAI) {
   }
 }
 
+/** Queue an optional topic and start one bounded research cycle immediately.
+ * The underlying loop is single-flight and applies the daily cap before it
+ * fetches sources or calls a model. */
+export function requestCuriosityRun(callAI, topic = '', startRun = runCuriosityLoop) {
+  if (typeof callAI !== 'function') throw new TypeError('Curiosity run requires callAI');
+  if (typeof startRun !== 'function') throw new TypeError('Curiosity run requires a start function');
+  if (topic !== '' && topic != null && typeof topic !== 'string') {
+    return { accepted: false, status: 'invalid_topic', research: { queued: false } };
+  }
+  const normalizedTopic = typeof topic === 'string' ? topic.trim().replace(/\s+/g, ' ') : '';
+  if (normalizedTopic && (normalizedTopic.length < 3 || normalizedTopic.length > 200)) {
+    return { accepted: false, status: 'invalid_topic', research: { queued: false } };
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== cycleDay) { cycleDay = today; dailyCycles = 0; }
+  if (dailyCycles >= dailyCycleLimit) {
+    return { accepted: false, status: 'daily_limit', research: { queued: false } };
+  }
+
+  const research = normalizedTopic ? enqueueCuriosityTopic(normalizedTopic) : { queued: false };
+  if (research.full) return { accepted: false, status: 'queue_full', research };
+
+  if (isLearning) return { accepted: true, started: false, status: 'queued', research };
+
+  // runCuriosityLoop sets its single-flight guard before its first await, so
+  // concurrent admin requests cannot start duplicate inference loops.
+  Promise.resolve(startRun(callAI)).catch(error => {
+    console.error('[Curiosity] Requested cycle failed:', error.message);
+  });
+  return { accepted: true, started: true, status: 'started', research };
+}
+
 export function startCuriosityScheduler(callAI) {
   if (process.env.ZEARN_LEARNING_ENABLED === 'false' || curiosityTimer) return;
   if (typeof callAI !== 'function') throw new TypeError('Curiosity scheduler requires callAI');
