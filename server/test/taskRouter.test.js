@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
-import { addProjectManifest, parseProjectFiles, normalizeProjectPath, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectManifest, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
 import { generate as generateDocument, generateProjectArchive, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
@@ -245,7 +245,26 @@ test('parses complete project file blocks and rejects path traversal and secrets
   assert.throws(() => normalizeProjectPath('.env.production'), /Refusing to package/);
   assert.throws(() => normalizeProjectPath('CON.txt'), /Reserved device filename/);
   assert.throws(() => parseProjectFiles('### FILE: leaked.txt\n```txt\nsk-abcdefghijklmnopqrstuvwxyz012345\n```'), /Potential hard-coded credential/);
-  assert.throws(() => parseProjectFiles('No file markers in this output'), /did not return any files/);
+  assert.throws(() => parseProjectFiles('No file markers in this output'), /returned no project files/);
+});
+
+test('accepts typed JSON project manifests and applies the same safety validation', () => {
+  const payload = JSON.stringify({ files: [
+    { path: 'index.html', content: '<main>Ready</main>' },
+    { path: 'README.md', content: 'Run this project with a browser.' },
+  ] });
+  assert.deepEqual(parseProjectFiles(payload).map(file => file.path), ['index.html', 'README.md']);
+  assert.deepEqual(parseProjectFiles(`\`\`\`json\n${payload}\n\`\`\``).map(file => file.path), ['index.html', 'README.md']);
+  assert.deepEqual(parseProjectFiles(JSON.stringify({ files: { 'index.html': '<main>Ready</main>' } })).map(file => file.path), ['index.html']);
+  assert.throws(() => parseProjectFiles(JSON.stringify({ files: [{ path: '../outside.txt', content: 'unsafe' }] })), /Unsafe project path/);
+  assert.throws(() => parseProjectFiles('{"files":['), /malformed structured project JSON/);
+});
+
+test('project generation requires a non-offline model result before treating a stage as successful', () => {
+  assert.equal(requireProjectModelResponse({ provider: 'Gemini', response: 'A valid project brief.' }, 'planning'), 'A valid project brief.');
+  assert.equal(requireProjectModelResponse('A valid project brief.', 'planning'), 'A valid project brief.');
+  assert.throws(() => requireProjectModelResponse({ provider: 'offline', response: 'No working language model configured.' }, 'planning'), /stopped during planning: no working language model returned.*No working language model configured/);
+  assert.throws(() => requireProjectModelResponse({ provider: 'Gemini', response: '' }, 'implementation'), /stopped during implementation/);
 });
 
 test('validates project JSON and JS syntax without executing project code', async () => {

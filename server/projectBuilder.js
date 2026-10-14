@@ -75,7 +75,24 @@ export function normalizeProjectPath(input) {
 export function parseProjectFiles(output) {
   const source = String(output || '');
   const markers = [...source.matchAll(/^###\s+FILE:\s*(.+?)\s*$/gm)];
-  if (!markers.length) throw new Error('The builder did not return any files in the required ### FILE: path format');
+  if (!markers.length) {
+    const trimmed = source.trim();
+    const fencedJson = trimmed.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i);
+    const candidate = fencedJson ? fencedJson[1] : trimmed;
+    if (candidate.startsWith('{') || candidate.startsWith('[')) {
+      let payload;
+      try { payload = JSON.parse(candidate); }
+      catch (error) { throw new Error(`The builder returned malformed structured project JSON: ${error.message}`); }
+      const entries = Array.isArray(payload) ? payload : (payload?.files ?? payload?.artifacts);
+      let files = entries;
+      if (entries && !Array.isArray(entries) && typeof entries === 'object') {
+        files = Object.entries(entries).map(([filePath, content]) => ({ path: filePath, content }));
+      }
+      if (!Array.isArray(files)) throw new Error('Structured project output must contain a files array or path-to-content files object');
+      return normalizeProjectFiles(files.map(file => ({ path: file?.path, content: file?.content })));
+    }
+    throw new Error('The builder returned no project files. Expected ### FILE blocks or a JSON {"files":[{"path":"...","content":"..."}]} contract.');
+  }
   if (markers.length > MAX_FILES) throw new Error(`Project exceeds the ${MAX_FILES}-file limit`);
 
   const files = [];
@@ -98,6 +115,17 @@ export function parseProjectFiles(output) {
     files.push({ path: filePath, content });
   }
   return normalizeProjectFiles(files);
+}
+
+/** Require a real model response before treating a planning/code stage as successful. */
+export function requireProjectModelResponse(result, stage) {
+  const response = typeof result === 'string' ? result : result?.response;
+  const provider = typeof result === 'object' && result ? result.provider : null;
+  if (provider === 'offline' || typeof response !== 'string' || !response.trim()) {
+    const detail = typeof response === 'string' && response.trim() ? ` ${response.trim().slice(0, 800)}` : '';
+    throw new Error(`Project build stopped during ${stage}: no working language model returned a response.${detail}`);
+  }
+  return response;
 }
 
 export function normalizeProjectFiles(files) {
