@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
-import { addProjectManifest, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectManifest, classifyProjectReview, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
 import { generate as generateDocument, generateProjectArchive, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
@@ -187,6 +187,14 @@ test('a saved project ZIP can be safely reopened as the source context for its n
 test('only treats a reviewer response beginning with APPROVED as approved', () => {
   assert.equal(parseEvaluationResult('APPROVED\n').approved, true);
   assert.equal(parseEvaluationResult('CRITIQUE: missing validation\nIMPROVED: const status = "APPROVED";').approved, false);
+  assert.deepEqual(classifyProjectReview(parseEvaluationResult('APPROVED\n')), { status: 'approved' });
+  assert.deepEqual(classifyProjectReview(parseEvaluationResult('CRITIQUE: issue\nIMPROVED: complete corrected project')), {
+    status: 'corrected', implementation: 'complete corrected project',
+  });
+  assert.deepEqual(classifyProjectReview(parseEvaluationResult('CRITIQUE: missing auth tests')), {
+    status: 'repair', critique: 'missing auth tests',
+  });
+  assert.deepEqual(classifyProjectReview({ approved: false }), { status: 'invalid' });
 });
 
 test('operational self-awareness uses live facts, marks stale audits, and avoids identity overclaims', () => {

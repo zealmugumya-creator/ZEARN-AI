@@ -128,6 +128,18 @@ export function requireProjectModelResponse(result, stage) {
   return response;
 }
 
+/** Convert reviewer output into an explicit safe action for the build pipeline. */
+export function classifyProjectReview(evaluation) {
+  if (evaluation?.approved === true) return { status: 'approved' };
+  if (typeof evaluation?.improved === 'string' && evaluation.improved.trim()) {
+    return { status: 'corrected', implementation: evaluation.improved.trim() };
+  }
+  if (typeof evaluation?.critique === 'string' && evaluation.critique.trim()) {
+    return { status: 'repair', critique: evaluation.critique.trim().slice(0, 5000) };
+  }
+  return { status: 'invalid' };
+}
+
 export function normalizeProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 1 || files.length > MAX_FILES) {
     throw new Error(`Project must contain between 1 and ${MAX_FILES} files`);

@@ -69,7 +69,7 @@ import {
 import { callAI, getProviderStatus, getSelectedModelForProvider } from './aiProviders.js';
 import { getLastProviderTests, recordProviderTest, safeProviderErrorCategory } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
-import { addProjectManifest, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
+import { addProjectManifest, classifyProjectReview, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -2547,6 +2547,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     let codeText = requireProjectModelResponse(codeResult, 'implementation');
     await persistProjectRun({ checkpoint: { phase: 'review' } });
     res.write(`data: ${JSON.stringify({ phase: 'Review', text: '\n\n🔎 Reviewing completeness and correctness...\n' })}\n\n`);
+    let projectReviewStatus = 'unavailable';
     try {
       const review = await callAI(
         'You are an independent senior engineer performing a strict implementation review. Preserve the requested scope. Fix only concrete omissions, safety bugs, broken consistency, or incomplete files. Return APPROVED if sound; otherwise return CRITIQUE: [specific issues] followed by IMPROVED: [the entire corrected implementation in the original requested format]. Do not claim execution or tests.',
@@ -2554,12 +2555,33 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
         [], { taskType: 'review', sessionId: `${sid}:review`, temperature: 0.1, signal: buildController.signal }
       );
       assertNotCancelled();
-      const reviewText = typeof review === 'string' ? review : (review?.response || String(review));
-      const evaluation = parseEvaluationResult(reviewText);
-      if (!evaluation.approved && evaluation.improved) codeText = evaluation.improved;
+      const reviewText = requireProjectModelResponse(review, 'independent review');
+      const reviewAction = classifyProjectReview(parseEvaluationResult(reviewText));
+      if (reviewAction.status === 'approved') {
+        projectReviewStatus = reviewAction.status;
+      } else if (reviewAction.status === 'corrected') {
+        codeText = reviewAction.implementation;
+        projectReviewStatus = reviewAction.status;
+      } else if (reviewAction.status === 'repair') {
+        const reviewRepair = await callAI(
+          `You are the implementation engineer. Address every independent-review issue and return the entire corrected project using the JSON contract {"files":[{"path":"relative/path","content":"complete file contents"}]} or exact ### FILE blocks. Preserve all existing working features and do not claim tests ran.`,
+          `Original request: ${task}\nIndependent review findings:\n${reviewAction.critique}\n\nComplete project to correct:\n${codeText}`,
+          [], { taskType: 'coding', sessionId: `${sid}:review-repair`, temperature: 0.1, signal: buildController.signal }
+        );
+        assertNotCancelled();
+        codeText = requireProjectModelResponse(reviewRepair, 'review correction');
+        projectReviewStatus = 'corrected';
+      } else {
+        throw new Error('Independent project review returned neither APPROVED nor actionable CRITIQUE/IMPROVED output.');
+      }
     } catch (reviewError) {
       assertNotCancelled();
-      console.warn('[AgentBuild] review skipped; returning generated implementation:', reviewError.message);
+      if (/no working language model returned a response/i.test(reviewError.message)) {
+        projectReviewStatus = 'unavailable';
+        console.warn('[AgentBuild] independent review unavailable; static validation remains required:', reviewError.message);
+      } else {
+        throw new Error(`Independent project review failed: ${reviewError.message}`);
+      }
     }
 
     res.write(`data: ${JSON.stringify({ phase: 'Validation', text: '\n\n🧪 Checking file layout, JSON manifests, and JavaScript syntax without executing project code...\n' })}\n\n`);
@@ -2679,13 +2701,19 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       ? `\n\nA sandboxed static preview is ready for up to 1 hour. It does not install packages or execute backend code.`
       : `\n\nNo preview was started: ${archive.preview_reason}`;
     const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${previewSummary}`;
+    const reviewSummary = projectReviewStatus === 'approved'
+      ? 'Independent review approved the implementation.'
+      : projectReviewStatus === 'corrected'
+        ? 'Independent review findings were applied before static validation.'
+        : 'Independent review was unavailable; quality review is unverified.';
+    const reviewDeliveryText = deliveryText.replace('Static checks passed:', `${reviewSummary} Static checks passed:`);
     const executionDeliveryText = executionResult.status === 'passed'
-      ? deliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Project checks passed in ${executionResult.provider} (${executionResult.command}).`)
+      ? reviewDeliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Project checks passed in ${executionResult.provider} (${executionResult.command}).`)
       : executionResult.status === 'failed'
-        ? deliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Project checks ran in ${executionResult.provider || 'the selected runtime'} and failed${executionResult.exitCode === undefined ? '' : ` (exit ${executionResult.exitCode})`}. Review the Execution event before deployment.`)
+        ? reviewDeliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Project checks ran in ${executionResult.provider || 'the selected runtime'} and failed${executionResult.exitCode === undefined ? '' : ` (exit ${executionResult.exitCode})`}. Review the Execution event before deployment.`)
         : executionResult.status === 'blocked' || executionResult.status === 'not-run'
-          ? deliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Checks were requested but not run: ${executionResult.reason}`)
-          : deliveryText;
+          ? reviewDeliveryText.replace('Project code was not executed by ZEARN; run the included test command before deployment.', `Checks were requested but not run: ${executionResult.reason}`)
+          : reviewDeliveryText;
     assertNotCancelled();
     archive.execution_checks = executeChecks ? {
       status: executionResult.status,
@@ -2698,6 +2726,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       status: 'completed',
       checkpoint: {
         phase: 'completed', artifact_id: archive.artifact_id,
+        review: { status: projectReviewStatus },
         preview_status: archive.preview_status, preview_expires_at: archive.preview_expires_at || null,
         checks: executeChecks ? {
           status: executionResult.status, provider: executionResult.provider,
