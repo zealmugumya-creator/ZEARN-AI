@@ -138,13 +138,18 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .presentation-workbench-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .presentation-workbench-title{font-size:14px;font-weight:700;color:var(--text)}
 .presentation-workbench-meta{font-size:11px;color:var(--text2);margin-top:4px}
-.presentation-slides{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px}
-.presentation-slide{min-height:112px;padding:11px;border:1px solid rgba(123,97,255,.18);border-radius:10px;background:rgba(4,12,24,.72);overflow:hidden}
-.presentation-slide-number{font:10px var(--mono);letter-spacing:.08em;color:#a892ff}
-.presentation-slide-title{margin:7px 0 5px;font-size:12px;font-weight:700;color:var(--text);overflow-wrap:anywhere}
-.presentation-slide-points{margin:0;padding-left:15px;color:var(--text2);font-size:10px;line-height:1.45}
-.presentation-slide-points li{margin:2px 0;overflow-wrap:anywhere}
-@media(max-width:520px){.presentation-workbench{padding:10px}.presentation-slides{grid-template-columns:1fr 1fr}.presentation-slide{min-height:105px;padding:9px}}
+.presentation-slides{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:900px;margin:0 auto}
+.presentation-slide{min-height:clamp(250px,38vw,430px);aspect-ratio:16/9;padding:clamp(20px,5vw,56px);display:flex;flex-direction:column;justify-content:center;border:1px solid rgba(123,97,255,.26);border-radius:14px;background:radial-gradient(ellipse at 90% 5%,rgba(0,212,255,.10),transparent 40%),linear-gradient(145deg,rgba(9,18,38,.98),rgba(4,12,24,.96));overflow:auto;box-shadow:0 14px 42px rgba(0,0,0,.22)}
+.presentation-slide-number{font:11px var(--mono);letter-spacing:.12em;color:#a892ff;text-transform:uppercase}
+.presentation-slide-title{margin:14px 0 12px;font-size:clamp(20px,3vw,34px);line-height:1.18;font-weight:750;color:var(--text);overflow-wrap:anywhere}
+.presentation-slide-points{margin:0;padding-left:22px;color:var(--text2);font-size:clamp(13px,1.65vw,17px);line-height:1.55}
+.presentation-slide-points li{margin:6px 0;overflow-wrap:anywhere}
+.presentation-controls{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:10px}
+.presentation-controls button{min-width:92px;min-height:38px;padding:8px 13px;border:1px solid var(--border-hi);border-radius:10px;background:rgba(0,212,255,.06);color:var(--text);font:inherit;cursor:pointer}
+.presentation-controls button:hover:not(:disabled){border-color:var(--cyan);background:rgba(0,212,255,.13)}
+.presentation-controls button:disabled{opacity:.45;cursor:not-allowed}
+.presentation-counter{min-width:82px;text-align:center;color:var(--text2);font:12px var(--mono)}
+@media(max-width:520px){.presentation-workbench{padding:10px}.presentation-slide{min-height:250px;aspect-ratio:auto;padding:22px 18px}.presentation-controls{gap:7px}.presentation-controls button{min-width:80px;padding:7px 9px}}
 
 /* ── CHAT AREA ── */
 #chat{flex:1;overflow-y:auto;padding:20px 0;scrollbar-width:thin;scrollbar-color:var(--border) transparent;position:relative}
@@ -1580,19 +1585,31 @@ async function sendText(text,retryState=null,displayText=text){
               const heading=document.createElement('div');heading.className='presentation-workbench-head';
               const titleBox=document.createElement('div');
               const title=document.createElement('div');title.className='presentation-workbench-title';title.textContent='Presentation preview';
-              const meta=document.createElement('div');meta.className='presentation-workbench-meta';meta.textContent=`${outline.length} slides · ${notes} speaker notes · preview of deck structure`;
+              const meta=document.createElement('div');meta.className='presentation-workbench-meta';meta.textContent=`${outline.length} slides · ${notes} speaker notes · slide-by-slide outline preview`;
               titleBox.append(title,meta);heading.append(titleBox);deck.append(heading);
               const slides=document.createElement('div');slides.className='presentation-slides';
-              outline.slice(0,12).forEach((slide,index)=>{
-                const tile=document.createElement('article');tile.className='presentation-slide';
-                const number=document.createElement('div');number.className='presentation-slide-number';number.textContent=`SLIDE ${String(index+1).padStart(2,'0')}`;
-                const slideTitle=document.createElement('div');slideTitle.className='presentation-slide-title';slideTitle.textContent=String(slide.title||'Untitled slide');
-                const points=document.createElement('ul');points.className='presentation-slide-points';
-                (Array.isArray(slide.bullets)?slide.bullets:[]).slice(0,3).forEach(point=>{const item=document.createElement('li');item.textContent=String(point);points.append(item)});
-                tile.append(number,slideTitle,points);slides.append(tile);
-              });
-              deck.append(slides);
-              if(outline.length>12){const more=document.createElement('p');more.className='presentation-workbench-meta';more.textContent=`${outline.length-12} additional slides are included in the deck.`;deck.append(more)}
+              const tile=document.createElement('article');tile.className='presentation-slide';tile.setAttribute('aria-live','polite');
+              const number=document.createElement('div');number.className='presentation-slide-number';
+              const slideTitle=document.createElement('h3');slideTitle.className='presentation-slide-title';
+              const points=document.createElement('ul');points.className='presentation-slide-points';
+              tile.append(number,slideTitle,points);slides.append(tile);deck.append(slides);
+              const controls=document.createElement('div');controls.className='presentation-controls';
+              const previous=document.createElement('button');previous.type='button';previous.textContent='← Previous';previous.setAttribute('aria-label','Previous slide');
+              const counter=document.createElement('span');counter.className='presentation-counter';counter.setAttribute('aria-live','polite');
+              const next=document.createElement('button');next.type='button';next.textContent='Next →';next.setAttribute('aria-label','Next slide');
+              let slideIndex=0;
+              const renderSlide=()=>{
+                const slide=outline[slideIndex]||{};
+                number.textContent=`Slide ${String(slideIndex+1).padStart(2,'0')} / ${String(outline.length).padStart(2,'0')}`;
+                slideTitle.textContent=String(slide.title||'Untitled slide');
+                points.replaceChildren();
+                (Array.isArray(slide.bullets)?slide.bullets:[]).forEach(point=>{const item=document.createElement('li');item.textContent=String(point);points.append(item)});
+                counter.textContent=`${slideIndex+1} of ${outline.length}`;
+                previous.disabled=slideIndex===0;next.disabled=slideIndex>=outline.length-1;
+              };
+              previous.onclick=()=>{if(slideIndex>0){slideIndex--;renderSlide()}};
+              next.onclick=()=>{if(slideIndex<outline.length-1){slideIndex++;renderSlide()}};
+              controls.append(previous,counter,next);deck.append(controls);renderSlide();
               card.appendChild(deck);
             }
             wrap.querySelector('.msg-body').appendChild(card);

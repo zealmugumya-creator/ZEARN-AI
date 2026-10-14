@@ -4,6 +4,14 @@
 **Baseline:** GitHub `main`; see the checkpoint sections below for pushed revisions and deployment evidence.
 **Working state:** Project-run route HTTP identity behavior has a local Express test, but real PostgreSQL two-owner/restart integration remains incomplete. Daytona and E2B adapters are implemented behind explicit safety gates; no live sandbox call has been verified.
 
+## Local checkpoint — presentation outline navigation (2026-10-14)
+
+- Replaced the dense grid of tiny presentation cards with a responsive, large slide-by-slide outline viewer.
+- Added accessible Previous/Next controls, current slide position, and complete bullet rendering across the whole outline (not just the first twelve slides). All generated content remains inserted as text.
+- Kept the label explicit that this is an outline preview, not a rendered preview of the PowerPoint theme/layout.
+- Verification: `cd server && npm run test:client` (**7 passed**); `cd client && npm run build` (**passed**, 14 HTML pages and 10 PWA/static files verified); `git diff --check` (**passed**).
+- This is a UI quality improvement only. It does not satisfy generated-app runtime preview, browser interaction tests, or live gesture recognition. Changes are local pending push/deployment evidence.
+
 ## Checkpoint — project-run HTTP owner isolation (2026-10-14)
 
 - Added an Express HTTP integration test covering unauthenticated rejection (401), cross-owner hiding (404 without changing state), and the verified owner's versioned pause action.

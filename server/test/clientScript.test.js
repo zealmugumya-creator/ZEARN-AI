@@ -83,9 +83,15 @@ test('the main inline browser script remains a single valid HTML script block', 
   assert.match(script, /sourceButton\.textContent='Open source workspace'/,
     'project artifact cards provide an explicit source-workspace action');
   assert.match(script, /p\.format==='pptx'&&Array\.isArray\(p\.presentation_outline\)/,
-    'PowerPoint downloads show an outline preview with slide structure and speaker-note counts');
+    'PowerPoint downloads show a slide-by-slide outline preview and speaker-note counts');
   assert.match(script, /presentation-slide-points/,
-    'presentation preview renders slide points as safe text in compact slide cards');
+    'presentation preview renders all slide points as safe text in a large readable slide');
+  assert.match(script, /previous\.onclick=\(\)=>\{if\(slideIndex>0\)/,
+    'presentation preview supports moving to the previous slide');
+  assert.match(script, /next\.onclick=\(\)=>\{if\(slideIndex<outline\.length-1\)/,
+    'presentation preview supports moving through every slide, not just the first twelve');
+  assert.match(script, /presentation-counter/,
+    'presentation preview announces current slide position');
   assert.match(script, /const requestIsProjectBuild=retryState\?\.requestUrl\?\.includes\('\/api\/agent\/build'\)\|\|buildMode/,
     'project retry and streaming behavior remains tied to the request even if the mode changes');
   assert.match(script, /if\(typeof p\.project_id==='string'&&p\.project_id\)\{\s*activeProjectId=p\.project_id/,
