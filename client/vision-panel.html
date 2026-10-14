@@ -156,9 +156,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <div id="gesture-status" role="status" aria-live="polite">Connect a live camera first. Gestures are processed on this device.</div>
         <label for="gesture-sensitivity">Sensitivity: <span id="gesture-sensitivity-value">65%</span></label>
         <input id="gesture-sensitivity" type="range" min="40" max="90" value="65" style="width:100%" oninput="setGestureSensitivity(this.value)"/>
-        <label style="display:block;margin-top:5px"><input id="gesture-privacy-consent" type="checkbox"/> I understand frames stay local but MediaPipe reports usage metrics to Google</label>
-        <label style="display:block;margin-top:5px"><input id="gesture-actions-enabled" type="checkbox"/> Allow the selected gesture to request an in-app action</label>
-        <select id="gesture-action"><option value="none">No action</option><option value="snapshot">Analyse one frame with ZEARN</option></select>
+        <label style="display:block;margin-top:5px"><input id="gesture-privacy-consent" type="checkbox"/> I understand gesture recognition runs on this device; MediaPipe may report usage metrics to Google</label>
+        <label for="gesture-trigger" style="display:block;margin-top:5px">Trigger gesture</label>
+        <select id="gesture-trigger"><option value="thumbs_up">Thumbs up</option><option value="open_palm">Open palm</option><option value="fist">Fist</option><option value="pointing">Pointing</option><option value="peace">Peace</option></select>
+        <label style="display:block;margin-top:5px"><input id="gesture-actions-enabled" type="checkbox"/> Allow the selected gesture to perform the selected action</label>
+        <select id="gesture-action" aria-label="Gesture action"><option value="none">No action</option><option value="snapshot">Analyse one frame with ZEARN (sends a still image to the configured provider)</option><option value="stop-camera">Stop camera and tracking (local)</option></select>
+        <label style="display:block;margin-top:5px"><input id="gesture-cloud-consent" type="checkbox"/> I consent to sending one camera still for gesture-triggered ZEARN analysis</label>
         <div><button type="button" onclick="startGestureControl()">Start local tracking</button> <button type="button" class="danger" onclick="emergencyStopGesture()">Emergency stop</button></div>
         <small>Built-in labels: open palm, fist, thumbs-up, pointing-up and peace. MediaPipe Tasks Vision is Apache-2.0. Frames are processed locally; MediaPipe may send usage/performance metrics to Google. This page sends an image to ZEARN only after an explicit analysis request.</small>
       </div>
@@ -815,18 +818,28 @@ function onStableGesture(event) {
   addResult('info', 'Stable on-device gesture', `${esc(label)} — ${(event.confidence * 100).toFixed(0)}% confidence. Frames are not sent to ZEARN for recognition.`);
   const actionsEnabled = document.getElementById('gesture-actions-enabled').checked;
   const selectedAction = document.getElementById('gesture-action').value;
-  if (!actionsEnabled || selectedAction === 'none' || event.gesture !== 'thumbs_up') return;
-  if (selectedAction === 'snapshot' && Date.now() - lastGestureActionAt >= 5000) {
+  const selectedGesture = document.getElementById('gesture-trigger').value;
+  if (!actionsEnabled || selectedAction === 'none' || event.gesture !== selectedGesture || Date.now() - lastGestureActionAt < 5000) return;
+  if (selectedAction === 'snapshot') {
+    if (!document.getElementById('gesture-cloud-consent').checked) {
+      addResult('error', 'Gesture action needs consent', 'Enable the separate still-image consent before a gesture can send a frame to ZEARN.');
+      return;
+    }
     lastGestureActionAt = Date.now();
     takeSingleSnap();
+  } else if (selectedAction === 'stop-camera') {
+    lastGestureActionAt = Date.now();
+    stopCamera();
+    addResult('info', 'Gesture action', 'Camera stream and gesture tracking stopped on this device.');
   }
 }
 let lastGestureActionAt = 0;
 function emergencyStopGesture() {
   document.getElementById('gesture-privacy-consent').checked = false;
   document.getElementById('gesture-actions-enabled').checked = false;
-  window.stopGestureControl?.();
-  addResult('info', 'Emergency stop', 'Gesture recognition stopped and gesture-triggered actions disabled. Camera permission remains active until you press Stop.');
+  document.getElementById('gesture-cloud-consent').checked = false;
+  stopCamera();
+  addResult('info', 'Emergency stop', 'Gesture recognition stopped, consent cleared, and the camera stream closed.');
 }
 loadVisionStats();
 visionConversationRestore = loadSavedVisionConversation();

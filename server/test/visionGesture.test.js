@@ -24,6 +24,16 @@ test('Vision page inline JavaScript parses independently of browser execution', 
   assert.doesNotThrow(() => new Script(inlineScripts[0][1]));
 });
 
+test('gesture actions are configurable and remote still analysis requires separate consent', async () => {
+  const html = await readFile(new URL('../../client/vision-panel.html', import.meta.url), 'utf8');
+  for (const gesture of ['thumbs_up', 'open_palm', 'fist', 'pointing', 'peace']) {
+    assert.match(html, new RegExp(`<option value="${gesture}">`));
+  }
+  assert.match(html, /id="gesture-cloud-consent"/);
+  assert.match(html, /selectedAction === 'snapshot'[\s\S]*?gesture-cloud-consent[\s\S]*?takeSingleSnap\(\)/);
+  assert.match(html, /function emergencyStopGesture\(\)[\s\S]*?stopCamera\(\)/);
+});
+
 test('gesture stability requires confidence and consecutive matches and enforces cooldown', () => {
   const stable = new GestureStabilizer({ threshold: 0.7, requiredFrames: 3, cooldownMs: 1000 });
   assert.equal(stable.observe('Thumb_Up', 0.6, 1), null);
