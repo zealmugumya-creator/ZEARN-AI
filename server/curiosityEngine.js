@@ -289,7 +289,12 @@ export async function runCuriosityLoop(callAI) {
     const answer = extractionMode === 'extractive'
       ? 'Model-free extractive research: stored only exact, query-relevant sentences from fetched HTTPS sources.'
       : (typeof extractResult?.response === 'string' ? extractResult.response.slice(0, 4000) : '');
-    await recordAttempt({ answer, factsLearned: saved, sources: uniqueSources, status: 'completed' });
+    await recordAttempt({
+      answer,
+      factsLearned: saved,
+      sources: uniqueSources,
+      status: extractionMode === 'extractive' ? 'completed_extractive' : 'completed',
+    });
 
     const outcome = saved > 0 ? `${saved} new facts saved` : facts.length > 0 ? `${facts.length} supported facts were already stored` : 'no supported facts extracted';
     console.log(`✅ [Curiosity] "${question}" → ${outcome}`);
@@ -414,6 +419,8 @@ export async function getCuriosityStats() {
     const r = await pool.query(`
       SELECT COUNT(*) as total_questions,
              COALESCE(SUM(facts_learned), 0) as total_facts_from_curiosity,
+             COUNT(*) FILTER (WHERE status = 'completed_extractive')::int as extractive_cycles,
+             COALESCE(SUM(facts_learned) FILTER (WHERE status = 'completed_extractive'), 0) as extractive_facts_saved,
              MAX(created_at) as last_attempt_at,
              COUNT(*) FILTER (WHERE status = 'error')::int as failed_attempts,
              COUNT(*) FILTER (WHERE status = 'no_sources')::int as attempts_without_sources
