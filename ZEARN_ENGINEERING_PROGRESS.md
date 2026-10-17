@@ -1,6 +1,6 @@
 # ZEARN Engineering Progress
 
-**Updated:** 2026-10-14
+**Updated:** 2026-10-17
 **Baseline:** GitHub `main`; see the checkpoint sections below for pushed revisions and deployment evidence.
 **Working state:** Project-run route HTTP identity behavior has a local Express test, but real PostgreSQL two-owner/restart integration remains incomplete. Daytona and E2B adapters are implemented behind explicit safety gates; no live sandbox call has been verified.
 
@@ -156,7 +156,7 @@ Verification for this integration stage: runtime execution tests and status test
 ## Next concrete actions
 
 1. Resolve the local npm trust-chain issue and run owner-isolation HTTP plus restart integration tests for project runs.
-2. Complete static preview HTTP/browser acceptance in a dependency-enabled environment.
+2. (Completed 2026-10-17; see Synthetic project browser acceptance below.) Extend browser acceptance to responsive layouts and navigation.
 3. After the owner chooses a sandbox provider, implement and threat-model a disposable isolated runtime; do not enable generated shell/dependency execution before then.
 4. Continue the acceptance matrix in `ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md`.
 
@@ -174,7 +174,7 @@ Implemented an opt-in preview path for saved owner-owned Vite projects:
 
 Verification: `npm run check:project-runtime` passed; client tests **7/7 passed**; focused preview/runtime/source tests passed after rerun; `npm test` **202 passed, 0 failed, 0 skipped** with loopback enabled; client production build passed and verified 14 HTML pages plus 10 PWA/static files; `git diff --check` passed before this documentation-only update. Mocked E2B tests verify expected SDK calls, host checks, readiness, owner checks, safety limits, and cleanup. **No real E2B sandbox, Render credentials/template configuration, live generated project, or real browser interaction was exercised.** Therefore this is not end-to-end acceptance and generated preview is unavailable until the operator configures the required Render variables/template. The preview URL is temporarily public to anyone who has it; avoid sensitive/demo-private project data.
 
-Next stage: inspect current production configuration without exposing secrets, implement an automated Playwright browser-acceptance path for a synthetic safe Vite project, and separately document the operator's E2B template/configuration steps. Do not turn on the provider integration until the dedicated template and billing controls have been reviewed.
+Next stage at the time: inspect production configuration without exposing secrets and add synthetic-project browser acceptance. The local Chrome acceptance was later completed on 2026-10-17 (see below); E2B remains disabled until the operator has reviewed its required template and safety/billing controls.
 
 ## Fresh engineering baseline (2026-10-17)
 
@@ -187,7 +187,16 @@ Next stage: inspect current production configuration without exposing secrets, i
 
 ### Next verified work
 
-1. Add a reproducible browser acceptance workflow for a synthetic, safe generated web project, including build, preview interactions, and artifact integrity; do not transmit real project source to a remote sandbox without explicit approval.
-2. Finish the separately authorized Cloudflare Zero Trust Free workspace and create the approved tunnel route only after the current UI is available for interaction; request action-time confirmation before creating persistent Access credentials.
-3. After the bridge exists, configure Render with secrets through its dashboard (never Git/chat), then verify a real local Ollama request from the backend and confirm provider diagnostics without exposing credentials.
-4. Keep the engineering acceptance matrix open until each scenario has evidence; this baseline alone does not complete the transformation mission.
+1. Cloudflare tunnel setup is intentionally deferred at the owner's direction; do not continue provisioning Cloudflare or create a tunnel route while pursuing the remaining work.
+2. Continue project lifecycle acceptance beyond the synthetic browser smoke test: test realistic responsive layouts, assets and navigation; report full-stack/dependency-backed projects as unsupported unless an isolated runtime is explicitly configured and verified.
+3. Repair the restricted/full-stack builder gap and poor/incomplete project output with deterministic acceptance fixtures and tests, without claiming execution where it was not run.
+4. The local Ollama bridge is still unverified. Revisit alternate secure connectivity methods only when requested; never expose the local model port or put credentials in Git/chat.
+5. Keep the engineering acceptance matrix open until each scenario has evidence; the browser smoke test does not complete the transformation mission.
+
+## Synthetic project browser acceptance (2026-10-17)
+
+- Added `npm run test:project-browser` and included the test in the standard backend suite and syntax gate. The test uses the installed local Chrome executable (override with `ZEARN_CHROME_PATH` on other machines); if Chrome is unavailable it records an explicit skip.
+- Test flow: package a synthetic dependency-free project as a ZIP; reopen the ZIP with ZEARN's archive reader; run ZEARN static validation; create a short-lived owner-scoped preview; check response security headers; open the preview URL in headless Chrome; verify the page renders and a button interaction updates the UI.
+- Verification: local Chrome browser test **1 passed**; the updated full backend suite **221 passed, 0 failed, 0 skipped**; client source tests **8 passed**; project runtime syntax gate **passed**; backend syntax gate **passed**; client build **passed** (14 HTML pages and 10 PWA/static files verified).
+- This is a real browser smoke test of the static preview path and artifact round trip, but only for synthetic dependency-free HTML. It does not test generated project model quality, external assets, a responsive screenshot matrix, dependency-backed app execution, E2B/Daytona, production auth/database, or deployed code. Full acceptance items A, C and G remain **PARTIAL**; K remains **NOT TESTED**.
+- Cloudflare remains paused by user direction; no tunnel, DNS route, or Access credentials have been created.

@@ -1,0 +1,119 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
+ * End-to-end browser acceptance for a generated ZEARN static project.
+ * Uses the locally installed Chrome executable; generated files are never
+ * executed in Node or sent to a hosted sandbox.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import express from 'express';
+import docAgent from '../docAgent.js';
+import { extractProjectArchive, validateProjectFiles } from '../projectBuilder.js';
+import { clearProjectPreviewsForTest, createProjectPreview, removeProjectPreview } from '../projectPreview.js';
+import { registerPatchRoutes } from '../serverPatch.js';
+
+const CHROME = process.env.ZEARN_CHROME_PATH
+  || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+
+function dumpDomWithChrome(url, profile) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(CHROME, [
+      '--headless', '--disable-gpu',
+      '--disable-background-networking', '--disable-extensions', '--no-proxy-server', '--no-first-run',
+      '--no-default-browser-check', `--user-data-dir=${profile}`,
+      '--virtual-time-budget=3000', '--dump-dom', url,
+    ], { windowsHide: true });
+    const stdout = [];
+    const stderr = [];
+    const timer = setTimeout(() => child.kill(), 20_000);
+    child.stdout.on('data', chunk => stdout.push(chunk));
+    child.stderr.on('data', chunk => stderr.push(chunk));
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal, stdout: Buffer.concat(stdout).toString('utf8'), stderr: Buffer.concat(stderr).toString('utf8') });
+    });
+  });
+}
+
+test('generated static project builds, previews, and works in a real browser', async t => {
+  const profile = await mkdtemp(path.join(os.tmpdir(), 'zearn-chrome-acceptance-'));
+  const previousBackendUrl = process.env.BACKEND_URL;
+  const previousRenderUrl = process.env.RENDER_EXTERNAL_URL;
+  let archive;
+  let server;
+  let previewId;
+  clearProjectPreviewsForTest();
+
+  t.after(async () => {
+    if (previewId) removeProjectPreview(previewId, 'browser-acceptance');
+    clearProjectPreviewsForTest();
+    if (previousBackendUrl === undefined) delete process.env.BACKEND_URL;
+    else process.env.BACKEND_URL = previousBackendUrl;
+    if (previousRenderUrl === undefined) delete process.env.RENDER_EXTERNAL_URL;
+    else process.env.RENDER_EXTERNAL_URL = previousRenderUrl;
+    if (server) await new Promise(resolve => server.close(resolve));
+    await rm(profile, { recursive: true, force: true });
+    if (archive) docAgent.removeFile(archive.filename, archive.user_id);
+  });
+
+  const executable = spawnSync(CHROME, ['--version'], { encoding: 'utf8', timeout: 10_000 });
+  if (executable.error?.code === 'ENOENT') {
+    t.skip(`Chrome was not found at ${CHROME}; set ZEARN_CHROME_PATH to a local Chrome executable`);
+    return;
+  }
+  assert.equal(executable.status, 0, executable.stderr || executable.error?.message);
+
+  const files = [
+    {
+      path: 'index.html',
+      content: `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZEARN acceptance app</title><style>body{font:16px system-ui;margin:2rem;color:#102030}main{max-width:36rem;margin:auto}input,button{padding:.6rem}#result{font-weight:700}</style></head>
+<body><main><h1>Project preview works</h1><label for="name">Your name</label><input id="name"><button id="greet" type="button">Say hello</button><p id="result" aria-live="polite"></p><output id="acceptance" data-acceptance="waiting">Waiting for browser check</output></main><script>
+document.querySelector('#greet').addEventListener('click', () => { const name = document.querySelector('#name').value.trim(); document.querySelector('#result').textContent = name ? 'Hello, ' + name + '!' : 'Enter your name'; });
+window.addEventListener('load', () => { document.querySelector('#name').value = 'ZEARN'; document.querySelector('#greet').click(); const result = document.querySelector('#result').textContent; const marker = document.querySelector('#acceptance'); const passed = result === 'Hello, ZEARN!'; marker.dataset.acceptance = passed ? 'passed' : 'failed'; marker.textContent = passed ? 'Browser interaction passed' : 'Browser interaction failed: ' + result; });
+</script></body></html>`,
+    },
+    { path: 'README.md', content: '# ZEARN synthetic browser acceptance\n\nOpen index.html in a browser, enter a name, and select Say hello to see the greeting. This static project has no install step or external dependencies. The ZEARN browser acceptance test packages and validates it, opens the isolated preview, and checks the form interaction.' },
+    { path: 'tests/app.test.js', content: 'test("greeting behavior", () => { const greeting = name => `Hello, ${name}!`; assert.equal(greeting("ZEARN"), "Hello, ZEARN!"); });' },
+  ];
+
+  archive = await docAgent.generateProjectArchive({ title: 'ZEARN browser acceptance', files, userId: 'browser-acceptance' });
+  const recovered = await extractProjectArchive(await (await import('node:fs/promises')).readFile(archive.path));
+  assert.deepEqual(recovered.map(file => file.path).sort(), files.map(file => file.path).sort());
+  const validation = await validateProjectFiles(recovered);
+  assert.equal(validation.ok, true, validation.issues.join('; '));
+
+  const app = express();
+  app.use(express.json());
+  const resolveIdentity = (req, _res, next) => { req.conversationOwnerKey = 'browser-acceptance'; next(); };
+  registerPatchRoutes(app, null, async () => '', resolveIdentity, (_req, _res, next) => next());
+  server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  process.env.BACKEND_URL = origin;
+  const preview = createProjectPreview({ files: recovered, ownerKey: 'browser-acceptance', projectId: 'synthetic-acceptance' });
+  previewId = preview.id;
+  const previewUrl = `${origin}/preview/${preview.id}`;
+
+  const response = await fetch(`${origin}/preview/${preview.id}/index.html`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-security-policy'), /sandbox allow-scripts/);
+  assert.match(response.headers.get('content-security-policy'), /connect-src 'none'/);
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+
+  const browser = await dumpDomWithChrome(previewUrl, profile);
+  assert.equal(browser.code, 0, browser.stderr || `Chrome exited with ${browser.code ?? browser.signal}`);
+  assert.match(browser.stdout, /<h1>Project preview works<\/h1>/);
+  assert.match(browser.stdout, /data-acceptance="passed"/, browser.stderr);
+  assert.match(browser.stdout, /Hello, ZEARN!/);
+  assert.match(browser.stdout, /<title>ZEARN acceptance app<\/title>/);
+});

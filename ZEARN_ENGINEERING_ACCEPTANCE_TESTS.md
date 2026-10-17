@@ -1,20 +1,20 @@
 # ZEARN Engineering Acceptance Tests
 
-Statuses below reflect evidence available on 2026-10-14. **PASS means the complete scenario ran**, not that source code merely exists. Project-run HTTP tests use a query double and do not satisfy production database/runtime acceptance.
+Statuses below reflect evidence available on 2026-10-17. **PASS means the complete scenario ran**, not that source code merely exists. Project-run HTTP tests use a query double and do not satisfy production database/runtime acceptance.
 
 | ID | Scenario / required evidence | Current status | Evidence or gap |
 |---|---|---|---|
-| A | Complete responsive business website: source/dependencies/build/tests/running preview/navigation/ZIP | **PARTIAL** | ZIP generation and bounded static preview source exist. No dependency install/build/test, responsive browser run, navigation test, or end-to-end ZIP extraction. |
+| A | Complete responsive business website: source/dependencies/build/tests/running preview/navigation/ZIP | **PARTIAL** | A synthetic dependency-free static app was packaged, extracted, validated and opened in Chrome. No responsive layout matrix, navigation/assets coverage, dependency install, or generated model-produced site acceptance. |
 | B | Full-stack frontend/backend/database: migrations, API behavior, persistence, validation, setup | **NOT TESTED** | No project runtime is available to execute generated server/database services. |
-| C | Interactive forms/navigation/filter/dashboard work in preview | **PARTIAL** | Browser iframe executes static project scripts under sandbox. No browser interaction test verifies a generated project. |
+| C | Interactive forms/navigation/filter/dashboard work in preview | **PARTIAL** | Local Chrome verified a synthetic button interaction in the sandboxed static preview; generated project navigation/filter/dashboard behavior is not covered. |
 | D | Controlled failure: capture actual error, inspect, repair, rerun relevant/regression tests | **NOT IMPLEMENTED** | No runtime/test/debug tool loop. |
 | E | Modify existing codebase without unrelated regression | **NOT TESTED** | No workspace checkout/edit/test agent lifecycle yet. |
 | F | Interrupt/resume while preserving requirements, task state, failures and outstanding work | **PARTIAL** | Owner-scoped pause/resume/retry and lease-recovery logic have unit coverage. Project-run HTTP pause verifies unauthenticated (401), other-owner (404/no mutation), and owner success behavior using a query double. Production auth + PostgreSQL two-owner/restart integration and partial model-output/task-graph continuation remain unverified. |
-| G | Artifact integrity: inspect ZIP, extract, setup from README | **PARTIAL** | ZIP artifacts are stored/downloadable owner-scoped. This milestone did not extract and build a generated artifact end-to-end. |
+| G | Artifact integrity: inspect ZIP, extract, setup from README | **PARTIAL** | Synthetic ZIP package/extract/validation round trip is tested. No dependency-backed artifact setup/build is run. |
 | H | Deployment requires provider confirmation, completed build and available health checks | **NOT IMPLEMENTED** | No generated-project deployment workflow. ZEARN source changes have been deployed, but that does not mean a generated project was built, provider-deployed, or health-checked. |
 | I | Security: unauthorized file/secret access and unsafe command attempts are blocked | **PARTIAL** | Static preview uses script-only iframe sandbox, restrictive CSP, bounded allowlisted files, high-entropy IDs and owner-only stop; no complete hostile-code/tenant HTTP matrix or runtime escape tests. |
 | J | Missing SDK/runtime is clearly reported without claiming tests | **PARTIAL** | Dependency-backed preview is labeled unsupported; delivery text says generated code/tests were not run. No matrix of Node/Python/mobile/Docker missing-SDK scenarios. |
-| K | Visual quality at multiple viewports; defects fixed using screenshots/browser checks | **NOT TESTED** | No browser automation/screenshots/responsive controls in this milestone. |
+| K | Visual quality at multiple viewports; defects fixed using screenshots/browser checks | **NOT TESTED** | Chrome smoke test checks page content and a button at one viewport; no screenshot review or responsive viewport matrix. |
 | L | Complex coordinated project with dependent tasks, persistence, docs, integration/regression, packaging and recovery | **NOT IMPLEMENTED** | Existing project/task/artifact primitives are not connected to a durable multi-step execution graph. |
 
 ## Automated checks for this change
@@ -26,6 +26,13 @@ Statuses below reflect evidence available on 2026-10-14. **PASS means the comple
 - Client production build and static verification: **pass** (14 HTML pages, 10 PWA/static files).
 - Owner-scoped project-run route handlers: **3 unit tests pass**; HTTP identity/owner behavior also passes in a local Express test using a query double. Live database, production identity middleware, and restart integration remain **not verified**.
 - Real browser automation and interaction/screenshot verification: **not yet run**.
+
+## 2026-10-17 synthetic static preview browser check
+
+- `cd server && npm run test:project-browser`: **1 passed** in installed headless Chrome. It packages a synthetic project ZIP, extracts and validates the files, serves them from the real preview route, asserts CSP/referrer headers, and verifies a browser-side button interaction.
+- Chrome test is also registered in `npm test`; environments without the local Chrome executable explicitly skip that integration check. Set `ZEARN_CHROME_PATH` to a local Chrome path where needed.
+- This does not test model-produced project quality, multiple viewports, third-party assets/navigation, or dependency-backed/full-stack execution. Acceptance IDs A, C, G remain **PARTIAL** and K remains **NOT TESTED**.
+- Cloudflare tunnel work is deferred by the owner; no DNS or persistent access credentials were created.
 
 ## 2026-10-14 interactive E2B preview checkpoint
 
