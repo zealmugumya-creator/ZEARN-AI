@@ -14,7 +14,7 @@ Statuses below reflect evidence available on 2026-10-17. **PASS means the comple
 | H | Deployment requires provider confirmation, completed build and available health checks | **NOT IMPLEMENTED** | No generated-project deployment workflow. ZEARN source changes have been deployed, but that does not mean a generated project was built, provider-deployed, or health-checked. |
 | I | Security: unauthorized file/secret access and unsafe command attempts are blocked | **PARTIAL** | Static preview uses script-only iframe sandbox, restrictive CSP, bounded allowlisted files, high-entropy IDs and owner-only stop; no complete hostile-code/tenant HTTP matrix or runtime escape tests. |
 | J | Missing SDK/runtime is clearly reported without claiming tests | **PARTIAL** | Dependency-backed preview is labeled unsupported; delivery text says generated code/tests were not run. No matrix of Node/Python/mobile/Docker missing-SDK scenarios. |
-| K | Visual quality at multiple viewports; defects fixed using screenshots/browser checks | **NOT TESTED** | Chrome smoke test checks page content and a button at one viewport; no screenshot review or responsive viewport matrix. |
+| K | Visual quality at multiple viewports; defects fixed using screenshots/browser checks | **PARTIAL** | Chrome now checks responsive CSS behavior at desktop and mobile widths; no screenshot capture or human visual defect review. |
 | L | Complex coordinated project with dependent tasks, persistence, docs, integration/regression, packaging and recovery | **NOT IMPLEMENTED** | Existing project/task/artifact primitives are not connected to a durable multi-step execution graph. |
 
 ## Automated checks for this change
@@ -29,9 +29,9 @@ Statuses below reflect evidence available on 2026-10-17. **PASS means the comple
 
 ## 2026-10-17 synthetic static preview browser check
 
-- `cd server && npm run test:project-browser`: **1 passed** in installed headless Chrome. It packages a synthetic project ZIP, extracts and validates the files, serves them from the real preview route, asserts CSP/referrer headers, and verifies a browser-side button interaction.
+- `cd server && npm run test:project-browser`: **1 passed** in installed headless Chrome at desktop and mobile widths. It packages a synthetic project ZIP, extracts and validates the files, serves them from the real preview route, asserts CSP/referrer headers, and verifies responsive CSS, button interaction, and in-page navigation.
 - Chrome test is also registered in `npm test`; environments without the local Chrome executable explicitly skip that integration check. Set `ZEARN_CHROME_PATH` to a local Chrome path where needed.
-- This does not test model-produced project quality, multiple viewports, third-party assets/navigation, or dependency-backed/full-stack execution. Acceptance IDs A, C, G remain **PARTIAL** and K remains **NOT TESTED**.
+- This does not test model-produced project quality, external assets, screenshot/human visual review, or dependency-backed/full-stack execution. Acceptance IDs A, C, G and K remain **PARTIAL**.
 - Cloudflare tunnel work is deferred by the owner; no DNS or persistent access credentials were created.
 
 ## 2026-10-14 interactive E2B preview checkpoint

@@ -23,13 +23,13 @@ import { registerPatchRoutes } from '../serverPatch.js';
 const CHROME = process.env.ZEARN_CHROME_PATH
   || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
-function dumpDomWithChrome(url, profile) {
+function dumpDomWithChrome(url, profile, width, height) {
   return new Promise((resolve, reject) => {
     const child = spawn(CHROME, [
       '--headless', '--disable-gpu',
       '--disable-background-networking', '--disable-extensions', '--no-proxy-server', '--no-first-run',
       '--no-default-browser-check', `--user-data-dir=${profile}`,
-      '--virtual-time-budget=3000', '--dump-dom', url,
+      `--window-size=${width},${height}`, '--virtual-time-budget=3000', '--dump-dom', url,
     ], { windowsHide: true });
     const stdout = [];
     const stderr = [];
@@ -76,10 +76,10 @@ test('generated static project builds, previews, and works in a real browser', a
     {
       path: 'index.html',
       content: `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZEARN acceptance app</title><style>body{font:16px system-ui;margin:2rem;color:#102030}main{max-width:36rem;margin:auto}input,button{padding:.6rem}#result{font-weight:700}</style></head>
-<body><main><h1>Project preview works</h1><label for="name">Your name</label><input id="name"><button id="greet" type="button">Say hello</button><p id="result" aria-live="polite"></p><output id="acceptance" data-acceptance="waiting">Waiting for browser check</output></main><script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZEARN acceptance app</title><style>body{font:16px system-ui;margin:2rem;color:#102030}main{max-width:36rem;margin:auto}input,button{padding:.6rem}#result{font-weight:700}@media(max-width:600px){main{max-width:100%;margin:0}}</style></head>
+<body><main><h1>Project preview works</h1><label for="name">Your name</label><input id="name"><button id="greet" type="button">Say hello</button><a id="details-link" href="#details">Details</a><section id="details"><h2>Details</h2></section><p id="result" aria-live="polite"></p><output id="acceptance" data-acceptance="waiting">Waiting for browser check</output><output id="responsive" data-responsive="waiting">Waiting for viewport check</output><output id="navigation" data-navigation="waiting">Waiting for navigation check</output></main><script>
 document.querySelector('#greet').addEventListener('click', () => { const name = document.querySelector('#name').value.trim(); document.querySelector('#result').textContent = name ? 'Hello, ' + name + '!' : 'Enter your name'; });
-window.addEventListener('load', () => { document.querySelector('#name').value = 'ZEARN'; document.querySelector('#greet').click(); const result = document.querySelector('#result').textContent; const marker = document.querySelector('#acceptance'); const passed = result === 'Hello, ZEARN!'; marker.dataset.acceptance = passed ? 'passed' : 'failed'; marker.textContent = passed ? 'Browser interaction passed' : 'Browser interaction failed: ' + result; });
+window.addEventListener('load', () => { document.querySelector('#name').value = 'ZEARN'; document.querySelector('#greet').click(); const result = document.querySelector('#result').textContent; const marker = document.querySelector('#acceptance'); const passed = result === 'Hello, ZEARN!'; marker.dataset.acceptance = passed ? 'passed' : 'failed'; marker.textContent = passed ? 'Browser interaction passed' : 'Browser interaction failed: ' + result; const mobile = window.matchMedia('(max-width: 600px)').matches; const responsive = document.querySelector('#responsive'); const layoutPassed = mobile ? getComputedStyle(document.querySelector('main')).marginLeft === '0px' : getComputedStyle(document.querySelector('main')).maxWidth === '576px'; responsive.dataset.responsive = layoutPassed ? 'passed' : 'failed'; responsive.dataset.viewport = window.innerWidth + 'x' + window.innerHeight; document.querySelector('#details-link').click(); const navigation = document.querySelector('#navigation'); navigation.dataset.navigation = location.hash === '#details' ? 'passed' : 'failed'; });
 </script></body></html>`,
     },
     { path: 'README.md', content: '# ZEARN synthetic browser acceptance\n\nOpen index.html in a browser, enter a name, and select Say hello to see the greeting. This static project has no install step or external dependencies. The ZEARN browser acceptance test packages and validates it, opens the isolated preview, and checks the form interaction.' },
@@ -110,10 +110,17 @@ window.addEventListener('load', () => { document.querySelector('#name').value = 
   assert.match(response.headers.get('content-security-policy'), /connect-src 'none'/);
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
 
-  const browser = await dumpDomWithChrome(previewUrl, profile);
-  assert.equal(browser.code, 0, browser.stderr || `Chrome exited with ${browser.code ?? browser.signal}`);
-  assert.match(browser.stdout, /<h1>Project preview works<\/h1>/);
-  assert.match(browser.stdout, /data-acceptance="passed"/, browser.stderr);
-  assert.match(browser.stdout, /Hello, ZEARN!/);
-  assert.match(browser.stdout, /<title>ZEARN acceptance app<\/title>/);
+  for (const viewport of [{ width: 1280, height: 900, mode: 'desktop' }, { width: 390, height: 844, mode: 'mobile' }]) {
+    const browser = await dumpDomWithChrome(previewUrl, profile, viewport.width, viewport.height);
+    assert.equal(browser.code, 0, `${viewport.mode}: ${browser.stderr || `Chrome exited with ${browser.code ?? browser.signal}`}`);
+    assert.match(browser.stdout, /<h1>Project preview works<\/h1>/);
+    assert.match(browser.stdout, /data-acceptance="passed"/, `${viewport.mode}: ${browser.stdout}`);
+    assert.match(browser.stdout, /data-navigation="passed"/, `${viewport.mode}: ${browser.stdout}`);
+    assert.match(browser.stdout, /data-responsive="passed"/, `${viewport.mode}: ${browser.stdout}`);
+    const measuredViewport = browser.stdout.match(/data-viewport="(\d+)x(\d+)"/);
+    assert.ok(measuredViewport, `${viewport.mode}: Chrome did not report its viewport size`);
+    assert.equal(Number(measuredViewport[1]) <= 600, viewport.mode === 'mobile', `${viewport.mode}: unexpected viewport ${measuredViewport[1]}x${measuredViewport[2]}`);
+    assert.match(browser.stdout, /Hello, ZEARN!/);
+    assert.match(browser.stdout, /<title>ZEARN acceptance app<\/title>/);
+  }
 });
