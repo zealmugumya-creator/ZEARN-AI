@@ -175,3 +175,19 @@ Implemented an opt-in preview path for saved owner-owned Vite projects:
 Verification: `npm run check:project-runtime` passed; client tests **7/7 passed**; focused preview/runtime/source tests passed after rerun; `npm test` **202 passed, 0 failed, 0 skipped** with loopback enabled; client production build passed and verified 14 HTML pages plus 10 PWA/static files; `git diff --check` passed before this documentation-only update. Mocked E2B tests verify expected SDK calls, host checks, readiness, owner checks, safety limits, and cleanup. **No real E2B sandbox, Render credentials/template configuration, live generated project, or real browser interaction was exercised.** Therefore this is not end-to-end acceptance and generated preview is unavailable until the operator configures the required Render variables/template. The preview URL is temporarily public to anyone who has it; avoid sensitive/demo-private project data.
 
 Next stage: inspect current production configuration without exposing secrets, implement an automated Playwright browser-acceptance path for a synthetic safe Vite project, and separately document the operator's E2B template/configuration steps. Do not turn on the provider integration until the dedicated template and billing controls have been reviewed.
+
+## Fresh engineering baseline (2026-10-17)
+
+- Re-inspected the checked-out `main` repository and current roadmap. The worktree is otherwise clean except for the pre-existing untracked `server/scripts/` directory; it was left untouched. No production services or live database were accessed during this baseline.
+- `cd server && npm test`: **220 passed, 0 failed, 0 skipped** when local loopback access was enabled for the suite's temporary HTTP/provider mock servers. The restricted run initially reported failures in those same loopback-dependent tests; the rerun passed without source changes.
+- `cd server && npm run test:client`: **8 passed, 0 failed**; `npm run check:project-runtime`: **passed**.
+- `cd client && npm run build`: **passed**, verifying 14 HTML pages and 10 PWA/static files. `npm run check` is not a client script; the backend syntax-check command was started separately but did not return promptly and was interrupted, so it is **not counted as passed**.
+- The test suite is still predominantly unit/route tests. Passing mocked E2B/Daytona tests does not prove a live sandbox, deployed configuration, generated-project dependency install, or a browser acceptance run.
+- Existing implementation already includes model-free evidence extraction, persistent curiosity outcomes, configurable local-model routing and Cloudflare Access header support; the remaining local-inference bridge is an external Cloudflare Tunnel/Access setup, not a missing header adapter. Cloudflare Zero Trust setup was opened, but the Free-plan selection and tunnel/service-token provisioning have not been confirmed complete.
+
+### Next verified work
+
+1. Add a reproducible browser acceptance workflow for a synthetic, safe generated web project, including build, preview interactions, and artifact integrity; do not transmit real project source to a remote sandbox without explicit approval.
+2. Finish the separately authorized Cloudflare Zero Trust Free workspace and create the approved tunnel route only after the current UI is available for interaction; request action-time confirmation before creating persistent Access credentials.
+3. After the bridge exists, configure Render with secrets through its dashboard (never Git/chat), then verify a real local Ollama request from the backend and confirm provider diagnostics without exposing credentials.
+4. Keep the engineering acceptance matrix open until each scenario has evidence; this baseline alone does not complete the transformation mission.
