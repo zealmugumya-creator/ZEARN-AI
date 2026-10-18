@@ -127,7 +127,7 @@ async function readBoundedResponse(response, signal) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function createLocalModelGatewayServer({ key, upstreamUrl, allowedModels = ['qwen2.5:7b', 'moondream:latest', 'llama3.2-vision'], fetchImpl = fetch, now = Date.now } = {}) {
+export function createLocalModelGatewayServer({ key, upstreamUrl, allowedModels = ['qwen2.5:7b', 'moondream:latest', 'qwen3-vl:4b', 'llama3.2-vision'], fetchImpl = fetch, now = Date.now } = {}) {
   if (typeof key !== 'string' || Buffer.byteLength(key) < 32) throw new Error('LOCAL_MODEL_GATEWAY_KEY must contain at least 32 bytes');
   const upstream = parseLoopbackBaseUrl(upstreamUrl);
   const modelAllowlist = normalizeAllowedModels(allowedModels);
@@ -199,7 +199,7 @@ export function startLocalModelGateway(env = process.env) {
   const server = createLocalModelGatewayServer({
     key: env.LOCAL_MODEL_GATEWAY_KEY,
     upstreamUrl: env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434/v1',
-    allowedModels: env.LOCAL_MODEL_GATEWAY_MODELS || [env.LOCAL_LLM_MODEL || 'qwen2.5:7b', env.LOCAL_VISION_MODEL || 'moondream:latest', 'llama3.2-vision'],
+    allowedModels: env.LOCAL_MODEL_GATEWAY_MODELS || [env.LOCAL_LLM_MODEL || 'qwen2.5:7b', env.LOCAL_VISION_MODEL || 'moondream:latest', 'qwen3-vl:4b', 'llama3.2-vision'],
   });
   const port = Number(env.LOCAL_MODEL_GATEWAY_PORT || 11435);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('LOCAL_MODEL_GATEWAY_PORT must be a valid TCP port');

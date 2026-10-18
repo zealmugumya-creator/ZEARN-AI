@@ -2,6 +2,19 @@
 
 This is the concise canonical session index. Historical implementation detail remains in [ZEARN_ENGINEERING_PROGRESS.md](../ZEARN_ENGINEERING_PROGRESS.md); current status is in [ZEARN_CURRENT_STATE.md](ZEARN_CURRENT_STATE.md).
 
+## 2026-10-18 — select compatible vision model and extend gateway allowlist
+
+- **Objective:** Replace the unusable Llama 3.2 Vision runtime with a stronger model supported by installed Ollama; avoid destructive downgrade.
+- **Repository:** `main` at `8ed1e8d` before edits; existing untracked `server/scripts/` preserved. No commit or deployment made yet.
+- **Changes:** `server/localModelGateway.js` now includes `qwen3-vl:4b` in its exact default allowlist; regression added in `server/test/localModelGateway.test.js`.
+- **Commands/results:** Focused gateway tests **6/6 pass** with loopback permission; full backend `npm test` **233/233 pass** with loopback permission; `npm run check` completed; `client npm run build` passed and verified 14 HTML/10 PWA-static files; `git diff --check` and changed-file syntax checks passed.
+- **Model:** PC has Ollama 0.40.6, 15.6 GiB RAM, and 5.9 GiB free on C: at start. Began `ollama pull qwen3-vl:4b` (3.3 GB); last observed progress 53%. The command remains active. No model inference yet.
+- **Safety / production state:** No gateway restart, secret read, Render environment update, push or deployment. Existing running gateway may reject Qwen until safely restarted; Ollama stays loopback-only.
+- **Verified:** code allowlist contract, backend suite, syntax check, client build.
+- **Unverified:** model pull completion, real local vision, gateway restart/remote route, Render image inference, deployed revision.
+- **Next exact action:** Resume pull session; on success run synthetic image test; if successful arrange secure restart of gateway without exposing credential, then update Render vision model and verify app-level synthetic image. Do not downgrade Ollama.
+- **Stage status:** **PASS** for code/test change; **NOT TESTED** for model and production vision acceptance.
+
 ## 2026-10-18 — verify harmonization checkpoint and refresh handoff
 
 - **Objective:** re-check repository/test state, establish why restricted browser/loopback integrations failed, and package a verified non-deployment stage.

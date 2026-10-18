@@ -2,6 +2,14 @@
 
 Updated: 2026-10-18. See the [acceptance matrix](../ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md) for scenario definitions and the [roadmap](../ZEARN_VIBE_ENGINEERING_ROADMAP.md) for stage exit criteria.
 
+## Newest model attempt (2026-10-18)
+
+- Owner chose a stronger/better solution rather than downgrading Ollama. Keep Ollama 0.40.6 and the installed Llama model intact.
+- Selected `qwen3-vl:4b` (about 3.3 GB); download was 53% complete at last check. Local vision test is pending.
+- Gateway default allowlist and regression test now support exact ID `qwen3-vl:4b`; focused gateway tests 6/6 and full backend tests 233/233 pass, syntax check completed, client build passes.
+- Next: finish pull -> run generated synthetic image smoke test -> restart secured gateway without exposing key -> set masked Render `LOCAL_VISION_MODEL` -> synthetic app-level test -> review and push/deploy the verified stage.
+- No Render variables, active gateway process, credentials, or production deployment were changed in this attempt.
+
 ## Latest model-connectivity state (2026-10-18; supersedes the older model-connectivity bullets below)
 
 The older connectivity checklist later in this file is historical; use this update as the current status and next-action source.

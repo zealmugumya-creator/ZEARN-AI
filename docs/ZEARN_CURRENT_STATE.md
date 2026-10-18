@@ -10,6 +10,13 @@ Last verified: 2026-10-18. Detailed architecture is in [the engineering audit](.
 
 ## Model connection checkpoint (2026-10-18)
 
+### Latest local vision model replacement attempt
+
+- Llama 3.2 Vision remains installed but unusable under Ollama 0.40.6; it was not re-pulled and Ollama was not downgraded.
+- Qwen3-VL 4B was selected (official Ollama library lists it at about 3.3 GB and current-runtime support). The model pull is in progress; it was at 53% at the last check. PC C: initially reported 5.9 GiB free and system RAM 15.6 GiB.
+- Gateway source and regression test now include exact model ID `qwen3-vl:4b` in its default allowlist. Gateway test 6/6 pass, backend suite 233/233 pass, backend syntax check completed, and client build verified 14 HTML/10 PWA-static files.
+- Local inference, restart of the currently running secured gateway, Render environment change, production image inference, push and deployment are still **NOT TESTED / NOT DONE**. Preserve the running gateway until its secret can be passed securely without displaying it. Do not claim vision acceptance until synthetic image inference is proven through ZEARN.
+
 - Production Render is configured to try the PC-hosted Ollama model first through a Tailscale Funnel HTTPS route to the local token-authenticated gateway. Four variables were set in Render's secret environment editor: local endpoint, chat model, gateway bearer key, and vision model. The save rebuilt/redeployed existing source revision `67f44c0`; it did not include the local uncommitted code changes described below.
 - End-to-end text inference was verified in ZEARN desktop with a harmless synthetic prompt. The app returned exact `ZEARN_REMOTE_MODEL_OK` and visibly identified `Local (qwen2.5:7b)`. The first request took about 50 seconds, consistent with a sleeping free Render instance and local-model inference.
 - The public Funnel endpoint returned 401 without its bearer credential and accepted an authorized synthetic request. An authorized gateway call returned synthetic output from local `qwen2.5:7b`. The pre-existing Funnel route to port 3001 was preserved; the model gateway uses a separate route to a loopback-only listener. The raw Ollama port remains private.

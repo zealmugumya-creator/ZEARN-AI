@@ -6,7 +6,16 @@ Last updated: 2026-10-18. Start here, then read [current state](ZEARN_CURRENT_ST
 
 Continue ZEARN engineering from verified state. The local Ollama-to-Render text connection is live; commit `6493c25794fbd0a92a84b226f33a26c5d909049b` is pushed and deployed to Render and Pages. Next finish production vision safely, make gateway startup resilient to PC sleep/reboot, then resume project-builder quality and acceptance. Do not interpret local vision success as production vision acceptance.
 
-## Latest verified update (2026-10-18)
+## Latest verified update (2026-10-18; Qwen3-VL replacement in progress)
+
+- Owner chose a stronger/better route instead of downgrading Ollama. The installed Llama 3.2 Vision remains untouched because Ollama 0.40.6 cannot load its `mllama` architecture. Official Ollama’s Qwen3-VL 4B listing is compatible with current Ollama and is about 3.3 GB; with 5.9 GiB initially free, it was selected over the 8B (6.1 GB) download.
+- `ollama pull qwen3-vl:4b` is in progress (53% at last check). No local image inference has been tested with it yet. Do not change Render’s masked model setting until local model load and synthetic image inference pass.
+- Gateway code now includes `qwen3-vl:4b` in its default exact-ID allowlist. Its regression test passes. The currently running gateway is still the older process; it has not been stopped or restarted because its bearer key must not be read or exposed.
+- Verification: focused gateway suite **6/6 passed** with loopback permission; complete backend suite **233/233 passed** with loopback permission; `npm run check` completed; client build verified 14 HTML pages and 10 PWA/static files. Initial restricted focused test failed because loopback was blocked; the permission-enabled rerun passed.
+- Production vision and app-to-PC Qwen3-VL inference remain **NOT TESTED**. Push/deploy and Render configuration have not been changed during this model pull.
+- Exact next actions: wait for Ollama pull to complete; run `node server/test/localVisionSmoke.mjs qwen3-vl:4b`; if it passes, safely update/restart the gateway without printing or copying its credential, then change Render `LOCAL_VISION_MODEL` to `qwen3-vl:4b` and verify one synthetic image end-to-end. Keep Ollama 11434 loopback-only.
+
+## Earlier verified update (2026-10-18)
 
 - Verified production path: ZEARN desktop -> deployed Render `67f44c0` -> public Tailscale Funnel -> bearer-authenticated loopback gateway -> PC Ollama `qwen2.5:7b`. A harmless synthetic prompt returned exact `ZEARN_REMOTE_MODEL_OK`; app metadata identified `Local (qwen2.5:7b)`. The first request took about 50 seconds.
 - An unauthorized public gateway request returned 401; an authorized synthetic request returned 200. Raw Ollama remains loopback-only. The pre-existing Funnel route was preserved; the model gateway uses a separate HTTPS route. Cloudflare remains deferred.

@@ -109,6 +109,25 @@ test('accepts inline images only and forwards them to the loopback model', async
   assert.equal(forwarded.messages[0].content[1].image_url.url, 'data:image/jpeg;base64,YWJj');
 });
 
+test('default model allowlist includes the supported Qwen3-VL local vision model', async t => {
+  let forwarded;
+  const { server, url } = await startServer({
+    key, upstreamUrl: 'http://127.0.0.1:11434/v1',
+    fetchImpl: async (_target, options) => {
+      forwarded = JSON.parse(options.body);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'A scene with a red apple' } }] }), { status: 200 });
+    },
+  });
+  t.after(async () => { server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); });
+
+  const response = await fetch(`${url}/v1/chat/completions`, {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'qwen3-vl:4b', messages: [{ role: 'user', content: 'Describe this image' }] }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.model, 'qwen3-vl:4b');
+});
+
 test('gateway rejects unapproved local model IDs and non-JSON requests before contacting Ollama', async t => {
   let calls = 0;
   const { server, url } = await startServer({
