@@ -49,5 +49,7 @@ Show the owner the reviewed Tailscale Funnel setup and prerequisites (official a
 
 ## Work records
 
+- Owner requested Llama 3.2 Vision. It was already installed (10.7B Q4_K_M); fresh synthetic test returns HTTP 500 `unknown model architecture: 'mllama'`. Ollama maintainer says this model is unsupported in newer runner builds; re-pulling is ineffective, suggested rollback is 0.24.0. Confirmation requested before altering the installed runtime.
+
 - [Master goals](ZEARN_MASTER_GOALS.md) · [Decisions](ZEARN_DECISIONS.md) · [Tasks](ZEARN_TASKS.md) · [Progress](ZEARN_PROGRESS.md)
 - [Engineering audit](../ZEARN_ENGINEERING_AUDIT.md) · [Research implementation map](ZEARN_RESEARCH_IMPLEMENTATION_MAP.md)
