@@ -3,6 +3,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory } from '../aiDiagnostics.js';
+import { getReleaseRevision } from '../releaseRevision.js';
+
+test('health release revision accepts only a full Render Git SHA and never reflects arbitrary environment text', () => {
+  assert.equal(getReleaseRevision({ RENDER_GIT_COMMIT: 'ABCDEF0123456789ABCDEF0123456789ABCDEF01' }), 'abcdef0123456789abcdef0123456789abcdef01');
+  assert.equal(getReleaseRevision({ RENDER_GIT_COMMIT: 'main' }), null);
+  assert.equal(getReleaseRevision({ RENDER_GIT_COMMIT: 'a'.repeat(39) }), null);
+  assert.equal(getReleaseRevision({ RENDER_GIT_COMMIT: 'a'.repeat(40) + '\nSECRET=value' }), null);
+  assert.equal(getReleaseRevision({}), null);
+});
 
 test('provider diagnostics retain bounded, secret-free explicit test metadata', () => {
   recordProviderTest('test-provider', {

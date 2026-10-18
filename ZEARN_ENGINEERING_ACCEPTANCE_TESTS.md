@@ -1,6 +1,6 @@
 # ZEARN Engineering Acceptance Tests
 
-Statuses below reflect evidence available on 2026-10-17. **PASS means the complete scenario ran**, not that source code merely exists. Project-run HTTP tests use a query double and do not satisfy production database/runtime acceptance.
+Statuses below reflect evidence available on 2026-10-18. **PASS means the complete scenario ran**, not that source code merely exists. Project-run HTTP tests use a query double and do not satisfy production database/runtime acceptance.
 
 | ID | Scenario / required evidence | Current status | Evidence or gap |
 |---|---|---|---|
@@ -20,19 +20,27 @@ Statuses below reflect evidence available on 2026-10-17. **PASS means the comple
 ## Automated checks for this change
 
 - Preview helper unit tests: **5/5 pass** (static eligibility, path safety, TTL/ownership, bounds).
-- Client source tests: **6/6 pass**, including iframe sandbox/stop wiring assertions.
-- Backend syntax check: **pass**.
-- Full backend suite with loopback enabled: **187 passed, 0 failed, 0 skipped** in the current checkout, including Express preview routes and project-run HTTP owner-isolation. Project-run HTTP tests use a deterministic query double; they are not production database/auth integration tests.
-- Client production build and static verification: **pass** (14 HTML pages, 10 PWA/static files).
-- Owner-scoped project-run route handlers: **3 unit tests pass**; HTTP identity/owner behavior also passes in a local Express test using a query double. Live database, production identity middleware, and restart integration remain **not verified**.
-- Real browser automation and interaction/screenshot verification: **not yet run**.
+- Client source tests: **8/8 pass**, including iframe sandbox/stop wiring assertions.
+- Full backend syntax gate: **NOT VERIFIED** (interrupted without completion output); targeted `node --check index.js` and `node --check releaseRevision.js`: **pass**.
+- Full backend suite with local loopback/browser permissions: **227 passed, 0 failed, 0 skipped** on 2026-10-18, including Express preview routes, project-run HTTP owner-isolation, local-model gateway HTTP checks, the real Chrome synthetic-project test, and sanitized release-revision validation. Project-run HTTP tests use a deterministic query double; they are not production database/auth integration tests.
+- Restricted backend run: **211 passed, 13 failed, 0 skipped** because local mock-server connections were blocked; Chrome also exited with `2147483651` (`0x80000003`). The same full command passed with loopback/browser permissions and no source changes.
+- Client source tests: **8 passed**; client production build/static verification: **pass** (14 HTML pages, 10 PWA/static files).
+- Backend `npm run check`: **NOT VERIFIED**; it produced no completion output and was interrupted. Do not count it as passing.
+- Owner-scoped project-run HTTP identity behavior passes locally using a query double. Live database, production identity middleware, production restart integration, and deployed SHA remain **not verified**.
+- Synthetic project browser automation and interaction: **PASS** at desktop/mobile widths (details below). Screenshot capture and human visual review: **not run**.
 
-## 2026-10-17 synthetic static preview browser check
+## 2026-10-18 verification refresh and 2026-10-17 synthetic static preview browser check
 
 - `cd server && npm run test:project-browser`: **1 passed** in installed headless Chrome at desktop and mobile widths. It packages a synthetic project ZIP, extracts and validates the files, serves them from the real preview route, asserts CSP/referrer headers, and verifies responsive CSS, button interaction, and in-page navigation.
 - Chrome test is also registered in `npm test`; environments without the local Chrome executable explicitly skip that integration check. Set `ZEARN_CHROME_PATH` to a local Chrome path where needed.
 - This does not test model-produced project quality, external assets, screenshot/human visual review, or dependency-backed/full-stack execution. Acceptance IDs A, C, G and K remain **PARTIAL**.
 - Cloudflare tunnel work is deferred by the owner; no DNS or persistent access credentials were created.
+
+- On 2026-10-18, reran the complete `npm test` suite. The restricted environment reproduced blocked loopback HTTP mocks and a Chrome process exit; the initial local run passed **226/226, 0 skipped**. After adding release revision reporting, the full local suite passed **227/227, 0 skipped**. Browser acceptance passed at desktop and mobile widths.
+- Ran `npm run test:client` (**8/8 passed**) and `client/npm run build` (**passed**, 14 HTML pages and 10 PWA/static files verified).
+- Started `server/npm run check`, but it produced no completion output and was interrupted; status is **NOT VERIFIED**, not pass.
+- No live provider inference, Render environment inspection, production database query, or deployment was performed in this refresh. Live deployed commit SHA remains unknown.
+- `/health` now includes an optional `revision` sourced only from a valid 40-character `RENDER_GIT_COMMIT`; a unit test rejects malformed/arbitrary values. This local change is not deployed. Render's documented default variable: [RENDER_GIT_COMMIT](https://render.com/docs/environment-variables#default-environment-variables).
 
 ## 2026-10-14 interactive E2B preview checkpoint
 

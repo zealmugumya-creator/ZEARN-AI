@@ -46,6 +46,7 @@ import { randomUUID } from 'node:crypto';
 
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool, withTransaction } from './db.js';
+import { getReleaseRevision } from './releaseRevision.js';
 import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from './chatTurnStore.js';
 import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
@@ -2185,6 +2186,7 @@ app.get('/health', async (req, res) => {
     facts: factCount,
     requireLogin: REQUIRE_LOGIN,
     version: '4.0.0',
+    revision: getReleaseRevision(),
     uptime: Math.floor(process.uptime()),
     node: process.version,
     timestamp: new Date().toISOString(),

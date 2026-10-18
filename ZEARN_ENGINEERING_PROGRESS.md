@@ -1,8 +1,21 @@
 # ZEARN Engineering Progress
 
-**Updated:** 2026-10-17
+**Updated:** 2026-10-18
 **Baseline:** GitHub `main`; see the checkpoint sections below for pushed revisions and deployment evidence.
 **Working state:** Project-run route HTTP identity behavior has a local Express test, but real PostgreSQL two-owner/restart integration remains incomplete. Daytona and E2B adapters are implemented behind explicit safety gates; no live sandbox call has been verified.
+
+## Verification and handoff refresh (2026-10-18)
+
+- Rechecked repository state: branch `main`, HEAD `67f44c0` (`feat: track project acceptance criteria honestly`), equal to `origin/main`. The only untracked path is the pre-existing `server/scripts/` directory; it was preserved and not inspected or modified.
+- `cd server && npm test` in the restricted environment: **211 passed, 13 failed, 0 skipped**. Failures came from blocked loopback mock-server requests and Chrome child exit code `2147483651` (`0x80000003`), including local-model auth/gateway, preview HTTP, project-run HTTP, vision-provider mock and browser acceptance tests.
+- Repeated the full command with local loopback/browser permission: **226 passed, 0 failed, 0 skipped** before the code improvement. After implementing and testing release revision reporting, repeated it again: **227 passed, 0 failed, 0 skipped** in 35.8 seconds. This verifies the synthetic project archive/preview flow in headless Chrome at desktop/mobile widths, local model gateway HTTP contract, preview HTTP security/owner stop, and project-run HTTP identity behavior against a deterministic query double.
+- `cd server && npm run test:client`: **8 passed, 0 failed**. `cd client && npm run build`: **passed**, verifying 14 HTML pages and 10 PWA/static files.
+- `cd server && npm run check` did not return completion output and was interrupted; status is **NOT VERIFIED**. Do not report it as passing.
+- Added `/health.revision`, populated only from Render's documented `RENDER_GIT_COMMIT` when it is a valid full SHA; invalid/arbitrary text is rejected. The helper and sanitization regression test are in `server/releaseRevision.js` and `server/test/aiDiagnostics.test.js`. It is local/unpushed and therefore not yet visible in production.
+- No live provider, production DB, Render environment, Cloudflare setup, or production deploy was touched. A healthy public `/health` signal recorded in earlier work does not identify the deployed Git SHA until this revision is deployed.
+- The new `docs/ZEARN_*` files are concise shared-memory summaries that link to the detailed audit, roadmap, research map, and acceptance matrix; they do not copy the full design history.
+
+Next: verify live Render/Pages source revisions via a safe read-only source that reports commit SHA; if unavailable, keep deploy status **NOT VERIFIED**. Then review runtime configuration and arrange a harmless, explicitly approved E2B project build/preview only after the owner confirms source transfer and provider-charge implications. Acceptance requires actual provider build/test/HTTP readiness, persisted bounded logs/status, and verified cleanup; global execution stays disabled. Do not deploy without owner approval.
 
 ## Learning-source diagnostics stage (2026-10-15)
 
