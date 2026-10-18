@@ -4,7 +4,7 @@ Last verified: 2026-10-18. Detailed architecture is in [the engineering audit](.
 
 ## Repository and architecture
 
-- Branch `main`; HEAD `67f44c0`, equal to `origin/main` at inspection.
+- Branch `main`; baseline was `67f44c0` (equal to `origin/main` at inspection). A local-only verified handoff/revision commit is now `e4cb4cd`; it is not pushed or deployed.
 - Node 20 / Express backend, PostgreSQL persistence, static HTML client plus a separate React/Vite scaffold, provider adapters, project/task/artifact records, and E2B/Daytona runtime integrations behind explicit gates.
 - Existing untracked `server/scripts/` was present before this session and left untouched.
 

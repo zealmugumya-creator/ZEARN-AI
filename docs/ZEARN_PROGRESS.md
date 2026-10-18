@@ -17,3 +17,4 @@ This is the concise canonical session index. Historical implementation detail re
 - **Unverified:** production deployment SHA/config/database/auth, live provider quality, real E2B/Daytona job, model-produced full-stack project, human screenshot review.
 - **Next exact action:** obtain a read-only provider-confirmed Render/Pages commit SHA. If available and aligned, review runtime settings and seek approval for a synthetic E2B smoke test; if the SHA cannot be proven or differs, record that and ask before any production change.
 - **Stage status:** **PASS** for local verification/handoff; **NOT TESTED** for deployed release acceptance. Deployment remains blocked pending owner approval and full release evidence.
+- Packaged as local commit `e4cb4cd`; not pushed, to avoid triggering the linked production auto-deploy before release checks are complete.

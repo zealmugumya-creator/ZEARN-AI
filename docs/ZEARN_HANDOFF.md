@@ -8,7 +8,7 @@ Continue frontend/backend harmonization toward a dependable verified project-bui
 
 ## Last verified stage
 
-- `main` at `67f44c0`, equal to `origin/main` during inspection.
+- `main` has local commit `e4cb4cd` (`feat: expose sanitized release revision in health`); `origin/main` remains `67f44c0`. The commit is intentionally not pushed/deployed because release acceptance is incomplete and pushing could trigger Render auto-deploy.
 - Full backend `npm test`: **227/227 passed** with local loopback/browser permission after adding release revision reporting; restricted run had 13 environment failures and Chrome exit `2147483651`.
 - Client source tests **8/8 passed**; client production build passed (14 HTML pages, 10 PWA/static files).
 - Backend `npm run check`: **NOT VERIFIED** (no completion output; interrupted).
