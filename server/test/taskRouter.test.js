@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
-import { addProjectManifest, classifyProjectReview, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
 import { generate as generateDocument, generateProjectArchive, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
@@ -266,6 +266,17 @@ test('accepts typed JSON project manifests and applies the same safety validatio
   assert.deepEqual(parseProjectFiles(JSON.stringify({ files: { 'index.html': '<main>Ready</main>' } })).map(file => file.path), ['index.html']);
   assert.throws(() => parseProjectFiles(JSON.stringify({ files: [{ path: '../outside.txt', content: 'unsafe' }] })), /Unsafe project path/);
   assert.throws(() => parseProjectFiles('{"files":['), /malformed structured project JSON/);
+});
+
+test('extracts only explicit, bounded acceptance criteria from the planner section', () => {
+  const plan = `Architecture\nAcceptance Criteria:\n- Users can create and save a project.\n1. Invalid input shows a useful error.\n- users can create and save a project.\n\nTest Plan\n- Run the test suite.`;
+  assert.deepEqual(extractAcceptanceCriteria(plan), [
+    'Users can create and save a project.',
+    'Invalid input shows a useful error.',
+  ]);
+  assert.deepEqual(extractAcceptanceCriteria('No criteria section here.'), []);
+  assert.deepEqual(extractAcceptanceCriteria('## Acceptance Criteria\n* '.concat('x'.repeat(400))), ['x'.repeat(280)]);
+  assert.equal(extractAcceptanceCriteria(`Acceptance Criteria:\n${Array.from({ length: 15 }, (_, i) => `- Criterion ${i + 1}`).join('\n')}`).length, 12);
 });
 
 test('project generation requires a non-offline model result before treating a stage as successful', () => {

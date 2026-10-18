@@ -1533,6 +1533,24 @@ async function sendText(text,retryState=null,displayText=text){
             if(p.checks.output){const output=document.createElement('pre');output.style.cssText='max-height:180px;overflow:auto;white-space:pre-wrap;';output.textContent=String(p.checks.output).slice(0,12000);checkCard.appendChild(output);}
             wrap.querySelector('.msg-body').appendChild(checkCard);
           }
+          if(p.phase==='AcceptanceCriteria'){
+            mountResponse();
+            const criteriaCard=document.createElement('section');
+            criteriaCard.style.cssText='margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:12px;';
+            const heading=document.createElement('strong');
+            heading.textContent=p.status==='not_extracted'?'Acceptance criteria not extracted':'Acceptance criteria — not yet verified';
+            criteriaCard.appendChild(heading);
+            const criteria=Array.isArray(p.criteria)?p.criteria:[];
+            if(criteria.length){
+              const list=document.createElement('ul');list.style.cssText='margin:8px 0 0;padding-left:20px;color:var(--text2);';
+              for(const item of criteria){const row=document.createElement('li');row.textContent=`${String(item.id||'AC')} · ${String(item.text||'')}`;list.appendChild(row)}
+              criteriaCard.appendChild(list);
+              const note=document.createElement('div');note.style.cssText='margin-top:8px;color:var(--text2);';note.textContent='These are planned checks, not pass results. ZEARN will report only the checks it actually runs.';criteriaCard.appendChild(note);
+            }else{
+              const note=document.createElement('div');note.style.cssText='margin-top:8px;color:var(--text2);';note.textContent='The planning response did not contain a readable criteria list. Static and sandbox results will be reported separately.';criteriaCard.appendChild(note);
+            }
+            wrap.querySelector('.msg-body').appendChild(criteriaCard);
+          }
           if(p.text){
             mountResponse();
             full+=p.text;

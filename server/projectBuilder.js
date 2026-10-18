@@ -140,6 +140,28 @@ export function classifyProjectReview(evaluation) {
   return { status: 'invalid' };
 }
 
+/** Extract a bounded checklist from the planner's explicit Acceptance Criteria section. */
+export function extractAcceptanceCriteria(plan) {
+  if (typeof plan !== 'string') return [];
+  const lines = plan.split(/\r?\n/);
+  const headingIndex = lines.findIndex(line =>
+    /^\s{0,3}#{0,6}\s*acceptance\s+criteria\s*:?[ \t]*$/i.test(line)
+    || /^\s*acceptance\s+criteria\s*:\s*$/i.test(line)
+  );
+  if (headingIndex < 0) return [];
+  const criteria = [];
+  for (const line of lines.slice(headingIndex + 1)) {
+    if (/^\s{0,3}#{1,6}\s+/.test(line)
+      || /^\s*(?:test plan|architecture|assumptions|file tree|data[- ]flow(?:\/security)? notes|setup instructions)\s*:?\s*$/i.test(line)) break;
+    const match = line.match(/^\s*(?:[-*+]\s+|\d+[.)]\s+)(.+?)\s*$/);
+    if (!match) continue;
+    const text = match[1].replace(/\s+/g, ' ').trim().slice(0, 280);
+    if (text && !criteria.some(item => item.toLowerCase() === text.toLowerCase())) criteria.push(text);
+    if (criteria.length >= 12) break;
+  }
+  return criteria;
+}
+
 export function normalizeProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 1 || files.length > MAX_FILES) {
     throw new Error(`Project must contain between 1 and ${MAX_FILES} files`);
