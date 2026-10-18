@@ -365,7 +365,7 @@ export async function analyzeFrame(frameBase64, mode = 'analysis', callAI, optio
     });
 
     const rawResponse = await new Promise((resolve, reject) => {
-      const path = `/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+      const path = `/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL_VISION || process.env.GEMINI_MODEL || 'gemini-3.6-flash')}:generateContent?key=${geminiKey}`;
       const req = https.default.request(
         {
           hostname: 'generativelanguage.googleapis.com',

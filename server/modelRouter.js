@@ -26,7 +26,7 @@ export const MODEL_REGISTRY = {
     multimodal: false,
     scores: { coding: 0.70, reasoning: 0.72, speed: 0.99, creativity: 0.65, math: 0.68, research: 0.65, general: 0.72 },
   },
-  'gemini/gemini-2.0-flash': {
+  'gemini/gemini-3.6-flash': {
     provider: 'gemini',
     strengths: ['vision', 'multimodal', 'long_context', 'coding', 'speed'],
     contextWindow: 1000000,

@@ -308,7 +308,11 @@ async function loadAIDiagnostics(){
     const response=await fetch(`${API}/api/admin/ai/diagnostics`,{headers:{'x-admin-token':token},signal:AbortSignal.timeout(10000)});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);
-    renderAIProviders(data);aiStatus.textContent=`Routing: ${data.routingStrategy}. Configuration is reported separately from a successful test.`;
+    renderAIProviders(data);
+    const configured=rows.filter(provider=>provider.configured);
+    aiStatus.textContent=configured.length
+      ? `Routing: ${data.routingStrategy}. ${configured.length} provider configuration(s) found; a green state requires a successful inference test.`
+      : 'No model provider is configured on the backend. In Render → zearn-backend → Environment, add a server-side key such as OPENROUTER_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY. For the local PC model, the backend needs the secured bridge URL; localhost on Render is not your PC. Never paste keys into this page or chat.';
   }catch(error){aiStatus.textContent=`Could not load diagnostics: ${error.message}`;}
 }
 async function runAIProviderTest(){

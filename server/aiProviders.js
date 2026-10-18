@@ -17,7 +17,12 @@ import { classifyTask, getConfiguredModel, getPrimaryProvider, getProviderOrder,
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
 import { getLastProviderTests, reportProviderAttempt, safeProviderErrorCategory } from './aiDiagnostics.js';
 
-const e = k => process.env[k];
+// Treat whitespace-only Render variables as missing; otherwise a blank secret
+// accidentally saved as spaces is offered to an adapter as a real credential.
+const e = k => {
+  const value = process.env[k];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+};
 const SYS_MAX = 3200;
 const trim = p => !p || p.length <= SYS_MAX ? (p || '') : p.slice(0, SYS_MAX - 150) + '\n[...]\n' + p.slice(-150);
 function emitResolvedModel(options, model) {
@@ -342,8 +347,12 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     }
   }
 
+  const configuredProviders = getProviderStatus().filter(provider => provider.configured);
+  const diagnosis = configuredProviders.length === 0
+    ? 'No inference provider is configured on this backend. In Render, open the zearn-backend service → Environment and add a valid server-side key such as OPENROUTER_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY. For private local inference, configure LOCAL_LLM_URL and LOCAL_LLM_MODEL on the backend host or connect it through the authenticated local-model gateway; localhost on Render is not your PC.'
+    : `Configured providers were unavailable${tried.length ? ` (${tried.join(', ')})` : ' or are in cooldown'}. Open ZEARN Admin → AI diagnostics and run a provider-pinned test to see the safe error category.`;
   return {
-    response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}).\n\nFor private, API-free answers, configure LOCAL_LLM_URL and LOCAL_LLM_MODEL on the same host as the backend. Otherwise configure a hosted model provider key on the server. Do not expose an unauthenticated Ollama port to the internet.`,
+    response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}).\n\n${diagnosis}\n\nNever expose an unauthenticated Ollama port to the internet.`,
     provider: 'offline'
   };
 }
@@ -377,26 +386,35 @@ export function getProviderStatus() {
     if (test) return test.success ? 'tested-ok' : 'test-failed';
     return ready(slot) ? 'configured' : 'cooldown';
   };
-  if (e('LOCAL_LLM_URL')) rows.push({ id: 'local', name: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, configured: true, status: state('local', 'LocalLLM', true), model: e('LOCAL_LLM_MODEL') || 'qwen2.5:7b' });
+  const localConfigured = !!e('LOCAL_LLM_URL');
+  rows.push({ id: 'local', name: `Local (${e('LOCAL_LLM_MODEL') || 'qwen2.5:7b'})`, configured: localConfigured, status: state('local', 'LocalLLM', localConfigured), model: e('LOCAL_LLM_MODEL') || 'qwen2.5:7b', requiredEnv: ['LOCAL_LLM_URL'], setupHint: 'Must be reachable from the backend host; Render localhost is not the owner PC.' });
   for (let i = 1; i <= 4; i++) {
     const k = e(`GROQ_API_KEY_${i}`);
-    if (k) rows.push({ id: 'groq', name: `Groq_${i}`, configured: true, status: state('groq', `Groq_${i}`, true), model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile' });
+    if (k) rows.push({ id: 'groq', name: `Groq_${i}`, configured: true, status: state('groq', `Groq_${i}`, true), model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile', requiredEnv: ['GROQ_API_KEY', 'GROQ_API_KEY_1 … GROQ_API_KEY_4'] });
   }
-  if (e('GROQ_API_KEY')) rows.push({ id: 'groq', name: 'Groq', configured: true, status: state('groq', 'Groq', true), model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile' });
+  if (e('GROQ_API_KEY')) rows.push({ id: 'groq', name: 'Groq', configured: true, status: state('groq', 'Groq', true), model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile', requiredEnv: ['GROQ_API_KEY'] });
+  if (!rows.some(row => row.id === 'groq')) rows.push({ id: 'groq', name: 'Groq', configured: false, status: 'not configured', model: getConfiguredModel('groq', 'general') || 'llama-3.3-70b-versatile', requiredEnv: ['GROQ_API_KEY or GROQ_API_KEY_1 … GROQ_API_KEY_4'] });
 
   for (let i = 1; i <= 7; i++) {
     const k = e(`GEMINI_API_KEY_${i}`);
-    if (k) rows.push({ id: 'gemini', name: `Gemini_${i}`, configured: true, status: state('gemini', `Gemini_${i}`, true), model: getConfiguredModel('gemini', 'general') || 'gemini-2.0-flash' });
+    if (k) rows.push({ id: 'gemini', name: `Gemini_${i}`, configured: true, status: state('gemini', `Gemini_${i}`, true), model: getConfiguredModel('gemini', 'general') || 'gemini-3.6-flash', requiredEnv: ['GEMINI_API_KEY', 'GEMINI_API_KEY_1 … GEMINI_API_KEY_7'] });
   }
-  if (e('GEMINI_API_KEY')) rows.push({ id: 'gemini', name: 'Gemini', configured: true, status: state('gemini', 'Gemini', true), model: getConfiguredModel('gemini', 'general') || 'gemini-2.0-flash' });
+  if (e('GEMINI_API_KEY')) rows.push({ id: 'gemini', name: 'Gemini', configured: true, status: state('gemini', 'Gemini', true), model: getConfiguredModel('gemini', 'general') || 'gemini-3.6-flash', requiredEnv: ['GEMINI_API_KEY'] });
+  if (!rows.some(row => row.id === 'gemini')) rows.push({ id: 'gemini', name: 'Gemini', configured: false, status: 'not configured', model: getConfiguredModel('gemini', 'general') || 'gemini-3.6-flash', requiredEnv: ['GEMINI_API_KEY or GEMINI_API_KEY_1 … GEMINI_API_KEY_7'] });
 
   for (const p of SINGLE_PROVIDERS) {
     const id = ({ CompatibleLLM: 'custom_llm', Together: 'together', Mistral: 'mistral', Cohere: 'cohere', OpenRouter: 'openrouter', OpenAI: 'openai', Grok: 'grok', Anthropic: 'anthropic' })[p.name];
     const models = { custom_llm: getConfiguredModel('custom_llm', 'general') || e('CUSTOM_LLM_MODEL') || 'provider default', together: getConfiguredModel('together', 'general') || 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', mistral: getConfiguredModel('mistral', 'general') || 'mistral-small-latest', cohere: getConfiguredModel('cohere', 'general') || 'command-r-08-2024', openrouter: getConfiguredModel('openrouter', 'general') || 'meta-llama/llama-3.3-70b-instruct:free', openai: getConfiguredModel('openai', 'general') || 'gpt-4o-mini', grok: getConfiguredModel('grok', 'general') || 'grok-4.7', anthropic: getConfiguredModel('anthropic', 'general') || 'claude-sonnet-5-5' };
-    rows.push({ id, name: p.name, configured: !!p.key(), status: state(id, p.name, !!p.key()), model: models[id] });
+    const isConfigured = !!p.key();
+    const requiredEnv = ({
+      CompatibleLLM: ['CUSTOM_LLM_BASE_URL'], Together: ['TOGETHER_API_KEY'], Mistral: ['MISTRAL_API_KEY'],
+      Cohere: ['COHERE_API_KEY'], OpenRouter: ['OPENROUTER_API_KEY'], OpenAI: ['OPENAI_API_KEY'],
+      Grok: ['GROK_API_KEY'], Anthropic: ['ANTHROPIC_API_KEY'],
+    })[p.name];
+    rows.push({ id, name: p.name, configured: isConfigured, status: state(id, p.name, isConfigured), model: models[id], requiredEnv });
   }
   const visionConfigured = !!(e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION'));
-  rows.push({ id: 'custom_llm_vision', name: 'CompatibleLLM Vision', configured: visionConfigured, status: state('custom_llm_vision', 'CompatibleLLMVision', visionConfigured), model: e('CUSTOM_LLM_MODEL_VISION') || null });
+  rows.push({ id: 'custom_llm_vision', name: 'CompatibleLLM Vision', configured: visionConfigured, status: state('custom_llm_vision', 'CompatibleLLMVision', visionConfigured), model: e('CUSTOM_LLM_MODEL_VISION') || null, requiredEnv: ['CUSTOM_LLM_BASE_URL', 'CUSTOM_LLM_MODEL_VISION'] });
   return rows;
 }
 
@@ -404,13 +422,13 @@ export function getSelectedModelForProvider(providerName, taskType = 'general', 
   const provider = String(providerName || '').toLowerCase();
   const task = hasImage ? 'vision' : taskType;
   if (provider === 'offline' || !provider) return null;
-  if (provider.startsWith('local')) return hasImage ? e('LOCAL_VISION_MODEL') || 'llama3.2-vision' : e('LOCAL_LLM_MODEL') || 'qwen2.5:7b';
+  if (provider.startsWith('local')) return hasImage ? e('LOCAL_VISION_MODEL') || 'moondream:latest' : e('LOCAL_LLM_MODEL') || 'qwen2.5:7b';
   if (provider.includes('compatiblellm vision')) return e('CUSTOM_LLM_MODEL_VISION') || null;
   if (provider.includes('compatiblellm')) return hasImage
     ? e('CUSTOM_LLM_MODEL_VISION') || getConfiguredModel('custom_llm', task) || e('CUSTOM_LLM_MODEL') || 'default'
     : getConfiguredModel('custom_llm', task) || e('CUSTOM_LLM_MODEL') || 'default';
   if (provider.startsWith('groq')) return getConfiguredModel('groq', task) || 'llama-3.3-70b-versatile';
-  if (provider.startsWith('gemini')) return getConfiguredModel('gemini', task) || 'gemini-2.0-flash';
+  if (provider.startsWith('gemini')) return getConfiguredModel('gemini', task) || 'gemini-3.6-flash';
   if (provider.includes('openrouter')) return getConfiguredModel('openrouter', task)
     || (hasImage ? 'meta-llama/llama-3.2-11b-vision-instruct:free' : 'meta-llama/llama-3.3-70b-instruct:free');
   if (provider.startsWith('grok')) return getConfiguredModel('grok', task) || 'grok-4.7';
@@ -665,7 +683,7 @@ async function runBalancedProviderChain(taskType, sys, user, history, temp, opti
 
 async function localVision(sys, user, hist, temp, imageBase64, imageMime, options = {}) {
   const base = e('LOCAL_LLM_URL').replace(/\/+$/, '');
-  const model = e('LOCAL_VISION_MODEL') || 'llama3.2-vision';
+  const model = e('LOCAL_VISION_MODEL') || 'moondream:latest';
   const dataUri = `data:${imageMime};base64,${imageBase64}`;
   const messages = [];
   if (sys) messages.push({ role: 'system', content: sys });
@@ -731,7 +749,7 @@ async function gemini(key, sys, user, hist, temp = 0.65, configuredModel, option
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   const j = await post(
     'generativelanguage.googleapis.com',
-    `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-2.0-flash')}:generateContent?key=${key}`,
+    `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-3.6-flash')}:generateContent?key=${key}`,
     {}, body, requestSignal(options)
   );
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
@@ -786,7 +804,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, 
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   const j = await post(
     'generativelanguage.googleapis.com',
-    `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-2.0-flash')}:generateContent?key=${key}`,
+    `/v1beta/models/${encodeURIComponent(configuredModel || 'gemini-3.6-flash')}:generateContent?key=${key}`,
     {}, body, requestSignal(options)
   );
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));

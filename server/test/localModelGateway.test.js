@@ -19,6 +19,7 @@ async function startServer(options) {
 
 test('local model gateway requires a strong key and loopback-only Ollama URL', () => {
   assert.throws(() => createLocalModelGatewayServer({ key: 'short', upstreamUrl: 'http://127.0.0.1:11434/v1' }), /at least 32 bytes/);
+  assert.throws(() => createLocalModelGatewayServer({ key, upstreamUrl: 'http://127.0.0.1:11434/v1', allowedModels: [] }), /non-empty comma-separated list/);
   for (const upstreamUrl of ['https://example.com/v1', 'http://192.168.1.10:11434/v1', 'http://user:pass@localhost:11434/v1']) {
     assert.throws(() => createLocalModelGatewayServer({ key, upstreamUrl }), /only to localhost or a loopback IP/);
   }
@@ -29,6 +30,7 @@ test('only the authenticated chat endpoint reaches Ollama and returns a bounded 
   const { server, url } = await startServer({
     key,
     upstreamUrl: 'http://localhost:11434/v1',
+    allowedModels: ['qwen2.5:7b'],
     fetchImpl: async (target, options) => {
       forwarded = { target, options, body: JSON.parse(options.body) };
       return new Response(JSON.stringify({ model: 'qwen-local', choices: [{ message: { role: 'assistant', content: 'A local answer' } }] }), { status: 200 });
@@ -67,7 +69,7 @@ test('only the authenticated chat endpoint reaches Ollama and returns a bounded 
 test('rejects tools, remote image URLs, malformed JSON, and discloses no upstream errors', async t => {
   let calls = 0;
   const { server, url } = await startServer({
-    key, upstreamUrl: 'http://127.0.0.1:11434/v1',
+    key, upstreamUrl: 'http://127.0.0.1:11434/v1', allowedModels: ['m'],
     fetchImpl: async () => { calls++; throw new Error('secret upstream detail'); },
   });
   t.after(async () => { server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); });
@@ -90,7 +92,7 @@ test('rejects tools, remote image URLs, malformed JSON, and discloses no upstrea
 test('accepts inline images only and forwards them to the loopback model', async t => {
   let forwarded;
   const { server, url } = await startServer({
-    key, upstreamUrl: 'http://127.0.0.1:11434/v1',
+    key, upstreamUrl: 'http://127.0.0.1:11434/v1', allowedModels: ['llava'],
     fetchImpl: async (_target, options) => {
       forwarded = JSON.parse(options.body);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'image understood' } }] }), { status: 200 });
@@ -105,4 +107,24 @@ test('accepts inline images only and forwards them to the loopback model', async
   });
   assert.equal(response.status, 200);
   assert.equal(forwarded.messages[0].content[1].image_url.url, 'data:image/jpeg;base64,YWJj');
+});
+
+test('gateway rejects unapproved local model IDs and non-JSON requests before contacting Ollama', async t => {
+  let calls = 0;
+  const { server, url } = await startServer({
+    key, upstreamUrl: 'http://127.0.0.1:11434/v1', allowedModels: ['qwen2.5:7b', 'llama3.2-vision'],
+    fetchImpl: async () => { calls++; return new Response('{}'); },
+  });
+  t.after(async () => { server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); });
+  const body = JSON.stringify({ model: 'arbitrary-installed-model', messages: [{ role: 'user', content: 'x' }] });
+  const blocked = await fetch(`${url}/v1/chat/completions`, {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body,
+  });
+  assert.equal(blocked.status, 403);
+  assert.equal(calls, 0);
+  const wrongType = await fetch(`${url}/v1/chat/completions`, {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'text/plain' }, body,
+  });
+  assert.equal(wrongType.status, 415);
+  assert.equal(calls, 0);
 });

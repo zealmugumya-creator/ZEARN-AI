@@ -2009,7 +2009,7 @@ function getConfiguredModelForDiagnostics(providerId, taskType) {
   if (model === 'openrouter/auto') return 'openrouter/auto (resolved model is captured on successful response)';
   if (model) return model;
   return ({
-    groq: 'llama-3.3-70b-versatile', gemini: 'gemini-2.0-flash',
+    groq: 'llama-3.3-70b-versatile', gemini: 'gemini-3.6-flash',
     openrouter: 'meta-llama/llama-3.3-70b-instruct:free', openai: 'gpt-4o-mini',
     grok: 'grok-4.7', anthropic: 'claude-sonnet-5-5',
     together: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free',
@@ -2074,7 +2074,7 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
     );
     const success = result.provider !== 'offline' && typeof result.response === 'string' && result.response.trim().length > 0;
     const requestedModel = providerId === 'local'
-      ? (taskType === 'vision' ? process.env.LOCAL_VISION_MODEL || 'llama3.2-vision' : process.env.LOCAL_LLM_MODEL || 'qwen2.5:7b')
+      ? (taskType === 'vision' ? process.env.LOCAL_VISION_MODEL || 'moondream:latest' : process.env.LOCAL_LLM_MODEL || 'qwen2.5:7b')
       : providerId === 'custom_llm_vision'
         ? process.env.CUSTOM_LLM_MODEL_VISION
         : getConfiguredModelForDiagnostics(providerId, taskType);

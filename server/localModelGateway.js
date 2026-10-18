@@ -42,6 +42,15 @@ function invalidRequest(message) {
   return Object.assign(new Error(message), { statusCode: 400 });
 }
 
+function normalizeAllowedModels(value) {
+  const models = Array.isArray(value) ? value : String(value || '').split(',');
+  const allowed = [...new Set(models.map(model => String(model).trim()).filter(Boolean))];
+  if (!allowed.length || allowed.some(model => model.length > 160 || !/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(model))) {
+    throw new Error('LOCAL_MODEL_GATEWAY_MODELS must be a non-empty comma-separated list of model IDs');
+  }
+  return new Set(allowed);
+}
+
 function normalizeMessages(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)
     || typeof body.model !== 'string' || !body.model.trim() || body.model.length > 160
@@ -118,9 +127,10 @@ async function readBoundedResponse(response, signal) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function createLocalModelGatewayServer({ key, upstreamUrl, fetchImpl = fetch, now = Date.now } = {}) {
+export function createLocalModelGatewayServer({ key, upstreamUrl, allowedModels = ['qwen2.5:7b', 'moondream:latest', 'llama3.2-vision'], fetchImpl = fetch, now = Date.now } = {}) {
   if (typeof key !== 'string' || Buffer.byteLength(key) < 32) throw new Error('LOCAL_MODEL_GATEWAY_KEY must contain at least 32 bytes');
   const upstream = parseLoopbackBaseUrl(upstreamUrl);
+  const modelAllowlist = normalizeAllowedModels(allowedModels);
   const timestamps = [];
   let active = 0;
 
@@ -134,6 +144,11 @@ export function createLocalModelGatewayServer({ key, upstreamUrl, fetchImpl = fe
     if (!tokenMatches(req.headers.authorization, key)) {
       req.resume();
       res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"error":"Unauthorized"}');
+      return;
+    }
+    if (req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+      req.resume();
+      res.writeHead(415, { 'Content-Type': 'application/json' }).end('{"error":"Content-Type must be application/json"}');
       return;
     }
 
@@ -152,6 +167,10 @@ export function createLocalModelGatewayServer({ key, upstreamUrl, fetchImpl = fe
     res.once('close', () => { if (!res.writableEnded) controller.abort(new Error('Client disconnected')); });
     try {
       const payload = normalizeMessages(await readJson(req));
+      if (!modelAllowlist.has(payload.model)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' }).end('{"error":"Requested model is not enabled on this gateway"}');
+        return;
+      }
       const upstreamResponse = await fetchImpl(`${upstream}/chat/completions`, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -180,6 +199,7 @@ export function startLocalModelGateway(env = process.env) {
   const server = createLocalModelGatewayServer({
     key: env.LOCAL_MODEL_GATEWAY_KEY,
     upstreamUrl: env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434/v1',
+    allowedModels: env.LOCAL_MODEL_GATEWAY_MODELS || [env.LOCAL_LLM_MODEL || 'qwen2.5:7b', env.LOCAL_VISION_MODEL || 'moondream:latest', 'llama3.2-vision'],
   });
   const port = Number(env.LOCAL_MODEL_GATEWAY_PORT || 11435);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('LOCAL_MODEL_GATEWAY_PORT must be a valid TCP port');
