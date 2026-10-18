@@ -1,3 +1,5 @@
+/** Copyright (C) 2026 Mugumya Zeal. All rights reserved. */
+
 /**
  * Opt-in local-only smoke check for a configured Ollama vision model.
  * Sends a generated geometric icon to localhost; never uses a camera or user image.

@@ -239,11 +239,11 @@ Next stage at the time: inspect production configuration without exposing secret
 ## 2026-10-18 — Gateway and vision release checks
 
 - Changes: hardened local gateway with JSON-only requests and exact model allowlist; updated safe local vision fallback to `moondream:latest`; replaced retired Gemini 2.0 Flash defaults (including direct ZEARN vision fallback) with current Gemini 3.6 Flash; added synthetic local vision smoke script and regression coverage; updated model setup and shared handoff records.
-- Commands/results: `npm test` with loopback permission — **232 passed, 0 failed**; `npm run check` — passed; `npm run build` — passed (14 HTML + 10 PWA/static files); `node test/localVisionSmoke.mjs moondream:latest` — HTTP 200; `git diff --check` — pending final pre-push check.
+- Commands/results: `npm test` with loopback permission — **232 passed, 0 failed**; `npm run check` — passed; `npm run build` — passed (14 HTML + 10 PWA/static files); `node test/localVisionSmoke.mjs moondream:latest` — HTTP 200; staged `git diff --check` — passed.
 - Synthetic vision output identified a red apple and green leaf. Llama 3.2 Vision could not load in the installed local Ollama runtime due unsupported `mllama` architecture. No user images/camera frames or hosted-provider API calls were used.
 - The Render env still explicitly selects the failing Llama vision model. Production image flow is therefore **NOT TESTED**. The backend and PC gateway configuration must be updated separately; the gateway's running process does not hot-load these source changes.
 - Gemini model IDs were modernized based on official current Google docs; this selects a hosted provider only if the configured routing reaches Gemini. No token values or provider responses were inspected.
-- Release decision: tests and builds are PASS; deployment remains incomplete until the intended files are pushed, Render/Pages deployment is confirmed, and production vision is tested with synthetic data. Preserve unrelated untracked `server/scripts/` and never stage it.
+- Release decision: pushed as `6493c25794fbd0a92a84b226f33a26c5d909049b`. Public Render health reports that exact revision, `healthy`, DB `ok`; Pages `/admin` returns 200 and includes the new diagnostics copy. Backend/frontend deployment is **PASS**. Production vision remains **NOT TESTED** until the Render model variable and local gateway process are updated; preserve unrelated untracked `server/scripts/` and never stage it.
 
 ### Next acceptance actions
 

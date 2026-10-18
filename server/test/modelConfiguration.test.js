@@ -1,3 +1,5 @@
+/** Copyright (C) 2026 Mugumya Zeal. All rights reserved. */
+
 /** @test-environment node */
 import test from 'node:test';
 import assert from 'node:assert/strict';

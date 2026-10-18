@@ -4,7 +4,7 @@ Last verified: 2026-10-18. Detailed architecture is in [the engineering audit](.
 
 ## Repository and architecture
 
-- Branch `main`; local HEAD is `6ac8644` (`docs: sync ZEARN release handoff state`), two commits ahead of `origin/main` at `67f44c0`. The changes in this session are currently uncommitted and not pushed/deployed. Git's ownership safeguard required the per-command `safe.directory` option; no global Git config was changed.
+- Branch `main`; release commit `6493c25794fbd0a92a84b226f33a26c5d909049b` is pushed and matches `origin/main`. Render `/health` reports this exact revision healthy; the Pages admin route serves the pushed provider-diagnostic update. Pre-existing untracked `server/scripts/` remains untouched and uncommitted. Git's ownership safeguard required the per-command `safe.directory` option; no global Git config was changed.
 - Node 20 / Express backend, PostgreSQL persistence, static HTML client plus a separate React/Vite scaffold, provider adapters, project/task/artifact records, and E2B/Daytona runtime integrations behind explicit gates.
 - Existing untracked `server/scripts/` was present before this session and left untouched.
 
@@ -38,3 +38,5 @@ Last verified: 2026-10-18. Detailed architecture is in [the engineering audit](.
 - AI model defaults: updated Gemini fallback from the retired `gemini-2.0-flash` to `gemini-3.6-flash`; no billable hosted provider request was made. Provider keys were not read or printed.
 - Backend `npm test`: **232 passed, 0 failed, 0 skipped** with loopback permission. Backend syntax check passed. Client production build passed and verified 14 HTML pages plus 10 PWA/static files.
 - Current source contains a gateway model allowlist and JSON content-type requirement. Those source hardenings only take effect on the PC after the separately running local gateway is restarted; no credential was read to perform that restart.
+- Deployment: backend commit `6493c25794fbd0a92a84b226f33a26c5d909049b` is healthy with DB `ok`; public `/admin` returns 200 and includes the updated provider diagnostic copy.
+- Production vision remains **NOT TESTED**: the Render setting still selects `llama3.2-vision`, which the installed local runner cannot load. Update the masked setting to `moondream:latest`, then restart the local gateway before the synthetic app-level acceptance.

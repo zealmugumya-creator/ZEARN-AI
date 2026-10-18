@@ -4,7 +4,7 @@ Last updated: 2026-10-18. Start here, then read [current state](ZEARN_CURRENT_ST
 
 ## Objective
 
-Continue ZEARN engineering from verified state. The local Ollama-to-Render text connection is live and tested; next verify vision safely, make gateway startup resilient to PC sleep/reboot, then resume project-builder quality and release acceptance. Do not interpret test success as deployment approval or mission completion.
+Continue ZEARN engineering from verified state. The local Ollama-to-Render text connection is live; commit `6493c25794fbd0a92a84b226f33a26c5d909049b` is pushed and deployed to Render and Pages. Next finish production vision safely, make gateway startup resilient to PC sleep/reboot, then resume project-builder quality and acceptance. Do not interpret local vision success as production vision acceptance.
 
 ## Latest verified update (2026-10-18)
 
@@ -43,7 +43,8 @@ Show the owner the reviewed Tailscale Funnel setup and prerequisites (official a
 - Backend test suite: 232/232 passed with loopback permission; `npm run check` passed. Client build passed (14 HTML pages, 10 PWA/static assets).
 - Gemini model defaults were updated from retired `gemini-2.0-flash` to `gemini-3.6-flash`; no live Gemini/OpenRouter/Groq call was made.
 - Gateway source now checks JSON content type and exact allowed model IDs; this local process must be restarted to enforce the source change. It remains a hidden, nonpersistent process today.
-- No deployed browser-to-Render-to-PC image test has passed yet. No person photo or camera frame was used. Checkpoint outcome: local vision **PASS**; production vision **NOT TESTED**.
+- Render health now reports the exact deployed commit `6493c25794fbd0a92a84b226f33a26c5d909049b`, healthy DB, and the public Pages `/admin` route contains the pushed diagnostic change.
+- No deployed browser-to-Render-to-PC image test has passed yet. No person photo or camera frame was used. Checkpoint outcome: local vision **PASS**; backend/frontend deployment **PASS**; production vision **NOT TESTED**.
 
 ## Work records
 
