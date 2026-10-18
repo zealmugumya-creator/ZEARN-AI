@@ -245,6 +245,14 @@ Next stage at the time: inspect production configuration without exposing secret
 - Gemini model IDs were modernized based on official current Google docs; this selects a hosted provider only if the configured routing reaches Gemini. No token values or provider responses were inspected.
 - Release decision: pushed as `6493c25794fbd0a92a84b226f33a26c5d909049b`. Public Render health reports that exact revision, `healthy`, DB `ok`; Pages `/admin` returns 200 and includes the new diagnostics copy. Backend/frontend deployment is **PASS**. Production vision remains **NOT TESTED** until the Render model variable and local gateway process are updated; preserve unrelated untracked `server/scripts/` and never stage it.
 
+## 2026-10-18 — Local vision continuation
+
+- Started the existing Ollama service after a read-only check found it stopped. The local API reports the installed `moondream:latest` and four other model IDs.
+- Re-ran `node test/localVisionSmoke.mjs moondream:latest` with loopback permission: **HTTP 200**, actual model `moondream:latest`; generated synthetic illustration only.
+- Local gateway on `127.0.0.1:11435` is still running and returned **401** to an unauthenticated probe. Its Node process predates the hardened source. Its key is not available in the current shell environment; did not inspect or print it, and did not stop the working listener.
+- Render health still reports code revision `6493c25794fbd0a92a84b226f33a26c5d909049b` healthy with DB `ok`. Pages `/admin` returns the updated diagnostics copy. The documentation-only commit `b253a0c` is pushed but Render continues to report the application code revision, which is expected because no runtime code changed in that commit.
+- Blocker/next: Render's masked `LOCAL_VISION_MODEL` must be changed from `llama3.2-vision` to `moondream:latest`; then arrange a secure gateway restart using its existing key without displaying it. The Chrome UI automation runtime stopped when it could not verify the active tab URL, so no dashboard setting was changed. After safe restart, test one synthetic image through ZEARN end-to-end.
+
 ### Next acceptance actions
 
 1. Exercise production vision once using a harmless synthetic image with no person; confirm model routing and unauthorized 401 without inspecting credentials.

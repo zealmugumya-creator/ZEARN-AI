@@ -45,6 +45,7 @@ Show the owner the reviewed Tailscale Funnel setup and prerequisites (official a
 - Gateway source now checks JSON content type and exact allowed model IDs; this local process must be restarted to enforce the source change. It remains a hidden, nonpersistent process today.
 - Render health now reports the exact deployed commit `6493c25794fbd0a92a84b226f33a26c5d909049b`, healthy DB, and the public Pages `/admin` route contains the pushed diagnostic change.
 - No deployed browser-to-Render-to-PC image test has passed yet. No person photo or camera frame was used. Checkpoint outcome: local vision **PASS**; backend/frontend deployment **PASS**; production vision **NOT TESTED**.
+- Additional local verification: Ollama had been stopped; it was started for this session. `/api/tags` lists five installed models and a new synthetic-image call to `moondream:latest` passed with HTTP 200. The loopback gateway on 11435 rejects unauthenticated calls with 401, but it is an older process and has not been restarted with the latest gateway source. Do not stop it before a secure replacement can be started without exposing its key.
 
 ## Work records
 
