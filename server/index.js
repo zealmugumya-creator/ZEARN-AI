@@ -72,7 +72,7 @@ import {
 import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError } from './aiProviders.js';
 import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
-import { addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
+import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -2708,6 +2708,14 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       signal: buildController.signal,
     });
     assertNotCancelled();
+    projectFiles = addProjectAcceptanceReport({
+      files: projectFiles,
+      criteria: acceptanceCriteria,
+      staticChecks: validation.checked,
+      execution: executionResult,
+    });
+    validation = await validateProjectFiles(projectFiles);
+    if (!validation.ok) throw new Error(`Project acceptance report validation failed: ${validation.issues.join('; ').slice(0, 1200)}`);
     if (executeChecks) {
       await persistProjectRun({ checkpoint: {
         phase: 'checks_complete',
@@ -2753,6 +2761,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     archive.project_id = artifactResult.artifact.project_id;
     archive.project_name = project?.name || safeTaskSummary;
     archive.project_files = projectFiles.map(file => file.path);
+    archive.acceptance_criteria = acceptanceCriteria.map(text => ({ text, status: 'unverified' }));
+    archive.acceptance_criteria_status = acceptanceCriteria.length ? 'unverified' : 'not_extracted';
     archive.run_id = projectRun.id;
     archive.persistent = true;
     archive.expires_at = null;
@@ -2807,6 +2817,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       checkpoint: {
         phase: 'completed', artifact_id: archive.artifact_id,
         review: { status: projectReviewStatus },
+        acceptance_criteria_status: acceptanceCriteria.length ? 'unverified' : 'not_extracted',
+        acceptance_criteria_count: acceptanceCriteria.length,
         preview_status: archive.preview_status, preview_expires_at: archive.preview_expires_at || null,
         checks: executeChecks ? {
           status: executionResult.status, provider: executionResult.provider,

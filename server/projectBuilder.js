@@ -162,6 +162,66 @@ export function extractAcceptanceCriteria(plan) {
   return criteria;
 }
 
+function reportText(value, maxLength = 500) {
+  return String(value || '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|').trim().slice(0, maxLength);
+}
+
+/** Create a user-facing verification record without treating static checks as proof of feature completion. */
+export function buildProjectAcceptanceReport({ criteria = [], staticChecks = [], execution = null } = {}) {
+  const safeCriteria = (Array.isArray(criteria) ? criteria : [])
+    .filter(item => typeof item === 'string' && item.trim())
+    .slice(0, 12)
+    .map(item => reportText(item, 280));
+  const checks = (Array.isArray(staticChecks) ? staticChecks : [])
+    .filter(item => typeof item === 'string' && item.trim())
+    .slice(0, 12)
+    .map(item => reportText(item, 160));
+  const status = ['passed', 'failed', 'blocked', 'not-run', 'not-requested', 'cancelled'].includes(execution?.status)
+    ? execution.status : 'not-requested';
+  const command = reportText(execution?.command, 120);
+  const provider = reportText(execution?.provider, 80);
+  const exitCode = Number.isInteger(execution?.exitCode) ? String(execution.exitCode) : 'not available';
+  return [
+    '# ZEARN project acceptance and verification',
+    '',
+    '> Acceptance criteria remain unverified until a person reviews the implementation against each item. Static checks and a passing test command do not by themselves prove every requested behavior.',
+    '',
+    '## User acceptance criteria',
+    '',
+    ...(safeCriteria.length
+      ? safeCriteria.map((criterion, index) => `${index + 1}. **Not verified** — ${criterion}`)
+      : ['No explicit acceptance criteria were extracted from the project brief. Review the brief and add concrete, testable criteria before sign-off.']),
+    '',
+    '## ZEARN static validation',
+    '',
+    ...(checks.length ? checks.map(check => `- ${check}`) : ['- No static validation details were recorded.']),
+    '',
+    '## Optional isolated execution',
+    '',
+    `- Status: **${status}**`,
+    `- Provider: ${provider || 'none'}`,
+    `- Command: ${command || 'none'}`,
+    `- Exit code: ${exitCode}`,
+    '',
+    '## Before release',
+    '',
+    '- Review every acceptance criterion against the delivered behavior.',
+    '- Run the project tests and build in the intended deployment environment.',
+    '- Complete any criterion-level checks not covered by the project test suite.',
+    '- Configure deployment secrets and production settings outside this archive.',
+    '',
+  ].join('\n');
+}
+
+export function addProjectAcceptanceReport({ files, criteria, staticChecks, execution } = {}) {
+  const withoutOldReport = (Array.isArray(files) ? files : [])
+    .filter(file => file?.path?.toLowerCase() !== 'zearn_acceptance.md');
+  return normalizeProjectFiles([
+    ...withoutOldReport,
+    { path: 'ZEARN_ACCEPTANCE.md', content: buildProjectAcceptanceReport({ criteria, staticChecks, execution }) },
+  ]);
+}
+
 export function normalizeProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 1 || files.length > MAX_FILES) {
     throw new Error(`Project must contain between 1 and ${MAX_FILES} files`);

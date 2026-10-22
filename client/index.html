@@ -1604,7 +1604,8 @@ async function sendText(text,retryState=null,displayText=text){
               const head=document.createElement('div');head.className='project-workbench-head';
               const heading=document.createElement('div');
               const title=document.createElement('div');title.className='project-workbench-title';title.textContent=projectName;
-              const subtitle=document.createElement('div');subtitle.className='project-workbench-subtitle';subtitle.textContent=`${p.project_files.length} project files · ${p.execution_checks?.status==='passed'?'isolated tests passed':'static validation only'} · download the ZIP to run locally`;
+              const criterionCount=Array.isArray(p.acceptance_criteria)?p.acceptance_criteria.length:0;
+              const subtitle=document.createElement('div');subtitle.className='project-workbench-subtitle';subtitle.textContent=`${p.project_files.length} project files · ${p.execution_checks?.status==='passed'?'isolated tests passed':'static validation only'} · ${criterionCount?`${criterionCount} acceptance criteria unverified`:'review acceptance criteria in ZIP'} · see ZEARN_ACCEPTANCE.md`;
               heading.append(title,subtitle);head.append(heading);workbench.append(head);
               const fileList=document.createElement('div');fileList.className='project-workbench-files';
               p.project_files.slice(0,16).forEach(file=>{const chip=document.createElement('span');chip.className='project-workbench-file';chip.textContent=String(file);fileList.append(chip)});

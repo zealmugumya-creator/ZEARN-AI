@@ -74,6 +74,8 @@ test('the main inline browser script remains a single valid HTML script block', 
     'code-mode edits in the selected project reuse the project builder and its saved source');
   assert.match(script, /p\.project_files/,
     'generated project cards show a bounded file manifest instead of only a ZIP link');
+  assert.match(script, /acceptance criteria unverified.*ZEARN_ACCEPTANCE\.md/,
+    'generated project cards expose pending acceptance verification and link users to the checklist in the ZIP');
   assert.match(script, /function openProjectSourceWorkspace\(projectId,projectName\)/,
     'generated applications open in a navigable in-app source workspace');
   assert.match(script, /\/api\/projects\/.*\/source/,

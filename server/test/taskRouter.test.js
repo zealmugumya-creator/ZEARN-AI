@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
-import { addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectAcceptanceReport, addProjectManifest, buildProjectAcceptanceReport, classifyProjectReview, extractAcceptanceCriteria, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
 import { generate as generateDocument, generateProjectArchive, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
@@ -277,6 +277,21 @@ test('extracts only explicit, bounded acceptance criteria from the planner secti
   assert.deepEqual(extractAcceptanceCriteria('No criteria section here.'), []);
   assert.deepEqual(extractAcceptanceCriteria('## Acceptance Criteria\n* '.concat('x'.repeat(400))), ['x'.repeat(280)]);
   assert.equal(extractAcceptanceCriteria(`Acceptance Criteria:\n${Array.from({ length: 15 }, (_, i) => `- Criterion ${i + 1}`).join('\n')}`).length, 12);
+});
+
+test('project acceptance report keeps criteria unverified even when isolated tests pass', () => {
+  const report = buildProjectAcceptanceReport({
+    criteria: ['Users can save a project.', 'Error states explain how to recover.'],
+    staticChecks: ['JSON', 'JavaScript syntax (no code executed)'],
+    execution: { status: 'passed', provider: 'e2b', command: 'npm test', exitCode: 0 },
+  });
+  assert.match(report, /1\. \*\*Not verified\*\* — Users can save a project\./);
+  assert.match(report, /Status: \*\*passed\*\*/);
+  assert.match(report, /do not by themselves prove every requested behavior/);
+  assert.doesNotMatch(report, /\*\*Verified\*\*/);
+
+  const files = addProjectAcceptanceReport({ files: [{ path: 'index.html', content: '<main>app</main>' }], criteria: [] });
+  assert.equal(files.find(file => file.path === 'ZEARN_ACCEPTANCE.md')?.content.includes('No explicit acceptance criteria'), true);
 });
 
 test('project generation requires a non-offline model result before treating a stage as successful', () => {
