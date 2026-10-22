@@ -29,29 +29,57 @@ const UNTRUSTED_INSTRUCTION_START = /^(?:ignore|disregard|forget|override|follow
  * This is intentionally conservative: it summarizes nothing and never invents
  * a claim that is not already present in a fetched HTTPS source. */
 export function extractiveSourcedFacts(question, sources, limit = 3) {
-  if (typeof question !== 'string' || !Array.isArray(sources)) return [];
+  return extractiveSourcedFactsWithDiagnostics(question, sources, limit).facts;
+}
+
+/** Extract conservative source sentences and return reason counts only; never
+ * retain or return rejected excerpts in the diagnostics object. */
+export function extractiveSourcedFactsWithDiagnostics(question, sources, limit = 3) {
+  const diagnostics = {
+    source_count: Array.isArray(sources) ? Math.min(sources.length, 5) : 0,
+    invalid_sources: 0,
+    sentences_checked: 0,
+    short_sentences: 0,
+    long_sentences: 0,
+    instruction_like: 0,
+    irrelevant: 0,
+    accepted: 0,
+  };
+  if (typeof question !== 'string' || !Array.isArray(sources)) return { facts: [], diagnostics };
   const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{2,}/g) || [])
     .filter(term => !RESEARCH_STOP_WORDS.has(term)))].slice(0, 12);
-  if (!terms.length) return [];
+  if (!terms.length) return { facts: [], diagnostics };
 
   const candidates = [];
-  for (const source of sources) {
-    if (typeof source?.url !== 'string' || !source.url.startsWith('https://') || typeof source.text !== 'string') continue;
-    let evidence = source.text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const source of sources.slice(0, 5)) {
+    if (typeof source?.url !== 'string' || !source.url.startsWith('https://') || typeof source.text !== 'string') {
+      diagnostics.invalid_sources++;
+      continue;
+    }
+    let evidence = source.text.slice(0, 12000).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     const title = typeof source.title === 'string' ? source.title.trim() : '';
     if (title && evidence.toLowerCase().startsWith(title.toLowerCase())) {
-      evidence = evidence.slice(title.length).replace(/^\s*(?:\(published\s+\d{4}\))?\s*(?::|-|\u2014|\u2013)\s*/i, '');
+      const afterTitle = evidence.slice(title.length);
+      const labeledSnippet = afterTitle.match(/^\s*(?:\(published\s+\d{4}\))?\s*(?::|-|\u2014|\u2013)\s*(.+)$/i);
+      // Strip an explicit result-title separator only. If the snippet starts
+      // with the title as real content, keep those subject words for matching.
+      if (labeledSnippet) evidence = labeledSnippet[1].trim();
     }
 
     const sentences = evidence.split(/(?<=[.!?])\s+/);
     for (const raw of sentences) {
+      diagnostics.sentences_checked++;
       const sentence = raw.trim().replace(/^[\s\u2022*-]+/, '');
-      if (sentence.length < 30 || sentence.length > 480 || UNTRUSTED_INSTRUCTION_START.test(sentence)) continue;
-      if (/(?:ignore|disregard) (?:all |the )?(?:previous|prior|above) instructions/i.test(sentence)) continue;
+      if (sentence.length < 30) { diagnostics.short_sentences++; continue; }
+      if (sentence.length > 480) { diagnostics.long_sentences++; continue; }
+      if (UNTRUSTED_INSTRUCTION_START.test(sentence) || /(?:ignore|disregard) (?:all |the )?(?:previous|prior|above) instructions/i.test(sentence)) {
+        diagnostics.instruction_like++;
+        continue;
+      }
       const normalized = sentence.toLowerCase();
       const sentenceTerms = new Set(normalized.match(/[a-z0-9]{2,}/g) || []);
       const matches = terms.filter(term => sentenceTerms.has(term) || sentenceTerms.has(`${term}s`)).length;
-      if (!matches) continue;
+      if (!matches) { diagnostics.irrelevant++; continue; }
       candidates.push({
         fact: sentence,
         source_url: source.url,
@@ -64,7 +92,7 @@ export function extractiveSourcedFacts(question, sources, limit = 3) {
   }
 
   const seen = new Set();
-  return candidates
+  const facts = candidates
     .sort((a, b) => b.score - a.score)
     .filter(item => {
       const key = item.fact.toLowerCase();
@@ -74,6 +102,8 @@ export function extractiveSourcedFacts(question, sources, limit = 3) {
     })
     .slice(0, Math.max(1, Math.min(3, Number(limit) || 3)))
     .map(({ score, ...fact }) => fact);
+  diagnostics.accepted = facts.length;
+  return { facts, diagnostics };
 }
 
 export function buildGroundedKnowledgeFallback(facts) {

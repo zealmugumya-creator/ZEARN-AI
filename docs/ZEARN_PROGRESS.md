@@ -87,3 +87,12 @@ This is the concise canonical session index. Historical implementation detail re
 - **Remaining risk:** learning currently fails to extract useful supported claims from available sources; do not report autonomous knowledge growth until an observed cycle adds a fact. Preserve untracked user file `server/scripts/`.
 - **Next exact action:** add reason-count-only diagnostics and representative fixture tests around search snippets to determine why extraction returned zero; improve extraction without relaxing relevance/provenance/safety checks. Then verify an actual newly inserted fact before reporting that the learning path works end-to-end.
 - **Stage status:** **PASS** code/test/build/deploy/telemetry verification; **FAIL** this observed learning cycle produced no supported claims and no new facts; **NOT TESTED** repeatable production learning success.
+
+## 2026-10-22 — Curiosity extractor live-failure diagnosis (pending release)
+
+- **Evidence:** deployed `/genesis/status` reported a cycle with 5 evidence sources, zero extracted claims, status `model_empty`, extraction mode `extractive`, and zero new facts. The endpoint does not expose source excerpts, so no live excerpts or private data were fetched.
+- **Root cause found in code/tests:** title cleanup removed leading title text whenever snippet text started with that title, even when no separator was present. A realistic fixture reproduced subject words being stripped, reducing topical relevance.
+- **Changed locally:** only remove result title when an explicit separator (`:`, dash) is present; cap source text examined per result; add reason-count-only extractor diagnostics. Diagnostics retain no rejected excerpts. Existing source allowlist, exact HTTPS URL matching and prompt-injection rejection remain intact.
+- **Verification:** focused learning/persistence suite **19/19 pass**; full backend suite with loopback/browser access **250/250 pass**; `node --check` on `learningSafety.js` and `curiosityEngine.js` passes. Not yet committed/pushed/deployed. Existing `server/scripts/` untouched.
+- **Next:** commit/push, wait for Render deployment, check health revision and observe the next scheduled curiosity result. Report positive learning only if supported facts are actually inserted (fact-count delta >0).
+- **Stage status:** **PASS** locally; production learning result after this fix **NOT TESTED**.

@@ -9,7 +9,7 @@
 
 import { getPool } from './db.js';
 import { searchOpenAlex, searchWeb, searchWikipediaWithDiagnostics } from './webCrawler.js';
-import { extractiveSourcedFacts, filterSourcedFacts } from './learningSafety.js';
+import { extractiveSourcedFactsWithDiagnostics, filterSourcedFacts } from './learningSafety.js';
 import { getCuriosityPersistenceStatus, recordCuriosityAttempt } from './curiosityPersistence.js';
 import { formatSourceDiagnostics } from './webSearchUtils.js';
 import { mergeCuriosityQuestions } from './curiosityTopics.js';
@@ -223,6 +223,7 @@ export async function runCuriosityLoop(callAI) {
   let factsExtracted = 0;
   let extractionMode = 'not_run';
   let providerReported = '';
+  let extractionDiagnostics = null;
   const recordAttempt = async (details) => {
     try {
       await recordCuriosityAttempt((sql, params) => pool.query(sql, params), {
@@ -277,13 +278,18 @@ export async function runCuriosityLoop(callAI) {
     extractionMode = 'model';
     if (!facts.length) {
       extractionMode = 'extractive';
-      facts = filterSourcedFacts(extractiveSourcedFacts(question, uniqueSources), uniqueSources);
+      const fallback = extractiveSourcedFactsWithDiagnostics(question, uniqueSources);
+      extractionDiagnostics = fallback.diagnostics;
+      facts = filterSourcedFacts(fallback.facts, uniqueSources);
     }
     factsExtracted = facts.length;
     providerReported = typeof extractResult?.provider === 'string' ? extractResult.provider : '';
     if (!facts.length) {
-      console.warn(`[Curiosity] No source-validated claims were extractable for: "${question}"`);
-      await recordAttempt({ sources: uniqueSources, status: 'model_empty', error: 'No supported model or extractive claims were available.' });
+      const rejectionSummary = extractionDiagnostics
+        ? Object.entries(extractionDiagnostics).map(([key, value]) => `${key}=${value}`).join(', ')
+        : 'extractive fallback not run';
+      console.warn(`[Curiosity] No source-validated claims were extractable (question omitted; ${rejectionSummary})`);
+      await recordAttempt({ sources: uniqueSources, status: 'model_empty', error: `No supported claims. ${rejectionSummary}` });
       return;
     }
 
