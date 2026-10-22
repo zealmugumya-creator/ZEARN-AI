@@ -127,3 +127,13 @@ This is the concise canonical session index. Historical implementation detail re
 - **Not tested:** no production AI project-build request was made, so repair behavior and final ZIP for a real request remain unverified. No sandbox run or paid model request was triggered.
 - **Next:** do one small, non-executing live project build if model-call cost is acceptable; inspect criteria extraction, ZIP report, preview, persisted run checkpoint. Continue to a multi-request benchmark only after that first acceptance. Preserve untracked `server/scripts/`.
 - **Stage status:** **PASS** code, tests, push and deployment; **NOT TESTED** end-to-end live project generation.
+
+## 2026-10-22 — ZIP acceptance report browser round-trip
+
+- **Objective:** test the generated acceptance report in the existing cost-free project artifact and real-browser flow.
+- **Changes:** extended `server/test/projectBrowserAcceptance.test.js` to add explicit synthetic criteria/report, package and extract the ZIP, assert criteria remain `Not verified` and isolated execution reports `not-requested`, and validate then render the recovered app in Chrome at desktop and mobile viewports.
+- **Commands/results:** focused Chrome acceptance **1/1 passed**; full backend suite **252/252 passed** with loopback/browser access; `git diff --check` passed.
+- **Release:** test-only commit `b2d1e39` pushed to `origin/main`. Render stays at runtime-code SHA `dfe847118954f7443bfd1c148adc48ae78ac22eb`, healthy with DB `ok`; no runtime deploy was necessary for a test-only change. Pages acceptance UI had already been verified HTTP 200.
+- **Not tested:** production provider-backed generation and durable owner-scoped run checkpoint from a live project build; no model or sandbox request made.
+- **Next:** one small live project-build request may incur AI provider charges. Before triggering, confirm acceptable provider cost; keep sandbox execution off. Verify exact output artifact/report/checkpoint/preview and truthful status. Continue benchmark cases only after observing a real generated artifact.
+- **Stage status:** **PASS** synthetic ZIP/report/browser regression; **NOT TESTED** production LLM-generated artifact acceptance.
