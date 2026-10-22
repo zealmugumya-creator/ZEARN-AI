@@ -307,6 +307,9 @@ export async function validateProjectFiles(files) {
       issues.push(`package.json is invalid JSON: ${error.message}`);
     }
   }
+  if (packageManifest && (typeof packageManifest.scripts?.test !== 'string' || !packageManifest.scripts.test.trim())) {
+    issues.push('package.json must define a non-empty scripts.test command so generated tests can be run');
+  }
   const hasRuntimeManifest = ['package.json', 'pyproject.toml', 'requirements.txt', 'cargo.toml', 'go.mod', 'pom.xml', 'composer.json']
     .some(file => byPath.has(file)) || byPath.has('index.html');
   if (!hasRuntimeManifest) issues.push('Project is missing a recognizable runtime manifest or root index.html');

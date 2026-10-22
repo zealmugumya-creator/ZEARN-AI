@@ -303,7 +303,7 @@ test('project generation requires a non-offline model result before treating a s
 
 test('validates project JSON and JS syntax without executing project code', async () => {
   const valid = await validateProjectFiles([
-    { path: 'package.json', content: '{"type":"module","main":"src/main.js"}' },
+    { path: 'package.json', content: '{"type":"module","main":"src/main.js","scripts":{"test":"node --test"}}' },
     { path: 'README.md', content: '# Example\n\nInstall dependencies with npm install, start the application with npm start, and run the test suite with npm test. This project provides a runnable example.' },
     { path: 'src/main.js', content: 'export const ready = true;' },
     { path: 'tests/main.test.js', content: 'import { test } from "node:test"; import assert from "node:assert/strict"; test("works", () => { assert.equal(1 + 1, 2); });' },
@@ -312,7 +312,7 @@ test('validates project JSON and JS syntax without executing project code', asyn
   assert.ok(valid.checked.includes('JavaScript syntax (no code executed)'));
 
   const invalid = await validateProjectFiles([
-    { path: 'package.json', content: '{"main":"src/main.js"}' },
+    { path: 'package.json', content: '{"main":"src/main.js","scripts":{"test":"node --test"}}' },
     { path: 'README.md', content: '# Example\n\nInstall with npm install, run with npm start, and check it using npm test. This is a sample.' },
     { path: 'tests/main.test.js', content: 'test("works", () => { assert.equal(2 + 2, 4); });' },
     { path: 'src/main.js', content: 'const value = ;' },
@@ -339,6 +339,17 @@ test('project completeness gate rejects scaffolds with no runnable source or unf
   ]);
   assert.equal(unfinished.ok, false);
   assert.ok(unfinished.issues.some(issue => /unfinished implementation marker/.test(issue)));
+});
+
+test('Node projects with test files must declare a runnable package test command', async () => {
+  const result = await validateProjectFiles([
+    { path: 'package.json', content: '{"name":"complete-app","main":"src/main.js"}' },
+    { path: 'README.md', content: '# Complete app\n\nInstall dependencies using npm install, start with npm start, and run checks with npm test. Usage and setup details follow.' },
+    { path: 'src/main.js', content: 'export function add(a, b) { return a + b; }' },
+    { path: 'tests/main.test.js', content: 'import { test } from "node:test"; import assert from "node:assert/strict"; test("adds", () => { assert.equal(2 + 3, 5); });' },
+  ]);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some(issue => /scripts\.test command/.test(issue)));
 });
 
 test('adds an honest project manifest with detected commands and unrun test status', () => {
