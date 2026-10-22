@@ -117,3 +117,13 @@ This is the concise canonical session index. Historical implementation detail re
 - **Risk/blocker:** user secrets are unchanged; optional E2B/Daytona execution is separate, explicit and potentially billable. Existing untracked `server/scripts/` was left untouched. The configured Git hook silently exits nonzero; its contents were reviewed (only adds headers to newly added staged source files; this commit modified existing files), then only that inapplicable hook was bypassed for this commit.
 - **Next exact action:** perform one bounded, harmless end-to-end project build (no sandbox execution) if provider cost is acceptable; inspect its generated criteria, download/parse ZIP, verify `ZEARN_ACCEPTANCE.md`, static/runtime status, preview, and persisted completed-run checkpoint. Then benchmark multiple representative application and presentation requests. Do not infer project completeness from packaging success.
 - **Stage status:** **PASS** implementation, automated regression, build, push, and deployment; **NOT TESTED** real project-builder acceptance after the change.
+
+## 2026-10-22 — Node project test-command completeness gate
+
+- **Objective:** prevent Node application packages from passing static validation when tests exist but the project manifest has no runnable `scripts.test` command.
+- **Changes:** `validateProjectFiles` now rejects a missing/blank Node test script; the bounded repair prompt names the issue. Regression coverage confirms the invalid project is rejected and that valid syntax-test fixtures declare an executable test script.
+- **Commands/results:** focused backend project/client/runtime suite **41/41 passed**; full backend suite **252/252 passed** with loopback/browser integration; `node --check` for `projectBuilder.js` and `index.js` passed; `git diff --check` passed.
+- **Release:** `dfe847118954f7443bfd1c148adc48ae78ac22eb` pushed; Render `/health` verified exact revision healthy with DB `ok`. Client was unchanged in this backend-only increment; previous Pages response already verified the acceptance-report UI.
+- **Not tested:** no production AI project-build request was made, so repair behavior and final ZIP for a real request remain unverified. No sandbox run or paid model request was triggered.
+- **Next:** do one small, non-executing live project build if model-call cost is acceptable; inspect criteria extraction, ZIP report, preview, persisted run checkpoint. Continue to a multi-request benchmark only after that first acceptance. Preserve untracked `server/scripts/`.
+- **Stage status:** **PASS** code, tests, push and deployment; **NOT TESTED** end-to-end live project generation.

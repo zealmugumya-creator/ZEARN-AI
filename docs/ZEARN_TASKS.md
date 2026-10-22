@@ -4,9 +4,10 @@ Updated: 2026-10-22. The following checkpoint supersedes older connectivity stat
 
 ## Latest deployed acceptance improvement (2026-10-22)
 
-- **PASS deployed:** `4a7db6333cda1b477860fdc6f78e2691956505f5`; Render exact revision healthy with DB `ok`; Pages root HTTP 200 serves updated project-card acceptance text.
-- **PASS tests:** backend 251/251; focused project/client 35/35; client build 14 HTML + 10 PWA/static files.
+- **PASS deployed:** acceptance report commit `4a7db6333cda1b477860fdc6f78e2691956505f5` and follow-up test-command gate `dfe847118954f7443bfd1c148adc48ae78ac22eb`; Render reports exact latest code revision healthy with DB `ok`; Pages root HTTP 200 serves updated project-card acceptance text.
+- **PASS tests:** backend 252/252; focused project/client suites 35/35 then 41/41; client build 14 HTML + 10 PWA/static files.
 - Generated projects now contain `ZEARN_ACCEPTANCE.md`; criteria stay explicitly unverified, independently of static checks or generic test status. This improves transparency, not the substantive quality of generated software by itself.
+- Node app generation now requires an actual `scripts.test` command whenever a Node package and test files are present; missing command is a repairable validation failure.
 - **Next exact action:** one harmless end-to-end project-build acceptance using configured model, without sandbox execution unless cost/opt-in is confirmed. Verify the generated brief has concrete criteria, ZIP contains and validates the checklist, artifact event displays accurate status, and the owner-scoped completed-run checkpoint matches. If model use would incur a material unexpected cost, stop before sending the request.
 - Then benchmark several representative requests (small static app, authenticated API, presentation) against required files, criteria coverage, test/build status, preview behavior and iteration/edit support; record failures rather than imply pass. Keep untracked `server/scripts/` unchanged.
 

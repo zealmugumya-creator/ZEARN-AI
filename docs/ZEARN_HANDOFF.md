@@ -4,11 +4,12 @@ Updated: 2026-10-22. Read [current state](ZEARN_CURRENT_STATE.md), [tasks](ZEARN
 
 ## Latest result — project acceptance report deployed
 
-- Commit `4a7db6333cda1b477860fdc6f78e2691956505f5` is pushed to `origin/main`; Render `/health` reports the exact revision healthy with DB `ok`.
+- Code commits `4a7db6333cda1b477860fdc6f78e2691956505f5` and `dfe847118954f7443bfd1c148adc48ae78ac22eb` are pushed to `origin/main`; Render `/health` reports exact latest code revision `dfe8471` healthy with DB `ok`.
 - Cloudflare Pages `/` returned HTTP 200 and includes the updated project-card acceptance-verification text. This checks served content, not a Pages build SHA.
 - Project ZIPs now include `ZEARN_ACCEPTANCE.md` with explicit extracted criteria, static checks, optional sandbox command/result, and release steps. Criteria remain `Not verified` even when generic tests pass; the client identifies their status. The report is revalidated before packaging and run completion records the criteria count/status.
-- Verification: backend `npm test` **251/251 passed**, including real browser project-preview integration; `client npm run build` passed (14 HTML and 10 PWA/static files); focused project/client tests **35/35 passed**; Node syntax checks and `git diff --check` passed.
-- Next: run the acceptance report through a real project-build request using a harmless synthetic request (verify criteria extraction, ZIP contents, preview, execution status, and persisted run checkpoint). This uses a configured model and possibly E2B/Daytona only if explicit opt-in is selected; check expected cost before any paid external execution. Keep untracked `server/scripts/` untouched.
+- Verification: backend `npm test` **252/252 passed**, including real browser project-preview integration; `client npm run build` passed (14 HTML and 10 PWA/static files); focused project/client tests **35/35** for the acceptance-report stage and **41/41** after the Node test-script gate; Node syntax checks and `git diff --check` passed.
+- Follow-up quality gate: generated Node apps with test files must declare a non-empty `package.json` `scripts.test`; otherwise static validation fails and the bounded repair prompt includes this requirement. Regression test passes.
+- Next: run the acceptance report through a real project-build request using a harmless synthetic request (verify criteria extraction, ZIP contents, preview, execution status, and persisted run checkpoint). This uses a configured model and may incur provider charges; check cost before triggering it. Do not opt into E2B/Daytona execution unless needed and cost is understood. Keep untracked `server/scripts/` untouched.
 - Earlier learning acceptance remains documented below: one production model-free cycle inserted 3 source-backed facts. This does not imply model-weight training or consistent success on all topics.
 
 ## Latest continuation — release verification and measurable learning

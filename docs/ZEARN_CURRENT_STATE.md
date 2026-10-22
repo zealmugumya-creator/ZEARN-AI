@@ -4,11 +4,12 @@ Last verified: 2026-10-22. This top checkpoint supersedes older dated status cla
 
 ## Latest verified release — generated-project acceptance transparency (2026-10-22)
 
-- Commit `4a7db6333cda1b477860fdc6f78e2691956505f5` is pushed; Render `/health` returns that exact revision, `healthy`, DB `ok`.
+- Commits `4a7db6333cda1b477860fdc6f78e2691956505f5` and `dfe847118954f7443bfd1c148adc48ae78ac22eb` are pushed; Render `/health` returns latest code revision `dfe8471`, `healthy`, DB `ok`.
 - Cloudflare Pages root returns HTTP 200 and serves the new project acceptance status copy.
 - Generated project ZIPs now include `ZEARN_ACCEPTANCE.md` with extracted criteria marked `Not verified`, the static checks actually run, optional isolated execution outcome, and explicit pre-release steps. A successful generic test command does not automatically mark all user criteria passed.
 - Run completion checkpoint stores acceptance criteria count and honest status (`unverified` or `not_extracted`). Artifact payload includes the same bounded criteria statuses. Added final validation after inserting the report.
-- Tests: full backend **251/251 passed** with loopback/browser access; focused project/client suite **35/35 passed**; client build verified **14 HTML + 10 PWA/static files**. `git diff --check` and relevant Node syntax checks passed.
+- Node package projects now fail static validation if they include tests but omit a non-empty `scripts.test`; the bounded repair prompt calls out that requirement so ZEARN can correct it before packaging.
+- Tests: full backend **252/252 passed** with loopback/browser access; focused project/client suites **35/35**, then **41/41** after the test-command gate; client build verified **14 HTML + 10 PWA/static files**. `git diff --check` and relevant Node syntax checks passed.
 - Not yet tested against a production project-build request: live model generation of criteria, report inclusion in downloaded ZIP, and associated persisted run record. A model request may incur provider charges; sandbox execution is opt-in and may also incur charges.
 - Preserve the unrelated untracked `server/scripts/` directory.
 
