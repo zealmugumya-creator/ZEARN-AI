@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recordCuriosityAttempt } from '../curiosityPersistence.js';
+import { getCuriosityPersistenceStatus, recordCuriosityAttempt } from '../curiosityPersistence.js';
 import { collectCuriositySources, requestCuriosityRun } from '../curiosityEngine.js';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -20,13 +20,39 @@ test('curiosity attempts persist outcome, evidence links, and errors even when n
     sources: [{ url: 'https://docs.example.test/evidence' }],
     status: 'model_empty',
     error: 'Research model returned no extraction.',
+    extractionMode: 'not_run',
+    providerReported: '',
+    durationMs: 12,
+    sourceCount: 1,
+    factsExtracted: 0,
   });
 
-  assert.match(captured.sql, /INSERT INTO curiosity_log .*status, error_message/s);
+  assert.match(captured.sql, /INSERT INTO curiosity_log[\s\S]*extraction_mode, provider_reported, duration_ms, source_count, facts_extracted/);
   assert.deepEqual(captured.params, [
     'Why did learning return no facts?', '', 0,
     'https://docs.example.test/evidence', 'model_empty', 'Research model returned no extraction.',
+    'not_run', null, 12, 1, 0,
   ]);
+});
+
+test('curiosity telemetry is bounded, normalizes modes, and strips unsafe provider-label characters', async () => {
+  let captured;
+  await recordCuriosityAttempt(async (_sql, params) => { captured = params; }, {
+    question: 'bounded metrics', extractionMode: 'unexpected', providerReported: 'Groq\nSECRET\u0000',
+    durationMs: Number.MAX_SAFE_INTEGER, sourceCount: 99, factsExtracted: -4,
+  });
+  assert.equal(captured[6], 'not_run');
+  assert.equal(captured[7], 'GroqSECRET');
+  assert.equal(captured[8], 24 * 60 * 60 * 1000);
+  assert.equal(captured[9], 5);
+  assert.equal(captured[10], 0);
+});
+
+test('curiosity does not report success when validated facts failed database persistence', () => {
+  assert.equal(getCuriosityPersistenceStatus({ extractionMode: 'model', saved: 0, persistenceFailures: 1 }), 'persistence_error');
+  assert.equal(getCuriosityPersistenceStatus({ extractionMode: 'extractive', saved: 1, persistenceFailures: 1 }), 'partial_persistence');
+  assert.equal(getCuriosityPersistenceStatus({ extractionMode: 'extractive', saved: 1, persistenceFailures: 0 }), 'completed_extractive');
+  assert.equal(getCuriosityPersistenceStatus({ extractionMode: 'model', saved: 0, persistenceFailures: 0 }), 'completed');
 });
 
 test('admin research request queues its topic and invokes the bounded cycle immediately', async () => {
@@ -114,4 +140,17 @@ test('operational migration repairs old curiosity and crawl-cache schemas and cr
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS idx_crawl_cache_url_unique/i);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.zearn_artifacts/i);
   assert.match(migration, /content BYTEA NOT NULL/i);
+});
+
+test('curiosity telemetry migration is additive and reports measured source, claim, provider and latency fields', async () => {
+  const migration = await readFile(path.resolve(testDir, '../../services/database/migrations/20261022_001_curiosity_cycle_telemetry.sql'), 'utf8');
+  for (const column of ['extraction_mode', 'provider_reported', 'duration_ms', 'source_count', 'facts_extracted']) {
+    assert.match(migration, new RegExp(`ADD COLUMN IF NOT EXISTS ${column}`, 'i'));
+  }
+  const engine = await readFile(path.resolve(testDir, '../curiosityEngine.js'), 'utf8');
+  assert.match(engine, /supported_claims_extracted/);
+  assert.match(engine, /latest_duration_ms/);
+  assert.match(engine, /latest_provider_reported/);
+  assert.match(engine, /as persistence_failures/);
+  assert.match(engine, /persistence_error', 'partial_persistence/);
 });

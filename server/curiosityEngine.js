@@ -10,7 +10,7 @@
 import { getPool } from './db.js';
 import { searchOpenAlex, searchWeb, searchWikipediaWithDiagnostics } from './webCrawler.js';
 import { extractiveSourcedFacts, filterSourcedFacts } from './learningSafety.js';
-import { recordCuriosityAttempt } from './curiosityPersistence.js';
+import { getCuriosityPersistenceStatus, recordCuriosityAttempt } from './curiosityPersistence.js';
 import { formatSourceDiagnostics } from './webSearchUtils.js';
 import { mergeCuriosityQuestions } from './curiosityTopics.js';
 
@@ -120,11 +120,21 @@ export async function setupCuriosityTables() {
       source TEXT,
       status TEXT NOT NULL DEFAULT 'completed',
       error_message TEXT,
+      extraction_mode TEXT NOT NULL DEFAULT 'not_run',
+      provider_reported TEXT,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      source_count INTEGER NOT NULL DEFAULT 0,
+      facts_extracted INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
     ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS source TEXT;
     ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed';
     ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS error_message TEXT;
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS extraction_mode TEXT NOT NULL DEFAULT 'not_run';
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS provider_reported TEXT;
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS duration_ms INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS source_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE curiosity_log ADD COLUMN IF NOT EXISTS facts_extracted INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS zearn_thoughts (
       id SERIAL PRIMARY KEY,
       thought TEXT NOT NULL,
@@ -208,9 +218,17 @@ export async function runCuriosityLoop(callAI) {
   isLearning = true;
   let question = '';
   let attemptRecorded = false;
+  const startedAt = Date.now();
+  let sourceCount = 0;
+  let factsExtracted = 0;
+  let extractionMode = 'not_run';
+  let providerReported = '';
   const recordAttempt = async (details) => {
     try {
-      await recordCuriosityAttempt((sql, params) => pool.query(sql, params), { question, ...details });
+      await recordCuriosityAttempt((sql, params) => pool.query(sql, params), {
+        question, sourceCount, factsExtracted, extractionMode, providerReported,
+        durationMs: Date.now() - startedAt, ...details,
+      });
       attemptRecorded = true;
     } catch (error) {
       console.error('[Curiosity] Could not persist cycle:', error.message);
@@ -226,6 +244,7 @@ export async function runCuriosityLoop(callAI) {
     // Prefer live general-web and encyclopedia results, then try OpenAlex when
     // public search is challenged or exact-phrase lookups find no page.
     const { sources: uniqueSources, diagnostics: sourceDiagnostics } = await collectCuriositySources(question);
+    sourceCount = uniqueSources.length;
     const sourceText = uniqueSources.map((s, i) => `[Source ${i + 1}] ${s.title}\nURL: ${s.url}\nEvidence: ${s.text}`).join('\n\n');
 
     if (!sourceText || sourceText.length < 30) {
@@ -255,11 +274,13 @@ export async function runCuriosityLoop(callAI) {
         facts = filterSourcedFacts(JSON.parse(match[0]), uniqueSources);
       }
     } catch {}
-    let extractionMode = 'model';
+    extractionMode = 'model';
     if (!facts.length) {
       extractionMode = 'extractive';
       facts = filterSourcedFacts(extractiveSourcedFacts(question, uniqueSources), uniqueSources);
     }
+    factsExtracted = facts.length;
+    providerReported = typeof extractResult?.provider === 'string' ? extractResult.provider : '';
     if (!facts.length) {
       console.warn(`[Curiosity] No source-validated claims were extractable for: "${question}"`);
       await recordAttempt({ sources: uniqueSources, status: 'model_empty', error: 'No supported model or extractive claims were available.' });
@@ -267,6 +288,7 @@ export async function runCuriosityLoop(callAI) {
     }
 
     let saved = 0;
+    let persistenceFailures = 0;
     for (const fact of facts) {
       try {
         const stored = await pool.query(
@@ -275,7 +297,7 @@ export async function runCuriosityLoop(callAI) {
           [fact.fact, fact.source_url, fact.confidence, fact.category || 'general']
         );
         if (stored.rowCount > 0) saved++;
-      } catch {}
+      } catch { persistenceFailures++; }
     }
 
     // Log the curiosity
@@ -286,7 +308,8 @@ export async function runCuriosityLoop(callAI) {
       answer,
       factsLearned: saved,
       sources: uniqueSources,
-      status: extractionMode === 'extractive' ? 'completed_extractive' : 'completed',
+      status: getCuriosityPersistenceStatus({ extractionMode, saved, persistenceFailures }),
+      error: persistenceFailures ? 'One or more supported facts could not be persisted.' : '',
     });
 
     const outcome = saved > 0 ? `${saved} new facts saved` : facts.length > 0 ? `${facts.length} supported facts were already stored` : 'no supported facts extracted';
@@ -408,9 +431,18 @@ export async function getCuriosityStats() {
              COALESCE(SUM(facts_learned), 0) as total_facts_from_curiosity,
              COUNT(*) FILTER (WHERE status = 'completed_extractive')::int as extractive_cycles,
              COALESCE(SUM(facts_learned) FILTER (WHERE status = 'completed_extractive'), 0) as extractive_facts_saved,
+             COUNT(*) FILTER (WHERE source_count > 0)::int as cycles_with_sources,
+             COALESCE(SUM(facts_extracted), 0)::int as supported_claims_extracted,
              MAX(created_at) as last_attempt_at,
-             COUNT(*) FILTER (WHERE status = 'error')::int as failed_attempts,
-             COUNT(*) FILTER (WHERE status = 'no_sources')::int as attempts_without_sources
+             COUNT(*) FILTER (WHERE status IN ('error', 'persistence_error', 'partial_persistence'))::int as failed_attempts,
+             COUNT(*) FILTER (WHERE status IN ('persistence_error', 'partial_persistence'))::int as persistence_failures,
+             COUNT(*) FILTER (WHERE status = 'no_sources')::int as attempts_without_sources,
+             (SELECT status FROM curiosity_log ORDER BY created_at DESC, id DESC LIMIT 1) as latest_status,
+             (SELECT extraction_mode FROM curiosity_log ORDER BY created_at DESC, id DESC LIMIT 1) as latest_extraction_mode,
+             (SELECT provider_reported FROM curiosity_log ORDER BY created_at DESC, id DESC LIMIT 1) as latest_provider_reported,
+             (SELECT duration_ms FROM curiosity_log ORDER BY created_at DESC, id DESC LIMIT 1) as latest_duration_ms,
+             (SELECT source_count FROM curiosity_log ORDER BY created_at DESC, id DESC LIMIT 1) as latest_source_count,
+             (SELECT facts_extracted FROM curiosity_log ORDER BY created_at DESC, id DESC LIMIT 1) as latest_facts_extracted
       FROM curiosity_log
     `);
     return {

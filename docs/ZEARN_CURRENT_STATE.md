@@ -2,6 +2,15 @@
 
 Last verified: 2026-10-22. This top checkpoint supersedes older dated status claims later in this historical document. Detailed architecture is in [the engineering audit](audit/ZEARN_CURRENT_ARCHITECTURE.md); current scenario status is in [the acceptance matrix](audit/ZEARN_CAPABILITY_MATRIX.md).
 
+## Release and learning telemetry checkpoint (2026-10-22)
+
+- **Verified deployed release:** commit `57daddfbaf80c75878d9cf8ee26fda83474c0b74` is on `origin/main`; Render `/health` reports the same revision healthy. Pages `/admin` returned HTTP 200 with the updated diagnostics copy. This is route/content verification, not a source-revision attestation for Pages.
+- **Current local follow-up:** curiosity cycles now capture bounded extraction mode, reported provider label, elapsed milliseconds, source count and validated claims extracted, separately from newly inserted facts. Database insert failures are logged as `persistence_error` or `partial_persistence`, not falsely called completed. `/genesis/status` aggregates source-backed cycles, extracted claims and persistence failures and reports the latest measured cycle. No prompt, provider key, user conversation or raw model response is added by this telemetry change.
+- **Schema:** runtime startup adds the five columns idempotently; migration `20261022_001_curiosity_cycle_telemetry.sql` is additive. The migration has not been applied/verified against the live database yet; the next Render startup should exercise runtime DDL, but live logs/schema need confirmation.
+- **Tests:** focused curiosity/learning tests **18/18 passed**; full backend suite with loopback/browser access **249/249 passed**; both changed server modules pass `node --check`; client build passes (14 HTML pages, 10 PWA/static files). A restricted full-suite run had expected loopback/browser failures; the permission-enabled run is the release result.
+- **Current working changes:** learning telemetry and its tests/migration are in progress locally, not yet committed or deployed. Existing untracked `server/scripts/` remains untouched.
+- **Still not verified:** a live autonomous research cycle with non-zero newly saved facts under this telemetry, real local-model inference and production vision. No production secrets/configurations were inspected or changed.
+
 ## MicroDuck transfer and vision-evaluation checkpoint (2026-10-22)
 
 - Reviewed user-provided `F:\microduck-main.zip` and upstream source. MicroDuck's RL policies are sensor-to-action robot controllers trained in a separate MuJoCo/PPO project and exported to ONNX; its detection models are task-specific, not a general VLM. No MicroDuck source/model was copied into ZEARN. See [reuse review](audit/MICRODUCK_REUSE_REVIEW.md).

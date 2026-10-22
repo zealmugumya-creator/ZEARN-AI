@@ -74,7 +74,7 @@ test('model-free research deduplicates evidence and enforces the output limit', 
 test('curiosity status exposes model-free cycles and newly saved facts as measured counts', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../curiosityEngine.js', import.meta.url), 'utf8');
-  assert.match(source, /status: extractionMode === 'extractive' \? 'completed_extractive' : 'completed'/);
+  assert.match(source, /getCuriosityPersistenceStatus\(\{ extractionMode, saved, persistenceFailures \}\)/);
   assert.match(source, /as extractive_cycles/);
   assert.match(source, /as extractive_facts_saved/);
 });

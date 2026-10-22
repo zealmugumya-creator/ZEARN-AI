@@ -2,6 +2,14 @@
 
 Updated: 2026-10-22. Read [current state](ZEARN_CURRENT_STATE.md), [tasks](ZEARN_TASKS.md), and [decisions](ZEARN_DECISIONS.md). Older entries in the audit documents are historical and may be superseded by the current-state checkpoint.
 
+## Latest continuation — release verification and measurable learning
+
+- Verified and pushed commit `57daddfbaf80c75878d9cf8ee26fda83474c0b74`; Render health reports the same revision healthy. Pages `/admin` returned HTTP 200 and updated diagnostic copy.
+- Current local stage adds safely bounded curiosity-cycle telemetry: extraction mode, reported provider label, duration, sources and supported claims, separated from newly saved facts. Persistence failures now produce explicit `persistence_error`/`partial_persistence` states; additive migration included.
+- Verification: focused tests **18/18**, full backend suite **249/249** with loopback/browser access, changed-module syntax checks pass, and client build verifies **14 HTML + 10 PWA/static files**.
+- Pending: commit/push/deploy this telemetry stage, verify the next live Render revision and runtime schema/startup, then trigger or observe one bounded cycle and confirm telemetry and actual fact-count delta. Do not claim learning success if zero facts were newly persisted. No live secrets/configuration changed. Preserve untracked `server/scripts/`.
+- Vision remains **NOT TESTED** against a running local model in this session; the previous resource warning still stands. Don't start large local models until resources are checked.
+
 ## Latest continuation — MicroDuck-inspired learning/vision
 
 Read [MicroDuck reuse review](audit/MICRODUCK_REUSE_REVIEW.md). MicroDuck's RL movement policies and task-specific ONNX detectors are not the same model class as ZEARN's general vision/chat models; nothing from its archive was copied. A bounded curiosity-question queue helper and a synthetic-vision answer evaluator are implemented. The evaluator checks expected red/circular details and a small known-absent claim list; it is a narrow heuristic, not a broad quality guarantee. Full backend suite: 246/246 passed; backend syntax and client build passed. Current read-only PC snapshot: 1,793 MiB free RAM, 2.02 GiB free system-drive space, and no Ollama process; do not run the 3.3 GB Qwen model or start services in this state. No live model inference, push, or deploy performed. Next: after freeing resources and intentionally starting the local inference service, run the synthetic evaluator against a local candidate only if resources permit; expand to multiple held-out fixtures and add a versioned skill candidate lifecycle with isolated evaluation and human promotion.

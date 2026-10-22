@@ -2,6 +2,14 @@
 
 Updated: 2026-10-22. The following checkpoint supersedes older connectivity status below; retain those entries as historical context only. See [the capability matrix](audit/ZEARN_CAPABILITY_MATRIX.md) and [strengthening roadmap](roadmap/ZEARN_CAPABILITY_STRENGTHENING_PLAN.md).
 
+## Newest stage (2026-10-22)
+
+- **PASS:** prior commit `57daddfbaf80c75878d9cf8ee26fda83474c0b74` is pushed and Render `/health` reports that revision healthy; Pages `/admin` route/content check returned HTTP 200.
+- **Local implementation awaiting packaging:** curiosity-cycle telemetry records extraction mode, provider-reported label, duration, evidence-source count, validated extracted claims and newly inserted facts as separate measurements. Persistence failures are explicit, not counted as completed learning. Additive migration included. No prompts, secrets, user messages or raw responses are included in telemetry.
+- **PASS locally:** focused learning/persistence tests 18/18; full backend suite 249/249 with loopback/browser access; changed server syntax; client build (14 HTML/10 PWA-static files).
+- **Next:** stage/commit/push and verify telemetry deployment, then inspect the production schema/startup and perform a bounded learning cycle only if the protected admin action is safely available. Compare actual knowledge fact count before/after; zero newly inserted facts means no learning success. Keep secrets out of logs/chat.
+- **NOT TESTED:** live DB migration application, live telemetry payload, local vision inference and production vision quality. Existing untracked `server/scripts/` must remain untouched.
+
 ## Current priority checkpoint (2026-10-22)
 
 - **PASS locally:** truthful provider states, admin UI rendering, pinned sentinel-based text tests, local-only text/image policy, and local gateway timeout cancellation are implemented and covered by regression tests.
