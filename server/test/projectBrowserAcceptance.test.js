@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import docAgent from '../docAgent.js';
-import { extractProjectArchive, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectAcceptanceReport, extractProjectArchive, validateProjectFiles } from '../projectBuilder.js';
 import { clearProjectPreviewsForTest, createProjectPreview, removeProjectPreview } from '../projectPreview.js';
 import { registerPatchRoutes } from '../serverPatch.js';
 
@@ -86,9 +86,23 @@ window.addEventListener('load', () => { document.querySelector('#name').value = 
     { path: 'tests/app.test.js', content: 'test("greeting behavior", () => { const greeting = name => `Hello, ${name}!`; assert.equal(greeting("ZEARN"), "Hello, ZEARN!"); });' },
   ];
 
-  archive = await docAgent.generateProjectArchive({ title: 'ZEARN browser acceptance', files, userId: 'browser-acceptance' });
+  const initialValidation = await validateProjectFiles(files);
+  assert.equal(initialValidation.ok, true, initialValidation.issues.join('; '));
+  const acceptanceCriteria = ['The greeting form responds to the entered name.', 'The page remains usable on a mobile viewport.'];
+  const packagedFiles = addProjectAcceptanceReport({
+    files,
+    criteria: acceptanceCriteria,
+    staticChecks: initialValidation.checked,
+    execution: { status: 'not-requested' },
+  });
+  archive = await docAgent.generateProjectArchive({ title: 'ZEARN browser acceptance', files: packagedFiles, userId: 'browser-acceptance' });
   const recovered = await extractProjectArchive(await (await import('node:fs/promises')).readFile(archive.path));
-  assert.deepEqual(recovered.map(file => file.path).sort(), files.map(file => file.path).sort());
+  assert.deepEqual(recovered.map(file => file.path).sort(), packagedFiles.map(file => file.path).sort());
+  const acceptanceReport = recovered.find(file => file.path === 'ZEARN_ACCEPTANCE.md')?.content || '';
+  assert.match(acceptanceReport, /The greeting form responds to the entered name/);
+  assert.match(acceptanceReport, /The page remains usable on a mobile viewport/);
+  assert.equal((acceptanceReport.match(/\*\*Not verified\*\*/g) || []).length, acceptanceCriteria.length);
+  assert.match(acceptanceReport, /Status: \*\*not-requested\*\*/);
   const validation = await validateProjectFiles(recovered);
   assert.equal(validation.ok, true, validation.issues.join('; '));
 
