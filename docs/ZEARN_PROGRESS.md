@@ -137,3 +137,11 @@ This is the concise canonical session index. Historical implementation detail re
 - **Not tested:** production provider-backed generation and durable owner-scoped run checkpoint from a live project build; no model or sandbox request made.
 - **Next:** one small live project-build request may incur AI provider charges. Before triggering, confirm acceptable provider cost; keep sandbox execution off. Verify exact output artifact/report/checkpoint/preview and truthful status. Continue benchmark cases only after observing a real generated artifact.
 - **Stage status:** **PASS** synthetic ZIP/report/browser regression; **NOT TESTED** production LLM-generated artifact acceptance.
+
+## 2026-10-22 — Local model/gateway readiness check
+
+- **Objective:** determine whether a local no-provider-cost model path can safely run the next project-build acceptance.
+- **Read-only checks:** Windows reported Ollama running; `/api/tags` returned `qwen3-vl:4b`, `qwen2.5:7b`, `moondream:latest`, `nomic-embed-text:latest`, `llama3.2-vision:latest`, and `llama3.2:latest`. Available RAM **841 MiB**, C: free **1.17 GiB**. Request to gateway `127.0.0.1:11435` failed to connect.
+- **Action taken:** no model load, service restart, model download, or authenticated gateway call; resource headroom is too small and the protected gateway is offline. The failed unauthenticated gateway probe returned connection failure (HTTP 000 via curl), not a verified 401.
+- **Next:** after freeing resources and the owner bringing up the secured gateway through its safe secret source, first re-check unauthenticated rejection and only then run a synthetic, bounded local prompt if RAM/disk permit. Otherwise ask for approval for one hosted provider request before triggering it; do not silently incur possible charges.
+- **Stage status:** **PASS** read-only readiness diagnostics; **BLOCKED / NOT TESTED** local inference and production project build.

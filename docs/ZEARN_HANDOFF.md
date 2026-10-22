@@ -11,6 +11,7 @@ Updated: 2026-10-22. Read [current state](ZEARN_CURRENT_STATE.md), [tasks](ZEARN
 - Follow-up quality gate: generated Node apps with test files must declare a non-empty `package.json` `scripts.test`; otherwise static validation fails and the bounded repair prompt includes this requirement. Regression test passes.
 - Next: run the acceptance report through a real project-build request using a harmless synthetic request (verify criteria extraction, ZIP contents, preview, execution status, and persisted run checkpoint). This uses a configured model and may incur provider charges; check cost before triggering it. Do not opt into E2B/Daytona execution unless needed and cost is understood. Keep untracked `server/scripts/` untouched.
 - Earlier learning acceptance remains documented below: one production model-free cycle inserted 3 source-backed facts. This does not imply model-weight training or consistent success on all topics.
+- Local no-cost test path is currently unavailable: Ollama process/API is up and lists the installed models, but the PC has 841 MiB RAM and 1.17 GiB free C:, while protected gateway port 11435 is offline. Do not load a model or restart the gateway under this snapshot.
 
 ## Latest continuation — release verification and measurable learning
 
