@@ -4,11 +4,11 @@ Updated: 2026-10-22. The following checkpoint supersedes older connectivity stat
 
 ## Newest stage (2026-10-22)
 
-- **PASS:** prior commit `57daddfbaf80c75878d9cf8ee26fda83474c0b74` is pushed and Render `/health` reports that revision healthy; Pages `/admin` route/content check returned HTTP 200.
-- **Local implementation awaiting packaging:** curiosity-cycle telemetry records extraction mode, provider-reported label, duration, evidence-source count, validated extracted claims and newly inserted facts as separate measurements. Persistence failures are explicit, not counted as completed learning. Additive migration included. No prompts, secrets, user messages or raw responses are included in telemetry.
-- **PASS locally:** focused learning/persistence tests 18/18; full backend suite 249/249 with loopback/browser access; changed server syntax; client build (14 HTML/10 PWA-static files).
-- **Next:** stage/commit/push and verify telemetry deployment, then inspect the production schema/startup and perform a bounded learning cycle only if the protected admin action is safely available. Compare actual knowledge fact count before/after; zero newly inserted facts means no learning success. Keep secrets out of logs/chat.
-- **NOT TESTED:** live DB migration application, live telemetry payload, local vision inference and production vision quality. Existing untracked `server/scripts/` must remain untouched.
+- **PASS deployed:** `5f6a7a0903e17cd94dc2c4a764878d7f92819102`; Render `/health` matches, DB is `ok`, and `/genesis/status` returns the new live telemetry. Pages `/admin` prior route/content check returned HTTP 200.
+- **Learning outcome:** post-deploy cycle had 5 sources, zero validated claims and zero new facts (`model_empty`, extractive fallback, 8,422 ms). Overall cumulative curiosity facts = 22; do not mistake that historical count for this run's progress.
+- **PASS locally:** focused tests 18/18; full backend suite 249/249 with loopback/browser access; changed server syntax; client build (14 HTML/10 PWA-static files).
+- **Next P0:** reproduce real search-result snippet shapes in extractor tests, add reason-count-only diagnostics for rejected evidence, and improve source matching without weakening HTTPS provenance/relevance/instruction defenses. Acceptance: supported claim fixture saves once; irrelevant/instruction-like fixtures remain rejected; database failure is explicit; then a bounded live cycle must show actual fact-count delta >0 before calling it a learning success.
+- **NOT TESTED:** repeatable live learning quality, local vision inference and production vision quality. Existing untracked `server/scripts/` must remain untouched.
 
 ## Current priority checkpoint (2026-10-22)
 
