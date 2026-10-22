@@ -96,3 +96,12 @@ This is the concise canonical session index. Historical implementation detail re
 - **Verification:** focused learning/persistence suite **19/19 pass**; full backend suite with loopback/browser access **250/250 pass**; `node --check` on `learningSafety.js` and `curiosityEngine.js` passes. Not yet committed/pushed/deployed. Existing `server/scripts/` untouched.
 - **Next:** commit/push, wait for Render deployment, check health revision and observe the next scheduled curiosity result. Report positive learning only if supported facts are actually inserted (fact-count delta >0).
 - **Stage status:** **PASS** locally; production learning result after this fix **NOT TESTED**.
+
+## 2026-10-22 — Live learning acceptance after extractor fix
+
+- **Release:** `624b6f48fd439f83deb8997a4f3fd78f0a2a0398` is on `origin/main`; Render health reports the same SHA healthy with DB `ok`.
+- **Observed result:** public `/genesis/status` before cycle showed knowledge count 14,617. After deployment startup cycle: 5 HTTPS sources, 3 supported claims, 3 newly saved facts, 8,567 ms, status `completed_extractive`, and 0 persistence failures. Follow-up knowledge count was 14,620 (+3), matching the curiosity saved-fact telemetry.
+- **Interpretation:** this is direct evidence one model-free, cited-fact learning cycle works end-to-end. It is not model-weight training and not proof all future topics/cycles will succeed.
+- **Tests:** complete backend suite 250/250 with loopback/browser access; focused extractor/persistence suite 19/19; relevant Node syntax checks pass. No client rebuild was needed for this backend-only stage.
+- **Next:** project-generation quality benchmark with criteria/files/build/test/preview truthfulness; continue adding research snippet fixtures. Keep source transfer and execution opt-in safeguards intact.
+- **Stage status:** **PASS** implementation, tests, deployment and one live learning-cycle acceptance.

@@ -2,6 +2,14 @@
 
 Last verified: 2026-10-22. This top checkpoint supersedes older dated status claims later in this historical document. Detailed architecture is in [the engineering audit](audit/ZEARN_CURRENT_ARCHITECTURE.md); current scenario status is in [the acceptance matrix](audit/ZEARN_CAPABILITY_MATRIX.md).
 
+## Latest verified production learning cycle (2026-10-22)
+
+- Extractor fix commit `624b6f48fd439f83deb8997a4f3fd78f0a2a0398` is on `origin/main`; Render `/health` reports that exact revision healthy with DB `ok`.
+- Before deploy, live knowledge count was 14,617. The startup curiosity cycle after deploy completed in 8,567 ms: 5 HTTPS sources, 3 validated exact-source claims, **3 newly inserted facts**, status `completed_extractive`, and 0 persistence failures. Live count became 14,620, matching the reported +3 delta.
+- This verifies one real model-free, source-grounded production learning cycle. It does not prove all cycles succeed or that the model learned weights; ZEARN persisted 3 cited knowledge facts using exact source sentences.
+- Backend tests passed **250/250** with loopback/browser access. Existing untracked `server/scripts/` remains untouched.
+- Next: continue project-generation quality work with real measured criteria and truthful artifact/build/test outcomes; separately expand extractive research fixtures to more snippet formats while preserving source and injection controls.
+
 ## Release and learning telemetry checkpoint (2026-10-22)
 
 - **Verified deployed release:** commit `57daddfbaf80c75878d9cf8ee26fda83474c0b74` is on `origin/main`; Render `/health` reports the same revision healthy. Pages `/admin` returned HTTP 200 with the updated diagnostics copy. This is route/content verification, not a source-revision attestation for Pages.
@@ -9,9 +17,9 @@ Last verified: 2026-10-22. This top checkpoint supersedes older dated status cla
 - **Schema/release:** runtime startup adds the five columns idempotently; migration `20261022_001_curiosity_cycle_telemetry.sql` is additive. Commit `5f6a7a0903e17cd94dc2c4a764878d7f92819102` is now on `origin/main`; Render `/health` reports that exact revision healthy with DB `ok`. `/genesis/status` returns the new telemetry fields, confirming the live runtime query and schema are usable.
 - **Tests:** focused curiosity/learning tests **18/18 passed**; full backend suite with loopback/browser access **249/249 passed**; both changed server modules pass `node --check`; client build passes (14 HTML pages, 10 PWA/static files). A restricted full-suite run had expected loopback/browser failures; the permission-enabled run is the release result.
 - **Live learning check (2026-10-22):** post-deploy `/genesis/status` shows latest cycle `model_empty`, extraction mode `extractive`, 5 sources, 0 validated claims, and 0 newly saved facts for that cycle. Reported provider label was `CompatibleLLM`; elapsed 8,422 ms. This is evidence the metrics work, and evidence current research extraction needs improvement—not a learning success. The cumulative curiosity-saved total is 22; that is historical, not this cycle's delta. Overall knowledge fact count was 14,617 at probe time.
-- **Extractor follow-up (local, pending release):** the previous title-removal logic deleted a result title whenever a snippet merely started with those same words, even if there was no explicit title separator. It now removes a title only when a separator is present. Added source-safe rejection counts (invalid source, short/long sentence, instruction-like, irrelevant, accepted) that never retain rejected excerpt text. Full backend suite **250/250 passed** with loopback/browser access; focused suite 19/19 and changed module syntax checks pass. Not yet committed/deployed.
-- **Working tree:** telemetry is committed/deployed; the extractor follow-up is locally tested and pending release. Pre-existing untracked `server/scripts/` remains untouched.
-- **Still not verified:** repeatable live autonomous research with non-zero newly saved facts, real local-model inference and production vision. No production secrets/configurations were inspected or changed.
+- **Extractor fix deployed:** title removal now requires an explicit separator, preserving subject words when snippets start with the same title. Reason-count diagnostics do not retain excerpts. Commit `624b6f48fd439f83deb8997a4f3fd78f0a2a0398` is the live Render revision.
+- **Working tree:** both telemetry and extractor stages are committed/deployed; pre-existing untracked `server/scripts/` remains untouched.
+- **Still not verified:** repeatable success across topics, real local-model inference and production vision. No production secrets/configurations were inspected or changed.
 
 ## MicroDuck transfer and vision-evaluation checkpoint (2026-10-22)
 

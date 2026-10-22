@@ -2,6 +2,13 @@
 
 Updated: 2026-10-22. The following checkpoint supersedes older connectivity status below; retain those entries as historical context only. See [the capability matrix](audit/ZEARN_CAPABILITY_MATRIX.md) and [strengthening roadmap](roadmap/ZEARN_CAPABILITY_STRENGTHENING_PLAN.md).
 
+## Latest production acceptance (2026-10-22)
+
+- **PASS live learning cycle:** deployed extractor fix `624b6f48fd439f83deb8997a4f3fd78f0a2a0398`, health and DB both healthy. A bounded startup curiosity cycle used 5 sources, extracted 3 validated claims, inserted 3 new facts and raised knowledge count 14,617 → 14,620; 8,567 ms; 0 persistence failures.
+- **PASS regression:** full backend suite 250/250 with loopback/browser access. Explicit evidence rejection and title-prefix fixtures remain covered.
+- **Next priority:** project-generation acceptance benchmark against representative requests, scoring declared criteria, required files, honest build/test status and preview behavior. Follow with safe bounded repair only when real failing logs are persisted and execution caps are enforced.
+- Continue broader evidence-set coverage for research extraction; one successful cycle is not a claim of consistent self-learning.
+
 ## Newest stage (2026-10-22)
 
 - **PASS deployed:** `5f6a7a0903e17cd94dc2c4a764878d7f92819102`; Render `/health` matches, DB is `ok`, and `/genesis/status` returns the new live telemetry. Pages `/admin` prior route/content check returned HTTP 200.

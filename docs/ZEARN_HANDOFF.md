@@ -2,6 +2,13 @@
 
 Updated: 2026-10-22. Read [current state](ZEARN_CURRENT_STATE.md), [tasks](ZEARN_TASKS.md), and [decisions](ZEARN_DECISIONS.md). Older entries in the audit documents are historical and may be superseded by the current-state checkpoint.
 
+## Latest result — live learning acceptance passed
+
+- Extractor fix `624b6f48fd439f83deb8997a4f3fd78f0a2a0398` is deployed and healthy on Render with DB `ok`.
+- Observed one production startup cycle: 5 HTTPS sources, 3 validated claims, 3 newly inserted facts, 8,567 ms, `completed_extractive`, 0 persistence failures. Knowledge count moved from 14,617 to 14,620. This is a real model-free cited-fact learning pass, not model-weight training or a guarantee every cycle succeeds.
+- Test evidence: full backend suite 250/250 with loopback/browser access; extractor fixtures cover title-prefixed snippets, irrelevant, short, instruction-like and unsafe-source cases.
+- Next priority: instrument and improve generated project completeness/acceptance (files, criteria, build/test execution, preview), preserving the current policy that no generated app is declared complete without real build/test evidence. Keep untracked `server/scripts/` untouched.
+
 ## Latest continuation — release verification and measurable learning
 
 - Verified and pushed commit `57daddfbaf80c75878d9cf8ee26fda83474c0b74`; Render health reports the same revision healthy. Pages `/admin` returned HTTP 200 and updated diagnostic copy.
