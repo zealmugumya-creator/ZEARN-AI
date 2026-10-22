@@ -15,7 +15,7 @@ import https from 'https';
 import { createHash } from 'crypto';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getProviderOrder, getOpenRouterPlugins } from './taskRouter.js';
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
-import { getLastProviderTests, reportProviderAttempt, safeProviderErrorCategory } from './aiDiagnostics.js';
+import { getLastProviderTests, reportProviderAttempt, safeProviderErrorCategory, getProviderDiagnosticState } from './aiDiagnostics.js';
 
 // Treat whitespace-only Render variables as missing; otherwise a blank secret
 // accidentally saved as spaces is offered to an adapter as a real credential.
@@ -127,6 +127,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
   const sys  = trim(systemPrompt);
   const temp = options.temperature ?? getTemperature(userMessage, systemPrompt);
   const tried = [];
+  const localOnly = options.localOnly === true || /^(?:true|1|yes)$/i.test(e('AI_LOCAL_ONLY') || '');
 
   // ── Image attached: vision requires a vision-capable provider ──
   // Previously this whole options object (image, imageMime, temperature)
@@ -193,6 +194,14 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     if (togKey) providers.push({ id: 'together', name: 'Together (vision)', slot: 'TogetherVision',
       run: () => togetherVision(togKey, sys, userMessage, history, temp, options.image, mime, options) });
 
+    // A local-only privacy policy must apply to image requests too; never silently
+    // pass image data to a hosted provider when local inference is unavailable.
+    if (localOnly) providers.splice(0, providers.length, ...providers.filter(provider => provider.id === 'local'));
+
+    if (localOnly && providers.length === 0) {
+      return { response: 'Local-only mode is enabled and no local vision model is configured. This image was not sent to a hosted provider.', provider: 'offline' };
+    }
+
     if (providers.length === 0) {
       return {
         response: '⚠️ I received the image, but no vision model is configured. Add CUSTOM_LLM_MODEL_VISION with a vision-capable model, or configure a working OpenAI, Gemini, Grok, Anthropic, OpenRouter, Together, or local vision provider.',
@@ -239,6 +248,9 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
 
   // Explicit administrator probes pin one provider so another fallback
   // cannot make a broken credential look healthy.
+  if (localOnly && options.onlyProvider && options.onlyProvider !== 'local') {
+    return { response: 'Local-only mode is enabled; hosted-provider probes are blocked.', provider: 'offline' };
+  }
   if (options.onlyProvider === 'local') {
     if (!e('LOCAL_LLM_URL')) return { response: 'Local model is not configured.', provider: 'offline' };
     try {
@@ -270,6 +282,13 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       recordModelFailure('LocalLLM');
       console.error(`❌ Local LLM: ${safeProviderErrorCategory(err)} — falling back to cloud`);
     }
+  }
+
+  if (localOnly) {
+    return {
+      response: 'Local-only mode is enabled and local inference is unavailable. Configure and start the local model endpoint; ZEARN did not send this request to a hosted provider.',
+      provider: 'offline',
+    };
   }
 
   // Optional balanced mode spreads successful requests over configured providers.
@@ -415,7 +434,68 @@ export function getProviderStatus() {
   }
   const visionConfigured = !!(e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION'));
   rows.push({ id: 'custom_llm_vision', name: 'CompatibleLLM Vision', configured: visionConfigured, status: state('custom_llm_vision', 'CompatibleLLMVision', visionConfigured), model: e('CUSTOM_LLM_MODEL_VISION') || null, requiredEnv: ['CUSTOM_LLM_BASE_URL', 'CUSTOM_LLM_MODEL_VISION'] });
-  return rows;
+  return rows.map(row => {
+    const configurationError = getProviderConfigurationError(row.id, 'general');
+    const lastTest = getLastProviderTests()[row.id] || null;
+    return {
+      ...row,
+      configurationError,
+      diagnosticState: getProviderDiagnosticState({
+        configured: row.configured,
+        configurationError,
+        lastTest,
+      }),
+      lastTest,
+    };
+  });
+}
+
+function validateEndpoint(value, { production = process.env.NODE_ENV === 'production' } = {}) {
+  if (typeof value !== 'string' || !value.trim()) return 'Endpoint URL is missing.';
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const loopback = ['localhost', '127.0.0.1', '::1'].includes(host);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+      return 'Endpoint must use HTTP(S) and must not contain credentials, query parameters, or a fragment.';
+    }
+    if (production && url.protocol !== 'https:' && !loopback) return 'Remote provider endpoints must use HTTPS in production.';
+    return null;
+  } catch {
+    return 'Endpoint URL is invalid.';
+  }
+}
+
+function validateModelId(value) {
+  if (typeof value !== 'string' || !value.trim()) return 'Model identifier is missing.';
+  if (value.length > 160 || /[\u0000-\u001f\u007f]/.test(value)) return 'Model identifier is invalid.';
+  return null;
+}
+
+/** Validate only shape and required task capability; this does not test reachability or model existence. */
+export function getProviderConfigurationError(providerId, taskType = 'general', env = process.env) {
+  const task = String(taskType || 'general').toLowerCase();
+  if (providerId === 'local') {
+    const endpointError = validateEndpoint(env.LOCAL_LLM_URL, { production: env.NODE_ENV === 'production' });
+    if (endpointError) return endpointError;
+    const model = task === 'vision' ? env.LOCAL_VISION_MODEL || 'moondream:latest' : env.LOCAL_LLM_MODEL || 'qwen2.5:7b';
+    return task === 'vision' && !model ? 'A local vision model identifier is required for image probes.' : validateModelId(model);
+  }
+  if (providerId === 'custom_llm' || providerId === 'custom_llm_vision') {
+    const endpointError = validateEndpoint(env.CUSTOM_LLM_BASE_URL, { production: env.NODE_ENV === 'production' });
+    if (endpointError) return endpointError;
+    const model = providerId === 'custom_llm_vision' || task === 'vision'
+      ? env.CUSTOM_LLM_MODEL_VISION
+      : getConfiguredModel('custom_llm', task, env) || env.CUSTOM_LLM_MODEL || 'provider default';
+    return (providerId === 'custom_llm_vision' || task === 'vision') && !model
+      ? 'A vision-capable model identifier is required for image probes.'
+      : validateModelId(model);
+  }
+  if (task === 'vision' && providerId === 'groq' && !getConfiguredModel('groq', 'vision', env)) {
+    return 'Set GROQ_MODEL_VISION to a model that supports image input before testing vision.';
+  }
+  const model = getConfiguredModel(providerId, task, env);
+  return model ? validateModelId(model) : null;
 }
 
 export function getSelectedModelForProvider(providerName, taskType = 'general', hasImage = false) {

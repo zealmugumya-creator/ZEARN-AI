@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory } from '../aiDiagnostics.js';
+import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from '../aiDiagnostics.js';
 import { getReleaseRevision } from '../releaseRevision.js';
 
 test('health release revision accepts only a full Render Git SHA and never reflects arbitrary environment text', () => {
@@ -45,6 +45,28 @@ test('provider errors are categorized without echoing upstream content', () => {
   assert.equal(safeProviderErrorCategory(new Error('Timeout after 45s')), 'provider timed out');
   assert.equal(safeProviderErrorCategory(new Error('Configured model returned a text-only response')), 'configured model returned a text-only refusal');
   assert.equal(safeProviderErrorCategory(Object.assign(new TypeError('fetch failed'), { cause: { code: 'EACCES' } })), 'provider network connection failed');
+  assert.equal(safeProviderErrorCategory(new Error('HTTP 404: model does not exist')), 'model unavailable (HTTP 404)');
+  assert.equal(safeProviderErrorCategory(new Error('HTTP 404: path does not exist')), 'provider endpoint not found (HTTP 404)');
+});
+
+test('provider diagnostic state distinguishes configuration, untested, inference success, and actionable failures', () => {
+  assert.equal(getProviderDiagnosticState({ configured: false }), 'not-configured');
+  assert.equal(getProviderDiagnosticState({ configured: true }), 'not-tested');
+  assert.equal(getProviderDiagnosticState({ configured: true, configurationError: 'invalid URL' }), 'configuration-invalid');
+  assert.equal(getProviderDiagnosticState({ configured: true, lastTest: { success: true } }), 'inference-succeeded');
+  assert.equal(getProviderDiagnosticState({ configured: true, lastTest: { category: 'authentication/permission rejected (HTTP 401)' } }), 'authentication-failure');
+  assert.equal(getProviderDiagnosticState({ configured: true, lastTest: { category: 'model unavailable (HTTP 404)' } }), 'model-unavailable');
+  assert.equal(getProviderDiagnosticState({ configured: true, lastTest: { category: 'provider timed out' } }), 'inference-timeout');
+  assert.equal(getProviderDiagnosticState({ configured: true, lastTest: { category: 'provider network connection failed' } }), 'provider-unreachable');
+  assert.equal(getProviderDiagnosticState({ configured: true, lastTest: { category: 'provider quota or rate limit reached' } }), 'inference-failed');
+});
+
+test('text provider probes require the expected marker and never treat empty or unrelated output as success', () => {
+  assert.equal(isValidProviderProbeResponse('ZEARN_PROVIDER_TEST_OK'), true);
+  assert.equal(isValidProviderProbeResponse('Here is a general answer.'), false);
+  assert.equal(isValidProviderProbeResponse('  '), false);
+  assert.equal(isValidProviderProbeResponse({ text: 'ZEARN_PROVIDER_TEST_OK' }), false);
+  assert.equal(isValidProviderProbeResponse('I see a simple red circle.', 'vision'), true);
 });
 
 test('recent AI request traces retain bounded operational metadata only', () => {

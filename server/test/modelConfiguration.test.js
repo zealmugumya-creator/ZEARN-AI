@@ -3,7 +3,7 @@
 /** @test-environment node */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callAI, getProviderStatus } from '../aiProviders.js';
+import { callAI, getProviderStatus, getProviderConfigurationError } from '../aiProviders.js';
 
 const providerEnvNames = [
   'LOCAL_LLM_URL', 'LOCAL_LLM_MODEL', 'LOCAL_LLM_KEY', 'LOCAL_VISION_MODEL',
@@ -63,6 +63,24 @@ test('configured provider diagnostics show required variable names but never val
     assert.deepEqual(provider.requiredEnv, ['OPENROUTER_API_KEY']);
     assert.equal(JSON.stringify(provider).includes(sentinel), false);
   });
+});
+
+test('provider diagnostics distinguish malformed endpoint and task-specific vision configuration', () => {
+  assert.equal(getProviderConfigurationError('custom_llm', 'general', {
+    CUSTOM_LLM_BASE_URL: 'not a url', CUSTOM_LLM_KEY: 'hidden',
+  }), 'Endpoint URL is invalid.');
+  assert.equal(getProviderConfigurationError('custom_llm', 'general', {
+    CUSTOM_LLM_BASE_URL: 'https://user:password@example.test/v1',
+  }), 'Endpoint must use HTTP(S) and must not contain credentials, query parameters, or a fragment.');
+  assert.equal(getProviderConfigurationError('local', 'vision', {
+    LOCAL_LLM_URL: 'http://127.0.0.1:11434/v1', NODE_ENV: 'test',
+  }), null, 'the local vision adapter has an explicit moondream default');
+  assert.equal(getProviderConfigurationError('groq', 'vision', {
+    GROQ_API_KEY: 'hidden',
+  }), 'Set GROQ_MODEL_VISION to a model that supports image input before testing vision.');
+  assert.equal(getProviderConfigurationError('openrouter', 'general', {
+    OPENROUTER_MODEL_GENERAL: 'safe/model:free',
+  }), null);
 });
 
 test('provider defaults use the current Gemini Flash endpoint without calling a provider', async () => {

@@ -12,6 +12,7 @@ import { searchOpenAlex, searchWeb, searchWikipediaWithDiagnostics } from './web
 import { extractiveSourcedFacts, filterSourcedFacts } from './learningSafety.js';
 import { recordCuriosityAttempt } from './curiosityPersistence.js';
 import { formatSourceDiagnostics } from './webSearchUtils.js';
+import { mergeCuriosityQuestions } from './curiosityTopics.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -154,15 +155,7 @@ Return ONLY JSON array: ["question 1", "question 2"]`;
     const match = result.response.match(/\[[\s\S]*?\]/);
     if (match) {
       const questions = JSON.parse(match[0]);
-      questions.forEach(q => {
-        if (q && !curiosityQueue.includes(q)) {
-          curiosityQueue.push(q);
-        }
-      });
-      // Keep queue manageable
-      if (curiosityQueue.length > 50) {
-        curiosityQueue = curiosityQueue.slice(-40);
-      }
+      curiosityQueue = mergeCuriosityQuestions(curiosityQueue, questions, { maxAdd: 2 });
     }
   } catch (e) {
     // Non-fatal
@@ -312,11 +305,7 @@ export async function runCuriosityLoop(callAI) {
           const match = newQuestionsResult.response.match(/\[[\s\S]*?\]/);
           if (match) {
             const newQ = JSON.parse(match[0]);
-            newQ.forEach(q => {
-              if (q && typeof q === 'string' && !curiosityQueue.includes(q)) {
-                curiosityQueue.push(q);
-              }
-            });
+            curiosityQueue = mergeCuriosityQuestions(curiosityQueue, newQ, { maxAdd: 2 });
           }
         }
       } catch {}
@@ -335,19 +324,17 @@ export async function runCuriosityLoop(callAI) {
           const match = seedResult.response.match(/\[[\s\S]*\]/);
           if (match) {
             const questions = JSON.parse(match[0]);
-            questions.forEach(q => {
-              if (q && typeof q === 'string') curiosityQueue.push(q);
-            });
+            curiosityQueue = mergeCuriosityQuestions(curiosityQueue, questions, { maxAdd: 8 });
           }
         }
       } catch {}
     } else if (curiosityQueue.length < 5) {
-      curiosityQueue.push(
+      curiosityQueue = mergeCuriosityQuestions(curiosityQueue, [
         'What security checks should modern Node.js APIs run before deployment?',
         'How can PostgreSQL query performance be measured and improved?',
         'What are recent advances in open-weight language models?',
         'What digital services are improving access to education in East Africa?'
-      );
+      ], { maxAdd: 4 });
     }
 
   } catch (e) {

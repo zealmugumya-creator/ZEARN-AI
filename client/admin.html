@@ -282,8 +282,9 @@ function renderAIProviders(data){
   const selected=aiProviderSelect.value;
   aiProviderSelect.replaceChildren(new Option('Select configured provider',''));
   for(const p of rows){
-    const option=new Option(`${p.name} — ${p.configured?'configured':'not configured'}`,p.id);
-    option.disabled=!p.configured;
+    const invalid=p.diagnosticState==='configuration-invalid';
+    const option=new Option(`${p.name} — ${invalid?'configuration invalid':p.configured?'configured; not necessarily tested':'not configured'}`,p.id);
+    option.disabled=!p.configured||invalid;
     if(p.id==='custom_llm_vision'&&document.getElementById('ai-task').value!=='vision')option.disabled=true;
     aiProviderSelect.add(option);
   }
@@ -293,8 +294,21 @@ function renderAIProviders(data){
   if(!rows.length){body.innerHTML='<tr><td colspan="6">No providers configured.</td></tr>';return;}
   for(const p of rows){
     const test=p.lastTest;
+    const stateLabels={
+      'not-configured':'Not configured',
+      'configuration-invalid':'Configuration invalid',
+      'not-tested':'Configured · not tested',
+      'provider-unreachable':'Provider unreachable',
+      'authentication-failure':'Authentication failure',
+      'model-unavailable':'Model unavailable',
+      'inference-timeout':'Inference timed out',
+      'inference-succeeded':'Inference succeeded',
+      'inference-failed':'Inference failed',
+    };
+    const state=stateLabels[p.diagnosticState]||'Status unknown';
+    const detail=p.configurationError||(test?.category&&!test.success?test.category:'');
     const tr=document.createElement('tr');
-    for(const value of [p.name,p.model||'Not set',p.configured?p.status:'not configured',test?.testedAt?new Date(test.testedAt).toLocaleString():'Not tested',test?.latencyMs!=null?`${test.latencyMs} ms`:'—',test?(test.success?'Passed':test.category||'Failed'):'—']){
+    for(const value of [p.name,p.model||'Not set',detail?`${state} — ${detail}`:state,test?.testedAt?new Date(test.testedAt).toLocaleString():'Not tested',test?.latencyMs!=null?`${test.latencyMs} ms`:'—',test?(test.success?'Passed':test.category||'Failed'):'—']){
       const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
     }
     body.appendChild(tr);
@@ -309,9 +323,11 @@ async function loadAIDiagnostics(){
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);
     renderAIProviders(data);
+    const rows=Array.isArray(data.providers)?data.providers:[];
     const configured=rows.filter(provider=>provider.configured);
+    const invalid=rows.filter(provider=>provider.diagnosticState==='configuration-invalid').length;
     aiStatus.textContent=configured.length
-      ? `Routing: ${data.routingStrategy}. ${configured.length} provider configuration(s) found; a green state requires a successful inference test.`
+      ? `Routing: ${data.routingStrategy}. ${configured.length} provider configuration(s) found; ${invalid} invalid. “Configured” is not a health check; only a pinned successful inference test is green.`
       : 'No model provider is configured on the backend. In Render → zearn-backend → Environment, add a server-side key such as OPENROUTER_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY. For the local PC model, the backend needs the secured bridge URL; localhost on Render is not your PC. Never paste keys into this page or chat.';
   }catch(error){aiStatus.textContent=`Could not load diagnostics: ${error.message}`;}
 }

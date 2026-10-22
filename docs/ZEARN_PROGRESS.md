@@ -2,6 +2,41 @@
 
 This is the concise canonical session index. Historical implementation detail remains in [ZEARN_ENGINEERING_PROGRESS.md](../ZEARN_ENGINEERING_PROGRESS.md); current status is in [ZEARN_CURRENT_STATE.md](ZEARN_CURRENT_STATE.md).
 
+## 2026-10-22 — MicroDuck transfer review and bounded curiosity queue
+
+- **Objective:** assess the user-supplied MicroDuck source for reusable learning/vision designs and improve a concrete ZEARN learning weakness without copying robot-specific code.
+- **Repository state:** existing `main` worktree contained provider/gateway edits plus untracked audit/roadmap/architecture docs and `server/scripts/`; all preserved. No commits, push, deployment, or production changes.
+- **Research:** inspected the supplied ZIP's Apache-2.0 license, README, policy/runtime code, camera/sensor code, policy manifest and simulation docs; checked upstream repository, RL-repository overview and open issues. Findings and transfer boundaries are in [MICRODUCK_REUSE_REVIEW.md](audit/MICRODUCK_REUSE_REVIEW.md).
+- **Changed:** `server/curiosityTopics.js`, `server/curiosityEngine.js`, `server/test/curiosityTopics.test.js`, backend test command; added MicroDuck review and this entry.
+- **Implementation:** generated curiosity questions are now centrally normalized/deduplicated, limited to 3–200 characters, stripped of control-character inputs, capped per model response and held within a 50-item queue. This does not train model weights or establish that a saved fact is true.
+- **Verification:** after correcting one test expectation, focused curiosity/learning tests passed **11/11**; full backend suite passed **242/242, 0 skipped** with loopback permission; `npm run check` passed. Restricted suite initially reported 16 localhost-connect failures (224 passed), all cleared on the permission-enabled retry.
+- **Outstanding:** no compatible general MicroDuck vision-language model was identified; ZEARN still needs a model/vision fixture benchmark and candidate skill evaluation lifecycle. Physical-robot features are not applicable without hardware and a separately reviewed control boundary.
+
+## 2026-10-22 — truthful provider state, local-only routing, gateway timeout
+
+- **Objective:** continue implementation after audit without discarding existing work; prioritize provider diagnostics, safe fallback rules and gateway validation.
+- **Starting point:** branch `main`, HEAD `8c8a99f` and one commit ahead of `origin/main`; clean tracked worktree at start. Pre-existing untracked `server/scripts/` and audit/architecture/roadmap docs preserved. Changes remain uncommitted.
+- **Changed:** `server/aiDiagnostics.js`, `server/aiProviders.js`, `server/index.js`, `server/localModelGateway.js`, `server/test/localVisionSmoke.mjs`, `client/admin.html`, `server/.env.example`, four provider/gateway tests; updated current state, handoff, tasks, decisions, audit matrix/baseline, and this log.
+- **Implementation:** diagnostics distinguish not configured / invalid / not tested / inference succeeded / auth failure / model unavailable / timeout / unreachable / generic failure; model/endpoint configuration is validated; text probes require an expected marker and pin provider; admin UI indicates configured is not tested and now loads the diagnostics table without an out-of-scope variable reference. `AI_LOCAL_ONLY=true` or per-call `localOnly: true` blocks hosted fallback for text and images. Gateway has injected bounded timeout for tests, cancellation and sanitized error coverage.
+- **Commands/results:**
+  - `node --test test/aiDiagnostics.test.js test/modelConfiguration.test.js test/localModelAuth.test.js test/localModelGateway.test.js test/visionAnalysis.test.js` — **35 pass, 0 fail**, with loopback permission.
+  - `npm test` — **238 pass, 0 fail, 0 skipped**, with loopback permission; includes browser acceptance using a synthetic static project.
+  - `npm run check`, `npm run check:ai-diagnostics`, `node --check localModelGateway.js`, `node --check test/localModelGateway.test.js` — **pass**.
+  - Client `npm run build` — **pass**, verifies 14 HTML pages plus 10 PWA/static files.
+  - Read-only Ollama inventory/API check — initially sandbox-blocked; elevated read-only retry confirmed daemon/API reachable and model inventory without exposing secrets.
+- **Verified:** automated adapter/router/gateway contract tests, admin inline script parse via existing suite, syntax and client build. Secrets were not accessed. Existing running services/configs were untouched.
+- **Not verified:** active gateway running this source, Render/Pages release revision, production provider environment, production vision, or live hosted provider probes. Local moondream was tested but its output quality remains unaccepted.
+- **Risks/blockers:** Qwen candidate acceptance deferred because of low available RAM/disk. Current code is uncommitted and undeployed. Earlier documents include prior-state claims; current-state/handoff now explicitly supersede them.
+- **Next action:** after freeing PC resource pressure, run `node test/localVisionSmoke.mjs qwen3-vl:4b`, compare factuality and latency to moondream, then review the safe gateway refresh path. Do not restart the protected gateway or change production settings until approved.
+- **Stage result:** **PASS** — local code and automated verification; **PARTIAL** — moondream inference observed but not accepted for quality; **BLOCKED / NOT TESTED** — Qwen inference and production acceptance. No commit/push/deploy.
+
+### Local vision follow-up (same session)
+
+- Read-only elevated check confirmed Ollama 0.40.8 is running; inventory includes `moondream:latest` and `qwen3-vl:4b` (no secret values involved).
+- Synthetic generated-image `moondream:latest` request returned HTTP 200. Updated smoke script reports inference duration; a subsequent request took **6,708 ms**, identified a red circular/apple-like object but hallucinated extra details. Cold-load time was not isolated.
+- Qwen smoke test intentionally deferred after resource check showed **388 MiB free RAM** and **2.1 GiB free on C:**; avoid stressing the PC with 3.3 GB model inference under current pressure. Qwen is installed; prior timeout remains historical evidence only.
+- Production vision remains not tested. No Ollama/gateway/Render configuration was changed or restarted.
+
 ## 2026-10-18 — select compatible vision model and extend gateway allowlist
 
 - **Objective:** Replace the unusable Llama 3.2 Vision runtime with a stronger model supported by installed Ollama; avoid destructive downgrade.
@@ -31,3 +66,13 @@ This is the concise canonical session index. Historical implementation detail re
 - **Next exact action:** obtain a read-only provider-confirmed Render/Pages commit SHA. If available and aligned, review runtime settings and seek approval for a synthetic E2B smoke test; if the SHA cannot be proven or differs, record that and ask before any production change.
 - **Stage status:** **PASS** for local verification/handoff; **NOT TESTED** for deployed release acceptance. Deployment remains blocked pending owner approval and full release evidence.
 - Packaged as local commit `e4cb4cd`; not pushed, to avoid triggering the linked production auto-deploy before release checks are complete.
+# 2026-10-22 — Synthetic vision semantic acceptance checkpoint
+
+- **Objective:** add a measurable semantic gate to local vision smoke tests, following the transformation prompt's requirement to distinguish transport success from semantic correctness.
+- **Changes:** added `server/visionBenchmark.js` with an explicit narrow evaluator for the generated red-circle fixture; updated `server/test/localVisionSmoke.mjs` to report expected-attribute and known-absent-claim checks and return failure status when they fail; simplified the synthetic image to a red circle on a plain background so “apple” is clearly not an expected answer; added four deterministic tests and wired them into `npm test` / `npm run check:vision`.
+- **Commands/results:** `node --test test/visionBenchmark.test.js` — **4 passed**; full backend `npm test` with loopback permission — **246 passed, 0 failed, 0 skipped**; `npm run check`, `npm run check:vision`, `git diff --check`, and client `npm run build` — **passed** (14 HTML pages, 10 PWA/static files).
+- **Verified:** evaluator pass/fail decisions for expected color/shape, empty output, and known unsupported scene claims. The backend suite includes browser preview integration tests. No generated model response was tested in this session.
+- **Not verified:** Ollama currently reachable, PC resource levels, a current local model's semantic quality/latency, deployed server/app vision, hosted provider vision, or general vision accuracy.
+- **Risk/blocker:** read-only current snapshot is about 1,793 MiB free RAM and 2.02 GiB free disk; no Ollama process was found. This is insufficient evidence to safely run Qwen3-VL, and the daemon was not started. The evaluator is keyword-based and can miss paraphrases or flag negated words; use as a regression smoke signal only.
+- **Next action:** after the owner frees resources and intentionally starts the local model service, run the local synthetic vision smoke script only if resources permit. Record the actual response, model identifier, timing, and result. Next, expand fixtures/phrase matching and implement isolated, versioned skill-candidate evaluation with human promotion.
+- **Status:** implementation and automated regression **PASS**; real-model semantic benchmark **NOT TESTED**; deployment **NOT AUTHORIZED/NOT ATTEMPTED**.

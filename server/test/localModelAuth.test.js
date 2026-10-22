@@ -107,3 +107,34 @@ test('aborting a local model request stops the request instead of falling throug
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('AI_LOCAL_ONLY blocks hosted text and vision inference when local inference is unavailable', async () => {
+  const envKeys = [
+    'AI_LOCAL_ONLY', 'LOCAL_LLM_URL', 'LOCAL_LLM_MODEL', 'LOCAL_LLM_KEY', 'LOCAL_VISION_MODEL',
+    'LOCAL_LLM_CF_ACCESS_CLIENT_ID', 'LOCAL_LLM_CF_ACCESS_CLIENT_SECRET',
+    'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'GROQ_API_KEY_1', 'OPENROUTER_API_KEY',
+    'TOGETHER_API_KEY', 'GROK_API_KEY', 'ANTHROPIC_API_KEY', 'MISTRAL_API_KEY', 'COHERE_API_KEY',
+    'CUSTOM_LLM_BASE_URL', 'CUSTOM_LLM_KEY', 'CUSTOM_LLM_MODEL', 'CUSTOM_LLM_MODEL_VISION',
+  ];
+  const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+  try {
+    process.env.AI_LOCAL_ONLY = 'true';
+    for (const key of envKeys.filter(key => key !== 'AI_LOCAL_ONLY')) delete process.env[key];
+    process.env.OPENAI_API_KEY = 'test-key-that-must-not-be-used';
+
+    const text = await callAI('system', 'private text');
+    assert.equal(text.provider, 'offline');
+    assert.match(text.response, /did not send this request to a hosted provider/);
+
+    const vision = await callAI('system', 'describe this private image', [], {
+      image: Buffer.from('synthetic-test-image').toString('base64'), imageMime: 'image/png',
+    });
+    assert.equal(vision.provider, 'offline');
+    assert.match(vision.response, /image was not sent to a hosted provider/i);
+  } finally {
+    for (const key of envKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});

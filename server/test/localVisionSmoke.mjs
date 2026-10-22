@@ -6,6 +6,7 @@
  * Run: node test/localVisionSmoke.mjs [model-id]
  */
 import zlib from 'node:zlib';
+import { evaluateSyntheticVisionAnswer } from '../visionBenchmark.js';
 
 function makeSyntheticPng() {
   const width = 128;
@@ -16,12 +17,11 @@ function makeSyntheticPng() {
     for (let x = 0; x < width; x++) {
       const dx = x - 64;
       const dy = y - 70;
-      const redCircle = dx * dx / 1100 + dy * dy / 1300 < 1;
-      const greenLeaf = x > 65 && x < 90 && y > 28 && y < 50;
+      const redCircle = dx * dx / 1100 + dy * dy / 1100 < 1;
       const pixel = row + 1 + x * 3;
-      pixels[pixel] = redCircle ? 220 : greenLeaf ? 30 : 235;
-      pixels[pixel + 1] = redCircle ? 35 : greenLeaf ? 140 : 242;
-      pixels[pixel + 2] = redCircle ? 35 : greenLeaf ? 50 : 250;
+      pixels[pixel] = redCircle ? 220 : 235;
+      pixels[pixel + 1] = redCircle ? 35 : 242;
+      pixels[pixel + 2] = redCircle ? 35 : 250;
     }
   }
 
@@ -62,6 +62,7 @@ const controller = new AbortController();
 const timer = setTimeout(() => controller.abort(new Error('Local vision smoke test timed out')), 180_000);
 try {
   const image = makeSyntheticPng().toString('base64');
+  const inferenceStartedAt = performance.now();
   const response = await fetch('http://127.0.0.1:11434/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -80,7 +81,9 @@ try {
   if (!response.ok) throw new Error(`Ollama returned HTTP ${response.status}: ${JSON.stringify(result?.error || 'no error detail').slice(0, 200)}`);
   const answer = result?.choices?.[0]?.message?.content;
   if (typeof answer !== 'string' || !answer.trim()) throw new Error('Ollama returned no vision answer');
-  console.log(JSON.stringify({ status: response.status, requestedModel: model, actualModel: result.model, response: answer.slice(0, 400) }));
+  const benchmark = evaluateSyntheticVisionAnswer(answer);
+  console.log(JSON.stringify({ status: response.status, requestedModel: model, actualModel: result.model, inferenceMs: Math.round(performance.now() - inferenceStartedAt), benchmark, response: answer.slice(0, 400) }));
+  if (!benchmark.passed) process.exitCode = 1;
 } finally {
   clearTimeout(timer);
 }

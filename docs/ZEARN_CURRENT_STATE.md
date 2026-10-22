@@ -1,6 +1,28 @@
 # ZEARN current state
 
-Last verified: 2026-10-18. Detailed architecture is in [the engineering audit](../ZEARN_ENGINEERING_AUDIT.md); scenario-level status is in [the acceptance matrix](../ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md).
+Last verified: 2026-10-22. This top checkpoint supersedes older dated status claims later in this historical document. Detailed architecture is in [the engineering audit](audit/ZEARN_CURRENT_ARCHITECTURE.md); current scenario status is in [the acceptance matrix](audit/ZEARN_CAPABILITY_MATRIX.md).
+
+## MicroDuck transfer and vision-evaluation checkpoint (2026-10-22)
+
+- Reviewed user-provided `F:\microduck-main.zip` and upstream source. MicroDuck's RL policies are sensor-to-action robot controllers trained in a separate MuJoCo/PPO project and exported to ONNX; its detection models are task-specific, not a general VLM. No MicroDuck source/model was copied into ZEARN. See [reuse review](audit/MICRODUCK_REUSE_REVIEW.md).
+- Implemented a shared queue gate for model-generated curiosity topics: validates type/length/control characters, deduplicates case-insensitively, caps each response and total queue. This improves boundedness only; it is not model training or proof of knowledge quality.
+- Added a local synthetic-vision answer evaluator to the opt-in Ollama smoke check. It measures expected red/circular attributes and flags known absent scene/person claims; regression tests prove pass, missing-detail, unsupported-claim, and empty-output behavior. It is an intentionally narrow keyword heuristic, not general visual-semantic validation.
+- **Verification:** focused curiosity/learning tests previously passed **11/11**; full backend suite with loopback permission now passes **246/246, 0 skipped**; `npm run check` passes; benchmark tests pass **4/4**. Local Ollama inference was not run in this session.
+- **Still open:** run the benchmark against a real local vision model when PC resource availability can be safely measured; extend it to multiple held-out fixtures and measure latency/model provenance; versioned skill candidate evaluation/promotion is also open. No compatible MicroDuck model reuse demonstrated.
+- **Current PC snapshot (read-only, 2026-10-22):** Node reports about **1,793 MiB free RAM / 16,016 MiB total**, system drive has **2.02 GiB free**, and no `ollama` process was found. Do not attempt Qwen3-VL inference or start a local inference service in this state; the CIM query was denied but Node's read-only OS/filesystem query succeeded.
+
+## Current implementation checkpoint (2026-10-22)
+
+- **Git:** branch `main`, local HEAD `8c8a99f` (one commit ahead of `origin/main` at session start). This session has uncommitted changes in provider diagnostics/routing, admin UI and tests. Existing untracked `server/scripts/` and prior untracked audit/architecture/roadmap documents were preserved. No commit, push, production environment change or deployment was performed.
+- **Provider diagnostics:** changed provider records now distinguish configured, invalid configuration, not tested, successful inference, authentication/permission failure, unavailable model, timeout, unreachable provider and generic inference failure. Text probes require the sentinel response and pin the selected provider; setup validation reports safe categories only. `client/admin.html` shows these states and fixes a runtime scoping error in diagnostics loading.
+- **Privacy routing:** `AI_LOCAL_ONLY=true` (also `1`/`yes`) or per-request `localOnly: true` keeps text and image requests on local inference; hosted fallback and hosted pinned probes are blocked. When local inference is unavailable, ZEARN returns an explicit offline/setup response rather than transmitting the prompt/image to hosted providers.
+- **Local gateway:** remains loopback-only, bearer-authenticated, allowlisted, bounded and non-streaming. A new injected-timeout test proves the upstream is aborted and detailed upstream errors are not returned. This verifies source behavior with a mock; it does not assert that a running PC gateway process uses this revision.
+- **Verification:** focused provider/model/gateway/vision suite **35/35 passed** with loopback permissions; complete backend `npm test` **238/238 passed**; `npm run check` and `npm run check:ai-diagnostics` passed; client `npm run build` passed and verified 14 HTML entries plus 10 PWA/static files.
+- **Local vision:** a fresh synthetic geometric PNG test through Ollama 0.40.8 returned HTTP 200 from `moondream:latest`. A subsequent measured request completed in **6,708 ms** and described a red circular object, but also hallucinated extra scene details; quality is not yet accepted. First cold-load time was not separately instrumented. `qwen3-vl:4b` is installed but was **not run** because the PC had only 388 MiB free physical memory and 2.1 GiB free on C:; avoid a likely system-pressure event.
+- **Production vision:** not verified. No Ollama service, gateway process, Render setting, Cloudflare/Tailscale configuration or production service was started, changed or restarted. The live gateway’s active code/configuration remains unverified.
+- **Release state:** local code changes are uncommitted and undeployed. Production runtime, provider keys, live hosted calls, current Render/Pages revision and end-to-end PC vision are **NOT TESTED** here.
+
+Next: safely check actual free RAM/disk before running `node test/localVisionSmoke.mjs qwen3-vl:4b`; the previous resource snapshot is stale, and this environment denied the CIM memory query. If resources permit, record semantic benchmark result and latency, comparing with the prior moondream observation. Then review the protected gateway's active process/configuration path. Do not change production settings or deploy until a candidate is acceptable and gateway/app-level inference is verified.
 
 ## Repository and architecture
 

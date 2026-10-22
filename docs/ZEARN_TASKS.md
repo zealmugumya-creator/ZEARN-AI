@@ -1,6 +1,19 @@
 # ZEARN prioritized tasks
 
-Updated: 2026-10-18. See the [acceptance matrix](../ZEARN_ENGINEERING_ACCEPTANCE_TESTS.md) for scenario definitions and the [roadmap](../ZEARN_VIBE_ENGINEERING_ROADMAP.md) for stage exit criteria.
+Updated: 2026-10-22. The following checkpoint supersedes older connectivity status below; retain those entries as historical context only. See [the capability matrix](audit/ZEARN_CAPABILITY_MATRIX.md) and [strengthening roadmap](roadmap/ZEARN_CAPABILITY_STRENGTHENING_PLAN.md).
+
+## Current priority checkpoint (2026-10-22)
+
+- **PASS locally:** truthful provider states, admin UI rendering, pinned sentinel-based text tests, local-only text/image policy, and local gateway timeout cancellation are implemented and covered by regression tests.
+- **PASS:** complete backend suite 246/246, backend syntax and vision checks, and client production build (14 HTML pages, 10 PWA/static files).
+- **PARTIAL local vision:** fresh synthetic `moondream:latest` request returned HTTP 200; measured follow-up inference 6,708 ms, but output hallucinated scene details. First-load duration not isolated. Qwen is installed but intentionally not tested with only 388 MiB free physical RAM / 2.1 GiB free disk.
+- **NOT TESTED:** production settings, remote model gateway, deployed revision, hosted provider probes, Render/Pages behavior. No secrets were inspected, and no production setting changed.
+- **New local vision evaluation:** `server/visionBenchmark.js` checks the generated icon response for expected red/circular terms and known unsupported people/scene claims. Four deterministic tests pass. This is a keyword-based smoke-quality signal only, not proof of general vision accuracy.
+- **Next P0:** after freeing memory/disk and starting the local model service intentionally, run `node test/localVisionSmoke.mjs qwen3-vl:4b` only if resources permit. Current read-only snapshot: 1,793 MiB free RAM, 2.02 GiB free disk, and no Ollama process. Record semantic result, actual model and latency; compare to historical moondream observation. Require approval before any process or production change.
+- **Next P1:** run admin/browser acceptance to confirm the newly rendered diagnostic states against an authorized backend; do not infer deployed UI from local build success.
+- **Next P2:** resume project generation quality work with a model-backed, criteria-scored benchmark and truthful artifact/build/test state reporting.
+
+No push or deployment is authorized by this checkpoint.
 
 ## Newest model attempt (2026-10-18)
 
@@ -46,7 +59,6 @@ The older connectivity checklist later in this file is historical; use this upda
 10. Add MCP wire-protocol support only as a separate interoperability stage with official conformance/security tests; ZEARN's current gateway is not verified as wire-compatible MCP.
 
 Dependencies: runtime/provider configuration precedes live sandbox proof; durable DB integration requires an isolated test DB; deployment verification must be read-only and must not trigger a deploy.
-
 ## Current checkpoint (2026-10-18)
 
 - PASS locally: all 232 backend tests, backend syntax checks, and client production build (14 HTML + 10 static/PWA files).
@@ -58,3 +70,10 @@ Dependencies: runtime/provider configuration precedes live sandbox proof; durabl
 - Next exact production-vision action: in Render's `zearn-backend` Environment, change the masked `LOCAL_VISION_MODEL` value to `moondream:latest` (do not reveal its value), save/redeploy, and restart the local gateway so its new allowlist is active. Then submit one synthetic icon through ZEARN and check that the response is successful and reports the expected local model. This requires no hosted model call.
 - 2026-10-18 PC follow-up: Ollama was started and the local synthetic vision smoke test passed again (HTTP 200, `moondream:latest`); port 11435 returns 401 without auth. Do not stop the currently running gateway until its secret can be safely provided to a replacement process; that old process is not yet enforcing the new code.
 - Llama model check: `llama3.2-vision:latest` was already installed; fresh synthetic inference fails with `unknown model architecture: 'mllama'`. Official Ollama maintainer guidance says re-pulling is ineffective and suggests rollback to 0.24.0. Await owner approval before changing Ollama; no duplicate 7.8GB model download needed.
+# MicroDuck-inspired learning/vision follow-up (2026-10-22)
+
+- [x] Review MicroDuck license, architecture, policy/sensor docs, simulator pattern and open-issue snapshot; record applicability and non-applicability in `docs/audit/MICRODUCK_REUSE_REVIEW.md`.
+- [x] Bound and deduplicate model-generated curiosity topics; add regression tests.
+- [ ] Add a held-out vision fixture/evaluation set with grounded claims, forbidden-claim/refusal checks, measured latency and model provenance; run only when local resource pressure permits.
+- [ ] Design a versioned reusable-skill candidate lifecycle: evidence/provenance, isolated evaluation, regression comparison, and human promotion. Do not automatically mutate live code/weights.
+- [ ] Reassess task-specific ONNX detector reuse only if ZEARN adds the exact detection task; do not label it a general vision model.

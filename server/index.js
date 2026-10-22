@@ -69,8 +69,8 @@ import {
 } from './localStore.js';
 
 // ── AI Providers ──────────────────────────────────────────────
-import { callAI, getProviderStatus, getSelectedModelForProvider } from './aiProviders.js';
-import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory } from './aiDiagnostics.js';
+import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError } from './aiProviders.js';
+import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
 import { addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
 
@@ -2028,6 +2028,11 @@ app.get('/api/admin/ai/diagnostics', requireAdmin, (_req, res) => {
     providers: [...byId.values()].map(provider => ({
       ...provider,
       lastTest: lastTests[provider.id] || null,
+      diagnosticState: getProviderDiagnosticState({
+        configured: provider.configured,
+        configurationError: getProviderConfigurationError(provider.id, 'general'),
+        lastTest: lastTests[provider.id] || null,
+      }),
     })),
     routingStrategy: process.env.AI_ROUTING_STRATEGY || 'priority',
     recentRequests: getRecentAIRequestTraces(50),
@@ -2051,6 +2056,18 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
   }
 
   const requestId = randomUUID();
+  const configurationError = getProviderConfigurationError(providerId, taskType);
+  if (configurationError) {
+    return res.status(400).json({
+      success: false,
+      diagnosticState: 'configuration-invalid',
+      category: configurationError,
+      requestId,
+      selectedModel: configured.model || 'provider default',
+      fallbackUsed: false,
+    });
+  }
+
   const startedAt = Date.now();
   let modelReportedByProvider = null;
   try {
@@ -2072,7 +2089,8 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
         temperature: 0,
       }
     );
-    const success = result.provider !== 'offline' && typeof result.response === 'string' && result.response.trim().length > 0;
+    const responseText = typeof result.response === 'string' ? result.response.trim() : '';
+    const success = result.provider !== 'offline' && isValidProviderProbeResponse(responseText, taskType);
     const requestedModel = providerId === 'local'
       ? (taskType === 'vision' ? process.env.LOCAL_VISION_MODEL || 'moondream:latest' : process.env.LOCAL_LLM_MODEL || 'qwen2.5:7b')
       : providerId === 'custom_llm_vision'
@@ -2080,8 +2098,14 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
         : getConfiguredModelForDiagnostics(providerId, taskType);
     const diagnostic = {
       success,
+      diagnosticState: getProviderDiagnosticState({
+        configured: true,
+        lastTest: { success, category: success ? null : safeProviderErrorCategory(responseText || 'invalid provider probe response') },
+      }),
       latencyMs: Date.now() - startedAt,
-      category: success ? 'connection and inference succeeded' : safeProviderErrorCategory(result.response),
+      category: success ? 'connection and inference succeeded'
+        : responseText.includes('ZEARN_PROVIDER_TEST_OK') ? safeProviderErrorCategory(responseText)
+          : responseText ? 'provider returned an invalid probe response' : 'provider returned an empty response',
       requestId,
       actualProvider: success ? result.provider : null,
       actualModel: success ? modelReportedByProvider : null,
@@ -2090,10 +2114,11 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
       fallbackUsed: false,
     };
     recordProviderTest(providerId, diagnostic);
-    res.status(success ? 200 : 502).json({ ...diagnostic, response: success ? result.response.slice(0, 400) : undefined });
+    res.status(success ? 200 : 502).json({ ...diagnostic, response: success ? responseText.slice(0, 400) : undefined });
   } catch (error) {
     const diagnostic = {
       success: false,
+      diagnosticState: getProviderDiagnosticState({ configured: true, lastTest: { success: false, category: safeProviderErrorCategory(error) } }),
       latencyMs: Date.now() - startedAt,
       category: safeProviderErrorCategory(error),
       requestId,

@@ -147,3 +147,29 @@ test('gateway rejects unapproved local model IDs and non-JSON requests before co
   assert.equal(wrongType.status, 415);
   assert.equal(calls, 0);
 });
+
+test('gateway aborts timed-out upstream inference and returns no upstream error detail', async t => {
+  let upstreamSignal;
+  const { server, url } = await startServer({
+    key,
+    upstreamUrl: 'http://127.0.0.1:11434/v1',
+    allowedModels: ['m'],
+    requestTimeoutMs: 25,
+    fetchImpl: (_target, options) => {
+      upstreamSignal = options.signal;
+      return new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(new Error('private upstream timeout detail')), { once: true });
+      });
+    },
+  });
+  t.after(async () => { server.closeAllConnections?.(); await new Promise(resolve => server.close(resolve)); });
+
+  const response = await fetch(`${url}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'm', messages: [{ role: 'user', content: 'x' }] }),
+  });
+  assert.equal(response.status, 502);
+  assert.equal(upstreamSignal.aborted, true);
+  assert.equal((await response.text()).includes('private upstream timeout detail'), false);
+});

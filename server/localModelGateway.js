@@ -127,8 +127,9 @@ async function readBoundedResponse(response, signal) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function createLocalModelGatewayServer({ key, upstreamUrl, allowedModels = ['qwen2.5:7b', 'moondream:latest', 'qwen3-vl:4b', 'llama3.2-vision'], fetchImpl = fetch, now = Date.now } = {}) {
+export function createLocalModelGatewayServer({ key, upstreamUrl, allowedModels = ['qwen2.5:7b', 'moondream:latest', 'qwen3-vl:4b', 'llama3.2-vision'], fetchImpl = fetch, now = Date.now, requestTimeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   if (typeof key !== 'string' || Buffer.byteLength(key) < 32) throw new Error('LOCAL_MODEL_GATEWAY_KEY must contain at least 32 bytes');
+  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > REQUEST_TIMEOUT_MS) throw new Error('requestTimeoutMs must be between 1 and 180000');
   const upstream = parseLoopbackBaseUrl(upstreamUrl);
   const modelAllowlist = normalizeAllowedModels(allowedModels);
   const timestamps = [];
@@ -163,7 +164,7 @@ export function createLocalModelGatewayServer({ key, upstreamUrl, allowedModels 
     active++;
     timestamps.push(current);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('Local model request timed out')), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(new Error('Local model request timed out')), requestTimeoutMs);
     res.once('close', () => { if (!res.writableEnded) controller.abort(new Error('Client disconnected')); });
     try {
       const payload = normalizeMessages(await readJson(req));

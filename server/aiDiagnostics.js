@@ -94,7 +94,10 @@ export function safeProviderErrorCategory(error) {
   const message = String(error?.message || error || '');
   const status = Number(message.match(/\bHTTP\s+(\d{3})\b/i)?.[1]);
   if (status === 401 || status === 403) return `authentication/permission rejected (HTTP ${status})`;
-  if (status === 404) return 'model or endpoint not found (HTTP 404)';
+  if (status === 404) {
+    if (/model|deployment|engine/i.test(message)) return 'model unavailable (HTTP 404)';
+    return 'provider endpoint not found (HTTP 404)';
+  }
   if (status === 429) return 'provider quota or rate limit reached (HTTP 429)';
   if (status === 400) return 'request rejected; check model and request capability (HTTP 400)';
   if (status >= 500) return `provider service error (HTTP ${status})`;
@@ -104,5 +107,27 @@ export function safeProviderErrorCategory(error) {
   if (/empty response/i.test(message)) return 'provider returned an empty response';
   if (/not configured/i.test(message)) return 'provider is not configured';
   return 'provider request failed; inspect sanitized backend logs';
+}
+
+/** A configuration flag is not a health check; only a pinned inference probe can succeed. */
+export function getProviderDiagnosticState({ configured = false, configurationError = null, lastTest = null } = {}) {
+  if (!configured) return 'not-configured';
+  if (configurationError) return 'configuration-invalid';
+  if (!lastTest) return 'not-tested';
+  if (lastTest.success === true) return 'inference-succeeded';
+
+  const category = String(lastTest.category || '').toLowerCase();
+  if (/configuration invalid/.test(category)) return 'configuration-invalid';
+  if (/authentication|permission|http 401|http 403/.test(category)) return 'authentication-failure';
+  if (/model unavailable|model .*not found|http 404/.test(category)) return 'model-unavailable';
+  if (/timed out|timeout/.test(category)) return 'inference-timeout';
+  if (/network connection failed|endpoint not found|unreachable|econnrefused|enotfound/.test(category)) return 'provider-unreachable';
+  return 'inference-failed';
+}
+
+/** Text probes require the expected sentinel; vision probes are explicit and accept non-empty model output. */
+export function isValidProviderProbeResponse(response, taskType = 'general') {
+  if (typeof response !== 'string' || !response.trim()) return false;
+  return String(taskType).toLowerCase() === 'vision' || response.includes('ZEARN_PROVIDER_TEST_OK');
 }
 
