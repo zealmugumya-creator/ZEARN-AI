@@ -2,6 +2,16 @@
 
 Last verified: 2026-10-22. This top checkpoint supersedes older dated status claims later in this historical document. Detailed architecture is in [the engineering audit](audit/ZEARN_CURRENT_ARCHITECTURE.md); current scenario status is in [the acceptance matrix](audit/ZEARN_CAPABILITY_MATRIX.md).
 
+## Latest verified release — generated-project acceptance transparency (2026-10-22)
+
+- Commit `4a7db6333cda1b477860fdc6f78e2691956505f5` is pushed; Render `/health` returns that exact revision, `healthy`, DB `ok`.
+- Cloudflare Pages root returns HTTP 200 and serves the new project acceptance status copy.
+- Generated project ZIPs now include `ZEARN_ACCEPTANCE.md` with extracted criteria marked `Not verified`, the static checks actually run, optional isolated execution outcome, and explicit pre-release steps. A successful generic test command does not automatically mark all user criteria passed.
+- Run completion checkpoint stores acceptance criteria count and honest status (`unverified` or `not_extracted`). Artifact payload includes the same bounded criteria statuses. Added final validation after inserting the report.
+- Tests: full backend **251/251 passed** with loopback/browser access; focused project/client suite **35/35 passed**; client build verified **14 HTML + 10 PWA/static files**. `git diff --check` and relevant Node syntax checks passed.
+- Not yet tested against a production project-build request: live model generation of criteria, report inclusion in downloaded ZIP, and associated persisted run record. A model request may incur provider charges; sandbox execution is opt-in and may also incur charges.
+- Preserve the unrelated untracked `server/scripts/` directory.
+
 ## Latest verified production learning cycle (2026-10-22)
 
 - Extractor fix commit `624b6f48fd439f83deb8997a4f3fd78f0a2a0398` is on `origin/main`; Render `/health` reports that exact revision healthy with DB `ok`.

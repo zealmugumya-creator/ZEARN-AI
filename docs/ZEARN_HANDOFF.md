@@ -2,12 +2,14 @@
 
 Updated: 2026-10-22. Read [current state](ZEARN_CURRENT_STATE.md), [tasks](ZEARN_TASKS.md), and [decisions](ZEARN_DECISIONS.md). Older entries in the audit documents are historical and may be superseded by the current-state checkpoint.
 
-## Latest result — live learning acceptance passed
+## Latest result — project acceptance report deployed
 
-- Extractor fix `624b6f48fd439f83deb8997a4f3fd78f0a2a0398` is deployed and healthy on Render with DB `ok`.
-- Observed one production startup cycle: 5 HTTPS sources, 3 validated claims, 3 newly inserted facts, 8,567 ms, `completed_extractive`, 0 persistence failures. Knowledge count moved from 14,617 to 14,620. This is a real model-free cited-fact learning pass, not model-weight training or a guarantee every cycle succeeds.
-- Test evidence: full backend suite 250/250 with loopback/browser access; extractor fixtures cover title-prefixed snippets, irrelevant, short, instruction-like and unsafe-source cases.
-- Next priority: instrument and improve generated project completeness/acceptance (files, criteria, build/test execution, preview), preserving the current policy that no generated app is declared complete without real build/test evidence. Keep untracked `server/scripts/` untouched.
+- Commit `4a7db6333cda1b477860fdc6f78e2691956505f5` is pushed to `origin/main`; Render `/health` reports the exact revision healthy with DB `ok`.
+- Cloudflare Pages `/` returned HTTP 200 and includes the updated project-card acceptance-verification text. This checks served content, not a Pages build SHA.
+- Project ZIPs now include `ZEARN_ACCEPTANCE.md` with explicit extracted criteria, static checks, optional sandbox command/result, and release steps. Criteria remain `Not verified` even when generic tests pass; the client identifies their status. The report is revalidated before packaging and run completion records the criteria count/status.
+- Verification: backend `npm test` **251/251 passed**, including real browser project-preview integration; `client npm run build` passed (14 HTML and 10 PWA/static files); focused project/client tests **35/35 passed**; Node syntax checks and `git diff --check` passed.
+- Next: run the acceptance report through a real project-build request using a harmless synthetic request (verify criteria extraction, ZIP contents, preview, execution status, and persisted run checkpoint). This uses a configured model and possibly E2B/Daytona only if explicit opt-in is selected; check expected cost before any paid external execution. Keep untracked `server/scripts/` untouched.
+- Earlier learning acceptance remains documented below: one production model-free cycle inserted 3 source-backed facts. This does not imply model-weight training or consistent success on all topics.
 
 ## Latest continuation — release verification and measurable learning
 

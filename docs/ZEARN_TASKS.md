@@ -2,6 +2,14 @@
 
 Updated: 2026-10-22. The following checkpoint supersedes older connectivity status below; retain those entries as historical context only. See [the capability matrix](audit/ZEARN_CAPABILITY_MATRIX.md) and [strengthening roadmap](roadmap/ZEARN_CAPABILITY_STRENGTHENING_PLAN.md).
 
+## Latest deployed acceptance improvement (2026-10-22)
+
+- **PASS deployed:** `4a7db6333cda1b477860fdc6f78e2691956505f5`; Render exact revision healthy with DB `ok`; Pages root HTTP 200 serves updated project-card acceptance text.
+- **PASS tests:** backend 251/251; focused project/client 35/35; client build 14 HTML + 10 PWA/static files.
+- Generated projects now contain `ZEARN_ACCEPTANCE.md`; criteria stay explicitly unverified, independently of static checks or generic test status. This improves transparency, not the substantive quality of generated software by itself.
+- **Next exact action:** one harmless end-to-end project-build acceptance using configured model, without sandbox execution unless cost/opt-in is confirmed. Verify the generated brief has concrete criteria, ZIP contains and validates the checklist, artifact event displays accurate status, and the owner-scoped completed-run checkpoint matches. If model use would incur a material unexpected cost, stop before sending the request.
+- Then benchmark several representative requests (small static app, authenticated API, presentation) against required files, criteria coverage, test/build status, preview behavior and iteration/edit support; record failures rather than imply pass. Keep untracked `server/scripts/` unchanged.
+
 ## Latest production acceptance (2026-10-22)
 
 - **PASS live learning cycle:** deployed extractor fix `624b6f48fd439f83deb8997a4f3fd78f0a2a0398`, health and DB both healthy. A bounded startup curiosity cycle used 5 sources, extracted 3 validated claims, inserted 3 new facts and raised knowledge count 14,617 → 14,620; 8,567 ms; 0 persistence failures.
