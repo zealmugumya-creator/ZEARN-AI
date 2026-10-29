@@ -1,0 +1,532 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN Vision</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#000914;--s:#060f1c;--s2:#0a1828;--cyan:#00d4ff;--cyan2:#00ffc3;--purple:#7b61ff;--orange:#ff6b35;--red:#f85149;--green:#3fb950;--text:#e8f4ff;--text2:#6a8a9a;--text3:#3a5a6a;--border:rgba(0,212,255,.08);--bhi:rgba(0,212,255,.18);--font:'Syne',sans-serif;--mono:'Orbitron',monospace}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#app{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column}
+#topbar{height:50px;padding:0 12px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border);background:rgba(0,9,20,.85);backdrop-filter:blur(12px);flex-shrink:0}
+.tb-logo{font-family:var(--mono);font-size:13px;font-weight:900;background:linear-gradient(90deg,var(--cyan),var(--cyan2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;text-decoration:none}
+.tb-btn{height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--bhi);background:transparent;color:var(--text2);font-size:10px;font-family:var(--font);cursor:pointer;transition:all .2s;white-space:nowrap}
+.tb-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.tb-btn.primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-weight:700;border:none}
+#body{flex:1;display:flex;overflow:hidden}
+/* SIDEBAR */
+#sidebar{width:210px;border-right:1px solid var(--border);background:var(--s);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+.sb-sec{font-size:9px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;padding:11px 12px 5px}
+.mode-item{padding:9px 12px;cursor:pointer;border-radius:7px;margin:2px 6px;transition:all .15s;display:flex;align-items:center;gap:7px}
+.mode-item:hover{background:rgba(0,212,255,.06)}
+.mode-item.active{background:rgba(0,212,255,.1);border:1px solid var(--bhi)}
+.mode-icon{font-size:17px;width:22px;text-align:center}
+.mode-name{font-size:11px;font-weight:600;color:var(--text)}
+.mode-desc{font-size:9px;color:var(--text2);margin-top:1px}
+.src-grid{display:flex;flex-direction:column;gap:3px;padding:6px}
+.src-btn{padding:7px 9px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:10px;font-family:var(--font);cursor:pointer;transition:all .2s;text-align:left;display:flex;align-items:center;gap:6px}
+.src-btn:hover{background:rgba(0,212,255,.06);color:var(--cyan);border-color:var(--bhi)}
+.src-btn.connected{background:rgba(0,255,195,.08);color:var(--cyan2);border-color:rgba(0,255,195,.3)}
+.stat-row{padding:9px;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--border);margin-top:auto}
+.stat-box{background:rgba(0,0,0,.3);border-radius:7px;padding:7px;text-align:center}
+.stat-num{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--cyan)}
+.stat-lbl{font-size:8px;color:var(--text3);letter-spacing:.07em;margin-top:1px}
+/* PRIVACY NOTICE */
+.privacy-notice{margin:6px;padding:7px 9px;background:rgba(0,255,195,.05);border:1px solid rgba(0,255,195,.15);border-radius:7px;font-size:9px;color:var(--cyan2);line-height:1.5;text-align:center}
+/* MAIN */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#video-wrap{position:relative;background:#000;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;height:260px}
+#live-video{max-width:100%;height:100%;display:block;width:100%;object-fit:cover}
+#live-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vid-placeholder{text-align:center;padding:36px 18px;color:var(--text2)}
+.vid-placeholder .pi{font-size:44px;margin-bottom:10px;opacity:.3}
+.vid-placeholder p{font-size:12px}
+.vid-controls{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:7px;backdrop-filter:blur(8px)}
+.vc-btn{height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.6);color:var(--text);font-size:10px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:4px}
+.vc-btn:hover{background:rgba(0,212,255,.2);border-color:var(--cyan);color:var(--cyan)}
+.vc-btn.rec{background:rgba(248,81,73,.3);border-color:var(--red);color:var(--red);animation:recpulse 1s ease-in-out infinite}
+@keyframes recpulse{0%,100%{opacity:1}50%{opacity:.5}}
+.overlay-badge{position:absolute;padding:2px 7px;border-radius:4px;font-size:9px;font-family:var(--mono);font-weight:700;letter-spacing:.05em}
+.ob-live{background:rgba(248,81,73,.85);color:#fff;top:7px;left:7px}
+.ob-mode{background:rgba(0,9,20,.85);color:var(--cyan);border:1px solid var(--bhi);top:7px;left:60px}
+.ob-private{background:rgba(0,255,195,.15);color:var(--cyan2);border:1px solid rgba(0,255,195,.3);top:7px;right:7px;font-size:8px}
+#scan-result{flex:1;overflow-y:auto;padding:12px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.result-card{background:var(--s2);border:1px solid var(--border);border-radius:11px;padding:12px;margin-bottom:10px;animation:ridin .25s ease}
+@keyframes ridin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.rc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rc-title{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:.07em;display:flex;align-items:center;gap:5px}
+.rc-time{font-size:9px;color:var(--text3)}
+.rc-body{font-size:12px;line-height:1.7;color:var(--text)}
+.rc-body code{background:rgba(0,0,0,.4);padding:1px 5px;border-radius:4px;font-size:10px;color:var(--cyan2)}
+.rc-body pre{background:rgba(0,0,0,.5);border:1px solid var(--border);border-radius:7px;padding:9px;overflow-x:auto;font-size:10px;color:#a8d8ff;margin:5px 0}
+.alert-card{border-radius:9px;padding:10px;margin-bottom:9px;display:flex;gap:9px;align-items:flex-start;animation:ridin .3s ease}
+.alert-card.critical{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3)}
+.alert-card.high{background:rgba(227,179,65,.08);border:1px solid rgba(227,179,65,.25)}
+.alert-card.medium{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.2)}
+.alert-card.low{background:rgba(63,185,80,.06);border:1px solid rgba(63,185,80,.2)}
+.ac-icon{font-size:20px;flex-shrink:0}
+.ac-title{font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px}
+.ac-msg{font-size:11px;color:var(--text2);line-height:1.5}
+.ac-time{font-size:9px;color:var(--text3);margin-top:3px}
+.fact-card{background:rgba(0,255,195,.05);border:1px solid rgba(0,255,195,.15);border-radius:7px;padding:9px;margin-bottom:7px;font-size:11px;color:var(--text2);line-height:1.5;display:flex;gap:7px}
+.fact-icon{color:var(--cyan2);font-size:15px;flex-shrink:0}
+.gesture-card{background:rgba(123,97,255,.1);border:1px solid rgba(123,97,255,.3);border-radius:9px;padding:12px;text-align:center;margin-bottom:9px}
+.gesture-big{font-size:44px;margin-bottom:6px}
+.gesture-name{font-family:var(--mono);font-size:13px;color:var(--purple);font-weight:700}
+.gesture-action{font-size:11px;color:var(--text2);margin-top:3px}
+#bottom-bar{padding:9px 12px;border-top:1px solid var(--border);background:rgba(0,9,20,.7);backdrop-filter:blur(8px);display:flex;gap:7px;align-items:center;flex-shrink:0}
+#chat-inp{flex:1;background:var(--s2);border:1px solid var(--bhi);border-radius:11px;padding:8px 12px;color:var(--text);font-size:12px;font-family:var(--font);outline:none}
+.send-btn{width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;font-size:14px;cursor:pointer;flex-shrink:0}
+.scan-btn{height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--bhi);background:rgba(0,212,255,.08);color:var(--cyan);font-size:11px;font-family:var(--font);font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+.scan-btn:hover{background:rgba(0,212,255,.16)}
+.scan-btn.running{background:rgba(0,255,195,.15);border-color:var(--cyan2);color:var(--cyan2);animation:recpulse 1s ease-in-out infinite}
+.modal{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal-box{width:min(460px,93vw);background:var(--s);border:1px solid var(--bhi);border-radius:15px;padding:22px}
+.modal-title{font-family:var(--mono);font-size:12px;color:var(--cyan);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.minput{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--bhi);border-radius:7px;padding:8px 11px;color:var(--text);font-size:12px;font-family:var(--font);outline:none;margin-bottom:8px}
+@media(max-width:580px){#sidebar{display:none}#video-wrap{height:200px}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="app">
+  <div id="topbar">
+    <a href="/" class="tb-logo">⚡ ZEARN</a>
+    <span style="color:var(--text3)">›</span>
+    <span style="font-size:11px;color:var(--text2)">Vision</span>
+    <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+      <span id="conn-status" style="font-size:10px;color:var(--text3)">No camera</span>
+      <button class="tb-btn" onclick="window.location.href='/'">← Chat</button>
+      <button class="tb-btn primary" onclick="takeSingleSnap()">📸 Snap & Analyse</button>
+    </div>
+  </div>
+  <div id="body">
+    <div id="sidebar">
+      <div class="sb-sec">Vision Mode</div>
+      <div id="mode-list">
+        <div class="mode-item active" data-m="security" onclick="setMode('security')"><div class="mode-icon">🔒</div><div><div class="mode-name">Security</div><div class="mode-desc">Threat detection</div></div></div>
+        <div class="mode-item" data-m="learning" onclick="setMode('learning')"><div class="mode-icon">🎓</div><div><div class="mode-name">Learning</div><div class="mode-desc">ZEARN observes & grows</div></div></div>
+        <div class="mode-item" data-m="code" onclick="setMode('code')"><div class="mode-icon">💻</div><div><div class="mode-name">Code Vision</div><div class="mode-desc">Read code from screen</div></div></div>
+        <div class="mode-item" data-m="traffic" onclick="setMode('traffic')"><div class="mode-icon">🚦</div><div><div class="mode-name">Traffic</div><div class="mode-desc">Count & analyse vehicles</div></div></div>
+        <div class="mode-item" data-m="inventory" onclick="setMode('inventory')"><div class="mode-icon">📦</div><div><div class="mode-name">Inventory</div><div class="mode-desc">Stock tracking</div></div></div>
+        <div class="mode-item" data-m="analysis" onclick="setMode('analysis')"><div class="mode-icon">🔬</div><div><div class="mode-name">Deep Analysis</div><div class="mode-desc">Analyse anything</div></div></div>
+        <div class="mode-item" data-m="gesture" onclick="setMode('gesture')"><div class="mode-icon">🎛</div><div><div class="mode-name">Gesture Control</div><div class="mode-desc">Control with hands</div></div></div>
+      </div>
+      <div class="sb-sec">Camera Source</div>
+      <div class="src-grid">
+        <button class="src-btn" id="src-laptop" onclick="connectWebcam('user')">💻 Laptop Webcam</button>
+        <button class="src-btn" id="src-phone" onclick="connectPhoneCamera()">📱 Phone Camera (Rear)</button>
+        <button class="src-btn" id="src-screen" onclick="connectScreen()">🖥 Screen Capture</button>
+        <button class="src-btn" id="src-ip" onclick="showIPModal()">🌐 IP Camera / DVR</button>
+        <button class="src-btn" id="src-upload" onclick="document.getElementById('img-upload').click()">📁 Upload Image</button>
+        <input type="file" id="img-upload" accept="image/*,video/*" style="display:none" onchange="uploadMedia(event)"/>
+      </div>
+      <div class="privacy-notice">🔒 Your camera is private — frames are only sent to ZEARN when YOU press Snap or start Auto Scan. No continuous streaming to servers.</div>
+      <div class="stat-row">
+        <div class="stat-box"><div class="stat-num" id="stat-scans">0</div><div class="stat-lbl">SCANS</div></div>
+        <div class="stat-box"><div class="stat-num" id="stat-alerts">0</div><div class="stat-lbl">ALERTS</div></div>
+        <div class="stat-box"><div class="stat-num" id="stat-facts" style="color:var(--cyan2)">0</div><div class="stat-lbl">LEARNED</div></div>
+        <div class="stat-box"><div class="stat-num" id="stat-mode" style="font-size:13px">🔒</div><div class="stat-lbl">MODE</div></div>
+      </div>
+    </div>
+    <div id="main">
+      <div id="video-wrap">
+        <div class="vid-placeholder" id="vid-placeholder">
+          <div class="pi">👁</div>
+          <p>Connect a camera source to begin<br><span style="font-size:10px;color:var(--text3)">Webcam • Phone • Screen • IP Camera • Upload</span></p>
+        </div>
+        <video id="live-video" autoplay muted playsinline style="display:none"></video>
+        <canvas id="live-canvas"></canvas>
+        <canvas id="capture-canvas" style="display:none"></canvas>
+        <div class="overlay-badge ob-live" id="live-badge" style="display:none">● LIVE</div>
+        <div class="overlay-badge ob-mode" id="mode-badge">🔒 SECURITY</div>
+        <div class="overlay-badge ob-private" id="private-badge" style="display:none">🔒 PRIVATE</div>
+        <div class="vid-controls" id="vid-controls" style="display:none">
+          <button class="vc-btn" onclick="toggleAutoScan()" id="auto-scan-btn">▶ Auto Scan</button>
+          <button class="vc-btn" onclick="takeSingleSnap()">📸 Snap</button>
+          <button class="vc-btn" onclick="stopCamera()" style="color:var(--red);border-color:var(--red)">⏹ Stop</button>
+        </div>
+      </div>
+      <div id="scan-result">
+        <div style="text-align:center;padding:28px;color:var(--text3);font-size:11px">
+          <div style="font-size:30px;margin-bottom:7px;opacity:.3">👁</div>
+          Connect a camera and press Snap to analyse
+        </div>
+      </div>
+      <div id="bottom-bar">
+        <input id="chat-inp" placeholder="Ask about what you see…" onkeydown="if(event.key==='Enter')askAboutFrame()"/>
+        <button class="scan-btn" id="scan-btn" onclick="toggleAutoScan()">▶ Auto Scan</button>
+        <button class="send-btn" onclick="askAboutFrame()">↑</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IP Camera Modal -->
+<div class="modal" id="ip-modal">
+  <div class="modal-box">
+    <div class="modal-title">🌐 Connect IP Camera / DVR<span onclick="document.getElementById('ip-modal').classList.remove('show')" style="cursor:pointer;color:var(--text2)">✕</span></div>
+    <select class="minput" id="ip-type" onchange="updateRTSP()">
+      <option value="hikvision">Hikvision DVR (RTSP)</option>
+      <option value="dahua">Dahua DVR (RTSP)</option>
+      <option value="generic">Generic IP Camera</option>
+    </select>
+    <input class="minput" id="ip-addr" placeholder="DVR IP (e.g. 192.168.1.64)" oninput="updateRTSP()"/>
+    <input class="minput" id="ip-user" placeholder="Username (default: admin)" value="admin" oninput="updateRTSP()"/>
+    <input class="minput" id="ip-pass" type="password" placeholder="Password" oninput="updateRTSP()"/>
+    <input class="minput" id="ip-ch" placeholder="Channel (1-16)" value="1" oninput="updateRTSP()"/>
+    <div id="rtsp-preview" style="font-size:10px;color:var(--text2);background:rgba(0,0,0,.3);border-radius:6px;padding:7px;margin-bottom:9px;word-break:break-all"></div>
+    <button class="tb-btn primary" style="width:100%;height:36px;border-radius:7px" onclick="connectIPCamera()">Connect</button>
+    <p style="font-size:10px;color:var(--text3);margin-top:7px;text-align:center">Tip: For live RTSP stream, use VLC → Media → Network Stream</p>
+  </div>
+</div>
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+let currentMode = 'security';
+let stream = null;
+let autoScanInterval = null;
+let isAutoScanning = false;
+let scanCount = 0, alertCount = 0, factCount = 0;
+let ipCameraConfig = null;
+const video = document.getElementById('live-video');
+const captureCanvas = document.getElementById('capture-canvas');
+const overlayCanvas = document.getElementById('live-canvas');
+
+const modeIntervals = { security:15000, learning:30000, code:5000, traffic:10000, inventory:20000, analysis:0, gesture:1500 };
+const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦', inventory:'📦', analysis:'🔬', gesture:'🎛' };
+
+// ── BG Canvas ──────────────────────────────────────────────────────────────
+(function(){
+  const c=document.getElementById('bg'),ctx=c.getContext('2d');let pts=[];
+  function init(){c.width=innerWidth;c.height=innerHeight;pts=[];for(let i=0;i<36;i++)pts.push({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.2,vy:(Math.random()-.5)*.2,r:Math.random()*1+.3,c:Math.random()>.5?'0,212,255':'123,97,255'})}
+  function draw(){ctx.fillStyle='rgba(0,9,20,0.9)';ctx.fillRect(0,0,c.width,c.height);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=c.width;if(p.x>c.width)p.x=0;if(p.y<0)p.y=c.height;if(p.y>c.height)p.y=0;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(${p.c},.2)`;ctx.fill()});requestAnimationFrame(draw)}
+  init();draw();window.addEventListener('resize',init);
+})();
+
+// ── Mode ───────────────────────────────────────────────────────────────────
+function setMode(m) {
+  currentMode = m;
+  document.querySelectorAll('.mode-item').forEach(el => el.classList.toggle('active', el.dataset.m === m));
+  document.getElementById('mode-badge').textContent = `${modeIcons[m]||'👁'} ${m.toUpperCase()}`;
+  document.getElementById('stat-mode').textContent = modeIcons[m]||'👁';
+  if (isAutoScanning) { stopAutoScan(); startAutoScan(); }
+}
+
+// ── Camera connections ─────────────────────────────────────────────────────
+async function connectWebcam(facing) {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing || 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    showStream(stream, facing === 'environment' ? 'Rear Camera' : 'Webcam');
+    document.getElementById('src-laptop').classList.toggle('connected', facing !== 'environment');
+  } catch(e) {
+    addResult('error', '❌ Camera Error', `Could not access camera: ${e.message}. Make sure you've granted camera permission.`);
+  }
+}
+
+async function connectPhoneCamera() {
+  // Try rear camera first (environment), then fall back progressively
+  const attempts = [
+    { video: { facingMode: { exact: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+    { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+    { video: { facingMode: 'user' }, audio: false },
+    { video: true, audio: false }
+  ];
+  const labels = ['Rear Camera', 'Rear Camera', 'Front Camera', 'Camera'];
+
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(attempts[i]);
+      showStream(stream, labels[i]);
+      document.getElementById('src-phone').classList.add('connected');
+      if (i >= 2) {
+        addResult('info', '📷 Note', `Rear camera not available on this device — using ${labels[i]} instead.`);
+      }
+      return;
+    } catch(e) {
+      if (i === attempts.length - 1) {
+        addResult('error', '❌ Camera Error', `Cannot access any camera: ${e.message}`);
+      }
+    }
+  }
+}
+
+async function connectScreen() {
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
+    showStream(stream, 'Screen Capture');
+    document.getElementById('src-screen').classList.add('connected');
+  } catch(e) {
+    addResult('error', '❌ Screen Error', e.message);
+  }
+}
+
+function showIPModal() { document.getElementById('ip-modal').classList.add('show'); updateRTSP(); }
+function updateRTSP() {
+  const type = document.getElementById('ip-type').value;
+  const addr = document.getElementById('ip-addr').value || '192.168.1.64';
+  const user = document.getElementById('ip-user').value || 'admin';
+  const pass = document.getElementById('ip-pass').value || 'password';
+  const ch = document.getElementById('ip-ch').value || '1';
+  let url = '';
+  if (type === 'hikvision') url = `rtsp://${user}:${pass}@${addr}:554/h264/ch${ch}/main/av_stream`;
+  else if (type === 'dahua') url = `rtsp://${user}:${pass}@${addr}:554/cam/realmonitor?channel=${ch}&subtype=0`;
+  else url = `rtsp://${user}:${pass}@${addr}:554/stream`;
+  document.getElementById('rtsp-preview').textContent = url;
+}
+
+function connectIPCamera() {
+  const addr = document.getElementById('ip-addr').value;
+  if (!addr) { alert('Enter camera IP address'); return; }
+  ipCameraConfig = {
+    addr, user: document.getElementById('ip-user').value || 'admin',
+    pass: document.getElementById('ip-pass').value,
+    ch: document.getElementById('ip-ch').value || '1',
+    type: document.getElementById('ip-type').value
+  };
+  document.getElementById('ip-modal').classList.remove('show');
+  document.getElementById('src-ip').classList.add('connected');
+  document.getElementById('vid-placeholder').style.display = 'none';
+  document.getElementById('live-badge').style.display = 'block';
+  document.getElementById('private-badge').style.display = 'block';
+  document.getElementById('vid-controls').style.display = 'flex';
+  document.getElementById('conn-status').textContent = `IP: ${addr} CH${ipCameraConfig.ch}`;
+  addResult('info', '🌐 IP Camera Connected',
+    `<strong>Camera:</strong> ${addr} (Channel ${ipCameraConfig.ch})<br>
+    <strong>RTSP URL:</strong><code>${document.getElementById('rtsp-preview').textContent}</code><br>
+    <strong>Note:</strong> ZEARN captures frames via snapshot API when you press Snap.`);
+}
+
+function showStream(mediaStream, label) {
+  video.srcObject = mediaStream;
+  video.style.display = 'block';
+  document.getElementById('vid-placeholder').style.display = 'none';
+  document.getElementById('live-badge').style.display = 'block';
+  document.getElementById('private-badge').style.display = 'block';
+  document.getElementById('vid-controls').style.display = 'flex';
+  document.getElementById('conn-status').style.color = 'var(--cyan2)';
+  document.getElementById('conn-status').textContent = `● ${label}`;
+  video.onloadedmetadata = () => {
+    overlayCanvas.width = video.videoWidth || 640;
+    overlayCanvas.height = video.videoHeight || 480;
+    captureCanvas.width = video.videoWidth || 640;
+    captureCanvas.height = video.videoHeight || 480;
+  };
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  video.style.display = 'none';
+  document.getElementById('vid-placeholder').style.display = 'flex';
+  document.getElementById('live-badge').style.display = 'none';
+  document.getElementById('private-badge').style.display = 'none';
+  document.getElementById('vid-controls').style.display = 'none';
+  document.getElementById('conn-status').textContent = 'No camera';
+  document.getElementById('conn-status').style.color = '';
+  document.querySelectorAll('.src-btn').forEach(b => b.classList.remove('connected'));
+  stopAutoScan();
+  ipCameraConfig = null;
+}
+
+function uploadMedia(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    if (file.type.startsWith('image/')) {
+      const img = new Image();
+      img.onload = () => {
+        captureCanvas.width = img.width; captureCanvas.height = img.height;
+        captureCanvas.getContext('2d').drawImage(img, 0, 0);
+        document.getElementById('vid-placeholder').style.display = 'none';
+        document.getElementById('vid-controls').style.display = 'flex';
+        document.getElementById('conn-status').textContent = `📁 ${file.name}`;
+        document.getElementById('src-upload').classList.add('connected');
+        analyzeCurrentFrame();
+      };
+      img.src = ev.target.result;
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── Capture frame ──────────────────────────────────────────────────────────
+function captureFrame() {
+  const ctx = captureCanvas.getContext('2d');
+  if (video.style.display !== 'none' && !video.paused && video.readyState >= 2) {
+    captureCanvas.width = video.videoWidth || 640;
+    captureCanvas.height = video.videoHeight || 480;
+    ctx.drawImage(video, 0, 0);
+  }
+  const data = captureCanvas.toDataURL('image/jpeg', 0.82).split(',')[1];
+  return data && data.length > 100 ? data : null;
+}
+
+// ── Analyse frame ──────────────────────────────────────────────────────────
+async function analyzeCurrentFrame() {
+  const frame = captureFrame();
+  if (!frame) { addResult('info', '⚠ No Frame', 'No camera frame available. Connect a camera first.'); return; }
+  scanCount++;
+  document.getElementById('stat-scans').textContent = scanCount;
+  const scanId = 'scan_' + Date.now();
+  addResult('scanning', `${modeIcons[currentMode]} Scanning…`,
+    '<div class="typing-dots" style="justify-content:flex-start"><span></span><span></span><span></span></div>', scanId);
+  try {
+    const r = await fetch(API + '/api/vision/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-session-id': localStorage.getItem('z_sid')||'vision' },
+      body: JSON.stringify({ image: frame, mode: currentMode, mimeType: 'image/jpeg' }),
+      signal: AbortSignal.timeout(30000)
+    });
+    document.getElementById(scanId)?.remove();
+    const d = await r.json();
+    if (d.error) { addResult('error', '❌ Vision Error', d.error); return; }
+    processResult(d.result || d);
+  } catch(e) {
+    document.getElementById(scanId)?.remove();
+    addResult('error', '❌ Error', e.message);
+  }
+}
+
+// ── Process results ────────────────────────────────────────────────────────
+function processResult(result) {
+  if (!result) return;
+  switch(currentMode) {
+    case 'security': {
+      const level = result.threat_level || 'none';
+      if (level !== 'none' && result.threat_detected) {
+        alertCount++; document.getElementById('stat-alerts').textContent = alertCount;
+        const icons = { critical:'🚨', high:'⚠️', medium:'🔔', low:'ℹ️' };
+        const el = document.createElement('div');
+        el.className = `alert-card ${level}`;
+        el.innerHTML = `<div class="ac-icon">${icons[level]||'🔔'}</div><div><div class="ac-title">${result.threat_type||'ALERT'}</div><div class="ac-msg">${result.scene_description||''}</div><div class="ac-msg" style="margin-top:3px;color:var(--text)"><strong>Action:</strong> ${result.recommended_action||''}</div><div class="ac-time">${new Date().toLocaleTimeString()} · ${result.confidence||'?'}</div></div>`;
+        document.getElementById('scan-result').insertBefore(el, document.getElementById('scan-result').firstChild);
+      } else {
+        addResult('safe', '✅ Scene Clear', `${result.scene_description||'No threats detected.'} (${result.persons_count||0} persons)`);
+      }
+      break;
+    }
+    case 'learning': {
+      const facts = result.facts_to_learn||[];
+      facts.forEach(f => {
+        factCount++;
+        const el = document.createElement('div');
+        el.className = 'fact-card';
+        el.innerHTML = `<span class="fact-icon">💡</span><span>${f.fact} <span style="color:var(--text3);font-size:9px">[${f.category||'general'}]</span></span>`;
+        document.getElementById('scan-result').insertBefore(el, document.getElementById('scan-result').firstChild);
+      });
+      document.getElementById('stat-facts').textContent = factCount;
+      if (result.curiosity_question) addResult('info', '🤔 ZEARN is curious', result.curiosity_question);
+      addResult('info', '👁 Scene', result.scene_summary||result.environment||'Scene observed');
+      break;
+    }
+    case 'code': {
+      if (result.code_detected) {
+        let html = `<strong>Language:</strong> ${result.language||'Unknown'}<br><br>`;
+        if (result.code_transcription) html += `<strong>Code:</strong><pre>${esc(result.code_transcription.slice(0,800))}</pre>`;
+        if (result.errors_found?.length) html += `<strong style="color:var(--red)">Errors:</strong><ul style="margin-left:14px;margin-top:3px">${result.errors_found.map(e=>`<li style="color:#ff6b6b;font-size:11px">${esc(e)}</li>`).join('')}</ul>`;
+        if (result.suggested_fix) html += `<br><strong style="color:var(--cyan2)">Fix:</strong><pre>${esc(result.suggested_fix.slice(0,500))}</pre>`;
+        addResult('code', '💻 Code Detected', html);
+      } else {
+        addResult('info', '💻 No Code', 'No code visible. Point camera at a screen with code.');
+      }
+      break;
+    }
+    case 'traffic': {
+      const v = result.vehicle_count||{};
+      const html = `<strong>Total:</strong> ${v.total||0} vehicles · <strong>Pedestrians:</strong> ${result.pedestrian_count||0}<br><strong>Density:</strong> ${result.traffic_density||'?'} · <strong>Flow:</strong> ${result.flow_direction||'?'}${result.violations?.length?`<br><strong style="color:var(--red)">Violations:</strong> ${result.violations.join(', ')}`:''}`;
+      addResult('traffic', '🚦 Traffic', html);
+      break;
+    }
+    case 'inventory': {
+      const prods = result.products_visible||[];
+      let html = `<strong>Stock Level:</strong> ${result.stock_level||'?'} · <strong>Persons:</strong> ${result.persons_count||0}<br>`;
+      if (prods.length) html += `<strong>Products:</strong><ul style="margin:5px 0 0 14px">${prods.map(p=>`<li style="font-size:11px">${p.name||'?'} — ${p.quantity_estimate||'?'}</li>`).join('')}</ul>`;
+      if (result.unauthorized_activity) { html += `<div style="margin-top:7px;padding:7px;background:rgba(248,81,73,.1);border-radius:6px;color:var(--red);font-size:11px">⚠️ ${result.unauthorized_description}</div>`; alertCount++; document.getElementById('stat-alerts').textContent=alertCount; }
+      addResult('inventory', '📦 Inventory', html);
+      break;
+    }
+    case 'analysis': {
+      let html = result.full_description||result.scene_summary||'';
+      if (result.text_content) html += `<br><br><strong>Text visible:</strong><code>${esc(result.text_content.slice(0,300))}</code>`;
+      addResult('analysis', '🔬 Analysis', html);
+      break;
+    }
+    case 'gesture': {
+      if (result.gesture_detected && result.confidence !== 'low') {
+        const emojis = { thumbs_up:'👍', thumbs_down:'👎', wave:'👋', point:'👉', stop:'🤚', peace:'✌', fist:'✊', open_palm:'🖐' };
+        const el = document.createElement('div');
+        el.className = 'gesture-card';
+        el.innerHTML = `<div class="gesture-big">${emojis[result.gesture_type]||'✋'}</div><div class="gesture-name">${(result.gesture_type||'').replace(/_/g,' ').toUpperCase()}</div><div class="gesture-action">${result.gesture_meaning||''} → ${result.recommended_action||''}</div>`;
+        document.getElementById('scan-result').insertBefore(el, document.getElementById('scan-result').firstChild);
+      }
+      break;
+    }
+  }
+}
+
+// ── Ask about frame ────────────────────────────────────────────────────────
+async function askAboutFrame() {
+  const inp = document.getElementById('chat-inp');
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  const frame = captureFrame();
+  addResult('user', '💬 You asked', esc(q));
+  try {
+    const r = await fetch(API + '/api/vision/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: frame, question: q, mode: currentMode }),
+      signal: AbortSignal.timeout(25000)
+    });
+    const d = await r.json();
+    addResult('ai', '⚡ ZEARN', d.answer || d.description || 'No response');
+  } catch(e) {
+    addResult('error', '❌ Error', e.message);
+  }
+}
+
+// ── Auto scan ──────────────────────────────────────────────────────────────
+function toggleAutoScan(){ isAutoScanning ? stopAutoScan() : startAutoScan(); }
+function startAutoScan() {
+  isAutoScanning = true;
+  const btn = document.getElementById('auto-scan-btn'), sb = document.getElementById('scan-btn');
+  btn.classList.add('rec'); btn.textContent = '⏹ Stop';
+  sb.classList.add('running'); sb.textContent = '⏹ Stop';
+  analyzeCurrentFrame();
+  autoScanInterval = setInterval(analyzeCurrentFrame, modeIntervals[currentMode]||15000);
+}
+function stopAutoScan() {
+  isAutoScanning = false;
+  clearInterval(autoScanInterval);
+  const btn = document.getElementById('auto-scan-btn'), sb = document.getElementById('scan-btn');
+  btn.classList.remove('rec'); btn.textContent = '▶ Auto Scan';
+  sb.classList.remove('running'); sb.textContent = '▶ Auto Scan';
+}
+function takeSingleSnap(){ analyzeCurrentFrame(); }
+
+// ── UI helpers ─────────────────────────────────────────────────────────────
+function addResult(type, title, body, id=null) {
+  const feed = document.getElementById('scan-result');
+  feed.querySelector('div[style*="padding:28px"]')?.remove();
+  const d = document.createElement('div');
+  d.className = 'result-card';
+  if (id) d.id = id;
+  d.innerHTML = `<div class="rc-header"><div class="rc-title">${title}</div><div class="rc-time">${new Date().toLocaleTimeString()}</div></div><div class="rc-body">${body}</div>`;
+  feed.insertBefore(d, feed.firstChild);
+  while (feed.children.length > 30) feed.removeChild(feed.lastChild);
+}
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

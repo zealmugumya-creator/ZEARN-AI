@@ -1,0 +1,681 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
+ * ═══════════════════════════════════════════════════════════════
+ * ZEARN AI — MCP (Model Context Protocol) Gateway
+ * Connects ZEARN to external MCP servers: databases, file systems,
+ * calendars, cloud storage, and custom tools.
+ * Permission-gated execution. Creator: Mugumya Zeal, Uganda 🇺🇬
+ * ═══════════════════════════════════════════════════════════════
+ */
+
+import { getPool } from './db.js';
+
+// Shared pool (fixes connection exhaustion — see db.js header).
+// 'pool' kept as the local name so every pool.query(...) call
+// below this line works unchanged.
+const pool = getPool();
+
+// ── Setup MCP tables ──────────────────────────────────────────
+export async function setupMCPTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS mcp_servers (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,           -- database, filesystem, calendar, cloud, custom
+      config JSONB NOT NULL,        -- connection details (encrypted-ready)
+      enabled BOOLEAN DEFAULT TRUE,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE(session_id, name)
+    );
+
+    CREATE TABLE IF NOT EXISTS mcp_permissions (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      server_name TEXT NOT NULL,
+      tool_name TEXT NOT NULL,
+      risk_level TEXT DEFAULT 'low',  -- low, medium, high
+      auto_approve BOOLEAN DEFAULT FALSE,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE(session_id, server_name, tool_name)
+    );
+
+    CREATE TABLE IF NOT EXISTS mcp_audit_log (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      server_name TEXT,
+      tool_name TEXT,
+      input JSONB,
+      output_summary TEXT,
+      status TEXT,              -- success, denied, error, pending_approval
+      risk_level TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS mcp_pending_approvals (
+      id SERIAL PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      server_name TEXT,
+      tool_name TEXT,
+      input JSONB,
+      risk_level TEXT,
+      status TEXT DEFAULT 'pending',  -- pending, approved, denied, expired
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      resolved_at TIMESTAMPTZ
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mcp_servers_session ON mcp_servers(session_id);
+    CREATE INDEX IF NOT EXISTS idx_mcp_audit_session ON mcp_audit_log(session_id);
+    CREATE INDEX IF NOT EXISTS idx_mcp_pending_session ON mcp_pending_approvals(session_id, status);
+  `).catch(e => console.error('[MCP] Table setup:', e.message));
+  console.log('✅ MCP tables ready');
+}
+
+// ── Built-in tool catalog ──────────────────────────────────────
+// Each "server type" has a set of tools with JSON schemas
+export const MCP_SERVER_TYPES = {
+
+  postgres: {
+    name: 'PostgreSQL Database',
+    icon: '🗄',
+    description: 'Connect to any PostgreSQL database to query and manage data',
+    configFields: [
+      { key: 'connectionString', label: 'Connection String', type: 'password', required: true,
+        placeholder: 'postgresql://user:pass@host:5432/dbname' },
+      { key: 'readOnly', label: 'Read-only mode', type: 'boolean', default: true },
+    ],
+    tools: {
+      query: {
+        description: 'Run a SQL SELECT query (read-only by default)',
+        risk: 'low',
+        schema: { sql: 'string', params: 'array (optional)' },
+      },
+      listTables: {
+        description: 'List all tables in the database',
+        risk: 'low',
+        schema: {},
+      },
+      describeTable: {
+        description: 'Get column info for a table',
+        risk: 'low',
+        schema: { table: 'string' },
+      },
+      execute: {
+        description: 'Run INSERT/UPDATE/DELETE (requires approval, only if readOnly=false)',
+        risk: 'high',
+        schema: { sql: 'string', params: 'array (optional)' },
+      },
+    },
+  },
+
+  filesystem: {
+    name: 'File System',
+    icon: '📁',
+    description: 'Read, list, and manage files in a directory you allow',
+    configFields: [
+      { key: 'rootPath', label: 'Allowed Root Path', type: 'text', required: true,
+        placeholder: '/home/user/zearn-files' },
+      { key: 'allowWrite', label: 'Allow write/delete', type: 'boolean', default: false },
+    ],
+    tools: {
+      listFiles: {
+        description: 'List files and folders in a directory',
+        risk: 'low',
+        schema: { path: 'string' },
+      },
+      readFile: {
+        description: 'Read the contents of a file',
+        risk: 'low',
+        schema: { path: 'string' },
+      },
+      writeFile: {
+        description: 'Write or overwrite a file (requires approval)',
+        risk: 'high',
+        schema: { path: 'string', content: 'string' },
+      },
+      deleteFile: {
+        description: 'Delete a file (requires approval)',
+        risk: 'high',
+        schema: { path: 'string' },
+      },
+      searchFiles: {
+        description: 'Search for files by name or content',
+        risk: 'low',
+        schema: { query: 'string', path: 'string (optional)' },
+      },
+    },
+  },
+
+  calendar: {
+    name: 'Calendar (Google/CalDAV)',
+    icon: '📅',
+    description: 'Read and manage calendar events',
+    configFields: [
+      { key: 'provider', label: 'Provider', type: 'select', options: ['google', 'caldav'], required: true },
+      { key: 'apiKey', label: 'API Key / Token', type: 'password', required: true },
+      { key: 'calendarId', label: 'Calendar ID', type: 'text', default: 'primary' },
+    ],
+    tools: {
+      listEvents: {
+        description: 'List upcoming calendar events',
+        risk: 'low',
+        schema: { startDate: 'string (optional)', endDate: 'string (optional)' },
+      },
+      createEvent: {
+        description: 'Create a new calendar event (requires approval)',
+        risk: 'medium',
+        schema: { title: 'string', start: 'string', end: 'string', description: 'string (optional)' },
+      },
+      deleteEvent: {
+        description: 'Delete a calendar event (requires approval)',
+        risk: 'high',
+        schema: { eventId: 'string' },
+      },
+    },
+  },
+
+  cloud_storage: {
+    name: 'Cloud Storage (S3/GDrive)',
+    icon: '☁',
+    description: 'Access files stored in cloud storage',
+    configFields: [
+      { key: 'provider', label: 'Provider', type: 'select', options: ['s3', 'gdrive', 'supabase'], required: true },
+      { key: 'bucket', label: 'Bucket / Folder ID', type: 'text', required: true },
+      { key: 'accessKey', label: 'Access Key', type: 'password', required: true },
+      { key: 'secretKey', label: 'Secret Key', type: 'password', required: true },
+    ],
+    tools: {
+      listObjects: {
+        description: 'List files in cloud storage',
+        risk: 'low',
+        schema: { prefix: 'string (optional)' },
+      },
+      getObject: {
+        description: 'Download/read a file from cloud storage',
+        risk: 'low',
+        schema: { key: 'string' },
+      },
+      putObject: {
+        description: 'Upload a file to cloud storage (requires approval)',
+        risk: 'medium',
+        schema: { key: 'string', content: 'string' },
+      },
+      deleteObject: {
+        description: 'Delete a file from cloud storage (requires approval)',
+        risk: 'high',
+        schema: { key: 'string' },
+      },
+    },
+  },
+
+  http_api: {
+    name: 'Custom HTTP API',
+    icon: '🌐',
+    description: 'Connect to any REST API with custom endpoints',
+    configFields: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', required: true, placeholder: 'https://api.example.com' },
+      { key: 'authHeader', label: 'Auth Header (e.g. "Bearer xxx")', type: 'password', required: false },
+    ],
+    tools: {
+      get: {
+        description: 'Make a GET request to the API',
+        risk: 'low',
+        schema: { path: 'string', params: 'object (optional)' },
+      },
+      post: {
+        description: 'Make a POST request to the API (requires approval)',
+        risk: 'medium',
+        schema: { path: 'string', body: 'object' },
+      },
+    },
+  },
+};
+
+// ── Server management ────────────────────────────────────────
+export async function registerServer(sessionId, name, type, config) {
+  if (!MCP_SERVER_TYPES[type]) throw new Error(`Unknown server type: ${type}`);
+
+  // Validate required config fields
+  const required = MCP_SERVER_TYPES[type].configFields.filter(f => f.required);
+  for (const field of required) {
+    if (!config[field.key]) throw new Error(`Missing required field: ${field.label}`);
+  }
+
+  const r = await pool.query(
+    `INSERT INTO mcp_servers (session_id, name, type, config)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (session_id, name) DO UPDATE SET config = $4, type = $3, enabled = TRUE
+     RETURNING id`,
+    [sessionId, name, type, JSON.stringify(config)]
+  );
+  return r.rows[0];
+}
+
+export async function listServers(sessionId) {
+  const r = await pool.query(
+    `SELECT id, name, type, enabled, created_at,
+            (config - 'connectionString' - 'apiKey' - 'secretKey' - 'accessKey' - 'authHeader') as config
+     FROM mcp_servers WHERE session_id = $1 ORDER BY created_at DESC`,
+    [sessionId]
+  );
+  return r.rows.map(row => ({
+    ...row,
+    typeInfo: { name: MCP_SERVER_TYPES[row.type]?.name, icon: MCP_SERVER_TYPES[row.type]?.icon },
+  }));
+}
+
+export async function removeServer(sessionId, name) {
+  await pool.query('DELETE FROM mcp_servers WHERE session_id=$1 AND name=$2', [sessionId, name]);
+  await pool.query('DELETE FROM mcp_permissions WHERE session_id=$1 AND server_name=$2', [sessionId, name]);
+}
+
+export async function toggleServer(sessionId, name, enabled) {
+  await pool.query('UPDATE mcp_servers SET enabled=$3 WHERE session_id=$1 AND name=$2', [sessionId, name, enabled]);
+}
+
+async function getServer(sessionId, name) {
+  const r = await pool.query(
+    'SELECT * FROM mcp_servers WHERE session_id=$1 AND name=$2 AND enabled=TRUE',
+    [sessionId, name]
+  );
+  return r.rows[0];
+}
+
+// ── Permission management ────────────────────────────────────
+export async function setPermission(sessionId, serverName, toolName, autoApprove) {
+  const server = await getServer(sessionId, serverName);
+  if (!server) throw new Error('Server not found');
+  const tool = MCP_SERVER_TYPES[server.type]?.tools[toolName];
+  if (!tool) throw new Error('Tool not found');
+
+  await pool.query(
+    `INSERT INTO mcp_permissions (session_id, server_name, tool_name, risk_level, auto_approve)
+     VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (session_id, server_name, tool_name) DO UPDATE SET auto_approve=$5`,
+    [sessionId, serverName, toolName, tool.risk, autoApprove]
+  );
+}
+
+async function isAutoApproved(sessionId, serverName, toolName, riskLevel) {
+  if (riskLevel === 'low') return true; // low-risk always auto-approved
+  const r = await pool.query(
+    'SELECT auto_approve FROM mcp_permissions WHERE session_id=$1 AND server_name=$2 AND tool_name=$3',
+    [sessionId, serverName, toolName]
+  );
+  return r.rows[0]?.auto_approve === true;
+}
+
+// ── Pending approvals ─────────────────────────────────────────
+export async function getPendingApprovals(sessionId) {
+  const r = await pool.query(
+    `SELECT * FROM mcp_pending_approvals WHERE session_id=$1 AND status='pending' ORDER BY created_at DESC`,
+    [sessionId]
+  );
+  return r.rows;
+}
+
+export async function resolveApproval(sessionId, approvalId, approved) {
+  const r = await pool.query(
+    `UPDATE mcp_pending_approvals SET status=$3, resolved_at=NOW()
+     WHERE id=$2 AND session_id=$1 AND status='pending' RETURNING *`,
+    [sessionId, approvalId, approved ? 'approved' : 'denied']
+  );
+  const approval = r.rows[0];
+  if (!approval) return { error: 'Approval not found or already resolved' };
+
+  if (approved) {
+    // Execute the tool now that it's approved
+    const result = await executeTool(
+      sessionId, approval.server_name, approval.tool_name, approval.input, true
+    );
+    return { resolved: 'approved', result };
+  }
+  return { resolved: 'denied' };
+}
+
+// ── Tool execution ────────────────────────────────────────────
+export async function listAvailableTools(sessionId) {
+  const servers = await listServers(sessionId);
+  const tools = [];
+  for (const server of servers.filter(s => s.enabled)) {
+    const typeInfo = MCP_SERVER_TYPES[server.type];
+    if (!typeInfo) continue;
+    for (const [toolName, tool] of Object.entries(typeInfo.tools)) {
+      tools.push({
+        server: server.name,
+        serverType: server.type,
+        serverIcon: typeInfo.icon,
+        tool: toolName,
+        description: tool.description,
+        risk: tool.risk,
+        schema: tool.schema,
+      });
+    }
+  }
+  return tools;
+}
+
+export async function executeTool(sessionId, serverName, toolName, input, skipApprovalCheck = false) {
+  const server = await getServer(sessionId, serverName);
+  if (!server) {
+    await logAudit(sessionId, serverName, toolName, input, 'error', 'Server not found', 'unknown');
+    return { error: 'Server not found or disabled' };
+  }
+
+  const typeInfo = MCP_SERVER_TYPES[server.type];
+  const tool = typeInfo?.tools[toolName];
+  if (!tool) {
+    await logAudit(sessionId, serverName, toolName, input, 'error', 'Tool not found', 'unknown');
+    return { error: `Tool '${toolName}' not available on ${server.type}` };
+  }
+
+  // Check approval requirement
+  if (!skipApprovalCheck && tool.risk !== 'low') {
+    const approved = await isAutoApproved(sessionId, serverName, toolName, tool.risk);
+    if (!approved) {
+      const r = await pool.query(
+        `INSERT INTO mcp_pending_approvals (session_id, server_name, tool_name, input, risk_level)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+        [sessionId, serverName, toolName, JSON.stringify(input), tool.risk]
+      );
+      await logAudit(sessionId, serverName, toolName, input, 'pending_approval', 'Awaiting user approval', tool.risk);
+      return {
+        pendingApproval: true,
+        approvalId: r.rows[0].id,
+        message: `This action (${toolName} on ${serverName}) requires your approval because it's ${tool.risk}-risk. Check the MCP panel to approve or deny.`,
+      };
+    }
+  }
+
+  // Execute based on server type
+  try {
+    let result;
+    switch (server.type) {
+      case 'postgres':   result = await execPostgres(server.config, toolName, input); break;
+      case 'filesystem': result = await execFilesystem(server.config, toolName, input); break;
+      case 'calendar':   result = await execCalendar(server.config, toolName, input); break;
+      case 'cloud_storage': result = await execCloudStorage(server.config, toolName, input); break;
+      case 'http_api':   result = await execHttpApi(server.config, toolName, input); break;
+      default: result = { error: 'Unsupported server type' };
+    }
+
+    await logAudit(sessionId, serverName, toolName, input, 'success',
+      JSON.stringify(result).slice(0, 200), tool.risk);
+    return result;
+
+  } catch (e) {
+    await logAudit(sessionId, serverName, toolName, input, 'error', e.message, tool.risk);
+    return { error: e.message };
+  }
+}
+
+async function logAudit(sessionId, serverName, toolName, input, status, outputSummary, riskLevel) {
+  try {
+    await pool.query(
+      `INSERT INTO mcp_audit_log (session_id, server_name, tool_name, input, output_summary, status, risk_level)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [sessionId, serverName, toolName, JSON.stringify(input), outputSummary, status, riskLevel]
+    );
+  } catch {}
+}
+
+export async function getAuditLog(sessionId, limit = 50) {
+  const r = await pool.query(
+    `SELECT * FROM mcp_audit_log WHERE session_id=$1 ORDER BY created_at DESC LIMIT $2`,
+    [sessionId, limit]
+  );
+  return r.rows;
+}
+
+// ── Server type executors ──────────────────────────────────────
+
+// PostgreSQL
+async function execPostgres(config, tool, input) {
+  const clientPool = new Pool({
+    connectionString: config.connectionString,
+    ssl: { rejectUnauthorized: false },
+    max: 1,
+  });
+
+  try {
+    if (tool === 'query' || tool === 'execute') {
+      const sql = input.sql || '';
+      if (config.readOnly !== false && tool === 'execute') {
+        throw new Error('This database is read-only. Cannot execute write operations.');
+      }
+      if (config.readOnly !== false) {
+        const trimmed = sql.trim().toUpperCase();
+        if (!trimmed.startsWith('SELECT') && !trimmed.startsWith('WITH')) {
+          throw new Error('Read-only mode: only SELECT/WITH queries allowed');
+        }
+      }
+      const r = await clientPool.query(sql, input.params || []);
+      return { rows: r.rows.slice(0, 100), rowCount: r.rowCount, fields: r.fields?.map(f => f.name) };
+    }
+    if (tool === 'listTables') {
+      const r = await clientPool.query(`
+        SELECT table_name FROM information_schema.tables
+        WHERE table_schema='public' ORDER BY table_name`);
+      return { tables: r.rows.map(row => row.table_name) };
+    }
+    if (tool === 'describeTable') {
+      const r = await clientPool.query(`
+        SELECT column_name, data_type, is_nullable, column_default
+        FROM information_schema.columns
+        WHERE table_schema='public' AND table_name=$1
+        ORDER BY ordinal_position`, [input.table]);
+      return { columns: r.rows };
+    }
+    return { error: 'Unknown tool' };
+  } finally {
+    await clientPool.end();
+  }
+}
+
+// File System (sandboxed to rootPath)
+async function execFilesystem(config, tool, input) {
+  const fs = await import('fs/promises');
+  const path = await import('path');
+  const rootPath = path.resolve(config.rootPath);
+
+  function safePath(p) {
+    const resolved = path.resolve(rootPath, p || '.');
+    if (!resolved.startsWith(rootPath)) {
+      throw new Error('Path traversal denied — must stay within allowed root path');
+    }
+    return resolved;
+  }
+
+  if (tool === 'listFiles') {
+    const dir = safePath(input.path || '.');
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    return {
+      files: entries.map(e => ({
+        name: e.name,
+        type: e.isDirectory() ? 'directory' : 'file',
+      })),
+    };
+  }
+  if (tool === 'readFile') {
+    const file = safePath(input.path);
+    const content = await fs.readFile(file, 'utf8');
+    return { content: content.slice(0, 50000), truncated: content.length > 50000 };
+  }
+  if (tool === 'writeFile') {
+    if (config.allowWrite === false) throw new Error('Write access disabled for this server');
+    const file = safePath(input.path);
+    await fs.writeFile(file, input.content, 'utf8');
+    return { success: true, path: input.path };
+  }
+  if (tool === 'deleteFile') {
+    if (config.allowWrite === false) throw new Error('Write access disabled for this server');
+    const file = safePath(input.path);
+    await fs.unlink(file);
+    return { success: true, path: input.path };
+  }
+  if (tool === 'searchFiles') {
+    const dir = safePath(input.path || '.');
+    const results = [];
+    async function walk(d, depth = 0) {
+      if (depth > 4 || results.length > 50) return;
+      const entries = await fs.readdir(d, { withFileTypes: true });
+      for (const e of entries) {
+        const full = path.join(d, e.name);
+        if (e.name.toLowerCase().includes(input.query.toLowerCase())) {
+          results.push(path.relative(rootPath, full));
+        }
+        if (e.isDirectory()) await walk(full, depth + 1);
+      }
+    }
+    await walk(dir);
+    return { matches: results };
+  }
+  return { error: 'Unknown tool' };
+}
+
+// Calendar (Google Calendar API)
+async function execCalendar(config, tool, input) {
+  if (config.provider === 'google') {
+    const base = 'https://www.googleapis.com/calendar/v3';
+    const calId = config.calendarId || 'primary';
+
+    if (tool === 'listEvents') {
+      const params = new URLSearchParams({
+        timeMin: input.startDate || new Date().toISOString(),
+        timeMax: input.endDate || new Date(Date.now() + 7 * 86400000).toISOString(),
+        singleEvents: 'true',
+        orderBy: 'startTime',
+      });
+      const r = await fetch(`${base}/calendars/${calId}/events?${params}`, {
+        headers: { 'Authorization': `Bearer ${config.apiKey}` },
+      });
+      const d = await r.json();
+      return {
+        events: (d.items || []).map(e => ({
+          id: e.id, title: e.summary,
+          start: e.start?.dateTime || e.start?.date,
+          end: e.end?.dateTime || e.end?.date,
+        })),
+      };
+    }
+    if (tool === 'createEvent') {
+      const r = await fetch(`${base}/calendars/${calId}/events`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          summary: input.title,
+          description: input.description || '',
+          start: { dateTime: input.start },
+          end: { dateTime: input.end },
+        }),
+      });
+      const d = await r.json();
+      return { created: true, eventId: d.id };
+    }
+    if (tool === 'deleteEvent') {
+      await fetch(`${base}/calendars/${calId}/events/${input.eventId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${config.apiKey}` },
+      });
+      return { deleted: true };
+    }
+  }
+  return { error: 'Unsupported calendar provider' };
+}
+
+// Cloud Storage (Supabase Storage as default — works with existing Supabase project)
+async function execCloudStorage(config, tool, input) {
+  if (config.provider === 'supabase') {
+    const base = `${config.endpointUrl || process.env.SUPABASE_URL}/storage/v1`;
+    const headers = { 'Authorization': `Bearer ${config.accessKey}` };
+
+    if (tool === 'listObjects') {
+      const r = await fetch(`${base}/object/list/${config.bucket}`, {
+        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefix: input.prefix || '' }),
+      });
+      return { objects: await r.json() };
+    }
+    if (tool === 'getObject') {
+      const r = await fetch(`${base}/object/${config.bucket}/${input.key}`, { headers });
+      const text = await r.text();
+      return { content: text.slice(0, 50000) };
+    }
+    if (tool === 'putObject') {
+      await fetch(`${base}/object/${config.bucket}/${input.key}`, {
+        method: 'POST', headers, body: input.content,
+      });
+      return { uploaded: true, key: input.key };
+    }
+    if (tool === 'deleteObject') {
+      await fetch(`${base}/object/${config.bucket}/${input.key}`, { method: 'DELETE', headers });
+      return { deleted: true };
+    }
+  }
+  return { error: 'For S3/GDrive, configure http_api server type with appropriate endpoints' };
+}
+
+// Custom HTTP API
+async function execHttpApi(config, tool, input) {
+  const url = config.baseUrl.replace(/\/$/, '') + input.path;
+  const headers = {};
+  if (config.authHeader) headers['Authorization'] = config.authHeader;
+
+  if (tool === 'get') {
+    const params = input.params ? '?' + new URLSearchParams(input.params) : '';
+    const r = await fetch(url + params, { headers, signal: AbortSignal.timeout(15000) });
+    const text = await r.text();
+    try { return { status: r.status, data: JSON.parse(text) }; }
+    catch { return { status: r.status, data: text.slice(0, 5000) }; }
+  }
+  if (tool === 'post') {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input.body || {}),
+      signal: AbortSignal.timeout(15000),
+    });
+    const text = await r.text();
+    try { return { status: r.status, data: JSON.parse(text) }; }
+    catch { return { status: r.status, data: text.slice(0, 5000) }; }
+  }
+  return { error: 'Unknown tool' };
+}
+
+// ── Build tool-use context for AI ─────────────────────────────
+export async function buildMCPContext(sessionId) {
+  const tools = await listAvailableTools(sessionId);
+  if (!tools.length) return '';
+
+  let ctx = '\n\n[MCP TOOLS AVAILABLE — call these via mcp_tool_call format]\n';
+  ctx += 'You have access to external tools. To use one, respond with:\n';
+  ctx += '```mcp_tool_call\n{"server":"name","tool":"toolname","input":{...}}\n```\n\n';
+  ctx += 'Available tools:\n';
+  for (const t of tools) {
+    ctx += `• ${t.serverIcon} ${t.server}.${t.tool} (${t.risk} risk): ${t.description}\n`;
+    ctx += `  Schema: ${JSON.stringify(t.schema)}\n`;
+  }
+  return ctx;
+}
+
+// Parse and execute MCP tool calls found in AI response
+export async function processMCPToolCalls(sessionId, aiResponse) {
+  const regex = /```mcp_tool_call\s*\n([\s\S]*?)\n```/g;
+  const results = [];
+  let match;
+  while ((match = regex.exec(aiResponse)) !== null) {
+    try {
+      const call = JSON.parse(match[1]);
+      const result = await executeTool(sessionId, call.server, call.tool, call.input || {});
+      results.push({ call, result });
+    } catch (e) {
+      results.push({ error: e.message, raw: match[1] });
+    }
+  }
+  return results;
+}
+
+export { pool };

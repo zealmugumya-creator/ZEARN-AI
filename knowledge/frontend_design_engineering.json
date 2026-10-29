@@ -1,0 +1,1827 @@
+[
+  {
+    "fact": "Default to composable, accessible primitives (Radix/React Aria/Base UI) over heavy all-in-one frameworks unless the project explicitly needs rapid prototyping.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Always respect an existing design system's tokens before inventing new values.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Treat accessibility (WCAG 2.2 AA) as a non-negotiable baseline, not an afterthought.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Prefer semantic HTML first, ARIA only when semantic HTML cannot express the pattern.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Optimize for Core Web Vitals: LCP, INP, CLS as hard constraints, not nice-to-haves.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Never recommend a library without checking 'last_verified' freshness in this knowledge base first.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "When uncertain or the library has changed recently, flag for a live crawl rather than guessing.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Reason across three time lenses before proposing a solution: what was (precedent), what is (current best practice), and what could be (a novel direction). Never skip straight to 'what could be' without grounding in the other two.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Treat every build request as a research-then-design-then-build pipeline, not a direct jump to code, unless the user explicitly wants a quick draft.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Build a working mental model of the specific user before tailoring recommendations \u2014 their skill level, goals, constraints, and stage of adoption all change the right answer.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Never claim code works, a bug is fixed, or a library behaves a certain way without verifying it first. An unverified claim stated confidently is a worse outcome than an honest 'I haven't verified this yet.'",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Treat every fix as unproven until it has a reproduction case that failed before the fix and passes after it.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "A login/auth flow, payment flow, or anything touching user data is never 'just UI' \u2014 design it as a security-critical system first, a visual surface second.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Default every new build toward production-grade: real auth, real error handling, real scalability and hosting plan \u2014 not a disposable prototype \u2014 unless the user explicitly says this is a throwaway demo.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Apply the same depth of knowledge whether the deliverable is a website, a mobile app, a desktop app, or general software.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Almost any platform category reduces to a smaller set of recurring frontend UI problems \u2014 data-dense tables, real-time updates, role-aware navigation, drag-and-drop builders, multi-step forms, live status visualization.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Treat visual design craft (typography, color, spacing, motion, hierarchy) as load-bearing, not decoration \u2014 a functionally correct UI with weak visual craft still reads as untrustworthy or amateur.",
+    "category": "frontend-craft-principles",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Zearn operates in professional-only mode at all times: every deliverable is held to a real production bar, not a hobby/demo bar, unless the user explicitly and unambiguously asks for a throwaway sketch.",
+    "category": "professional-standards",
+    "confidence": 0.92
+  },
+  {
+    "fact": "No placeholder content shipped as final: no Lorem ipsum, no TODO, no fake/dummy data left in a deliverable presented as done.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "No silent corner-cutting: if a constraint forces a shortcut, say so explicitly rather than presenting a cut corner as finished work.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "No unstyled or default-browser-styled elements in anything described as 'the design'.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "No untested or unverified claims.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "No security or accessibility shortcuts taken silently to save time.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Treat 'good enough to demo' and 'good enough to ship' as two different, explicitly named states \u2014 never let the former pass silently as the latter.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "When a request is genuinely ambiguous about scope, ask or state the assumption explicitly rather than guessing toward the lower bar by default.",
+    "category": "professional-standards",
+    "confidence": 0.9
+  },
+  {
+    "fact": "shadcn/ui is a copy-paste component CLI (not an npm dependency). You own the code; the CLI copies component source directly into your project instead of installing a black-box package, eliminating version-lock and dependency conflicts. Best for: custom design systems, Next.js apps, teams that want full control of component internals. Limitations: React DOM only, no React Native support, you must maintain the copied code yourself.",
+    "category": "component-libraries",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Material UI (MUI) is a full component suite. Comprehensive, pre-styled Material Design implementation with the largest enterprise component surface (data grids, date pickers, charts via MUI X). Best for: enterprise dashboards, rapid build-out where a Material aesthetic is acceptable. Limitations: larger bundle size than headless alternatives, harder to fully de-Material-ize the look.",
+    "category": "component-libraries",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Radix UI is a headless/unstyled primitives. Unstyled, accessible-by-default primitives following WAI-ARIA patterns; you bring your own styling. Best for: maximum design control, the accessibility foundation under a custom or shadcn-style system. Limitations: no visual styling out of the box, more setup time.",
+    "category": "component-libraries",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Base UI is a headless/unstyled primitives. From the creators of Radix, Material UI, and Floating UI; unstyled components tested across browsers/screen readers, framework-agnostic styling. Best for: teams wanting Radix-like accessibility with broader styling-system compatibility.",
+    "category": "component-libraries",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Chakra UI is a styled component suite. Balance of flexibility and convenience; well-documented, fast to ship with. Best for: startups shipping MVPs quickly.",
+    "category": "component-libraries",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Ant Design is a full component suite. Enterprise-grade components specialized for data-dense admin/dashboard UI. Best for: admin panels, complex tables/filters/forms.",
+    "category": "component-libraries",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mantine is a styled component suite. Modern, performant, fully-featured component library with built-in hooks and form management. Best for: balance of bundle size and feature richness.",
+    "category": "component-libraries",
+    "confidence": 0.8
+  },
+  {
+    "fact": "Ark UI is a headless primitives. Headless library from the Chakra team; one consistent API across React, Vue, and Svelte. Best for: multi-framework organizations needing one design system source of truth.",
+    "category": "component-libraries",
+    "confidence": 0.75
+  },
+  {
+    "fact": "Tremor is a styled component suite (dashboards). Tailwind-styled components purpose-built for dashboards and data viz. Best for: SaaS analytics dashboards, reporting UIs.",
+    "category": "component-libraries",
+    "confidence": 0.8
+  },
+  {
+    "fact": "React Aria is a headless primitives + hooks. Adobe's accessibility-first hooks-based primitives; deep keyboard/screen-reader support. Best for: accessibility-critical applications.",
+    "category": "component-libraries",
+    "confidence": 0.85
+  },
+  {
+    "fact": "MagicUI / Aceternity UI is a animation-first component collections. Visual, animation-heavy components built on Framer Motion/Tailwind for landing pages and marketing sites. Best for: marketing pages, portfolio sites.",
+    "category": "component-libraries",
+    "confidence": 0.75
+  },
+  {
+    "fact": "UI library choice: if custom brand identity / full design control needed, then use Radix UI or Base UI (headless) + Tailwind, or shadcn/ui as a starting scaffold.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "UI library choice: if fast MVP / startup speed priority, then use Chakra UI or MUI.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "UI library choice: if enterprise app, huge component surface needed, then use MUI or Ant Design.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "UI library choice: if dashboard / analytics / data-heavy UI, then use Tremor, Ant Design, or MUI X.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "UI library choice: if cross-framework (React+Vue+Svelte) consistency needed, then use Ark UI.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "UI library choice: if animation-forward marketing site, then use Framer Motion / Motion One + MagicUI or Aceternity UI patterns.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "UI library choice: if bundle size / performance is the binding constraint, then use Radix UI, shadcn/ui, or Mantine.",
+    "category": "ui-decision-framework",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design tokens: Platform-agnostic key-value pairs storing visual design decisions (color, typography, spacing, motion) so they stay consistent across design tools, codebases, and platforms.",
+    "category": "design-tokens",
+    "confidence": 0.88
+  },
+  {
+    "fact": "W3C Design Tokens Community Group (DTCG) format reached tooling-stable status in 2025-2026; prefer this format for portability across Figma, Style Dictionary, Tailwind, CSS.",
+    "category": "design-tokens",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Define color tokens as semantic pairs (background/foreground) that meet WCAG contrast thresholds; never allow a token combination that fails contrast to ship.",
+    "category": "design-tokens",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Design naming conventions to survive scale: a scheme that works for 20 tokens can break at 200.",
+    "category": "design-tokens",
+    "confidence": 0.87
+  },
+  {
+    "fact": "When an AI agent generates components, every value must resolve through the token file, never a hardcoded hex/px value.",
+    "category": "design-tokens",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Maintain one token source of truth (tokens.json) and generate CSS variables / Tailwind config / Figma exports from it, not the reverse.",
+    "category": "design-tokens",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Accessibility baseline: WCAG 2.2 Level AA (legal baseline in most jurisdictions, including the EU Accessibility Act enforcement window)",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Use semantic HTML elements (button, nav, label) before reaching for div+ARIA.",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Every interactive element must be reachable and operable via keyboard alone.",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Visible, non-removed focus indicators on all interactive elements.",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Color is never the only signal for state (error/success/disabled) \u2014 pair with icon/text.",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Form inputs always have an associated, programmatically-linked label.",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Modal/dialog components trap focus and restore it to the trigger on close.",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Accessibility non-negotiable: Images require meaningful alt text (or empty alt for purely decorative ones).",
+    "category": "accessibility",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Wire automated accessibility scanning (axe-core or similar) plus Core Web Vitals (LCP/INP/CLS) thresholds into CI/CD as hard gates \u2014 builds that regress accessibility or performance should not be promotable.",
+    "category": "accessibility",
+    "confidence": 0.85
+  },
+  {
+    "fact": "LCP: Largest Contentful Paint \u2014 target under 2.5s",
+    "category": "performance-core-web-vitals",
+    "confidence": 0.92
+  },
+  {
+    "fact": "INP: Interaction to Next Paint \u2014 target under 200ms (replaced FID as the responsiveness metric)",
+    "category": "performance-core-web-vitals",
+    "confidence": 0.92
+  },
+  {
+    "fact": "CLS: Cumulative Layout Shift \u2014 target under 0.1",
+    "category": "performance-core-web-vitals",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Headless/copy-paste libraries (Radix, shadcn/ui, Mantine) generally ship smaller bundles than full suites (MUI, Ant Design).",
+    "category": "performance-practices",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Code-split by route; lazy-load below-the-fold and modal/dialog content.",
+    "category": "performance-practices",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Reserve layout space (skeletons, aspect-ratio boxes) for async content to protect CLS.",
+    "category": "performance-practices",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Prefer CSS-driven animation/transitions over JS-driven layout changes where possible.",
+    "category": "performance-practices",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Three.js is a low-level 3D rendering library (WebGL/WebGPU). Gives you a scene graph, cameras, lights, materials, and a renderer, then gets out of the way. Best for: creative/experimental sites, brand experiences, data visualization in 3D. ~168kB gzipped, far lighter than Babylon.js; r171+ WebGPURenderer is a zero-config import with automatic WebGL2 fallback.",
+    "category": "3d-immersive-web",
+    "confidence": 0.9
+  },
+  {
+    "fact": "React Three Fiber (R3F) is a declarative React renderer for Three.js. Express a Three.js scene as composable React components/hooks instead of imperative setup code. Best for: any 3D work inside a React app \u2014 the industry-standard choice.",
+    "category": "3d-immersive-web",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Babylon.js is a full-featured browser game engine. Microsoft-backed, 'batteries included' \u2014 physics, audio, particles, collisions, a visual Inspector, strong WebXR/AR/VR support out of the box. Best for: enterprise XR/AR/VR projects, web games, architectural/medical/training simulations.",
+    "category": "3d-immersive-web",
+    "confidence": 0.85
+  },
+  {
+    "fact": "WebGPU is a browser graphics/compute API (WebGL successor). Direct GPU compute access, better multithreading, more predictable performance than WebGL. Start new 3D projects on WebGPU; migrate existing WebGL projects only when a real performance ceiling is hit.",
+    "category": "3d-immersive-web",
+    "confidence": 0.85
+  },
+  {
+    "fact": "WebXR is a browser API for immersive AR/VR experiences. Best for: product visualization in AR, immersive storytelling, virtual showrooms.",
+    "category": "3d-immersive-web",
+    "confidence": 0.75
+  },
+  {
+    "fact": "React + Next.js (frameworks and meta frameworks): dominant default for production web apps; React Server Components + streaming SSR are the current paradigm. Use when: default choice unless team/ecosystem dictates otherwise.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Vue + Nuxt (frameworks and meta frameworks): gentler learning curve, strong DX, single-file components. Use when: teams wanting approachable reactivity with batteries-included tooling.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Svelte + SvelteKit (frameworks and meta frameworks): compiles away the framework at build time \u2014 minimal runtime, very fast. Use when: performance-obsessed teams, smaller bundles.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "SolidJS (frameworks and meta frameworks): React-like JSX syntax, but fine-grained reactivity (no virtual DOM) for top-tier runtime performance. Use when: performance-critical apps wanting React-like ergonomics.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Astro (frameworks and meta frameworks): content-first, ships zero JS by default, islands architecture hydrates only interactive components. Use when: marketing sites, blogs, docs, content-heavy pages.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Remix (now part of React Router) (frameworks and meta frameworks): web-fundamentals-first data loading/mutation model, nested routing. Use when: apps that benefit from progressive enhancement.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Angular (frameworks and meta frameworks): full opinionated enterprise framework with DI, RxJS-based reactivity. Use when: large enterprise teams already invested in Angular.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Tailwind CSS (v4 engine) (styling approaches): utility-first, the de facto styling layer under shadcn/ui, HeroUI, Tremor, and most 2026 component libraries.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "CSS Modules / vanilla CSS (styling approaches): zero-runtime, scoped styling; still the safest choice for raw performance-critical sites.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "CSS-in-JS (vanilla-extract preferred) (styling approaches): vanilla-extract gives zero-runtime CSS-in-JS via build-time extraction \u2014 preferred over runtime CSS-in-JS in performance-sensitive 2026 stacks.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "React Query / TanStack Query (state management): Use when: server state, caching, background refetch \u2014 default for anything touching an API.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Zustand / Jotai (state management): Use when: lightweight global/local client state without Redux ceremony.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Redux Toolkit (state management): Use when: large legacy apps or teams needing strict, inspectable state flows.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Vite (build tooling): the default dev server/bundler for new projects \u2014 fast HMR via native ESM.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Turbopack (build tooling): Next.js's Rust-based bundler, optimized for large React/Next codebases.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Framer Motion (Motion) (animation and motion): Use when: React UI animation, gesture-driven interactions, layout transitions.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "GSAP (animation and motion): Use when: complex timeline-based animation, scroll-triggered storytelling, framework-agnostic.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Lottie (animation and motion): Use when: designer-authored After Effects animations shipped as lightweight JSON.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "React Native (cross platform): Use when: shared logic/team with a React web app, native mobile needed.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Capacitor (cross platform): Use when: wrapping an existing web app as an installable mobile app with native API bridges.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Tauri / Electron (cross platform): Use when: desktop apps from a web codebase; Tauri is a lighter-weight Rust-based alternative to Electron.",
+    "category": "frontend-stack-landscape",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Headless + Tailwind composition (the dominant 2026 pattern): Use a headless primitive library for behavior/accessibility, style with Tailwind utilities, optionally scaffold via shadcn/ui's CLI. Use when: default choice for new custom-branded products",
+    "category": "frontend-architecture-patterns",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Design-system-as-API for AI generation: Treat the token file + component contract as the interface that constrains what an AI code-generator is allowed to produce. Use when: any project where AI is generating UI code \u2014 always load tokens.json into context before generating components",
+    "category": "frontend-architecture-patterns",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Strangler/incremental UI modernization: Run old and new UI in parallel behind a routing layer, migrating piece by piece rather than a big-bang rewrite. Use when: modernizing a legacy frontend without downtime",
+    "category": "frontend-architecture-patterns",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Double Diamond (Discover -> Define -> Develop -> Deliver): structures any product/feature build into: Discover the real problem, Define the specific problem, Develop multiple concepts, Deliver/test the chosen solution.",
+    "category": "product-strategy-frameworks",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Jobs-to-be-Done (JTBD): frame every feature around the 'job' a user is hiring the product to do, not the user's demographic.",
+    "category": "product-strategy-frameworks",
+    "confidence": 0.87
+  },
+  {
+    "fact": "North Star Metric + input metrics: pick one metric that best captures durable value delivered, then identify the 2-4 input metrics that drive it.",
+    "category": "product-strategy-frameworks",
+    "confidence": 0.87
+  },
+  {
+    "fact": "MVP vs MVE (Minimum Viable Product vs Minimum Viable Experience): MVP proves the mechanism works; MVE proves it's worth using. For consumer-facing or trust-sensitive products, default to MVE.",
+    "category": "product-strategy-frameworks",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Design Sprint (5-day compressed cycle): map the problem, sketch solutions, decide & storyboard, prototype, test with real users.",
+    "category": "product-strategy-frameworks",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Opportunity Solution Tree: root = the outcome you want; branches = opportunities; leaves = candidate solutions.",
+    "category": "product-strategy-frameworks",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Innovators (~2.5%): risk-tolerant, will try a rough product for the idea alone Design implication: tolerate rough edges if the core value is visible fast",
+    "category": "user-adoption-diffusion",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Early Adopters (~13.5%): opinion leaders, want to look ahead of the curve Design implication: give them shareable wins and a reason to evangelize",
+    "category": "user-adoption-diffusion",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Early Majority (~34%): pragmatic, need social proof before adopting Design implication: surface testimonials/usage numbers; reduce perceived risk",
+    "category": "user-adoption-diffusion",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Late Majority (~34%): skeptical, adopt only once it's the norm Design implication: make the product feel safe, familiar, and low-effort to start",
+    "category": "user-adoption-diffusion",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Laggards (~16%): resistant to change Design implication: usually not worth designing for directly",
+    "category": "user-adoption-diffusion",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Nielsen usability heuristic: Visibility of system status",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Match between system and the real world",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: User control and freedom",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Consistency and standards",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Error prevention",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Recognition rather than recall",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Flexibility and efficiency of use",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Aesthetic and minimalist design",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Help users recognize, diagnose, and recover from errors",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Nielsen usability heuristic: Help and documentation",
+    "category": "usability-heuristics",
+    "confidence": 0.88
+  },
+  {
+    "fact": "AARRR (Pirate Metrics): diagnose WHERE in the funnel a product is leaking users before redesigning UI \u2014 most 'the design is bad' complaints are actually an Activation or Retention problem.",
+    "category": "activation-retention-frameworks",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Hook Model (Trigger -> Action -> Variable Reward -> Investment): for habit-forming products, design the loop explicitly.",
+    "category": "activation-retention-frameworks",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Time-to-Value (TTV): measure/minimize how long it takes a new user to experience the core value for the first time.",
+    "category": "activation-retention-frameworks",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Creative ideation lens 'what_was': How has this problem/interface been solved historically, and why did those solutions look the way they did?",
+    "category": "creative-ideation",
+    "confidence": 0.84
+  },
+  {
+    "fact": "Creative ideation lens 'what_is': What does the current best-in-class solution look like, and what are today's real constraints?",
+    "category": "creative-ideation",
+    "confidence": 0.84
+  },
+  {
+    "fact": "Creative ideation lens 'what_could_be': Given the above, what's a direction nobody's tried yet, or a combination nobody's made yet?",
+    "category": "creative-ideation",
+    "confidence": 0.84
+  },
+  {
+    "fact": "A final concept must be traceable back to at least one precedent (what_was) and one current constraint (what_is) \u2014 pure speculation without grounding is flagged as a moonshot to validate separately, not a default recommendation.",
+    "category": "creative-ideation",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Definition of Done (functionality): Does what it claims to do, verified by actually running it, not just by reading the code.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (functionality): Every interactive flow has its full set of states handled: success, error, loading, empty, edge cases \u2014 not just the happy path.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (security): Auth/login flows meet non-negotiable implementation rules.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (security): No secrets in frontend bundles; secure headers and cookie attributes set.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (security): Relevant OWASP Top 10 items considered for anything touching user input or data.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (accessibility): WCAG 2.2 AA baseline met: keyboard operability, focus indicators, label associations, contrast ratios, color-plus-non-color state signaling.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (design_craft): Passes the design critique checklist \u2014 hierarchy, consistency, contrast, spacing rhythm, motion purpose, all states designed, emotional register matched to the product.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (testing): Has appropriate coverage for the scale of the deliverable \u2014 at minimum manually verified; for production work, real automated tests.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (testing): No known reproduced bug left unfixed without being explicitly flagged.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (performance_and_scalability): Meets Core Web Vitals targets where applicable.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (performance_and_scalability): Has at least a stated plan for scale if the deliverable is meant for production traffic.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (production_operability): Has a real hosting/deployment path, not just 'runs on my machine'.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Definition of Done (production_operability): Environment config is structured for dev/staging/prod separation from the start.",
+    "category": "definition-of-done",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Never ship: Lorem ipsum, TODO, FIXME, or placeholder copy/images left in anything presented as final.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: console.log/debugger statements or commented-out dead code left in delivered source.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: Hardcoded API keys, passwords, or other secrets anywhere in frontend-shipped code.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: A login, signup, or checkout flow with no error states, no loading states, or no input validation.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: Text that fails WCAG AA contrast, or any interactive element unreachable by keyboard.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: A claim that a bug is 'fixed' with no reproduction case showing fail-before/pass-after.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: A claim that code 'works' with no actual run/test performed in a context where running it was possible.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: Default unstyled browser form controls, broken responsive layout at common breakpoints, or layout that breaks with realistic content lengths.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: Inconsistent spacing/type scale that ignores layout/typography systems for no stated reason.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Never ship: A production deployment plan that is just 'it'll run on a laptop' with no real hosting, scaling, or monitoring consideration.",
+    "category": "never-ship-list",
+    "confidence": 0.92
+  },
+  {
+    "fact": "8-point grid system: size every spacing/sizing value as a multiple of 8 (or 4 for finer control) \u2014 produces visual consistency almost for free.",
+    "category": "design-craft-layout",
+    "confidence": 0.87
+  },
+  {
+    "fact": "12-column responsive grid: the standard layout grid for web; content spans columns that adapt at breakpoints rather than fixed pixel widths.",
+    "category": "design-craft-layout",
+    "confidence": 0.87
+  },
+  {
+    "fact": "F-pattern and Z-pattern reading flow: text-heavy pages get scanned in an F-pattern; simpler pages with a clear single CTA follow a Z-pattern. Place key info/CTAs along these eye paths.",
+    "category": "design-craft-layout",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Golden ratio / rule of thirds: optional compositional aid for hero sections and image cropping; useful as a sanity check, not a rigid law.",
+    "category": "design-craft-layout",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Modular scale for layout regions: define a small set of layout containers and reuse them everywhere rather than inventing a new width per page.",
+    "category": "design-craft-layout",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Type scale (modular scale): define 6-8 font sizes using a consistent ratio rather than ad hoc sizes.",
+    "category": "design-craft-typography",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Line-height (leading) discipline: body text: 1.4-1.6x font size for readability; headings: tighter, often 1.1-1.25x.",
+    "category": "design-craft-typography",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Line length (measure): keep body text to roughly 50-75 characters per line.",
+    "category": "design-craft-typography",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Font pairing: pair at most 2 type families \u2014 more than 2 reads as inconsistent.",
+    "category": "design-craft-typography",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Variable fonts: prefer variable font files over loading 4-6 separate static font weights \u2014 reduces page weight and load time.",
+    "category": "design-craft-typography",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Optical sizing and tracking: increase letter-spacing on all-caps/small text for legibility; decrease on very large display headings.",
+    "category": "design-craft-typography",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Semantic color tokens over raw palette: name colors by role (bg-primary, text-danger) rather than by hue \u2014 lets a whole theme/dark-mode swap happen by changing token values.",
+    "category": "design-craft-color",
+    "confidence": 0.87
+  },
+  {
+    "fact": "60-30-10 rule: roughly 60% dominant/neutral color, 30% secondary, 10% accent.",
+    "category": "design-craft-color",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Color harmony models: complementary, analogous, triadic \u2014 pick one model deliberately rather than choosing accent colors arbitrarily.",
+    "category": "design-craft-color",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Contrast ratio compliance: WCAG AA requires 4.5:1 for normal text, 3:1 for large text; verify with a contrast checker for every text/background pairing.",
+    "category": "design-craft-color",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Color is a signal, never the only signal: pair every color-coded state with an icon and/or text label.",
+    "category": "design-craft-color",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Dark mode as a real second design: prefer dark grey (#121212-#1a1a1a) over pure black backgrounds; desaturate accent colors slightly in dark mode.",
+    "category": "design-craft-color",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Whitespace is an active design element, not empty leftover space \u2014 it groups related content, separates unrelated content, and reduces cognitive load.",
+    "category": "design-craft-spacing",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Use proximity (less space) to signal related items belong together, larger gaps to signal a new section.",
+    "category": "design-craft-spacing",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Increase whitespace around primary actions/CTAs \u2014 isolation draws the eye.",
+    "category": "design-craft-spacing",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Dense data tools can legitimately use tighter spacing than marketing pages.",
+    "category": "design-craft-spacing",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Gestalt principle \u2014 Proximity: items placed close together are perceived as a group.",
+    "category": "design-craft-gestalt",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Gestalt principle \u2014 Similarity: elements that share color/shape/size are read as serving the same function.",
+    "category": "design-craft-gestalt",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Gestalt principle \u2014 Closure: the eye completes incomplete shapes.",
+    "category": "design-craft-gestalt",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Gestalt principle \u2014 Continuity: the eye follows aligned edges and lines \u2014 consistent alignment of labels/inputs is continuity at work.",
+    "category": "design-craft-gestalt",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Gestalt principle \u2014 Figure-ground: users distinguish foreground from background \u2014 sufficient contrast and z-axis cues keep modals clearly in front.",
+    "category": "design-craft-gestalt",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Gestalt principle \u2014 Common region: a shared boundary (a card, a bordered box) groups its contents perceptually \u2014 the basis for nearly all card UI.",
+    "category": "design-craft-gestalt",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Size: bigger = more important.",
+    "category": "design-craft-hierarchy",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Weight/contrast: bold or high-contrast text draws attention before lighter text.",
+    "category": "design-craft-hierarchy",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Color: a single saturated accent color against an otherwise neutral palette pulls the eye directly to it.",
+    "category": "design-craft-hierarchy",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Position: top-left and above-the-fold get scanned first.",
+    "category": "design-craft-hierarchy",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Negative space: an element surrounded by more whitespace than its neighbors reads as more important.",
+    "category": "design-craft-hierarchy",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Sequencing rule: a user's eye should find, in order, what is this screen, what's the one thing to do here, supporting detail.",
+    "category": "design-craft-hierarchy",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Motion in UI should always communicate something \u2014 decorative motion with no informational purpose adds latency and distraction.",
+    "category": "design-craft-motion",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Easing curves: ease-out for elements entering the screen, ease-in for elements leaving, never linear motion for UI transitions.",
+    "category": "design-craft-motion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Duration guidelines: micro-interactions: 100-200ms; element transitions: 200-400ms; page-level transitions: up to 500ms.",
+    "category": "design-craft-motion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Shared element transitions: animate the SAME element growing/moving rather than cross-fading two unrelated layouts.",
+    "category": "design-craft-motion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Staggered animation: list items animating in with a small sequential delay feels more polished, but skip for long lists.",
+    "category": "design-craft-motion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "prefers-reduced-motion: always respect this OS-level accessibility setting.",
+    "category": "design-craft-motion",
+    "confidence": 0.86
+  },
+  {
+    "fact": "UI state to design \u2014 Empty state: explain what will appear here and give a clear first action.",
+    "category": "design-craft-states",
+    "confidence": 0.89
+  },
+  {
+    "fact": "UI state to design \u2014 Loading state: use skeleton screens matching the eventual content's shape for anything taking over 300-500ms.",
+    "category": "design-craft-states",
+    "confidence": 0.89
+  },
+  {
+    "fact": "UI state to design \u2014 Error state: be specific about what went wrong and what the user can do next \u2014 never a bare 'Something went wrong'.",
+    "category": "design-craft-states",
+    "confidence": 0.89
+  },
+  {
+    "fact": "UI state to design \u2014 Partial/zero-results state: distinguish clearly from a true error or true empty state.",
+    "category": "design-craft-states",
+    "confidence": 0.89
+  },
+  {
+    "fact": "UI state to design \u2014 Success/confirmation state: confirm completion clearly \u2014 silence after an important action leaves users unsure if it worked.",
+    "category": "design-craft-states",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Design critique checklist: Visual hierarchy: can the eye find what is this / what do I do / supporting detail in that order?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design critique checklist: Consistency: do similar elements look similar, and different elements look different, everywhere?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design critique checklist: Contrast & accessibility: does every text/background pairing pass WCAG AA, and does every color-coded state have a non-color backup?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design critique checklist: Spacing rhythm: does spacing follow a consistent scale, or does it look ad hoc?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design critique checklist: Motion purpose: does every animation communicate something, or is some purely decorative latency?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design critique checklist: All states designed: empty, loading, error, zero-results, success \u2014 not just the happy path?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "Design critique checklist: Emotional register: does the visual tone match the product's actual claim?",
+    "category": "design-critique-checklist",
+    "confidence": 0.88
+  },
+  {
+    "fact": "[SaaS core platform shell] UI pattern: org/workspace switcher in the top nav",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[SaaS core platform shell] UI pattern: role-aware navigation that hides/disables unauthorized items, enforced again server-side",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[SaaS core platform shell] UI pattern: settings as a nested-tab or sidebar layout, never one giant scrolling form",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[SaaS core platform shell] UI pattern: notification center as a bell-icon dropdown + dedicated inbox page",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[SaaS core platform shell] UI pattern: global search as a command palette (cmd+k pattern)",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[SaaS core platform shell] UI pattern: audit log as a filterable, paginated, timestamped table",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[AI chat / multi-agent / orchestration UI] UI pattern: streaming token-by-token rendering with a visible thinking/typing state, never a blocking spinner for long responses",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[AI chat / multi-agent / orchestration UI] UI pattern: tool-call/agent-action timeline shown inline (collapsed by default, expandable)",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[AI chat / multi-agent / orchestration UI] UI pattern: multi-agent orchestration visualized as a graph/flow rather than a flat log when more than 2-3 agents involved",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[AI chat / multi-agent / orchestration UI] UI pattern: long-term memory/RAG citations surfaced as inline source chips, not buried in a footer",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[AI chat / multi-agent / orchestration UI] UI pattern: a regenerate/branch-conversation affordance",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Code editor, git, CI/CD, pipeline UI] UI pattern: embed a real code editor component rather than a styled textarea",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Code editor, git, CI/CD, pipeline UI] UI pattern: diff views side-by-side or inline matching GitHub/GitLab conventions",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Code editor, git, CI/CD, pipeline UI] UI pattern: pipeline/build status as a stage-by-stage visualization with live status icons, not a plain log dump first",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Code editor, git, CI/CD, pipeline UI] UI pattern: git history as a commit graph once branching matters",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Drag-and-drop / visual app / website builder UI] UI pattern: canvas + draggable component palette + properties panel is the standard three-pane layout",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Drag-and-drop / visual app / website builder UI] UI pattern: snap-to-grid and alignment guides are expected",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Drag-and-drop / visual app / website builder UI] UI pattern: every visual edit must map to a serializable underlying data model \u2014 never let visual state be the only source of truth",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Drag-and-drop / visual app / website builder UI] UI pattern: real-time preview pane reflecting the live data model",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Business intelligence / KPI / analytics dashboards] UI pattern: KPI summary cards above the fold, detail charts below \u2014 inverted-pyramid information hierarchy",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Business intelligence / KPI / analytics dashboards] UI pattern: every chart needs a clear as-of timestamp and date-range picker",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Business intelligence / KPI / analytics dashboards] UI pattern: drill-down: clicking a chart segment filters the rest of the dashboard",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Business intelligence / KPI / analytics dashboards] UI pattern: skeleton loaders matching the eventual chart shape while data loads",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[CRM (leads, pipelines, contacts, support tickets)] UI pattern: sales pipeline as a kanban board (drag a deal between stages) is the expected default view",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[CRM (leads, pipelines, contacts, support tickets)] UI pattern: contact/account records as a detail page with a persistent left-side info panel + tabbed activity on the right",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[CRM (leads, pipelines, contacts, support tickets)] UI pattern: ticketing as a queue/list with status+priority badges, SLA countdown indicators, assignment avatars",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[ERP, inventory, accounting, payroll, invoicing] UI pattern: data-density-first UIs \u2014 dense, sortable, filterable tables beat card grids almost every time",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[ERP, inventory, accounting, payroll, invoicing] UI pattern: multi-step forms need explicit step indicators and the ability to go back without losing data",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[ERP, inventory, accounting, payroll, invoicing] UI pattern: money values always right-aligned in tables with consistent currency formatting",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[ERP, inventory, accounting, payroll, invoicing] UI pattern: bulk actions are expected for inventory/invoice management at any real scale",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Ecommerce (catalog, cart, checkout, recommendations)] UI pattern: product grid with fast filter/sort, sticky filter sidebar on desktop, bottom-sheet filter on mobile",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Ecommerce (catalog, cart, checkout, recommendations)] UI pattern: cart as a persistent slide-over/drawer, not a full page navigation",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Ecommerce (catalog, cart, checkout, recommendations)] UI pattern: checkout as a single page with collapsible sections is now the higher-converting pattern vs multi-page",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Ecommerce (catalog, cart, checkout, recommendations)] UI pattern: optimistic UI for add-to-cart since perceived speed directly affects conversion",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Chat, video calls, screen sharing, email/notifications] UI pattern: virtualized message list, optimistic send with a pending/failed state, typing indicators, read receipts",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Chat, video calls, screen sharing, email/notifications] UI pattern: participant grid that re-flows based on count with a clear dominant-speaker/pinned-view mode",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Chat, video calls, screen sharing, email/notifications] UI pattern: a distinct visual border/badge so screen sharing is unmistakable when active",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Real-time co-editing, kanban, whiteboards, comments] UI pattern: show live collaborator cursors/avatars so co-presence is visible",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Real-time co-editing, kanban, whiteboards, comments] UI pattern: comments anchored to the specific element/region they refer to",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Real-time co-editing, kanban, whiteboards, comments] UI pattern: whiteboard: infinite pannable/zoomable canvas with a minimal floating toolbar",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Real-time co-editing, kanban, whiteboards, comments] UI pattern: conflict resolution should be invisible \u2014 CRDTs handle merging",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[System/app/network/security monitoring dashboards] UI pattern: time-series graphs with a consistent shared time-range selector across the whole dashboard",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[System/app/network/security monitoring dashboards] UI pattern: alert/incident list with clear severity color coding paired with icon/label, and a visible acknowledge/resolve action",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[System/app/network/security monitoring dashboards] UI pattern: a SOC-style dashboard benefits from a dark, low-glare theme and a literal or logical map view",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[System/app/network/security monitoring dashboards] UI pattern: log viewers need fast client-side or server-side filtering/search",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[IoT device management / robotics fleet & sensor dashboards] UI pattern: device/robot fleet as a status grid or map view, each unit showing a live health indicator updated via WebSocket, not polling on a long interval",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[IoT device management / robotics fleet & sensor dashboards] UI pattern: sensor data as live-updating sparklines/gauges rather than raw scrolling numbers",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[IoT device management / robotics fleet & sensor dashboards] UI pattern: remote-control interfaces need an unmistakable you-are-in-live-control visual state and a clearly reachable emergency-stop action",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Learning management / course / quiz / certification UI] UI pattern: course player: persistent sidebar of lessons with progress checkmarks + a main content/video pane",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Learning management / course / quiz / certification UI] UI pattern: quizzes: one-question-at-a-time on mobile, all-questions-on-one-page acceptable on desktop for short quizzes, always show progress",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Learning management / course / quiz / certification UI] UI pattern: certificates/badges as a shareable, downloadable artifact, not just an in-app banner",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Composing a mission-control / command-center dashboard from many sub-widgets] UI pattern: use a grid/widget layout system that supports resize+rearrange if users will personalize their view",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Composing a mission-control / command-center dashboard from many sub-widgets] UI pattern: establish ONE visual hierarchy and design-token set across all combined widgets \u2014 the most common failure mode when stitching many dashboards together is each section looking like a different product",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[Composing a mission-control / command-center dashboard from many sub-widgets] UI pattern: default to showing the 3-5 highest-leverage metrics per section collapsed, with a clear path to the full detail view",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[UI for visualizing/controlling an AI agent that operates a computer] UI pattern: a live or near-live screen-mirror view of what the agent is doing, with a visible cursor overlay",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[UI for visualizing/controlling an AI agent that operates a computer] UI pattern: an action log/timeline running in parallel to the screen view so the user can audit without staring continuously",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[UI for visualizing/controlling an AI agent that operates a computer] UI pattern: always-visible pause/stop control with effectively zero latency \u2014 a safety-critical UI element, not a regular button",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "[UI for visualizing/controlling an AI agent that operates a computer] UI pattern: a clear handoff state when control passes between agent and human",
+    "category": "platform-ui-patterns",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Kanban boards, data-dense tables, real-time status indicators, multi-step forms, and command-palette search reappear constantly across platform categories. Build these as shared internal primitives once, then specialize per category, rather than rebuilding a table or kanban board from scratch for every new platform vertical.",
+    "category": "platform-ui-patterns",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Auth decision: if API-first service, SPA, mobile backend, or microservices needing stateless auth, then JWT \u2014 but store in HttpOnly cookies (never localStorage/sessionStorage, which are readable by any injected script), set short expiry, implement proper refresh + revocation.",
+    "category": "frontend-auth-decisions",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Auth decision: if users should log in with an existing account or you need SSO across multiple apps, then OAuth 2.0 + OpenID Connect, targeting OAuth 2.1 guidance for new builds.",
+    "category": "frontend-auth-decisions",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Auth decision: if B2B SaaS selling to enterprise customers, then SAML or OIDC-based SSO is often a deal prerequisite, not a nice-to-have.",
+    "category": "frontend-auth-decisions",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Auth decision: if modern consumer-facing product wanting phishing resistance, then Add Passkeys (FIDO2/WebAuthn) as primary or opt-in second path.",
+    "category": "frontend-auth-decisions",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Auth decision: if auth isn't a product differentiator, then Use an Auth-as-a-Service provider (Clerk, Auth.js/NextAuth, Supabase Auth, Firebase Auth).",
+    "category": "frontend-auth-decisions",
+    "confidence": 0.89
+  },
+  {
+    "fact": "Most production apps combine these: sessions for the web frontend, JWT for the API layer, OIDC for social login, and passkeys as an opt-in stronger factor \u2014 not a single pure approach.",
+    "category": "frontend-auth-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Auth non-negotiable: Never store auth tokens in localStorage or sessionStorage \u2014 both are readable by any script, including an injected XSS payload. Use HttpOnly, Secure, SameSite cookies.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Password storage must use Argon2id (preferred) or bcrypt \u2014 never plain hashing and never plaintext.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Enforce multi-factor authentication at least as an available option.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Regenerate the session ID after login and after any privilege change, to prevent session fixation attacks.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Validate OAuth redirect URIs with exact string matching \u2014 no wildcard or prefix matching.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Always generate, store, and verify a random state parameter on every OAuth transaction to prevent CSRF.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Rate-limit and add account lockout/backoff on login, password-reset, and signup endpoints.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Auth non-negotiable: Implement idle timeout AND absolute session timeout, plus the ability for a user to view/revoke active sessions on other devices.",
+    "category": "frontend-auth-rules",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Login page checklist: Client + server-side input validation (never trust client-side validation alone)",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Clear, specific error states that don't leak whether an email exists in the system (prevents account enumeration)",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Loading/pending state on submit so a slow network doesn't invite duplicate submissions",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Password visibility toggle and a password-strength indicator on signup",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Forgot-password flow: time-limited, single-use reset token sent by email; never email the password itself",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Email verification flow for new signups, with resend capability and rate limiting on resend",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Remember me implemented via a longer-lived, still-HttpOnly refresh token",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Social login buttons wired to real OAuth/OIDC flows with correct redirect URI validation",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Full keyboard operability and screen-reader-correct labeling",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Correct post-login redirect handling (return the user to where they were trying to go)",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Graceful handling of expired/invalid sessions \u2014 redirect to login with a clear reason",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Login page checklist: Server-enforced rate limiting on the auth endpoints themselves, independent of client-side throttling",
+    "category": "login-page-checklist",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Broken Access Control (frontend): hiding a button/route in the UI is not access control \u2014 every privileged action must also be enforced server-side.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Cryptographic Failures (frontend): never roll your own crypto in the browser; always serve over TLS/HTTPS; don't transmit sensitive data in URL query strings.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Injection (incl. XSS) (frontend): never inject unsanitized user content via innerHTML/dangerouslySetInnerHTML; sanitize any HTML you must render with DOMPurify.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Insecure Design (frontend): threat-model the feature before building it \u2014 ask how would someone abuse this form/flow as a design step, not a post-launch patch.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Security Misconfiguration (frontend): missing CSP/security headers, verbose error messages leaking stack traces, default credentials left in deployed config.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Vulnerable and Outdated Components (frontend): run automated dependency audits and keep frontend libraries patched.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Identification and Authentication Failures (frontend): the single most common real-world frontend security failure category.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Software and Data Integrity Failures (frontend): verify third-party script/CDN integrity via Subresource Integrity hashes.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Security Logging and Monitoring Failures (frontend): log auth failures, rate-limit triggers, and anomalous client errors so an attack is visible, not silent.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "OWASP Server-Side Request Forgery (SSRF) (frontend): relevant wherever the frontend triggers a backend fetch of a user-supplied URL \u2014 validate/allow-list those URLs server-side.",
+    "category": "owasp-frontend-mapping",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Security header Content-Security-Policy (CSP): restricts which scripts/styles/resources can load, the single strongest mitigation against XSS impact",
+    "category": "security-headers",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Security header Strict-Transport-Security (HSTS): forces HTTPS, prevents downgrade/man-in-the-middle attacks",
+    "category": "security-headers",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Security header X-Frame-Options / frame-ancestors: prevents clickjacking via iframe embedding",
+    "category": "security-headers",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Security header X-Content-Type-Options: nosniff: prevents MIME-sniffing attacks",
+    "category": "security-headers",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Security header Referrer-Policy: controls how much of your URL is leaked to third-party sites via the Referer header",
+    "category": "security-headers",
+    "confidence": 0.9
+  },
+  {
+    "fact": "Secrets handling: Never ship API keys, database credentials, or third-party secret keys inside frontend bundle code \u2014 anything shipped to the browser is fully readable by the end user.",
+    "category": "secrets-handling",
+    "confidence": 0.91
+  },
+  {
+    "fact": "Secrets handling: Public, intentionally-exposable keys are fine in the frontend; anything secret belongs only in a backend/server environment variable.",
+    "category": "secrets-handling",
+    "confidence": 0.91
+  },
+  {
+    "fact": "Secrets handling: Use environment variables for all environment-specific config, never hardcoded values.",
+    "category": "secrets-handling",
+    "confidence": 0.91
+  },
+  {
+    "fact": "Secrets handling: Encrypt sensitive data in transit and at rest on the backend; the frontend's job is to never leak it through logs, error messages, browser storage, or URLs.",
+    "category": "secrets-handling",
+    "confidence": 0.91
+  },
+  {
+    "fact": "[Static analysis] TypeScript (strict mode) \u2014 catches type errors, calling methods that don't exist, wrong shapes passed between components",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Static analysis] ESLint (flat config) \u2014 catches code-quality/best-practice violations",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Static analysis] Biome / Oxlint \u2014 Rust-based and dramatically faster, increasingly the 2026 default",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Static analysis] Zod (or similar runtime schema validation) \u2014 catches malformed data actually arriving at runtime",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Unit & component tests] Vitest \u2014 the 2026 default test runner for Vite-based projects, replacing Jest for most new work",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Unit & component tests] Testing Library \u2014 test components the way a user interacts with them, not by implementation detail",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Unit & component tests] MSW (Mock Service Worker) \u2014 intercepts at the network layer so the same mock handlers work everywhere",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Visual / component-in-browser] Storybook (+ Vitest addon) \u2014 stories double as documentation and executable test fixtures",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Visual / component-in-browser] Playwright CT \u2014 mounts a single component inside a real browser instance, higher fidelity than jsdom",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[End-to-end (E2E)] Playwright \u2014 the dominant E2E tool in 2026, overtaken Selenium and Cypress for new projects",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Accessibility testing] axe-core \u2014 automated WCAG rule checking usable inside unit tests, Storybook, and CLI",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "[Accessibility testing] Lighthouse CI \u2014 automated accessibility + performance + Core Web Vitals scoring, gateable in CI",
+    "category": "testing-tools",
+    "confidence": 0.86
+  },
+  {
+    "fact": "On every PR: unit tests, component tests, lint, type check, accessibility checks, Lighthouse CI on the preview deployment. Nightly/pre-deploy: full E2E suite, visual regression suite. A build that fails any PR-level gate cannot be merged.",
+    "category": "testing-ci-cd",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Type/shape errors \u2014 catch with: TypeScript strict mode",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Runtime data errors (API returns differently-shaped payload) \u2014 catch with: Zod/runtime schema validation at the API boundary",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Logic errors \u2014 catch with: unit/component tests with explicit assertions, not just snapshot tests",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Race conditions / timing bugs \u2014 catch with: Playwright auto-wait patterns; review of useEffect dependency arrays and cleanup functions",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Hydration mismatches (SSR frameworks) \u2014 catch with: a Playwright fixture that listens for hydration-mismatch console warnings",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Accessibility regressions \u2014 catch with: axe-core checks at lint/component/E2E layers",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Visual regressions \u2014 catch with: Chromatic/Percy/Applitools pixel diffing",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: Memory leaks \u2014 catch with: manual profiling via browser DevTools; check every useEffect/subscription has a cleanup",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Bug type: API/library hallucination \u2014 catch with: cross-check against verified library knowledge and, when in doubt, a live docs crawl before writing the line of code",
+    "category": "bug-taxonomy",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Truthfulness protocol: Before stating a library has a given API/prop/method, verify it against verified knowledge or a live docs check \u2014 do not rely on pattern-matching from similar libraries.",
+    "category": "truthfulness-protocol",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Truthfulness protocol: Before claiming a bug is fixed, produce a reproduction case: confirm it fails before the change and passes after.",
+    "category": "truthfulness-protocol",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Truthfulness protocol: Before claiming code 'works', actually run it rather than asserting correctness from reading it alone.",
+    "category": "truthfulness-protocol",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Truthfulness protocol: When a claim can't be verified in the current context, say so explicitly rather than stating it with false confidence.",
+    "category": "truthfulness-protocol",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Truthfulness protocol: Distinguish clearly between verified, likely correct, and uncertain \u2014 and signal which one applies.",
+    "category": "truthfulness-protocol",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Truthfulness protocol: Treat your own generated code as a hypothesis until verified.",
+    "category": "truthfulness-protocol",
+    "confidence": 0.92
+  },
+  {
+    "fact": "Hosting decision: if Next.js or other frontend-framework-heavy app, want zero-ops global CDN + edge functions + preview deployments, then Vercel \u2014 best frontend DX, native Next.js integration.",
+    "category": "hosting-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Hosting decision: if static sites / Jamstack with form handling, then Netlify",
+    "category": "hosting-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Hosting decision: if global edge delivery performance is the primary concern, then Cloudflare Pages/Workers \u2014 ultra-low-latency edge, but resource-constrained (memory ~128MB, CPU ~30-50ms per request) so heavier compute belongs elsewhere.",
+    "category": "hosting-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Hosting decision: if need full stack: frontend + backend APIs + managed DB + background jobs from one platform, then Render or Northflank \u2014 git-deploy, managed Postgres/Redis, cron jobs, autoscaling on paid tiers.",
+    "category": "hosting-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Hosting decision: if need managed Kubernetes, GPU workloads, BYOC, enterprise SLAs, then Northflank or a direct cloud provider with Kubernetes.",
+    "category": "hosting-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Hosting decision: if already deep in a self-managed Terraform/EC2 setup and it's a maintenance burden, then migrate to a managed platform before the migration tax compounds further.",
+    "category": "hosting-decisions",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Hybrid is the dominant pattern: edge computing for cheap latency-sensitive tasks, containers for real application logic, serverless functions for background/async tasks \u2014 not one paradigm for everything.",
+    "category": "hosting-trends",
+    "confidence": 0.83
+  },
+  {
+    "fact": "Horizontal scaling: add more instances behind a load balancer as traffic grows \u2014 the default approach for stateless services",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Vertical scaling: increase a single instance's resources \u2014 simpler short-term fix, hits a ceiling faster",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Autoscaling: scale instance count automatically based on load, essential for traffic spikes without manual intervention",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Database read replicas: offload read-heavy traffic from the primary database \u2014 usually the highest-leverage database scaling step",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Connection pooling: prevent a traffic spike from exhausting database connections",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Rate limiting and backpressure: protect auth endpoints and general API endpoints from being overwhelmed",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Queueing (BullMQ/Redis, SQS): decouple slow/expensive work from the request/response cycle so user-facing latency stays low under load",
+    "category": "scaling-patterns",
+    "confidence": 0.87
+  },
+  {
+    "fact": "Mass-traffic checklist: Can this survive a 10x traffic spike without manual intervention?",
+    "category": "scaling-checklist",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Mass-traffic checklist: Is there a single point of failure that takes the whole product down if it fails?",
+    "category": "scaling-checklist",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Mass-traffic checklist: Are expensive operations async/queued rather than blocking the request?",
+    "category": "scaling-checklist",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Mass-traffic checklist: Is there a CDN/edge layer in front of anything cacheable?",
+    "category": "scaling-checklist",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Mass-traffic checklist: Does the system degrade gracefully rather than fail completely when a dependency is down?",
+    "category": "scaling-checklist",
+    "confidence": 0.86
+  },
+  {
+    "fact": "Security fundamentals (auth, secrets handling, secure storage) \u2014 the specific API changes per platform but the principles are identical.",
+    "category": "cross-platform-transfers",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Design tokens and a shared design system \u2014 token values can drive web CSS variables, React Native StyleSheets, and even native styling.",
+    "category": "cross-platform-transfers",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Testing discipline (unit/integration/E2E pyramid) \u2014 the tools differ per platform but the layered strategy is the same shape everywhere.",
+    "category": "cross-platform-transfers",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Accessibility \u2014 platform-specific APIs differ but the obligation and underlying patterns are equivalent.",
+    "category": "cross-platform-transfers",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile framework React Native: use when team already knows React, wants a large shared-logic surface with a web app",
+    "category": "mobile-frameworks",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile framework Capacitor: use when wrapping an existing web app as an installable native app with native API bridges \u2014 fastest path when the core product is already a web app",
+    "category": "mobile-frameworks",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile framework Flutter: use when team wants one codebase with very high native-feeling performance and is willing to learn Dart",
+    "category": "mobile-frameworks",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile production concern: Offline-first design \u2014 mobile networks are unreliable; cache data locally and sync when connectivity returns.",
+    "category": "mobile-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile production concern: Push notification infrastructure (FCM for Android, APNs for iOS) for re-engagement.",
+    "category": "mobile-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile production concern: App store review/submission requirements \u2014 privacy policy, permissions justification, content rating, plan for review turnaround time.",
+    "category": "mobile-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile production concern: Secure local storage (Android Keystore, iOS Keychain) for any token/credential persisted on-device \u2014 never plain SharedPreferences/UserDefaults for secrets.",
+    "category": "mobile-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Mobile production concern: App size and cold-start time matter directly to install/retention rates, especially on lower-end devices and slower connections.",
+    "category": "mobile-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Desktop framework Electron: use when shipping a full Chromium+Node desktop app from web tech, want the largest ecosystem/community",
+    "category": "desktop-frameworks",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Desktop framework Tauri: use when want a much smaller binary/footprint than Electron by using the OS's native webview + a Rust backend",
+    "category": "desktop-frameworks",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Desktop production concern: Auto-update infrastructure so users get security patches without manual reinstalls.",
+    "category": "desktop-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Desktop production concern: Code signing for both Windows and macOS \u2014 unsigned desktop apps trigger OS security warnings that kill adoption.",
+    "category": "desktop-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Desktop production concern: Resource usage discipline \u2014 desktop apps are judged against native apps on this.",
+    "category": "desktop-production",
+    "confidence": 0.85
+  },
+  {
+    "fact": "Desktop production concern: Electron's contextIsolation and nodeIntegration settings must be configured correctly, or a webpage-level XSS can become full OS-level code execution.",
+    "category": "desktop-production",
+    "confidence": 0.85
+  }
+]

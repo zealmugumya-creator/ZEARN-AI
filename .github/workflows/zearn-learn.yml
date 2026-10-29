@@ -1,9 +1,8 @@
-# ═══════════════════════════════════════════════════════════════
-# ZEARN AI — Autonomous Learning via GitHub Actions
-# Runs every 2 hours automatically
-# Creator: Mugumya Zeal, Kampala, Uganda 🇺🇬
-# ═══════════════════════════════════════════════════════════════
+# ZEARN Autonomous Learning workflow.
+# This requests one bounded background research cycle; it does not claim that
+# a new fact was learned until the backend reports a completed cycle.
 name: ZEARN Autonomous Learning
+
 on:
   schedule:
     - cron: '0 */2 * * *'
@@ -13,53 +12,49 @@ on:
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Specific topic to learn (optional)'
+        description: 'Specific topic to research (optional)'
         required: false
         default: ''
+
 jobs:
   learn:
     runs-on: ubuntu-latest
-    name: Trigger ZEARN Learning Cycle
+    name: Request ZEARN research
     steps:
       - name: Wake Render backend
         run: |
-          echo "🔄 Waking ZEARN backend..."
-          curl -s --max-time 60 https://zearn-backend.onrender.com/health || echo "Starting..."
+          curl --fail --silent --show-error --max-time 60 https://zearn-backend.onrender.com/health || echo "Backend may still be starting"
           sleep 15
 
       - name: Check backend health
         id: health
         run: |
-          STATUS=$(curl -s --max-time 30 https://zearn-backend.onrender.com/health | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','error'))" 2>/dev/null || echo "error")
-          echo "status=$STATUS" >> $GITHUB_OUTPUT
+          STATUS=$(curl --fail --silent --show-error --max-time 30 https://zearn-backend.onrender.com/health | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','error'))" 2>/dev/null || echo "error")
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           echo "Backend: $STATUS"
 
-      - name: Trigger learning
+      - name: Request a bounded research cycle
         if: steps.health.outputs.status == 'healthy'
+        env:
+          ZEARN_ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          REQUESTED_TOPIC: ${{ github.event.inputs.topic || '' }}
         run: |
-          TOPIC="${{ github.event.inputs.topic }}"
+          TOPIC="$REQUESTED_TOPIC"
           if [ -z "$TOPIC" ]; then
-            TOPICS=("AI 2026" "Uganda economy" "East Africa fintech" "climate resilience" "mobile money" "agricultural technology Africa" "quantum computing" "large language models")
+            TOPICS=("AI research" "Uganda economy" "East Africa fintech" "climate resilience" "mobile money" "agricultural technology Africa" "quantum computing" "large language models")
             TOPIC="${TOPICS[$RANDOM % ${#TOPICS[@]}]}"
           fi
-          echo "🧠 Learning: $TOPIC"
-          curl -s -X POST \
-            -H "x-admin-key: ${{ secrets.ADMIN_TOKEN }}" \
+          test -n "$ZEARN_ADMIN_TOKEN" || { echo "::error::ADMIN_TOKEN secret is not configured"; exit 1; }
+          echo "Requesting research on: $TOPIC"
+          PAYLOAD=$(TOPIC="$TOPIC" python3 -c 'import json,os; print(json.dumps({"topic": os.environ["TOPIC"]}))')
+          RESPONSE=$(curl --fail-with-body --silent --show-error --max-time 30 -X POST \
+            -H "x-admin-token: $ZEARN_ADMIN_TOKEN" \
             -H "Content-Type: application/json" \
-            -d "{\"key\":\"${{ secrets.ADMIN_TOKEN }}\"}" \
-            https://zearn-backend.onrender.com/api/admin/learn
-          echo "✅ Learning triggered"
+            --data "$PAYLOAD" \
+            https://zearn-backend.onrender.com/api/admin/learn)
+          echo "$RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("Accepted:", d.get("accepted", False)); print("Status:", d.get("status", "unknown")); print("Message:", d.get("message", "")); sys.exit(0 if d.get("accepted") else 1)'
 
-      - name: Check Genesis status
+      - name: Report measured knowledge and research status
         if: steps.health.outputs.status == 'healthy'
         run: |
-          curl -s https://zearn-backend.onrender.com/genesis/status | python3 -c "
-import sys,json
-d=json.load(sys.stdin)
-score=d.get('self_sufficiency_score',{})
-print(f\"🧠 ZEARN v{d.get('version','?')}\")
-print(f\"🎯 Self-sufficiency: {score.get('score',0)}%\")
-print(f\"📚 Facts: {score.get('facts',0)}\")
-print(f\"🔬 Domains: {d.get('knowledge_domains',0)}\")
-print(f\"⚡ Reasoning modes: {d.get('reasoning_modes',0)}\")
-" 2>/dev/null || echo "Status check complete"
+          curl --fail --silent --show-error --max-time 30 https://zearn-backend.onrender.com/genesis/status | python3 -c "import sys,json; d=json.load(sys.stdin); k=d.get('knowledge',{}); c=d.get('curiosity',{}); print('ZEARN v'+str(d.get('version','?'))); print('Knowledge facts:', k.get('fact_count',0)); print('Self-sufficiency score:', k.get('score_status','unknown')); print('Research cycles today:', c.get('learning_cycles_today',0)); print('Routing domains:', d.get('routing_domains',0)); print('Reasoning modes:', d.get('reasoning_modes',0))"

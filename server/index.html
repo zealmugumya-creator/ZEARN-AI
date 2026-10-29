@@ -11,7 +11,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
 <meta http-equiv="Pragma" content="no-cache"/>
 <meta http-equiv="Expires" content="0"/>
-<!-- v202605230411 -->
+<!-- v202606050447 -->
 <title>ZEARN AI</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Syne:wght@300;400;600;700&display=swap" rel="stylesheet"/>
 <style>
@@ -122,7 +122,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .msg{display:inline-block;max-width:min(520px,88%);padding:12px 16px;border-radius:18px;font-size:14px;line-height:1.65;word-break:break-word}
 .msg-wrap.user{text-align:right}
 .msg-wrap.user .msg{background:linear-gradient(135deg,rgba(0,212,255,.18),rgba(0,255,195,.12));border:1px solid rgba(0,212,255,.2);border-bottom-right-radius:4px;color:var(--text)}
-.msg-wrap.assistant .msg{background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px;color:var(--text);text-align:left}
+.msg-wrap.assistant .msg{background:transparent;border:none;border-radius:0;max-width:none;display:block;padding:2px 2px;font-size:15px;line-height:1.75;color:var(--text);text-align:left}
 .msg-wrap.assistant{display:flex;align-items:flex-start;gap:10px}
 .ai-dot{width:28px;height:28px;border-radius:50%;background:radial-gradient(var(--cyan),var(--purple));flex-shrink:0;margin-top:2px;box-shadow:0 0 10px var(--cyan)}
 .msg-body{flex:1;min-width:0}
@@ -131,12 +131,16 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .act-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan);border-color:rgba(0,212,255,.3)}
 /* markdown */
 .msg code{background:rgba(0,0,0,.5);padding:2px 6px;border-radius:4px;font-size:12px;font-family:'Courier New',monospace;color:var(--cyan2)}
-.msg pre{background:rgba(0,0,0,.6);border:1px solid var(--border);border-radius:10px;padding:14px;margin:8px 0;overflow-x:auto}
+.msg pre{background:rgba(0,0,0,.55);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:.85em 0;overflow-x:auto;line-height:1.6;font-size:13px}
 .msg pre code{background:none;padding:0;color:#a8d8ff}
-.msg strong{color:var(--text);font-weight:700}
-.msg h1,.msg h2,.msg h3{color:var(--cyan);margin:12px 0 6px;font-family:var(--mono)}
-.msg ul,.msg ol{padding-left:20px;margin:6px 0}
-.msg li{margin:3px 0}
+.msg strong{color:var(--text);font-weight:650}
+.msg h1,.msg h2,.msg h3{color:var(--cyan);margin:1.1em 0 .45em;font-family:var(--mono);line-height:1.3}
+.msg h1{font-size:1.35em}.msg h2{font-size:1.2em}.msg h3{font-size:1.08em}
+.msg ul,.msg ol{padding-left:22px;margin:.6em 0}
+.msg li{margin:.32em 0;line-height:1.7}
+.msg p{margin:.65em 0}
+.msg p:first-child{margin-top:0}
+.msg p:last-child,.msg>*:last-child{margin-bottom:0}
 .msg a{color:var(--cyan);text-decoration:none}
 .msg a:hover{text-decoration:underline}
 /* typing dots */
@@ -237,7 +241,298 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 /* Monitor security - blur when window not focused */
 #monitor.blurred .mon-body{filter:blur(8px);pointer-events:none}
 
+
+/* ── AGENT INDICATORS ── */
+.agent-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px;min-height:0;overflow:hidden;max-height:0;transition:max-height .3s ease,margin .3s}
+.agent-bar.show{max-height:40px;margin-bottom:8px}
+.agent-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.04em;border:1px solid;animation:agent-pop .3s ease}
+@keyframes agent-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.agent-pill.chat{background:rgba(0,212,255,.1);color:#00d4ff;border-color:rgba(0,212,255,.3)}
+.agent-pill.code{background:rgba(0,255,195,.1);color:#00ffc3;border-color:rgba(0,255,195,.3)}
+.agent-pill.security{background:rgba(255,51,102,.1);color:#ff3366;border-color:rgba(255,51,102,.3)}
+.agent-pill.research{background:rgba(123,97,255,.1);color:#7b61ff;border-color:rgba(123,97,255,.3)}
+.agent-pill.document{background:rgba(255,170,0,.1);color:#ffaa00;border-color:rgba(255,170,0,.3)}
+.agent-pill.memory{background:rgba(0,255,100,.1);color:#00ff64;border-color:rgba(0,255,100,.3)}
+.agent-pill.uganda{background:rgba(255,200,0,.1);color:#ffc800;border-color:rgba(255,200,0,.3)}
+.agent-pill.calculator{background:rgba(0,200,255,.1);color:#00c8ff;border-color:rgba(0,200,255,.3)}
+.agent-pill.planner{background:rgba(200,100,255,.1);color:#c864ff;border-color:rgba(200,100,255,.3)}
+.agent-pill.vision{background:rgba(255,150,0,.1);color:#ff9600;border-color:rgba(255,150,0,.3)}
+.agent-pill.notebook{background:rgba(100,200,100,.1);color:#64c864;border-color:rgba(100,200,100,.3)}
+.agent-pill.active{animation:agent-pulse 1s ease-in-out infinite}
+@keyframes agent-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.task-label{font-size:10px;color:var(--text3);margin-left:2px;font-style:italic}
+.orch-thinking{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);padding:4px 10px;background:rgba(123,97,255,.08);border-radius:8px;border:1px solid rgba(123,97,255,.2)}
+.orch-dots span{width:4px;height:4px;border-radius:50%;background:var(--purple);display:inline-block;animation:td .9s infinite}
+.orch-dots span:nth-child(2){animation-delay:.15s}
+.orch-dots span:nth-child(3){animation-delay:.3s}
+
+
+/* ── LIVE WEB RESULTS ── */
+.web-results{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:12px;margin:8px 0;font-size:12px}
+.web-results-title{font-size:10px;color:var(--cyan);font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.web-item{padding:6px 0;border-bottom:1px solid var(--border);line-height:1.5}
+.web-item:last-child{border:none}
+.web-item-name{font-weight:700;color:var(--text)}
+.web-item-desc{color:var(--text2);font-size:11px}
+.web-item-link{color:var(--cyan);font-size:10px;text-decoration:none}
+.web-item-link:hover{text-decoration:underline}
+.web-item-meta{font-size:10px;color:var(--text3);margin-top:2px}
+.platform-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:10px;font-size:9px;font-weight:700;margin-right:4px}
+.pb-github{background:rgba(88,166,255,.12);color:#58a6ff;border:1px solid rgba(88,166,255,.25)}
+.pb-npm{background:rgba(204,0,0,.12);color:#ff4444;border:1px solid rgba(204,0,0,.25)}
+.pb-mdn{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid var(--bhi)}
+.pb-mui{background:rgba(25,118,210,.12);color:#1976d2;border:1px solid rgba(25,118,210,.25)}
+
+
+/* ── DocAgent File Card ─────────────────────────────────── */
+.file-card{
+  background:rgba(0,212,255,.06);
+  border:1px solid rgba(0,212,255,.2);
+  border-radius:10px;
+  padding:14px;
+  margin-top:10px;
+  max-width:420px;
+}
+.file-card-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:8px;
+}
+.file-icon{font-size:26px;line-height:1}
+.file-card-name{
+  font-weight:700;
+  font-size:13px;
+  color:#e0f0ff;
+  word-break:break-all;
+}
+.file-card-meta{
+  font-size:10px;
+  color:rgba(0,212,255,.5);
+  margin-top:2px;
+  letter-spacing:.04em;
+}
+.file-card-preview{
+  background:rgba(0,0,0,.3);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:6px;
+  padding:8px 10px;
+  font-size:10px;
+  color:rgba(255,255,255,.5);
+  font-family:monospace;
+  max-height:60px;
+  overflow:hidden;
+  margin-bottom:10px;
+  line-height:1.5;
+  white-space:pre-wrap;
+  transition:max-height .3s ease;
+}
+.file-card-preview.expanded{max-height:200px;overflow:auto}
+.file-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.file-dl-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  background:linear-gradient(135deg,#00d4ff,#0088cc);
+  color:#fff;font-weight:700;font-size:11px;
+  padding:8px 16px;border-radius:20px;
+  text-decoration:none;border:none;cursor:pointer;
+  letter-spacing:.04em;transition:opacity .15s;
+}
+.file-dl-btn:hover{opacity:.85}
+.file-preview-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(255,255,255,.07);
+  color:rgba(255,255,255,.7);font-size:11px;
+  padding:8px 14px;border-radius:20px;
+  border:1px solid rgba(255,255,255,.12);cursor:pointer;
+  transition:background .15s;
+}
+.file-preview-btn:hover{background:rgba(255,255,255,.12)}
+/* ── End DocAgent File Card ─────────────────────────────── */
+
+
+
+/* ═══════════════════════════════════════════════════════════
+   ARTIFACT WORKSPACE PANEL
+   ═══════════════════════════════════════════════════════════ */
+.ap-panel {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: min(480px, 100vw);
+  background: #080818;
+  border-left: 1px solid rgba(0,212,255,.15);
+  display: flex; flex-direction: column;
+  z-index: 500;
+  transform: translateX(100%);
+  transition: transform .28s cubic-bezier(.4,0,.2,1);
+  box-shadow: -4px 0 24px rgba(0,0,0,.6);
+}
+.ap-panel.open { transform: translateX(0); }
+.ap-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.4);
+  z-index: 499;
+  display: none;
+  backdrop-filter: blur(2px);
+}
+.ap-overlay.show { display: block; }
+
+.ap-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; flex-shrink: 0;
+  border-bottom: 1px solid rgba(0,212,255,.1);
+  background: rgba(0,0,0,.5);
+  min-height: 58px;
+}
+.ap-hdr-left  { display:flex; align-items:center; gap:10px; overflow:hidden; }
+.ap-hdr-right { display:flex; gap:5px; flex-shrink:0; }
+.ap-icon  { font-size:22px; }
+.ap-title { font-size:13px; font-weight:700; color:#e0f0ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
+.ap-meta  { font-size:10px; color:rgba(0,212,255,.4); margin-top:2px; }
+.ap-ibtn  {
+  width:28px; height:28px; border-radius:6px;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+  color:rgba(255,255,255,.65); font-size:13px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:background .15s,color .15s;
+}
+.ap-ibtn:hover { background:rgba(0,212,255,.12); color:#00d4ff; border-color:rgba(0,212,255,.3); }
+
+.ap-tabs { display:flex; border-bottom:1px solid rgba(0,212,255,.1); flex-shrink:0; }
+.ap-tab  {
+  flex:1; padding:8px; background:none; border:none;
+  color:rgba(255,255,255,.35); font-size:11px; letter-spacing:.06em;
+  cursor:pointer; border-bottom:2px solid transparent; text-transform:uppercase;
+  transition:color .15s,border-color .15s;
+}
+.ap-tab.active { color:#00d4ff; border-bottom-color:#00d4ff; }
+
+.ap-pane  { flex:1; overflow:auto; padding:14px; color:#d0e8ff; font-size:13px; line-height:1.7; }
+.ap-src-txt {
+  width:100%; height:100%; min-height:300px; flex:1;
+  background:rgba(0,0,0,.5); border:1px solid rgba(0,212,255,.15);
+  border-radius:6px; padding:12px; color:#e0f0ff;
+  font-family:monospace; font-size:12px; line-height:1.6;
+  resize:none; outline:none;
+}
+.ap-src-txt:focus { border-color:rgba(0,212,255,.4); }
+
+/* Preview content styles */
+.ap-pane h1,.ap-pane h2,.ap-pane h3 { color:#00d4ff; margin:10px 0 5px; }
+.ap-pane code { background:rgba(0,212,255,.08); padding:2px 5px; border-radius:3px; font-family:monospace; font-size:12px; color:#00ffc3; }
+.ap-pane pre  { background:rgba(0,0,0,.4); border:1px solid rgba(0,212,255,.12); border-radius:6px; padding:12px; overflow:auto; margin:8px 0; }
+.ap-pane pre code { background:none; padding:0; color:#e0f0ff; }
+.ap-pane table { width:100%; border-collapse:collapse; font-size:12px; margin:8px 0; }
+.ap-pane th { background:rgba(0,212,255,.1); color:#00d4ff; padding:6px 8px; text-align:left; border-bottom:1px solid rgba(0,212,255,.2); }
+.ap-pane td { padding:5px 8px; border-bottom:1px solid rgba(255,255,255,.04); }
+
+.ap-hist-item { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); border-radius:6px; padding:9px 11px; cursor:pointer; margin-bottom:6px; transition:background .15s; }
+.ap-hist-item:hover { background:rgba(0,212,255,.07); }
+.ap-hist-time { font-size:9px; color:rgba(0,212,255,.4); margin-bottom:3px; }
+.ap-hist-prev { font-size:11px; color:rgba(255,255,255,.55); }
+
+.ap-foot { padding:10px 14px; border-top:1px solid rgba(0,212,255,.1); background:rgba(0,0,0,.3); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+.ap-dl-info { font-size:10px; color:rgba(0,212,255,.45); }
+.ap-dl-link { display:inline-flex; align-items:center; gap:4px; background:linear-gradient(135deg,#00d4ff,#0077bb); color:#fff; font-weight:700; font-size:11px; padding:7px 16px; border-radius:18px; text-decoration:none; transition:opacity .15s; }
+.ap-dl-link:hover { opacity:.85; }
+
+/* Notification badge */
+.ap-badge {
+  position:fixed; bottom:76px; right:14px; z-index:501;
+  background:linear-gradient(135deg,#7b61ff,#00d4ff);
+  color:#fff; font-size:11px; font-weight:700;
+  padding:8px 14px; border-radius:18px; cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.4);
+  display:none; align-items:center; gap:6px;
+  animation:apSlide .3s ease;
+}
+.ap-badge.show { display:flex; }
+@keyframes apSlide { from{transform:translateY(12px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+/* Context action buttons on messages */
+.msg-ctx { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
+.msg-ctx-btn {
+  font-size:10px; padding:4px 10px;
+  background:rgba(0,212,255,.07); border:1px solid rgba(0,212,255,.18);
+  border-radius:11px; color:rgba(0,212,255,.75); cursor:pointer;
+  transition:background .15s;
+}
+.msg-ctx-btn:hover { background:rgba(0,212,255,.15); color:#00d4ff; }
+/* ═══════════════════════════════════════════════════════════ */
+
+/* ══ CLAUDE-STYLE FILE CARD ═══════════════════════════════════════ */
+.zearn-file-card {
+  background: rgba(0,212,255,.05);
+  border: 1px solid rgba(0,212,255,.18);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 12px;
+  max-width: 480px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.3);
+}
+.zfc-topbar {
+  background: rgba(0,0,0,.3);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(0,212,255,.1);
+}
+.zfc-icon { font-size: 24px; flex-shrink: 0; }
+.zfc-info { flex: 1; overflow: hidden; }
+.zfc-name {
+  font-weight: 700; font-size: 12px; color: #e0f0ff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.zfc-meta { font-size: 10px; color: rgba(0,212,255,.45); margin-top: 2px; }
+.zfc-preview-area {
+  padding: 10px 14px;
+  background: rgba(0,0,0,.2);
+  border-bottom: 1px solid rgba(0,212,255,.06);
+  max-height: 120px;
+  overflow: hidden;
+  font-size: 11px;
+  color: rgba(255,255,255,.5);
+  font-family: monospace;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  transition: max-height .3s;
+}
+.zfc-preview-area.expanded { max-height: 280px; overflow: auto; }
+.zfc-preview-area.hidden { display: none; }
+.zfc-actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.zfc-dl {
+  background: linear-gradient(135deg, #00d4ff, #0077bb);
+  color: #fff; font-weight: 700; font-size: 11px;
+  padding: 7px 18px; border-radius: 18px;
+  border: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: opacity .15s; letter-spacing: .04em;
+}
+.zfc-dl:hover { opacity: .85; }
+.zfc-dl:disabled { opacity: .5; cursor: wait; }
+.zfc-sec {
+  background: rgba(255,255,255,.07);
+  color: rgba(255,255,255,.65); font-size: 11px;
+  padding: 7px 14px; border-radius: 18px;
+  border: 1px solid rgba(255,255,255,.1);
+  cursor: pointer; transition: background .15s;
+}
+.zfc-sec:hover { background: rgba(255,255,255,.12); color: #fff; }
+/* ══ END CLAUDE-STYLE FILE CARD ════════════════════════════════════ */
+
 </style>
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#00d4ff"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="ZEARN AI"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
 </head>
 <body>
 
@@ -263,7 +558,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="auth-field"><label>Username</label><input id="ru-user" type="text" placeholder="choose a username" autocomplete="username"/></div>
       <div class="auth-field"><label>Email</label><input id="ru-email" type="email" placeholder="your@email.com" autocomplete="email"/></div>
       <div class="auth-field"><label>Display Name</label><input id="ru-name" type="text" placeholder="Your name"/></div>
-      <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 6 characters" autocomplete="new-password"/></div>
+      <div class="auth-field"><label>Password</label><input id="ru-pass" type="password" placeholder="min 8 characters" autocomplete="new-password"/></div>
       <button class="auth-btn" onclick="doRegister()">CREATE ACCOUNT</button>
     </div>
     <div class="auth-err" id="auth-err"></div>
@@ -296,6 +591,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="sb-logout" onclick="logout()">Sign out</div>
     </div>
   </div>
+
+
+
+  
+
   <div id="sidebar-overlay" onclick="closeSidebar()"></div>
 
   <!-- Main -->
@@ -306,18 +606,30 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <div class="tb-actions">
         <select id="voice-sel"></select>
         <button class="tb-btn" id="autospeak-btn" onclick="toggleAutoSpeak()">🔇</button>
+        <button class="tb-btn" onclick="openPage('/notebook.html')">📓 Notebook</button>
+        <button class="tb-btn" onclick="openPage('/zearn-home.html')" style="color:#00ffa3;border-color:rgba(0,255,163,.3)" title="ZEARN Home Dashboard">🏠 Home</button>
+        <button class="tb-btn" onclick="openPage('/vision-panel.html')" style="color:#ff9600;border-color:rgba(255,150,0,.3)">👁 Vision</button>
         <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
-        <button class="tb-btn" onclick="openMonitorLock()">⚙️</button>
+        <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" title="ZEARN Command Monitor (admin)">⚙️</button>
+        <button class="tb-btn" onclick="openPage('/command-center.html')" style="color:#ffd700;border-color:rgba(255,215,0,.25)" title="ZEARN Command Center (admin)">🌐</button>
+        <button class="tb-btn" onclick="quickSend('Setup WhatsApp security alerts for my Hikvision cameras')" style="color:#25d366;border-color:rgba(37,211,102,.3)" title="WhatsApp Alerts">📲</button>
+        <button class="tb-btn" onclick="showMemory()" style="color:var(--green);border-color:rgba(63,185,80,.3)" title="What ZEARN Remembers">🧠</button>
+        <button class="tb-btn" id="btn-install" onclick="installPWA()" style="display:none;color:var(--cyan2);border-color:rgba(0,255,195,.3)" title="Install ZEARN App">&#8659; Install</button>
+        <button class="tb-btn" onclick="openPage('/mcp-panel.html')" style="color:var(--purple);border-color:rgba(123,97,255,.3)" title="MCP Tool Integration">&#128279;</button>
       </div>
     </div>
 
     <div id="modebar">
-      <button class="mode-btn on" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
+      <button class="mode-btn on" data-m="auto" onclick="setMode('auto')" style="background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));border-color:rgba(123,97,255,.3);color:#c864ff">⚡ Auto</button>
+      <button class="mode-btn" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
       <button class="mode-btn" data-m="code" onclick="setMode('code')">💻 Code</button>
       <button class="mode-btn" data-m="debug" onclick="setMode('debug')">🔍 Debug</button>
       <button class="mode-btn" data-m="security" onclick="setMode('security')">🔒 Security</button>
       <button class="mode-btn" data-m="research" onclick="setMode('research')">🧠 Research</button>
       <button class="mode-btn" data-m="web" onclick="setMode('web')">🌐 Web</button>
+      <button class="mode-btn" data-m="notebook" onclick="openPage('/notebook.html')" style="border-color:rgba(123,97,255,.3);color:#7b61ff">📓 Notebook</button>
+      <button class="mode-btn" data-m="vision" onclick="openPage('/vision-panel.html')" style="border-color:rgba(255,150,0,.3);color:#ff9600">👁 Vision</button>
+      <button class="mode-btn" data-m="files" onclick="setMode('files')" style="border-color:rgba(255,150,0,.3);color:#ff9600">📁 Files</button>
     </div>
 
     <div id="chat">
@@ -326,12 +638,15 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <div class="wlc-name" id="wlc-name">ZEARN AI</div>
         <div class="wlc-q" id="wlc-q">What can I help you with?</div>
         <div class="chips" id="chips">
-          <div class="chip" onclick="quickSend('Debug my code')">🔍 Debug my code</div>
-          <div class="chip" onclick="quickSend('Write code for me')">💻 Write code for me</div>
-          <div class="chip" onclick="quickSend('Explain quantum computing')">🧠 Explain quantum computing</div>
-          <div class="chip" onclick="quickSend('MTN MoMo API setup')">🇺🇬 MTN MoMo API</div>
-          <div class="chip" onclick="quickSend('Security audit this code')">🔒 Security audit</div>
-          <div class="chip" onclick="quickSend('Build a CrewAI swarm')">🤖 Build a CrewAI swarm</div>
+            <div class="chip" onclick="quickSend('Help me write a business proposal for a government tender in Uganda')">📝 Business Proposal</div>
+          <div class="chip" onclick="quickSend('Review my code for bugs and security issues')">🔒 Code + Security Review</div>
+          <div class="chip" onclick="quickSend('Help me start a tech business in Kampala')">🇺🇬 Start a Business</div>
+          <div class="chip" onclick="quickSend('Build me a complete web app with authentication')">💻 Build a Web App</div>
+          <div class="chip" onclick="quickSend('Create a learning plan for me to become a software engineer')">🗺 Learning Plan</div>
+          <div class="chip" onclick="quickSend('Research and write a report on East Africa fintech')">🔍 Research + Report</div>
+          <div class="chip" onclick="openPage('/vision-panel.html')">👁 Open Vision Camera</div>
+          <div class="chip" onclick="setMode('files');quickSend('Create a professional Word document report for me')">📄 Create a Document</div>
+          <div class="chip" onclick="quickSend('Search the web for the latest AI news and summarize it')">🔍 Web Research</div>
         </div>
       </div>
     </div>
@@ -343,7 +658,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
           <button class="icon-btn" onclick="triggerImg()" title="Upload image">🖼</button>
           <button class="icon-btn" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input">🎤</button>
         </div>
-        <textarea id="inp" rows="1" placeholder="Ask ZEARN anything…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
+        <textarea id="inp" rows="1" placeholder="Ask anything — ZEARN picks the best agents automatically…" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
         <button class="send-btn" id="send-btn" onclick="sendMsg()">↑</button>
       </div>
       <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00d4ff;margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
@@ -370,7 +685,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 <div id="mon-lock">
   <div class="lock-box">
     <h3>⚙ ZEARN CONTROL</h3>
-    <input id="lock-pw" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')checkPw()"/>
+    <input id="lock-pw" type="password" placeholder="Admin token" onkeydown="if(event.key==='Enter')checkPw()"/>
     <button class="lock-btn" onclick="checkPw()">ENTER</button>
     <span class="lock-cancel" onclick="document.getElementById('mon-lock').classList.remove('show')">Cancel</span>
   </div>
@@ -415,6 +730,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
       <h4>📋 Activity Log</h4>
       <div class="mon-log" id="mon-log">Initializing ZEARN systems…</div>
     </div>
+    <div class="mon-card" style="border-color:rgba(0,255,195,.1)">
+      <h4>🤔 ZEARN's Thoughts</h4>
+      <div id="mon-thoughts" style="font-size:11px;color:var(--text2);line-height:1.7;min-height:60px">Loading thoughts…</div>
+      <div style="margin-top:10px">
+        <h4 style="font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">Currently Curious About</h4>
+        <div id="mon-curiosity" style="font-size:11px;color:#7b61ff;line-height:1.7">Loading…</div>
+      </div>
+    </div>
     <div class="mon-card" style="border-color:rgba(123,97,255,.2)">
       <h4>🔮 Private Interface — Creator Only</h4>
       <div class="mon-chat">
@@ -431,7 +754,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 
 <script>
 const API='https://zearn-backend.onrender.com';
-const MONITOR_PW='ZeaL@Uganda#3.0';
+// Safe URL builder — prevents double-protocol concatenation
+function apiUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http')) return path;
+  return API + (path.startsWith('/') ? path : '/' + path);
+}
+let monitorAdminToken='';
 
 // ── BG Canvas ─────────────────────────────────────────────────
 (function(){
@@ -445,9 +774,31 @@ const MONITOR_PW='ZeaL@Uganda#3.0';
 // ── Auth ──────────────────────────────────────────────────────
 let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
+
+// ── AUTO GUEST: if no token, skip login and enter as guest ────
+if (!authToken) {
+  // Don't show login wall — jump straight to guestMode()
+  window.addEventListener('DOMContentLoaded', () => {
+    if (typeof guestMode === 'function') guestMode();
+    else { document.getElementById('auth')?.classList.add('gone'); }
+  });
+}
 function H(){const h={'Content-Type':'application/json'};if(authToken)h['Authorization']='Bearer '+authToken;h['x-session-id']=getSid();return h}
-function getSid(){let s=localStorage.getItem('z_sid');if(!s){s='g_'+Math.random().toString(36).slice(2);localStorage.setItem('z_sid',s)}return s}
-function saveAuth(t,u){authToken=t;currentUser=u;localStorage.setItem('z_token',t);localStorage.setItem('z_user',JSON.stringify(u))}
+function getSid(){let s=localStorage.getItem('z_sid');if(!/^g_[a-f0-9]{48}$/.test(s||'')){const bytes=crypto.getRandomValues(new Uint8Array(24));s='g_'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('z_sid',s)}return s}
+function saveAuth(t,u){
+  authToken=t;
+  // Backend returns the raw Postgres row (snake_case: display_name) and
+  // has no 'username' column at all (only email/phone/display_name).
+  // Normalize here so every other place in this file that reads
+  // currentUser.displayName / currentUser.username works correctly.
+  currentUser=u?{
+    ...u,
+    displayName:u.displayName||u.display_name||u.email||u.phone||'',
+    username:u.username||u.email||u.phone||'',
+  }:u;
+  localStorage.setItem('z_token',t);
+  localStorage.setItem('z_user',JSON.stringify(currentUser));
+}
 function logout(){authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user');location.reload()}
 function escH(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 
@@ -461,10 +812,21 @@ async function doLogin(){
   const user=document.getElementById('li-user').value.trim();
   const pass=document.getElementById('li-pass').value;
   if(!user||!pass){document.getElementById('auth-err').textContent='Fill all fields';return}
+  // Backend's /api/auth/login (securitySystem.js loginUser) only reads
+  // { email, phone, password } — it never reads 'username'. Send the
+  // entered value as whichever field it looks like, so existing
+  // accounts (created with email) and phone-based accounts both work.
+  const isEmail=user.includes('@');
+  const isPhone=/^\+?\d[\d\s-]{6,}$/.test(user);
+  const body={password:pass};
+  if(isEmail) body.email=user;
+  else if(isPhone) body.phone=user;
+  else body.email=user; // fallback: treat bare usernames as the email value, since the backend has no separate username column
   try{
-    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,password:pass})});
+    const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Login failed';return}
+    if(d.requiresMFA){document.getElementById('auth-err').textContent='MFA required — not yet supported in this UI. Disable MFA on this account to continue.';return}
     saveAuth(d.token,d.user);showIntro();
   }catch(e){document.getElementById('auth-err').textContent='Connection error'}
 }
@@ -473,12 +835,23 @@ async function doRegister(){
   const email=document.getElementById('ru-email').value.trim();
   const name=document.getElementById('ru-name').value.trim();
   const pass=document.getElementById('ru-pass').value;
-  if(!user||!email||!pass){document.getElementById('auth-err').textContent='Fill all required fields';return}
+  if(!email||!pass){document.getElementById('auth-err').textContent='Email and password are required';return}
+  if(pass.length<8){document.getElementById('auth-err').textContent='Password must be at least 8 characters';return}
   try{
-    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:user,email,password:pass,displayName:name||user})});
+    // Backend's zearn_users table has no 'username' column — only
+    // email/phone/display_name. Send displayName (falling back to the
+    // entered username) instead of a username field the backend ignores.
+    const r=await fetch(API+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,displayName:name||user||email})});
     const d=await r.json();
     if(!r.ok){document.getElementById('auth-err').textContent=d.error||'Registration failed';return}
-    saveAuth(d.token,d.user);showIntro();
+    // /api/auth/register returns {success, user} — it does NOT issue a
+    // token. Log in immediately with the same credentials to get one,
+    // instead of saving an undefined token and entering a broken
+    // half-authenticated state.
+    const lr=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+    const ld=await lr.json();
+    if(!lr.ok||!ld.token){document.getElementById('auth-err').textContent='Account created — please sign in.';switchTab('in');return}
+    saveAuth(ld.token,ld.user);showIntro();
   }catch(e){document.getElementById('auth-err').textContent='Connection error. Try again.'}
 }
 function guestMode(){currentUser=null;showIntro()}
@@ -565,7 +938,182 @@ async function sendMsg(){
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}}
 function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 
+
+// Agent display config
+const AGENT_CONFIG = {
+  chat:       { icon: '💬', label: 'Chat',       class: 'chat' },
+  code:       { icon: '💻', label: 'Code',       class: 'code' },
+  security:   { icon: '🔒', label: 'Security',   class: 'security' },
+  research:   { icon: '🔍', label: 'Research',   class: 'research' },
+  document:   { icon: '📝', label: 'Document',   class: 'document' },
+  memory:     { icon: '🧠', label: 'Memory',     class: 'memory' },
+  uganda:     { icon: '🇺🇬', label: 'Uganda',    class: 'uganda' },
+  calculator: { icon: '📊', label: 'Calculate',  class: 'calculator' },
+  planner:    { icon: '🗺', label: 'Planner',    class: 'planner' },
+  vision:     { icon: '👁', label: 'Vision',     class: 'vision' },
+  notebook:   { icon: '📓', label: 'Notebook',   class: 'notebook' },
+};
+
+function showAgentBar(agents, taskName, active=true) {
+  // Remove existing agent bars
+  document.querySelectorAll('.agent-bar').forEach(b => b.remove());
+  if (!agents || !agents.length || (agents.length === 1 && agents[0] === 'chat')) return;
+
+  const bar = document.createElement('div');
+  bar.className = 'agent-bar' + (active ? ' show' : '');
+  bar.innerHTML = agents.map((a, i) => {
+    const cfg = AGENT_CONFIG[a] || { icon: '⚡', label: a, class: 'chat' };
+    return `<span class="agent-pill ${cfg.class}${active && i === 0 ? ' active' : ''}" id="ap-${a}">
+      ${cfg.icon} ${cfg.label}
+    </span>`;
+  }).join('') +
+  (agents.length > 1 ? `<span class="task-label">— ${taskName || 'Orchestrated'}</span>` : '');
+
+  const chat = document.getElementById('chat');
+  chat.appendChild(bar);
+  setTimeout(() => bar.classList.add('show'), 10);
+  return bar;
+}
+
+function activateAgentPill(agentId) {
+  document.querySelectorAll('.agent-pill').forEach(p => p.classList.remove('active'));
+  const pill = document.getElementById('ap-' + agentId);
+  if (pill) pill.classList.add('active');
+}
+
+function finalizeAgentBar(agents) {
+  document.querySelectorAll('.agent-pill').forEach(p => p.classList.remove('active'));
+}
+
+
+// Navigation helper — works on mobile (avoids window.open popup blocker)
+function openPage(url) {
+  // Try new tab first, fall back to same tab if blocked
+  const w = window.open(url, '_blank');
+  if (!w || w.closed || typeof w.closed === 'undefined') {
+    window.location.href = url;
+  }
+}
+
+
+// ── Live platform search ──────────────────────────────────────
+async function searchPlatform(query, platform = 'all') {
+  try {
+    const r = await fetch(API + '/api/search', {
+      method: 'POST',
+      headers: H(),
+      body: JSON.stringify({ query, platforms: [platform] })
+    });
+    const d = await r.json();
+    return d;
+  } catch(e) {
+    return { error: e.message };
+  }
+}
+
+function renderWebResults(results) {
+  if (!results || Object.keys(results).length === 0) return '';
+  let html = '';
+
+  if (results.github_repos?.length) {
+    html += `<div class="web-results">
+      <div class="web-results-title">🐙 GitHub Repositories</div>
+      ${results.github_repos.map(r => `
+        <div class="web-item">
+          <div class="web-item-name">${escH(r.name)}</div>
+          <div class="web-item-desc">${escH(r.description || 'No description')}</div>
+          <div class="web-item-meta">⭐ ${(r.stars||0).toLocaleString()} · ${escH(r.language||'?')}</div>
+          <a class="web-item-link" href="${escH(r.url)}" target="_blank">→ View on GitHub</a>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (results.npm_packages?.length) {
+    html += `<div class="web-results">
+      <div class="web-results-title">📦 npm Packages</div>
+      ${results.npm_packages.map(p => `
+        <div class="web-item">
+          <div class="web-item-name">${escH(p.name)} <span style="color:var(--text3)">v${escH(p.version||'?')}</span></div>
+          <div class="web-item-desc">${escH(p.description || '')}</div>
+          <div class="web-item-meta">npm install ${escH(p.name)}</div>
+          <a class="web-item-link" href="${escH(p.url)}" target="_blank">→ View on npm</a>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (results.mdn_docs?.length) {
+    html += `<div class="web-results">
+      <div class="web-results-title">📖 MDN Documentation</div>
+      ${results.mdn_docs.map(d => `
+        <div class="web-item">
+          <div class="web-item-name">${escH(d.title)}</div>
+          <div class="web-item-desc">${escH((d.summary||'').slice(0,120))}…</div>
+          <a class="web-item-link" href="${escH(d.url)}" target="_blank">→ Read on MDN</a>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (results.web_search?.abstract) {
+    html += `<div class="web-results">
+      <div class="web-results-title">🌐 Web Search</div>
+      <div class="web-item"><div class="web-item-desc">${escH(results.web_search.abstract)}</div></div>
+    </div>`;
+  }
+
+  return html;
+}
+
+// Auto-search when user asks about specific platforms
+async function handleWebModeSearch(message) {
+  if (activeMode !== 'web' && activeMode !== 'research') return;
+  const d = await searchPlatform(message);
+  if (d.results && Object.keys(d.results).length > 0) {
+    const html = renderWebResults(d.results);
+    if (html) addMsg('assistant', '**Live search results:**\n\n' + html);
+  }
+}
+
+
+// ── Show what ZEARN remembers about this user ─────────────────
+async function showMemory() {
+  try {
+    const sid = getSid();
+    const r = await fetch(API + '/api/memory/' + sid, { headers: H() });
+    const d = await r.json();
+
+    let md_text = '';
+
+    if (d.profile && (d.profile.name || d.profile.location || d.profile.occupation || d.profile.interests?.length)) {
+      md_text += '**👤 Your Profile**\n\n';
+      if (d.profile.name) md_text += `- Name: **${d.profile.name}**\n`;
+      if (d.profile.location) md_text += `- Location: ${d.profile.location}\n`;
+      if (d.profile.occupation) md_text += `- Occupation: ${d.profile.occupation}\n`;
+      if (d.profile.expertise_level && d.profile.expertise_level !== 'unknown') md_text += `- Expertise: ${d.profile.expertise_level}\n`;
+      if (d.profile.interests?.length) md_text += `- Interests: ${d.profile.interests.join(', ')}\n`;
+      if (d.profile.total_conversations) md_text += `- Conversations remembered: ${d.profile.total_conversations}\n`;
+      md_text += '\n';
+    }
+
+    if (d.memories?.length) {
+      md_text += '**💭 Things I Remember**\n\n';
+      d.memories.slice(0, 10).forEach(m => {
+        md_text += `- *[${m.memory_type}]* ${m.content}\n`;
+      });
+    }
+
+    if (!d.profile?.name && !d.memories?.length) {
+      md_text = "I don't have any saved memories about you yet. Keep chatting and I'll start remembering things about you, your projects, and your preferences across all our conversations — even when you start a new chat.";
+    }
+
+    addMsg('assistant', md_text);
+  } catch(e) {
+    addMsg('assistant', 'Could not load memory: ' + e.message);
+  }
+}
+
+
 async function sendText(text){
+  if(checkSpecialCommands(text))return;
   if(busy)return;busy=true;
   document.getElementById('send-btn').disabled=true;
   document.getElementById('welcome').style.display='none';
@@ -579,10 +1127,10 @@ async function sendText(text){
     if(!convId)convId='tmp_'+Date.now();
   }
 
-  // Typing indicator
+  // Show orchestration thinking indicator
   const typingId='typing_'+Date.now();
   const tw=document.createElement('div');tw.className='msg-wrap assistant';tw.id=typingId;
-  tw.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>';
+  tw.innerHTML='<div class="ai-dot"></div><div class="msg-body"><div class="msg"><div class="orch-thinking"><div class="orch-dots"><span></span><span></span><span></span></div> ZEARN is thinking…</div></div></div>';
   document.getElementById('chat').appendChild(tw);tw.scrollIntoView({block:'end'});
 
   try{
@@ -614,7 +1162,53 @@ async function sendText(text){
         if(blk.startsWith(':'))continue;
         if(!blk.startsWith('data:'))continue;
         const raw=blk.slice(5).trim();if(raw==='[DONE]')break;
-        try{const p=JSON.parse(raw);if(p.text){full+=p.text;bubble.innerHTML=md(full);wrap.scrollIntoView({block:'end'})}}catch{}
+        try{
+          const p=JSON.parse(raw);
+          if(p.text){
+            full+=p.text;
+            bubble.innerHTML=md(full);
+            wrap.scrollIntoView({block:'end'});
+          }
+          // Show agent pills when we get agent info
+          if(p.agents && p.agents.length > 1 && !wrap.querySelector('.agent-bar')){
+            const bar = document.createElement('div');
+            bar.className = 'agent-bar show';
+            bar.innerHTML = p.agents.map(a=>{
+              const cfg=AGENT_CONFIG[a]||{icon:'⚡',label:a,class:'chat'};
+              return `<span class="agent-pill ${cfg.class}">${cfg.icon} ${cfg.label}</span>`;
+            }).join('') + (p.task ? `<span class="task-label">— ${p.task}</span>` : '');
+            wrap.querySelector('.msg-body').insertBefore(bar, wrap.querySelector('.msg'));
+          }
+
+          // ── DocAgent file card ─────────────────────────────────
+          if(p.type === 'file_generated'){
+            const card = document.createElement('div');
+            card.className = 'zearn-file-card';
+            const prevTxt = (p.preview_text || '').replace(/<[^>]+>/g, '').trim().slice(0, 400);
+            const dlUrl = apiUrl(p.download_url);
+            const ext = (p.format || '').toUpperCase();
+            const kb  = p.size_bytes ? (p.size_bytes/1024).toFixed(1)+' KB' : '';
+            const FICONS = {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦'};
+            const ficon = FICONS[p.format] || '📄';
+            card.innerHTML = `
+              <div class="zfc-topbar">
+                <span class="zfc-icon">${ficon}</span>
+                <div class="zfc-info">
+                  <div class="zfc-name">${p.filename}</div>
+                  <div class="zfc-meta">${ext}${kb ? ' · '+kb : ''} · expires in 72h</div>
+                </div>
+              </div>
+              ${prevTxt ? `<div class="zfc-preview-area" id="prev-${p.file_id}">${prevTxt}</div>` : ''}
+              <div class="zfc-actions">
+                <button class="zfc-dl" onclick="zearnDownload('${dlUrl}','${p.filename}')">⬇ Download ${ext}</button>
+                ${prevTxt ? `<button class="zfc-sec" onclick="document.getElementById('prev-${p.file_id}').classList.toggle('expanded')">👁 Preview</button>` : ''}
+                <button class="zfc-sec" onclick="apSetContent({title:'${p.filename}',content:prevTxt,type:'${p.format}',format:'${p.format}',filename:'${p.filename}',download_url:'${p.download_url}',size_bytes:${p.size_bytes||0}})">📋 Workspace</button>
+              </div>
+            `;
+            wrap.querySelector('.msg-body').appendChild(card);
+            wrap.scrollIntoView({block:'end'});
+          }
+        }catch{}
       }
     }
     if(!full)full='I encountered an error. Please try again.';
@@ -646,7 +1240,94 @@ function addActions(body,bubble,full){
   const acts=document.createElement('div');acts.className='msg-actions';
   const spk=document.createElement('button');spk.className='act-btn';spk.innerHTML='▶ Speak';spk.onclick=()=>speakText(full);
   const cpy=document.createElement('button');cpy.className='act-btn';cpy.innerHTML='⎘ Copy';cpy.onclick=()=>{navigator.clipboard.writeText(full);cpy.innerHTML='✓ Copied';setTimeout(()=>cpy.innerHTML='⎘ Copy',2000)};
-  acts.appendChild(spk);acts.appendChild(cpy);body.appendChild(acts);
+  acts.appendChild(spk);acts.appendChild(cpy);
+
+  // Show download button if response contains a code block
+  const codeMatch = full.match(/```(\w*)\n?([\s\S]*?)```/);
+  if(codeMatch){
+    const ext = {javascript:'js',js:'js',typescript:'ts',python:'py',html:'html',css:'css',json:'json',bash:'sh',sql:'sql',markdown:'md'}[codeMatch[1].toLowerCase()] || 'txt';
+    const dl=document.createElement('button');dl.className='act-btn';dl.innerHTML='⬇ Download';
+    dl.onclick=async()=>{
+      dl.innerHTML='⏳ Saving...';
+      try{
+        const filename = `zearn-${Date.now()}.${ext}`;
+        const content = codeMatch[2].trim();
+        const r=await fetch(API+'/api/files/create',{method:'POST',headers:H(),body:JSON.stringify({content,filename,ext})});
+        if(r.ok){
+          const {url}=await r.json();
+          zearnDownload(url,filename);
+          dl.innerHTML='✓ Downloaded';
+          setTimeout(()=>dl.innerHTML='⬇ Download',3000);
+        } else {
+          // Fallback: create blob download
+          const blob=new Blob([content],{type:'text/plain'});
+          const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+          dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
+        }
+      }catch{
+        // Blob fallback
+        const blob=new Blob([codeMatch[2].trim()],{type:'text/plain'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`zearn-code.${ext}`;a.click();
+        dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
+      }
+    };
+    acts.appendChild(dl);
+
+    // ── Preview button — see the code rendered (HTML runs live in a
+    // sandboxed iframe; other languages show highlighted source). Opens
+    // the artifact/workspace panel. This is the "show preview" for vibe coding.
+    const lang = (codeMatch[1]||'').toLowerCase();
+    const code = codeMatch[2].trim();
+    const looksHtml = /<!doctype html|<html|<body|<div|<svg|<style|<script/i.test(code);
+    const type = ({html:'html',htm:'html',xml:'html',svg:'html',jsx:'html',vue:'html',
+      js:'js',javascript:'js',ts:'ts',typescript:'ts',css:'css',json:'json',
+      md:'md',markdown:'md',csv:'csv',py:'py',python:'py',sql:'sql',bash:'bash'})[lang]
+      || (looksHtml ? 'html' : 'txt');
+    const pv=document.createElement('button');pv.className='act-btn';pv.innerHTML='▶ Preview';
+    pv.onclick=()=>{ try{ apSetContent({title:'Preview', content:code, format:type}); }
+      catch(e){ console.error('preview',e); } };
+    acts.appendChild(pv);
+  }
+  // ── Contextual action suggestions ──────────────────────────
+  const suggestions = [];
+  const flower = full.toLowerCase();
+
+  if(flower.includes('```')) {
+    suggestions.push(['📋 Open Workspace', ()=>openArtifact()]);
+    suggestions.push(['🔧 Improve Code', ()=>quickSend('Improve this code: add error handling, type safety, and comments')]);
+    suggestions.push(['🧪 Write Tests', ()=>quickSend('Write unit tests for the code above')]);
+    suggestions.push(['📤 Export File', ()=>artifactDownload()]);
+  } else if (flower.includes('business') || flower.includes('plan') || flower.includes('strategy')) {
+    suggestions.push(['📄 Export as PDF', ()=>quickSend('Create a PDF document of this business plan')]);
+    suggestions.push(['📊 Make Spreadsheet', ()=>quickSend('Create an Excel spreadsheet with the financial projections from this plan')]);
+    suggestions.push(['📑 Make Presentation', ()=>quickSend('Turn this into a PowerPoint pitch deck')]);
+  } else if (flower.includes('report') || flower.includes('analysis') || flower.includes('research')) {
+    suggestions.push(['📄 Export PDF', ()=>quickSend('Generate a formatted PDF report of this analysis')]);
+    suggestions.push(['📊 Export Excel', ()=>quickSend('Create an Excel spreadsheet from this data')]);
+    suggestions.push(['📓 Save to Notebook', ()=>openPage('/notebook.html')]);
+  } else if (flower.match(/\berror\b|\bbug\b|\bfix\b|\bdebug\b/)) {
+    suggestions.push(['🔄 Try Again', ()=>quickSend('Try again with a different approach')]);
+    suggestions.push(['🔍 Debug Deeper', ()=>quickSend('Analyze the root cause more deeply')]);
+  } else if (flower.length > 200) {
+    suggestions.push(['📄 Export as Doc', ()=>quickSend('Create a Word document of this content')]);
+    suggestions.push(['📝 Summarize', ()=>quickSend('Summarize the key points in 3 bullet points')]);
+  }
+
+  if(suggestions.length) {
+    const sbar = document.createElement('div');
+    sbar.className = 'msg-actions';
+    sbar.style.marginTop = '10px';
+    suggestions.slice(0,4).forEach(([label, fn]) => {
+      const btn = document.createElement('button');
+      btn.className = 'msg-action-btn';
+      btn.textContent = label;
+      btn.onclick = fn;
+      sbar.appendChild(btn);
+    });
+    body.appendChild(sbar);
+  }
+
+  body.appendChild(acts);
 }
 
 // ── Markdown ──────────────────────────────────────────────────
@@ -842,13 +1523,21 @@ function avToggleMute(){avMuted=!avMuted;document.getElementById('av-mute').inne
 
 // ── Monitor ───────────────────────────────────────────────────
 function openMonitorLock(){document.getElementById('mon-lock').classList.add('show');setTimeout(()=>document.getElementById('lock-pw').focus(),100)}
-function checkPw(){
-  if(document.getElementById('lock-pw').value===MONITOR_PW){
+async function checkPw(){
+  const token=document.getElementById('lock-pw').value;
+  try {
+    const response=await fetch(API+'/api/admin/dashboard',{headers:{'x-admin-token':token}});
+    if(response.ok){
+      monitorAdminToken=token;
+      document.getElementById('lock-pw').value='';
     document.getElementById('mon-lock').classList.remove('show');
     document.getElementById('monitor').classList.add('show');
     startMonRain();
     monRefresh();
-  }else{document.getElementById('lock-pw').value='';document.getElementById('lock-pw').placeholder='Wrong password';}
+      return;
+    }
+  } catch {}
+  document.getElementById('lock-pw').value='';document.getElementById('lock-pw').placeholder='Invalid admin token';
 }
 
 // ── Binary Rain for Monitor ───────────────────────────────────
@@ -885,6 +1574,7 @@ function startMonRain(){
 }
 function stopMonRain(){
   cancelAnimationFrame(monRainFrame);
+  monitorAdminToken='';
   const c=document.getElementById('mon-rain');
   if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height)}
 }
@@ -892,7 +1582,7 @@ async function monTriggerLearn(){
   const log=document.getElementById('mon-log');
   log.innerHTML='['+new Date().toLocaleTimeString()+'] 🧠 Triggering learning cycle…\n'+log.innerHTML;
   try{
-    const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':prompt('Admin token:')||''}});
+    const r=await fetch(API+'/api/admin/trigger-learning',{method:'POST',headers:{'x-admin-token':monitorAdminToken}});
     const d=await r.json();
     log.innerHTML='['+new Date().toLocaleTimeString()+'] ✅ '+d.message+'\n'+log.innerHTML;
   }catch(e){log.innerHTML='[ERR] '+e.message+'\n'+log.innerHTML}
@@ -913,6 +1603,30 @@ async function monRefresh(){
       ts+' 🔄 Next learning in ~30min\n'+
       ts+' 🛡 '+d.agents?.length+' agents active\n'+
       (log.innerHTML||'');
+
+    // Load ZEARN's thoughts and curiosity
+    try {
+      const tr = await fetch(API+'/api/thoughts',{headers:{'x-admin-token':monitorAdminToken}});
+      if(tr.ok){
+        const td = await tr.json();
+        const thoughtsEl = document.getElementById('mon-thoughts');
+        if(thoughtsEl && td.thoughts?.length){
+          thoughtsEl.innerHTML = td.thoughts.slice(0,4).map(t=>
+            `<div style="margin-bottom:6px;padding:6px 8px;background:rgba(0,255,195,.04);border-radius:6px;border-left:2px solid rgba(0,255,195,.3)">
+              💭 ${t.thought.slice(0,120)}
+              <span style="color:var(--text3);font-size:9px;display:block;margin-top:2px">${new Date(t.created_at).toLocaleTimeString()}</span>
+            </div>`
+          ).join('');
+        } else if(thoughtsEl) thoughtsEl.textContent = 'No thoughts yet — start chatting!';
+
+        const curEl = document.getElementById('mon-curiosity');
+        if(curEl && td.curiosity?.current_curiosity?.length){
+          curEl.innerHTML = td.curiosity.current_curiosity.map(q=>
+            `<div style="margin-bottom:4px">❓ ${q.slice(0,80)}…</div>`
+          ).join('');
+        }
+      }
+    } catch {}
   }catch(e){log.innerHTML='[ERR] '+e.message}
 }
 async function monChat(){
@@ -930,7 +1644,7 @@ async function monChat(){
 // ── Init ──────────────────────────────────────────────────────
 window.addEventListener('load',()=>{
   if(authToken){
-    fetch(API+'/api/me',{headers:H()}).then(r=>{if(r.ok)return r.json();throw 0}).then(u=>{currentUser=u;showIntro()}).catch(()=>{authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')});
+    fetch(API+'/api/me',{headers:H()}).then(r=>{if(r.ok)return r.json();throw 0}).then(u=>{currentUser={...u,displayName:u.displayName||u.display_name||u.email||u.phone||'',username:u.username||u.email||u.phone||''};showIntro()}).catch(()=>{authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')});
   }
   setTimeout(loadHealth,500);
 });
@@ -939,6 +1653,348 @@ window.addEventListener('load',()=>{
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
+
+// ── PWA Service Worker ────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    console.log('[SW] Registered:', reg.scope);
+    // Check for updates
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner();
+        }
+      });
+    });
+  }).catch(err => console.log('[SW] Registration failed:', err));
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type === 'SYNC_SUCCESS') {
+      addMsg('assistant', '✅ Offline message delivered successfully.');
+    }
+  });
+}
+
+// ── PWA Install prompt ────────────────────────────────────────
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('btn-install').style.display = 'flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('btn-install').style.display = 'none';
+  addMsg('assistant', '✅ ZEARN AI installed! You can now open it from your home screen — it works offline too.');
+});
+
+function installPWA() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') addMsg('assistant', '🎉 ZEARN AI installed to home screen!');
+      deferredInstallPrompt = null;
+    });
+  } else {
+    addMsg('assistant', 'To install ZEARN:\n\n**Chrome/Android:** Menu → Add to Home Screen\n**Safari/iOS:** Share → Add to Home Screen\n**Chrome Desktop:** Click the install icon in the address bar');
+  }
+}
+
+function showUpdateBanner() {
+  const banner = document.createElement('div');
+  banner.style.cssText = 'position:fixed;top:52px;left:0;right:0;background:var(--cyan);color:#000;padding:8px 16px;font-size:12px;display:flex;align-items:center;gap:10px;z-index:200;font-weight:600';
+  banner.innerHTML = '🔄 ZEARN update available! <button onclick="window.location.reload()" style="margin-left:auto;padding:4px 12px;border-radius:6px;border:none;background:#000;color:var(--cyan);cursor:pointer;font-weight:700">Update Now</button>';
+  document.body.appendChild(banner);
+}
+
+// ── Push notification setup ───────────────────────────────────
+async function setupPushNotifications() {
+  if (!('Notification' in window)) { addMsg('assistant', 'Push notifications not supported in this browser'); return; }
+  const permission = await Notification.requestPermission();
+  if (permission === 'granted') {
+    addMsg('assistant', '✅ Push notifications enabled! ZEARN will alert you for critical security events.');
+  } else {
+    addMsg('assistant', 'Notification permission denied. You can enable it in browser settings.');
+  }
+}
+
+// ── WhatsApp alert quick setup ────────────────────────────────
+async function setupWhatsApp(phone, apiKey) {
+  if (!phone || !apiKey) {
+    addMsg('assistant', `To set up WhatsApp alerts:\n\n1. Go to **callmebot.com**\n2. Send "I allow callmebot to send me messages" to +34 644 597 79 on WhatsApp\n3. You'll receive your API key\n4. Come back and say: **Setup WhatsApp alerts for +256XXXXXXXXX with apikey YOUR_KEY**`);
+    return;
+  }
+  try {
+    const r = await fetch(API + '/api/alerts/whatsapp', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ phone, apiKey, message: '✅ ZEARN AI security alerts activated! This is a test message from ZEARN Vision.' })
+    });
+    const d = await r.json();
+    if (d.sent) addMsg('assistant', `✅ WhatsApp alerts set up for **${phone}**! A test message was sent. You'll now receive security alerts from your cameras via WhatsApp.`);
+    else addMsg('assistant', '❌ WhatsApp setup failed: ' + (d.response || 'Check your phone number and API key'));
+  } catch(e) { addMsg('assistant', 'Error: ' + e.message); }
+}
+
+// Parse WhatsApp setup command from chat
+function checkSpecialCommands(text) {
+  const lower = text.toLowerCase();
+  // "setup whatsapp alerts for +256755966690 with apikey abc123"
+  const waMatch = text.match(/whatsapp.*?(\+\d{10,15}).*?apikey\s+(\S+)/i);
+  if (waMatch) { setupWhatsApp(waMatch[1], waMatch[2]); return true; }
+  // "install zearn" or "add to home screen"
+  if (/install zearn|add to home screen|install app/i.test(text)) { installPWA(); return true; }
+  // "enable notifications" or "push notifications"
+  if (/enable notification|push notification/i.test(text)) { setupPushNotifications(); return true; }
+  return false;
+}
+
+
+
+
+// ═══════════════════════════════════════════════════════════
+// ARTIFACT WORKSPACE
+// ═══════════════════════════════════════════════════════════
+const AP = {
+  history: [],
+  current: 0,
+  editing: false,
+  ICONS: {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦',js:'⚡',py:'🐍',html:'🌐',code:'💻'},
+};
+
+function apOpen()  { document.getElementById('ap').classList.add('open'); document.getElementById('ap-overlay').classList.add('show'); }
+function apClose() { document.getElementById('ap').classList.remove('open'); document.getElementById('ap-overlay').classList.remove('show'); document.getElementById('ap-badge')?.classList.remove('show'); }
+
+function apTab(name) {
+  ['preview','source','history'].forEach(t => {
+    document.getElementById('ap-'+t).style.display = t===name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.ap-tab').forEach((b,i) => {
+    b.classList.toggle('active', ['preview','source','history'][i]===name);
+  });
+}
+
+function apSetContent(data) {
+  // data: {title, content, type/format, filename?, download_url?, size_bytes?, preview_text?}
+  const type = (data.format || data.type || 'txt').toLowerCase();
+  const icon = AP.ICONS[type] || '📄';
+  const entry = { ...data, type, ts: new Date().toISOString() };
+  AP.history.unshift(entry);
+  AP.current = 0;
+
+  // Header
+  document.getElementById('ap-icon').textContent  = icon;
+  document.getElementById('ap-title').textContent = data.title || data.filename || 'Artifact';
+  const metaParts = [];
+  if (data.format || data.type) metaParts.push((data.format||data.type).toUpperCase());
+  if (data.size_bytes) metaParts.push(((data.size_bytes||0)/1024).toFixed(1)+' KB');
+  metaParts.push(new Date().toLocaleTimeString());
+  document.getElementById('ap-meta').textContent = metaParts.join(' · ');
+
+  // Content
+  const content = data.content || data.preview_text || '';
+  apRenderPreview(content, type);
+  document.getElementById('ap-src-txt').value = content;
+  apRenderHistory();
+
+  // Footer / download
+  const foot = document.getElementById('ap-foot');
+  if (data.download_url) {
+    foot.style.display = 'flex';
+    const link = document.getElementById('ap-dl-link');
+    // Fix: ensure we don't double-concatenate if download_url already has a full URL
+    const dlUrl = data.download_url || '';
+    link.href = apiUrl(dlUrl);
+    link.download = data.filename || 'zearn_file';
+    link.textContent = '⬇ Download ' + (data.format||'File').toUpperCase();
+    document.getElementById('ap-dl-info').textContent = (data.filename||'') + (data.size_bytes?' · '+((data.size_bytes/1024).toFixed(1))+' KB':'');
+    document.getElementById('ap-dl-btn').style.display = 'flex';
+  } else {
+    foot.style.display = 'none';
+    document.getElementById('ap-dl-btn').style.display = 'none';
+  }
+
+  apOpen();
+  apTab('preview');
+}
+
+function apRenderPreview(content, type) {
+  const el = document.getElementById('ap-preview');
+  if (!content) { el.innerHTML = '<div style="color:rgba(255,255,255,.3);text-align:center;padding:30px">No content</div>'; return; }
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  if (type === 'html') {
+    el.innerHTML = '';
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'width:100%;height:100%;border:none;border-radius:6px;background:#fff';
+    fr.sandbox = 'allow-scripts allow-same-origin';
+    el.appendChild(fr);
+    fr.srcdoc = content;
+  } else if (['js','ts','py','python','javascript','typescript','sql','bash','css','json'].includes(type)) {
+    el.innerHTML = '<pre style="margin:0"><code>' + esc(content) + '</code></pre>';
+    if (window.hljs) el.querySelectorAll('code').forEach(b => hljs.highlightElement(b));
+  } else if (type === 'md' || type === 'markdown') {
+    el.innerHTML = typeof md === 'function' ? md(content) : '<pre>' + esc(content) + '</pre>';
+  } else if (type === 'csv') {
+    const rows = content.split('\n').filter(r => r.trim() && !r.startsWith('#'));
+    if (!rows.length) { el.innerHTML = esc(content); return; }
+    const cells = r => r.split(',').map(c => c.trim().replace(/^"|"$/g,''));
+    const hdr = cells(rows[0]);
+    el.innerHTML = '<table><thead><tr>' + hdr.map(h=>'<th>'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' +
+      rows.slice(1).map(r => '<tr>' + cells(r).map(c=>'<td>'+esc(c)+'</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  } else {
+    el.innerHTML = '<pre style="white-space:pre-wrap;word-break:break-word;margin:0;color:#d0e8ff;font-size:12px;line-height:1.7">' + esc(content) + '</pre>';
+  }
+}
+
+function apRenderHistory() {
+  const list = document.getElementById('ap-hist-list');
+  if (!AP.history.length) { list.innerHTML = '<div style="color:rgba(255,255,255,.3);text-align:center;padding:20px">No history</div>'; return; }
+  list.innerHTML = AP.history.map((h,i) => `<div class="ap-hist-item" onclick="apLoadVersion(${i})"><div class="ap-hist-time">${AP.ICONS[h.type]||'📄'} ${(h.type||'').toUpperCase()} · ${new Date(h.ts).toLocaleTimeString()}</div><div class="ap-hist-prev">${(h.title||h.content||'').slice(0,80)}</div></div>`).join('');
+}
+
+function apLoadVersion(i) {
+  AP.current = i;
+  const h = AP.history[i];
+  apRenderPreview(h.content||h.preview_text||'', h.type||'txt');
+  document.getElementById('ap-src-txt').value = h.content||'';
+  document.getElementById('ap-title').textContent = h.title||'Artifact';
+  apTab('preview');
+}
+
+function apCopy() {
+  const txt = document.getElementById('ap-src-txt').value || document.getElementById('ap-preview').innerText;
+  navigator.clipboard.writeText(txt).then(() => {
+    const b = document.querySelector('.ap-ibtn[onclick="apCopy()"]');
+    if(b){b.textContent='✓';setTimeout(()=>b.textContent='⎘',1500);}
+  });
+}
+
+function apDownload() {
+  const link = document.getElementById('ap-dl-link');
+  if (!link) return;
+  const cur = AP && AP.history && AP.history[AP.current || 0];
+  const fname = (cur && cur.filename) || link.download || 'zearn_file';
+  zearnDownload(link.href, fname);
+}
+
+function apEdit() {
+  AP.editing = !AP.editing;
+  const btn = document.getElementById('ap-edit-btn');
+  if (AP.editing) {
+    apTab('source');
+    btn.style.color = '#00d4ff';
+  } else {
+    const newContent = document.getElementById('ap-src-txt').value;
+    const cur = AP.history[AP.current];
+    if (cur) cur.content = newContent;
+    apRenderPreview(newContent, cur?.type||'txt');
+    apTab('preview');
+    btn.style.color = '';
+  }
+}
+
+// Show notification badge when artifact is ready
+function apNotify(label) {
+  let b = document.getElementById('ap-badge');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'ap-badge'; b.className = 'ap-badge';
+    b.onclick = apOpen;
+    document.body.appendChild(b);
+  }
+  b.innerHTML = '📄 ' + label + ' <span style="opacity:.6;font-weight:400">tap to view</span>';
+  b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 8000);
+}
+
+// Hook: detect code blocks in AI response → open workspace
+function apCheckResponse(text, container) {
+  const m = text.match(/```(\w+)?\n([\s\S]+?)```/);
+  if (!m) return false;
+  const lang = m[1]||'code', code = m[2].trim();
+  apSetContent({ title: lang.charAt(0).toUpperCase()+lang.slice(1)+' Code', content: code, type: lang });
+  if (container) {
+    const bar = document.createElement('div');
+    bar.className = 'msg-ctx';
+    bar.innerHTML = [
+      ['📋 Open Workspace','apOpen()'],
+      ['⎘ Copy Code','apCopy()'],
+      ['💬 Explain','quickSend(\'Explain this code step by step\')'],
+      ['🔧 Improve','quickSend(\'Add error handling, comments and tests to this code\')'],
+    ].map(([l,f]) => `<button class="msg-ctx-btn" onclick="${f}">${l}</button>`).join('');
+    container.appendChild(bar);
+  }
+  return true;
+}
+// ═══════════════════════════════════════════════════════════
+
+
+/* ══ ZEARN BLOB DOWNLOAD ══════════════════════════════════════════ */
+async function zearnDownload(url, filename) {
+  const btn = event && event.currentTarget;
+  const origText = btn ? btn.textContent : '';
+  try {
+    if (btn) { btn.textContent = '⏳ Downloading...'; btn.disabled = true; }
+    const resp = await fetch(url, { method: 'GET', mode: 'cors', headers: H() });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const blob = await resp.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    if (btn) {
+      btn.textContent = '✅ Downloaded!';
+      setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2500);
+    }
+  } catch(e) {
+    console.error('[zearnDownload]', e);
+    if (btn) { btn.textContent = '❌ Retry'; btn.disabled = false; }
+  }
+}
+/* ══ END ZEARN BLOB DOWNLOAD ══════════════════════════════════════ */
+
 </script>
+
+<!-- ═══════════════════════════════════════════════════════════
+     ARTIFACT WORKSPACE PANEL — fixed overlay, outside #app
+     ═══════════════════════════════════════════════════════════ -->
+<div id="ap" class="ap-panel">
+  <div class="ap-hdr">
+    <div class="ap-hdr-left">
+      <span id="ap-icon" class="ap-icon">📄</span>
+      <div>
+        <div id="ap-title" class="ap-title">Artifact</div>
+        <div id="ap-meta"  class="ap-meta">—</div>
+      </div>
+    </div>
+    <div class="ap-hdr-right">
+      <button class="ap-ibtn" onclick="apCopy()"   title="Copy">⎘</button>
+      <button class="ap-ibtn" onclick="apEdit()"   title="Edit" id="ap-edit-btn">✏</button>
+      <button class="ap-ibtn" id="ap-dl-btn" onclick="apDownload()" title="Download" style="display:none">⬇</button>
+      <button class="ap-ibtn" onclick="apClose()"  title="Close">✕</button>
+    </div>
+  </div>
+  <div class="ap-tabs">
+    <button class="ap-tab active" onclick="apTab('preview')">Preview</button>
+    <button class="ap-tab" onclick="apTab('source')">Source</button>
+    <button class="ap-tab" onclick="apTab('history')">History</button>
+  </div>
+  <div id="ap-preview" class="ap-pane"></div>
+  <div id="ap-source"  class="ap-pane" style="display:none">
+    <textarea id="ap-src-txt" class="ap-src-txt" spellcheck="false"></textarea>
+  </div>
+  <div id="ap-history" class="ap-pane" style="display:none">
+    <div id="ap-hist-list"></div>
+  </div>
+  <div id="ap-foot" class="ap-foot" style="display:none">
+    <span id="ap-dl-info" class="ap-dl-info"></span>
+    <a id="ap-dl-link" class="ap-dl-link" target="_blank">⬇ Download</a>
+  </div>
+</div>
+<div id="ap-overlay" class="ap-overlay" onclick="apClose()"></div>
+<!-- ═══════════════════════════════════════════════════════════ -->
+
 </body>
 </html>

@@ -1,0 +1,32 @@
+# Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+
+name: ZEARN Seed 3D Knowledge
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "knowledge/zearn_3d_digital_human.json"
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Seed 3D and digital human knowledge into ZEARN brain
+        run: |
+          node -e "
+          const fs = require('fs');
+          const facts = JSON.parse(fs.readFileSync('knowledge/zearn_3d_digital_human.json', 'utf8'));
+          const ZEARN_API = process.env.ZEARN_API || 'https://zearn-backend.onrender.com';
+          const ADMIN_TOKEN = process.env.ADMIN_TOKEN;
+          fetch(ZEARN_API + '/api/admin/knowledge/batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-admin-token': ADMIN_TOKEN },
+            body: JSON.stringify({ facts })
+          }).then(r => r.json()).then(d => console.log('Seeded:', d)).catch(console.error);
+          "
+        env:
+          ZEARN_API: https://zearn-backend.onrender.com
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}

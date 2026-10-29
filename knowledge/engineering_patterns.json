@@ -1,0 +1,132 @@
+[
+  {
+    "fact": "REST API error responses should follow RFC 7807 'problem details' shape: {type, title, status, detail, instance}. Consistent error envelopes across all endpoints reduce client complexity.",
+    "category": "api_design",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Cursor-based pagination scales better than offset pagination for large datasets. Offset pagination degrades on large tables because the database must scan all skipped rows.",
+    "category": "api_design",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Idempotency keys (Idempotency-Key header) on all mutating endpoints make retries safe. The same key always returns the cached result instead of re-executing. Store keys in Redis with 24h TTL.",
+    "category": "api_design",
+    "confidence": 0.99
+  },
+  {
+    "fact": "GraphQL N+1 query problem: fetching a list of items where each item triggers a separate query for nested data. Fix with DataLoader pattern \u2014 batch and cache resolver calls within a single request.",
+    "category": "api_design",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Connection pooling is mandatory in production Node.js apps. pg.Pool (max: 8-20) prevents exhausting PostgreSQL connections under load. Never create a new Pool() per request.",
+    "category": "database_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Expand-Contract migration pattern for zero-downtime schema changes: (1) Add new column nullable, (2) Deploy code writing to both old and new, (3) Backfill data in small batches, (4) Switch reads to new column, (5) Drop old column in a separate later migration.",
+    "category": "database_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "PostgreSQL HNSW index for vector similarity search: CREATE INDEX ON knowledge_embeddings USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64). Orders of magnitude faster than brute-force cosine similarity.",
+    "category": "database_patterns",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Never store money as floats \u2014 floating point rounding causes real accounting bugs. Store as integers in smallest currency unit (cents/shillings). Always store currency code alongside amount.",
+    "category": "database_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "JWT tokens: store in HttpOnly, Secure, SameSite cookies \u2014 never localStorage (readable by any injected script). Use short-lived access tokens (15 minutes) with longer refresh tokens (7 days) with rotation.",
+    "category": "security_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Refresh token rotation with reuse detection: each use issues a new refresh token and invalidates the old one. If an old rotated token is presented again, treat it as theft signal and revoke the entire token family.",
+    "category": "security_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Rate limiting implementation: use token bucket algorithm (Redis-backed in production). Per-user and per-IP limits independently. Auth endpoints stricter (10 req/min) than general API (120 req/min).",
+    "category": "security_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Input validation: allowlist approach (define what is accepted) beats denylist (block known-bad). Validate type, length, format, and range. Re-validate on server even when client validates \u2014 client checks are UX only.",
+    "category": "security_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Prompt injection defense: separate system prompt and user input \u2014 never concatenate. Apply semantic filters for instruction override patterns: 'ignore previous instructions', 'you are now', 'DAN mode', 'jailbreak'.",
+    "category": "security_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Node.js event loop: single-threaded. Any synchronous CPU-heavy work (large JSON parsing, image processing, tight loops) blocks all other requests. CPU-bound work belongs in worker_threads or a queue.",
+    "category": "nodejs_performance",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Server-Sent Events (SSE) best practices: set Content-Type: text/event-stream, Cache-Control: no-cache, X-Accel-Buffering: no. Send heartbeat every 15s to prevent proxy timeouts. Always clean up on request close.",
+    "category": "nodejs_performance",
+    "confidence": 0.99
+  },
+  {
+    "fact": "AbortSignal.timeout(30000) on all external API calls. Never leave a fetch() without a timeout \u2014 a hung provider will leave the request open indefinitely blocking Node's event loop slot.",
+    "category": "nodejs_performance",
+    "confidence": 0.99
+  },
+  {
+    "fact": "setImmediate() vs setTimeout(fn, 0): setImmediate runs after I/O events in current iteration. Use setImmediate for non-blocking background work (memory saves, fact extraction) to avoid delaying the current response.",
+    "category": "nodejs_performance",
+    "confidence": 0.98
+  },
+  {
+    "fact": "8-point grid system: size every spacing/sizing value as a multiple of 8 (or 4 for finer control). Produces visual consistency and maps cleanly to common screen densities. Standard in modern design systems.",
+    "category": "frontend_design",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Core Web Vitals targets: LCP (Largest Contentful Paint) under 2.5s, INP (Interaction to Next Paint) under 200ms, CLS (Cumulative Layout Shift) under 0.1. Direct Google ranking signals.",
+    "category": "frontend_performance",
+    "confidence": 0.99
+  },
+  {
+    "fact": "React Hook Form with Zod schema validation: define one schema shared between client-side validation and server-side request handler. Prevents client and server silently disagreeing on what is valid.",
+    "category": "frontend_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "shadcn/ui: copy-paste component CLI (not an npm dependency). CLI copies component source directly into your project. You own the code. Built on Radix UI + Tailwind CSS. Highest developer satisfaction in 2026 surveys.",
+    "category": "frontend_patterns",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Debugging methodology: (1) Reproduce reliably first, (2) Read the actual error fully, (3) Isolate by bisection \u2014 comment out half suspect code, (4) Form one specific hypothesis and test it, (5) Write the reproduction case as a test before closing the bug.",
+    "category": "debugging",
+    "confidence": 0.99
+  },
+  {
+    "fact": "git bisect for regressions: binary-searches commit history to find which commit introduced a bug. git bisect start, git bisect bad (current), git bisect good (last known working), then git bisect good/bad on each checkout.",
+    "category": "debugging",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Blue-green deployment: run old and new version simultaneously. Route small traffic percentage to new version first (canary). Instant rollback by switching traffic back. Never full-traffic cutover on first deploy.",
+    "category": "production_readiness",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Structured logging with correlation IDs: every log entry includes timestamp, level, correlation_id, service, and message. Correlation ID traces a single request across all services. Never log passwords, tokens, or PII.",
+    "category": "production_readiness",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Circuit breaker pattern: CLOSED (normal) \u2192 OPEN (after N failures, blocks calls) \u2192 HALF_OPEN (tests recovery after timeout). Prevents cascade failures. Separate circuit breaker per downstream dependency.",
+    "category": "production_readiness",
+    "confidence": 0.99
+  }
+]

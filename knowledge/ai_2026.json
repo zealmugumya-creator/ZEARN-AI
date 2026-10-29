@@ -1,0 +1,10 @@
+[
+  {"fact": "Groq's LLaMA 3.3 70B processes up to 14,400 requests per day on free tier with speeds of 275 tokens/second", "category": "ai", "confidence": 0.9},
+  {"fact": "Retrieval Augmented Generation (RAG) combines vector search with LLMs to ground responses in specific documents, reducing hallucination", "category": "ai", "confidence": 0.97},
+  {"fact": "Swarm AI using CrewAI allows multiple specialized AI agents to collaborate: researcher, coder, critic, architect roles", "category": "ai", "confidence": 0.93},
+  {"fact": "Gemini 2.0 Flash supports multimodal inputs including images, audio, video and has a 1 million token context window", "category": "ai", "confidence": 0.92},
+  {"fact": "AI agents in 2026 can use tool-calling (function calling) to execute code, search web, read files and interact with APIs", "category": "ai", "confidence": 0.95},
+  {"fact": "Vector embeddings convert text to numerical arrays (typically 1536 dimensions) that capture semantic meaning for similarity search", "category": "ai", "confidence": 0.96},
+  {"fact": "Fine-tuning an LLM requires supervised pairs of (prompt, ideal_response) and compute resources proportional to model size", "category": "ai", "confidence": 0.94},
+  {"fact": "Constitutional AI (CAI) from Anthropic trains AI to be helpful, harmless and honest using self-critique and revision", "category": "ai", "confidence": 0.93}
+]

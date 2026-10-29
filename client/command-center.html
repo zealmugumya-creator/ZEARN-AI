@@ -1,0 +1,563 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN AI — Command Center</title>
+<style>
+:root{
+  --bg:#000509;--s:#030a12;--s2:#060f1c;
+  --cyan:#00d4ff;--cyan2:#00ffc3;--gold:#ffd700;
+  --purple:#7b61ff;--red:#f85149;--green:#3fb950;
+  --amber:#e3b341;--blue:#58a6ff;--pink:#ff6b9d;
+  --text:#e8f4ff;--text2:#4a7a8a;--text3:#1a3a4a;
+  --border:rgba(0,212,255,.06);--bhi:rgba(0,212,255,.15);
+  --font:'Segoe UI',system-ui,sans-serif;--mono:'Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+
+/* ── LAYOUT ───────────────────────────────────────────────── */
+#app{width:100vw;height:100vh;display:grid;
+  grid-template-rows:52px 1fr 32px;
+  grid-template-columns:230px 1fr 250px;
+  grid-template-areas:
+    "hdr hdr hdr"
+    "left core right"
+    "ftr ftr ftr";
+  gap:1px;background:rgba(0,212,255,.04)}
+
+/* ── HEADER ──────────────────────────────────────────────── */
+#hdr{grid-area:hdr;background:rgba(0,5,9,.97);
+  display:flex;align-items:center;padding:0 16px;gap:16px;
+  border-bottom:1px solid var(--bhi);backdrop-filter:blur(12px)}
+.logo{font-family:var(--mono);font-size:16px;font-weight:700;
+  background:linear-gradient(90deg,var(--gold),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;letter-spacing:.1em;white-space:nowrap}
+.hdr-stat{display:flex;flex-direction:column;align-items:center;
+  padding:0 12px;border-left:1px solid var(--border)}
+.hdr-stat .val{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cyan)}
+.hdr-stat .lbl{font-size:9px;color:var(--text2);letter-spacing:.08em;margin-top:1px}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.status-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;
+  border-radius:20px;border:1px solid;font-size:10px;font-weight:700;letter-spacing:.06em}
+.status-pill.secure{border-color:rgba(63,185,80,.4);background:rgba(63,185,80,.1);color:var(--green)}
+.status-pill.warn{border-color:rgba(227,179,65,.4);background:rgba(227,179,65,.1);color:var(--amber)}
+.status-pill.off{border-color:rgba(248,81,73,.4);background:rgba(248,81,73,.1);color:var(--red)}
+.pulse-dot{width:6px;height:6px;border-radius:50%;animation:pdot 1.2s ease-in-out infinite}
+@keyframes pdot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+#hdr-clock{font-family:var(--mono);font-size:12px;color:var(--text2)}
+.hdr-btn{height:26px;padding:0 10px;border-radius:5px;border:1px solid var(--bhi);
+  background:transparent;color:var(--text2);font-size:10px;cursor:pointer;
+  transition:all .15s;white-space:nowrap}
+.hdr-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+
+/* ── PANELS ──────────────────────────────────────────────── */
+.panel{background:var(--s);overflow:hidden;display:flex;flex-direction:column}
+#left{grid-area:left}
+#core{grid-area:core;position:relative}
+#right{grid-area:right}
+
+.pnl-hdr{padding:7px 10px;border-bottom:1px solid var(--border);
+  font-size:8px;font-weight:700;color:var(--text2);letter-spacing:.15em;
+  text-transform:uppercase;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.phdr-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.pnl-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+
+/* ── CORE CANVAS ─────────────────────────────────────────── */
+#core-canvas{position:absolute;inset:0;width:100%;height:100%}
+#core-overlay{position:absolute;inset:0;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:space-between;padding:10px}
+.core-top{display:flex;justify-content:space-between;align-items:flex-start}
+.core-bottom{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+
+.core-badge{padding:3px 8px;border-radius:4px;font-size:9px;font-family:var(--mono);
+  font-weight:700;letter-spacing:.06em;border:1px solid;backdrop-filter:blur(8px)}
+.cb-cyan{background:rgba(0,212,255,.08);color:var(--cyan);border-color:rgba(0,212,255,.25)}
+.cb-gold{background:rgba(255,215,0,.08);color:var(--gold);border-color:rgba(255,215,0,.25)}
+.cb-green{background:rgba(63,185,80,.08);color:var(--green);border-color:rgba(63,185,80,.25)}
+.cb-red{background:rgba(248,81,73,.08);color:var(--red);border-color:rgba(248,81,73,.25)}
+.cb-purple{background:rgba(123,97,255,.08);color:var(--purple);border-color:rgba(123,97,255,.25)}
+
+/* ── AGENT CARDS ─────────────────────────────────────────── */
+.agent-card{background:var(--s2);border:1px solid var(--border);
+  border-radius:8px;padding:8px 10px;margin-bottom:6px;transition:all .2s}
+.agent-card:hover{border-color:var(--bhi)}
+.agent-card.active{border-color:rgba(0,212,255,.2);background:rgba(0,212,255,.04)}
+.ac-header{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.ac-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.ac-dot.online{animation:pdot .8s ease-in-out infinite}
+.ac-name{font-size:11px;font-weight:700;color:var(--text);flex:1}
+.ac-status{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700}
+.acs-online{background:rgba(63,185,80,.15);color:var(--green)}
+.acs-busy{background:rgba(0,212,255,.15);color:var(--cyan);animation:pdot .6s infinite}
+.acs-idle{background:rgba(74,122,138,.15);color:var(--text2)}
+.ac-metric{display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px}
+.ac-metric .ml{color:var(--text2)}
+.ac-metric .mv{font-family:var(--mono);font-weight:700}
+.ac-bar{height:2px;background:rgba(0,0,0,.4);border-radius:1px;margin-top:4px;overflow:hidden}
+.ac-fill{height:100%;border-radius:1px;transition:width .5s ease}
+
+/* ── METRICS ─────────────────────────────────────────────── */
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+.metric-card{background:var(--s2);border-radius:6px;padding:8px;text-align:center;
+  border:1px solid var(--border)}
+.mc-val{font-family:var(--mono);font-size:18px;font-weight:700;line-height:1}
+.mc-lbl{font-size:8px;color:var(--text2);letter-spacing:.08em;margin-top:3px}
+
+/* ── SECURITY FEED ────────────────────────────────────────── */
+.threat-item{display:flex;align-items:flex-start;gap:6px;padding:5px 7px;
+  border-radius:5px;margin-bottom:4px;font-size:10px;animation:fadein .3s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.threat-item.blocked{background:rgba(248,81,73,.06);border:1px solid rgba(248,81,73,.15)}
+.threat-item.warn{background:rgba(227,179,65,.06);border:1px solid rgba(227,179,65,.12)}
+.threat-item.ok{background:rgba(63,185,80,.05);border:1px solid rgba(63,185,80,.12)}
+.ti-icon{font-size:12px;flex-shrink:0;margin-top:1px}
+.ti-msg{flex:1;color:var(--text2);line-height:1.4}
+.ti-time{font-size:9px;color:var(--text3);flex-shrink:0}
+
+/* ── MINI CHARTS ─────────────────────────────────────────── */
+.spark{height:32px;display:flex;align-items:flex-end;gap:2px;margin-top:4px}
+.spark-bar{flex:1;border-radius:2px 2px 0 0;transition:height .4s ease;min-height:2px}
+
+/* ── ORCHESTRATOR ────────────────────────────────────────── */
+.orch-task{background:var(--s2);border-radius:6px;padding:8px;margin-bottom:5px;
+  border-left:3px solid var(--border)}
+.orch-task.running{border-left-color:var(--cyan)}
+.orch-task.done{border-left-color:var(--green)}
+.ot-label{font-size:10px;font-weight:700;color:var(--text);margin-bottom:3px}
+.ot-agents{display:flex;gap:3px;flex-wrap:wrap}
+.ot-pill{font-size:8px;padding:1px 5px;border-radius:10px;font-weight:700}
+
+/* ── DIGITAL TWIN ─────────────────────────────────────────── */
+.twin-service{display:flex;align-items:center;gap:8px;padding:5px 7px;
+  border-radius:5px;margin-bottom:3px;font-size:10px;
+  transition:all .15s;border:1px solid transparent}
+.twin-service:hover{background:rgba(0,212,255,.05);border-color:var(--bhi)}
+.ts-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ts-name{flex:1;color:var(--text)}
+.ts-health{font-family:var(--mono);font-size:9px;font-weight:700}
+
+/* ── FOOTER ──────────────────────────────────────────────── */
+#ftr{grid-area:ftr;background:rgba(0,5,9,.97);
+  display:flex;align-items:center;padding:0 14px;gap:16px;
+  border-top:1px solid var(--border);font-size:9px;color:var(--text3);overflow-x:auto}
+.ftr-item{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.ftr-dot{width:5px;height:5px;border-radius:50%}
+
+.pnl-body::-webkit-scrollbar{width:2px}
+.pnl-body::-webkit-scrollbar-thumb{background:var(--bhi)}
+.empty-note{color:var(--text3);font-size:10px;text-align:center;padding:14px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- HEADER -->
+<div id="hdr">
+  <div class="logo">⚡ ZEARN AI — COMMAND CENTER</div>
+  <div class="hdr-stat"><span class="val" id="h-health">—</span><span class="lbl">SYSTEM HEALTH</span></div>
+  <div class="hdr-stat"><span class="val" id="h-sessions">—</span><span class="lbl">ACTIVE SESSIONS</span></div>
+  <div class="hdr-stat"><span class="val" id="h-agents">14</span><span class="lbl">AGENTS DEFINED</span></div>
+  <div class="hdr-stat"><span class="val" id="h-requests">—</span><span class="lbl">EVENTS TODAY</span></div>
+  <div class="hdr-stat"><span class="val" id="h-knowledge">—</span><span class="lbl">FACTS IN BRAIN</span></div>
+  <div class="hdr-right">
+    <button class="hdr-btn" onclick="refreshAll()">🔄 Refresh</button>
+    <button class="hdr-btn" onclick="location.href='/zearn-monitor.html'">📟 Terminal</button>
+    <button class="hdr-btn" onclick="location.href='/'">← Chat</button>
+    <div class="status-pill secure" id="sec-status"><div class="pulse-dot" style="background:var(--green)"></div>CHECKING</div>
+    <div id="hdr-clock">00:00:00</div>
+  </div>
+</div>
+
+<!-- LEFT: Real subsystem status + Security feed -->
+<div class="panel" id="left">
+  <div class="pnl-hdr"><div class="phdr-dot" style="background:var(--gold)"></div>SUBSYSTEM STATUS</div>
+  <div class="pnl-body" id="agents-body">
+    <div class="empty-note">Loading…</div>
+  </div>
+
+  <div class="pnl-hdr" style="border-top:1px solid var(--border)"><div class="phdr-dot" style="background:var(--red)"></div>SECURITY FEED (24H)</div>
+  <div style="max-height:170px;overflow-y:auto;padding:6px;scrollbar-width:thin" id="threat-feed">
+    <div class="empty-note">Loading…</div>
+  </div>
+</div>
+
+<!-- CORE: 3D Visualization -->
+<div class="panel" id="core">
+  <canvas id="core-canvas"></canvas>
+  <div id="core-overlay">
+    <div class="core-top">
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div class="core-badge cb-cyan" id="cb-sessions">👥 — ACTIVE SESSIONS</div>
+        <div class="core-badge cb-gold" id="cb-facts">🧠 — FACTS LOADED</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
+        <div class="core-badge cb-green" id="cb-events">🌐 — EVENTS TODAY</div>
+        <div class="core-badge cb-purple" id="cb-nodes">📡 — NETWORK NODES</div>
+      </div>
+    </div>
+    <div style="text-align:center;pointer-events:none">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--gold);letter-spacing:.15em;opacity:.7">ZEARN CORE INTELLIGENCE</div>
+    </div>
+    <div class="core-bottom">
+      <div class="core-badge cb-cyan" id="cb-uptime">⏱ DB: CHECKING</div>
+      <div class="core-badge cb-gold" id="cb-version">⚡ v4.0</div>
+      <div class="core-badge cb-green" id="cb-node">🟢 NODE —</div>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT: Real analytics + thoughts + network -->
+<div class="panel" id="right">
+  <div class="pnl-hdr"><div class="phdr-dot" style="background:var(--cyan)"></div>ANALYTICS (LIVE)</div>
+  <div style="padding:7px">
+    <div class="metric-grid">
+      <div class="metric-card"><div class="mc-val" style="color:var(--cyan)" id="m-events">—</div><div class="mc-lbl">EVENTS TODAY</div></div>
+      <div class="metric-card"><div class="mc-val" style="color:var(--green)" id="m-sessions">—</div><div class="mc-lbl">ACTIVE NOW</div></div>
+      <div class="metric-card"><div class="mc-val" style="color:var(--gold)" id="m-messages">—</div><div class="mc-lbl">MESSAGES TODAY</div></div>
+      <div class="metric-card"><div class="mc-val" style="color:var(--purple)" id="m-users">—</div><div class="mc-lbl">USERS</div></div>
+    </div>
+    <div style="font-size:9px;color:var(--text2);margin-top:2px">7-DAY EVENT TREND</div>
+    <div class="spark" id="trend-spark"></div>
+  </div>
+
+  <div class="pnl-hdr" style="border-top:1px solid var(--border)"><div class="phdr-dot" style="background:var(--purple)"></div>ZEARN'S THOUGHTS</div>
+  <div style="padding:7px;max-height:140px;overflow-y:auto;scrollbar-width:thin" id="thoughts-panel">
+    <div class="empty-note">Loading…</div>
+  </div>
+
+  <div class="pnl-hdr" style="border-top:1px solid var(--border)"><div class="phdr-dot" style="background:var(--green)"></div>NETWORK DEVICES</div>
+  <div style="padding:7px;flex:1;overflow-y:auto;scrollbar-width:thin" id="twin-services">
+    <div class="empty-note">Loading…</div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div id="ftr">
+  <div class="ftr-item"><div class="ftr-dot" style="background:var(--cyan)"></div>Node: <span id="ftr-node" style="color:var(--cyan);font-family:var(--mono)">—</span></div>
+  <div class="ftr-item"><div class="ftr-dot" style="background:var(--green)"></div>Uptime: <span id="ftr-uptime" style="color:var(--green);font-family:var(--mono)">—</span></div>
+  <div class="ftr-item"><div class="ftr-dot" style="background:var(--gold)"></div>DB: <span id="ftr-db" style="color:var(--gold);font-family:var(--mono)">—</span></div>
+  <div class="ftr-item"><div class="ftr-dot" style="background:var(--purple)"></div>Last refresh: <span id="ftr-refresh" style="font-family:var(--mono)">—</span></div>
+  <div style="margin-left:auto;font-size:9px;color:var(--text3)">ZEARN OS v4.0 · Mugumya Zeal · Kampala 🇺🇬</div>
+</div>
+
+</div>
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+
+// ── CORE 3D VISUALIZATION (decorative — purely visual, no fake metrics) ──
+const canvas = document.getElementById('core-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, cx, cy, particles = [], orbiters = [], t = 0;
+
+const AGENT_TYPES = [
+  {color:'#ffd700',name:'Chat'},{color:'#58a6ff',name:'Research'},
+  {color:'#3fb950',name:'Analytics'},{color:'#7b61ff',name:'Memory'},
+  {color:'#f85149',name:'Security'},{color:'#00ffc3',name:'Code'},
+  {color:'#ff6b9d',name:'Vision'},
+];
+
+function initCanvas(){
+  W = canvas.width = canvas.offsetWidth;
+  H = canvas.height = canvas.offsetHeight;
+  cx = W/2; cy = H/2;
+  particles = [];
+  orbiters = [];
+  for(let i=0;i<260;i++){
+    const angle = Math.random()*Math.PI*2;
+    const radius = 80 + Math.random()*Math.min(W,H)*0.36;
+    const type = Math.random();
+    particles.push({
+      x: cx + Math.cos(angle)*radius, y: cy + Math.sin(angle)*radius,
+      vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.4,
+      r: Math.random()*1.8+.4, alpha: Math.random()*.7+.2,
+      color: type<.4?'#00d4ff':type<.65?'#ffd700':type<.8?'#3fb950':'#7b61ff',
+      pulse: Math.random()*Math.PI*2,
+    });
+  }
+  AGENT_TYPES.forEach((ag,gi) => {
+    const baseAngle = (gi/AGENT_TYPES.length)*Math.PI*2;
+    const orbitR = 100 + gi*20;
+    for(let j=0;j<5;j++){
+      orbiters.push({
+        agent: ag, orbitRadius: orbitR + (j%3)*15,
+        angle: baseAngle + (j/5)*Math.PI*2,
+        speed: (.0012 + Math.random()*.0008) * (j%2===0?1:-1),
+        r: 3 + Math.random()*2, pulse: Math.random()*Math.PI*2,
+        active: Math.random()>.3,
+      });
+    }
+  });
+}
+
+function drawFrame(){
+  ctx.fillStyle='rgba(0,5,9,0.18)';
+  ctx.fillRect(0,0,W,H);
+  t++;
+  const coreRadius = 56 + Math.sin(t*.02)*4;
+
+  ctx.strokeStyle='rgba(0,212,255,.025)';
+  ctx.lineWidth=.5;
+  for(let i=0;i<8;i++){
+    const r=coreRadius+(i+1)*48;
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+  }
+  for(let i=0;i<24;i++){
+    const a=(i/24)*Math.PI*2;
+    ctx.beginPath();ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(a)*Math.min(W,H)*.52,cy+Math.sin(a)*Math.min(W,H)*.52);
+    ctx.stroke();
+  }
+
+  particles.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.pulse+=.03;
+    const dx=p.x-cx, dy=p.y-cy, dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist>Math.min(W,H)*.46){p.vx*=-1;p.vy*=-1;}
+    const alpha=p.alpha*(0.7+.3*Math.sin(p.pulse));
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.globalAlpha=alpha;ctx.fillStyle=p.color;ctx.fill();ctx.globalAlpha=1;
+  });
+
+  for(let i=0;i<particles.length;i+=8){
+    for(let j=i+1;j<Math.min(i+15,particles.length);j+=3){
+      const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<80){
+        ctx.beginPath();ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);
+        ctx.strokeStyle=`rgba(0,212,255,${(.06*(1-d/80)).toFixed(3)})`;ctx.lineWidth=.5;ctx.stroke();
+      }
+    }
+  }
+
+  orbiters.forEach(orb=>{
+    orb.angle+=orb.speed;orb.pulse+=.04;
+    const x=cx+Math.cos(orb.angle)*orb.orbitRadius;
+    const y=cy+Math.sin(orb.angle)*orb.orbitRadius;
+    if(orb.active&&t%3===0){
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);
+      ctx.strokeStyle=`rgba(${hexToRgb(orb.agent.color)},.06)`;ctx.lineWidth=.8;ctx.stroke();
+    }
+    const pulse=.7+.3*Math.sin(orb.pulse);
+    const grd=ctx.createRadialGradient(x,y,0,x,y,orb.r*3);
+    grd.addColorStop(0,orb.agent.color);grd.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(x,y,orb.r*3,0,Math.PI*2);ctx.fillStyle=grd;ctx.globalAlpha=pulse*.4;ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,orb.r,0,Math.PI*2);ctx.fillStyle=orb.agent.color;ctx.globalAlpha=pulse;ctx.fill();
+    ctx.globalAlpha=1;
+  });
+
+  [140,100,70].forEach((r,i)=>{
+    const grd=ctx.createRadialGradient(cx,cy,r*.5,cx,cy,r);
+    grd.addColorStop(0,'transparent');
+    grd.addColorStop(.7,`rgba(0,212,255,${[.012,.018,.025][i]})`);
+    grd.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=grd;ctx.fill();
+  });
+
+  for(let i=0;i<4;i++){
+    const rot=t*.012*(i%2===0?1:-1)+i*Math.PI/4;
+    ctx.beginPath();
+    ctx.ellipse(cx,cy,coreRadius+i*8,coreRadius*.3+i*3,rot,0,Math.PI*2);
+    const col=i<2?'rgba(0,212,255,0.15)':'rgba(255,215,0,0.12)';
+    ctx.strokeStyle=col;ctx.lineWidth=1.5+i*.3;ctx.stroke();
+  }
+
+  const sGrd=ctx.createRadialGradient(cx-16,cy-16,4,cx,cy,coreRadius);
+  sGrd.addColorStop(0,'rgba(0,255,195,.9)');
+  sGrd.addColorStop(.35,'rgba(0,212,255,.75)');
+  sGrd.addColorStop(.7,'rgba(123,97,255,.55)');
+  sGrd.addColorStop(1,'rgba(0,5,9,.8)');
+  ctx.beginPath();ctx.arc(cx,cy,coreRadius,0,Math.PI*2);ctx.fillStyle=sGrd;ctx.fill();
+
+  const cGrd=ctx.createRadialGradient(cx,cy,0,cx,cy,coreRadius*.6);
+  cGrd.addColorStop(0,'rgba(255,255,255,.25)');
+  cGrd.addColorStop(.5,'rgba(0,212,255,.12)');
+  cGrd.addColorStop(1,'transparent');
+  ctx.beginPath();ctx.arc(cx,cy,coreRadius*.6,0,Math.PI*2);ctx.fillStyle=cGrd;ctx.fill();
+
+  ctx.fillStyle='rgba(255,255,255,.95)';
+  ctx.font=`bold 12px "Courier New"`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('ZEARN',cx,cy-6);
+  ctx.font=`9px "Courier New"`;
+  ctx.fillStyle='rgba(0,212,255,.8)';
+  ctx.fillText('CORE',cx,cy+8);
+
+  requestAnimationFrame(drawFrame);
+}
+function hexToRgb(hex){
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+
+// ── REAL DATA — everything below fetches actual backend state ──
+function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fmt(n){return Number(n||0).toLocaleString()}
+
+async function loadHealth(){
+  try{
+    const r = await fetch(API+'/health');
+    const d = await r.json();
+    const ok = d.status === 'healthy';
+    document.getElementById('sec-status').className = 'status-pill ' + (ok?'secure':'off');
+    document.getElementById('sec-status').innerHTML = `<div class="pulse-dot" style="background:${ok?'var(--green)':'var(--red)'}"></div>${ok?'HEALTHY':'DEGRADED'}`;
+    document.getElementById('h-health').textContent = ok?'100%':'⚠';
+    document.getElementById('h-knowledge').textContent = fmt(d.facts);
+    document.getElementById('cb-facts').textContent = `🧠 ${fmt(d.facts)} FACTS LOADED`;
+    document.getElementById('cb-uptime').textContent = `⏱ DB: ${d.db==='ok'?'CONNECTED':'ERROR'}`;
+    document.getElementById('cb-version').textContent = `⚡ v${d.version||'4.0.0'}`;
+    document.getElementById('cb-node').textContent = `🟢 NODE ${d.node||'—'}`;
+    document.getElementById('ftr-node').textContent = d.node||'—';
+    document.getElementById('ftr-db').textContent = d.db||'—';
+    const up=d.uptime||0;
+    const h=Math.floor(up/3600),m=Math.floor((up%3600)/60),s=up%60;
+    document.getElementById('ftr-uptime').textContent = h>0?`${h}h ${m}m`:m>0?`${m}m ${s}s`:`${s}s`;
+    return d;
+  }catch(e){
+    document.getElementById('sec-status').className='status-pill off';
+    document.getElementById('sec-status').innerHTML='<div class="pulse-dot" style="background:var(--red)"></div>OFFLINE';
+    return null;
+  }
+}
+
+async function loadAnalytics(){
+  try{
+    const r = await fetch(API+'/api/analytics/dashboard');
+    const d = await r.json();
+
+    document.getElementById('h-sessions').textContent = fmt(d.today?.activeSessions);
+    document.getElementById('h-requests').textContent = fmt(d.today?.events?.reduce((a,e)=>a+parseInt(e.count||0),0));
+    document.getElementById('m-events').textContent = fmt(d.today?.events?.reduce((a,e)=>a+parseInt(e.count||0),0));
+    document.getElementById('m-sessions').textContent = fmt(d.today?.activeSessions);
+    document.getElementById('m-messages').textContent = fmt(d.today?.messages);
+    document.getElementById('m-users').textContent = fmt(d.behavior?.total_users);
+    document.getElementById('cb-sessions').textContent = `👥 ${fmt(d.today?.activeSessions)} ACTIVE SESSIONS`;
+    document.getElementById('cb-events').textContent = `🌐 ${fmt(d.today?.events?.reduce((a,e)=>a+parseInt(e.count||0),0))} EVENTS TODAY`;
+
+    // Agent activity cards from real topAgents/topModes data
+    const agentsBody = document.getElementById('agents-body');
+    const combined = [...(d.topAgents||[]).map(a=>({name:a.agent,count:a.count,type:'agent'})),
+                       ...(d.topModes||[]).map(m=>({name:m.mode,count:m.count,type:'mode'}))];
+    if(combined.length){
+      const max = Math.max(...combined.map(c=>c.count),1);
+      agentsBody.innerHTML = combined.slice(0,8).map(c=>{
+        const pct = Math.round(c.count/max*100);
+        return `<div class="agent-card active">
+          <div class="ac-header"><div class="ac-dot online" style="background:var(--cyan)"></div>
+          <div class="ac-name">${c.type==='agent'?'🤖':'⚡'} ${escH(c.name||'unknown')}</div>
+          <div class="ac-status acs-online">${fmt(c.count)}×</div></div>
+          <div class="ac-bar"><div class="ac-fill" style="width:${pct}%;background:var(--cyan)"></div></div>
+        </div>`;
+      }).join('');
+    } else {
+      agentsBody.innerHTML = '<div class="empty-note">No agent/mode activity in the last 7 days yet</div>';
+    }
+
+    // 7-day trend sparkline
+    const spark = document.getElementById('trend-spark');
+    if(d.trend?.length){
+      const max = Math.max(...d.trend.map(t=>parseInt(t.total||0)),1);
+      spark.innerHTML = d.trend.map((t,i)=>{
+        const h = Math.round((parseInt(t.total||0)/max)*30);
+        const isLast = i===d.trend.length-1;
+        return `<div class="spark-bar" style="height:${Math.max(h,2)}px;background:${isLast?'var(--cyan)':'rgba(0,212,255,.35)'}"></div>`;
+      }).join('');
+    } else {
+      spark.innerHTML = '<div class="empty-note" style="padding:4px">No trend data yet</div>';
+    }
+  }catch(e){
+    document.getElementById('agents-body').innerHTML = `<div class="empty-note">Analytics unavailable: ${escH(e.message)}</div>`;
+  }
+}
+
+async function loadSecurity(){
+  try{
+    const r = await fetch(API+'/api/security/summary');
+    const d = await r.json();
+    const feed = document.getElementById('threat-feed');
+    if(d.last24h?.length){
+      feed.innerHTML = d.last24h.slice(0,10).map(e=>{
+        const cls = e.severity==='critical'||e.severity==='high' ? 'blocked' : e.severity==='medium' ? 'warn' : 'ok';
+        const icon = cls==='blocked'?'🚫':cls==='warn'?'⚠️':'✅';
+        return `<div class="threat-item ${cls}"><span class="ti-icon">${icon}</span>
+          <span class="ti-msg">${escH(e.event_type)} (${fmt(e.c)}×)</span>
+          <span class="ti-time">${escH(e.severity)}</span></div>`;
+      }).join('');
+    } else {
+      feed.innerHTML = '<div class="threat-item ok"><span class="ti-icon">✅</span><span class="ti-msg">No security events in the last 24 hours</span></div>';
+    }
+  }catch(e){
+    document.getElementById('threat-feed').innerHTML = `<div class="empty-note">Security data unavailable</div>`;
+  }
+}
+
+async function loadThoughts(){
+  try{
+    const r = await fetch(API+'/api/thoughts');
+    const d = await r.json();
+    const panel = document.getElementById('thoughts-panel');
+    if(d.thoughts?.length){
+      panel.innerHTML = d.thoughts.slice(0,6).map(t=>
+        `<div style="margin-bottom:6px;padding:6px 8px;background:rgba(123,97,255,.05);border-radius:5px;border-left:2px solid rgba(123,97,255,.3);font-size:10px">
+          💭 ${escH((t.thought||'').slice(0,140))}
+          <div style="color:var(--text3);font-size:9px;margin-top:2px">${new Date(t.created_at).toLocaleString()}</div>
+        </div>`
+      ).join('');
+    } else {
+      panel.innerHTML = '<div class="empty-note">No autonomous thoughts logged yet</div>';
+    }
+  }catch(e){
+    document.getElementById('thoughts-panel').innerHTML = '<div class="empty-note">Thoughts unavailable</div>';
+  }
+}
+
+async function loadNetwork(){
+  try{
+    const r = await fetch(API+'/api/network/topology');
+    const d = await r.json();
+    document.getElementById('cb-nodes').textContent = `📡 ${fmt(d.stats?.total)} NETWORK NODES`;
+    const el = document.getElementById('twin-services');
+    if(d.nodes?.length){
+      el.innerHTML = d.nodes.map(n=>{
+        const color = n.status==='online'?'var(--green)':n.status==='offline'?'var(--red)':'var(--text3)';
+        return `<div class="twin-service">
+          <div class="ts-dot" style="background:${color};box-shadow:0 0 6px ${color}"></div>
+          <span class="ts-name">${escH(n.name)}</span>
+          <span class="ts-health" style="color:${color}">${escH((n.status||'unknown').toUpperCase())}</span>
+        </div>`;
+      }).join('');
+    } else {
+      el.innerHTML = '<div class="empty-note">No network devices registered yet — add some at <a href="/network.html" style="color:var(--cyan)">/network.html</a></div>';
+    }
+  }catch(e){
+    document.getElementById('twin-services').innerHTML = '<div class="empty-note">Network data unavailable</div>';
+  }
+}
+
+function updateClock(){document.getElementById('hdr-clock').textContent=new Date().toLocaleTimeString();}
+
+function refreshAll(){
+  loadHealth();
+  loadAnalytics();
+  loadSecurity();
+  loadThoughts();
+  loadNetwork();
+  document.getElementById('ftr-refresh').textContent = new Date().toLocaleTimeString();
+}
+
+window.addEventListener('resize', initCanvas);
+
+// ── BOOT ──────────────────────────────────────────────────────
+initCanvas();
+drawFrame();
+refreshAll();
+setInterval(updateClock, 1000);
+setInterval(refreshAll, 15000); // real data refresh every 15s, not fake random ticks
+</script>
+</body>
+</html>

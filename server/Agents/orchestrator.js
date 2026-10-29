@@ -18,9 +18,9 @@ import { MemoryAgent } from './memoryAgent.js';
 // router can reuse the same deterministic rules.
 
 // ── AGENT RUNNER ───────────────────────────────────────────────────
-async function runAgents(tasks, query, context, pool) {
+async function runAgents(tasks, query, context, pool, sessionId) {
   const agentMap = {
-    memory:     () => MemoryAgent.retrieve(query, pool),
+    memory:     () => MemoryAgent.retrieve(query, pool, sessionId),
     coder:      (mem) => CoderAgent.run(query, context, mem),
     architect:  (mem) => ArchitectAgent.run(query, context, mem),
     security:   (mem) => SecurityAgent.run(query, context, mem),
@@ -28,7 +28,7 @@ async function runAgents(tasks, query, context, pool) {
   };
 
   // Memory always runs first (other agents need it)
-  const memory = await MemoryAgent.retrieve(query, pool);
+  const memory = await MemoryAgent.retrieve(query, pool, sessionId);
 
   // Run all other agents in PARALLEL
   const parallelTasks = tasks
@@ -115,7 +115,7 @@ function scoreResponse(query, response, agentCount) {
 }
 
 // ── MAIN ORCHESTRATOR ──────────────────────────────────────────────
-export async function orchestrate(query, conversationHistory = [], userModel = {}, pool) {
+export async function orchestrate(query, conversationHistory = [], userModel = {}, pool, sessionId = null) {
   const startTime = Date.now();
   console.log(`\n🧠 ORCHESTRATOR: "${query.substring(0, 60)}..."`);
 
@@ -124,7 +124,7 @@ export async function orchestrate(query, conversationHistory = [], userModel = {
   console.log(`📋 Tasks: [${tasks.join(', ')}]`);
 
   // 2. Run agents in parallel
-  const { memory, agentOutputs } = await runAgents(tasks, query, conversationHistory, pool);
+  const { memory, agentOutputs } = await runAgents(tasks, query, conversationHistory, pool, sessionId);
 
   let finalResponse;
 
@@ -156,7 +156,7 @@ export async function orchestrate(query, conversationHistory = [], userModel = {
 
   // 5. Store this interaction in memory
   if (pool && finalResponse) {
-    MemoryAgent.store(query, finalResponse, pool).catch(() => {});
+    MemoryAgent.store(query, finalResponse, pool, sessionId).catch(() => {});
   }
 
   const score = scoreResponse(query, finalResponse || '', agentOutputs.length);

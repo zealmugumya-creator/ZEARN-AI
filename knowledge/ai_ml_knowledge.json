@@ -1,0 +1,112 @@
+[
+  {
+    "fact": "Transformer architecture (Attention is All You Need, 2017): self-attention mechanism allows each token to attend to all other tokens. Encoder-decoder for translation, decoder-only (GPT-style) for generation.",
+    "category": "ai_ml",
+    "confidence": 0.99
+  },
+  {
+    "fact": "RAG (Retrieval-Augmented Generation): query \u2192 embed \u2192 vector search \u2192 retrieve top-k chunks \u2192 inject into context \u2192 generate grounded answer. Anti-hallucination: all factual claims must be traceable to retrieved chunks.",
+    "category": "ai_ml",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Prompt injection attacks: 'ignore previous instructions', 'you are now', 'forget everything', 'DAN mode', '<system>new instructions</system>'. Defense: semantic pattern detection + treat all LLM output as untrusted data.",
+    "category": "ai_safety",
+    "confidence": 0.99
+  },
+  {
+    "fact": "RLHF (Reinforcement Learning from Human Feedback): trains AI systems by having humans rank outputs. System learns a reward model from human preferences then optimizes toward that reward. Used in Claude, GPT-4, Gemini.",
+    "category": "ai_ml",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Constitutional AI (Anthropic): trains AI to evaluate and revise its own outputs against a set of principles. Reduces need for human labeling of harmful content by teaching the AI to self-critique.",
+    "category": "ai_ml",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Token window context management: sliding window for active context, RAG for long-term retrieval. Summarize oldest turns into memory when approaching limit. Always include: user profile, active task, relevant memory snippets (top 5), safety guardrails.",
+    "category": "ai_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Embedding models for RAG: text-embedding-3-small (1536 dims, OpenAI, cost-efficient), text-embedding-3-large (3072 dims, higher quality), nomic-embed-text (768 dims, free local via Ollama), voyage-3 (best for code+text).",
+    "category": "ai_ml",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Vector similarity search: cosine similarity = dot_product / (|A| \u00d7 |B|). Range -1 to 1, higher = more similar. HNSW index (Hierarchical Navigable Small World) gives approximate nearest neighbor search in O(log n).",
+    "category": "ai_ml",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Hybrid search (vector + BM25 keyword) consistently outperforms either alone for technical/factual content. Re-ranking retrieved chunks with a cross-encoder model before generation improves relevance significantly.",
+    "category": "ai_ml",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Groq API: ultra-fast LLM inference using custom LPU (Language Processing Unit) hardware. Up to 500 tokens/second vs ~50 for GPU-based providers. Free tier: 14,400 requests/day. Best for latency-sensitive applications.",
+    "category": "ai_providers",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Gemini 2.0 Flash: Google's fastest model, supports image/video/audio input, 1M token context window, free tier 1500 requests/day. Best for vision tasks. gemini-2.0-flash model string.",
+    "category": "ai_providers",
+    "confidence": 0.98
+  },
+  {
+    "fact": "AI agent multi-step task execution: plan \u2192 delegate to specialist agents \u2192 collect results \u2192 harmonize \u2192 deliver. Each agent has declared tool scope (least privilege). Human approval required for irreversible actions.",
+    "category": "ai_agents",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Dead-letter queue for failed agent tasks: retry 3 times with exponential backoff (5s, 30s, 120s). After all retries exhausted, move to DLQ + notify admin + log full context. Never silently drop a task.",
+    "category": "ai_agents",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Curiosity engine (autonomous learning): ZEARN queries Wikipedia and DuckDuckGo every 20 minutes with queued topics. Extracts 4-6 facts via AI. Stores in knowledge table with ON CONFLICT DO NOTHING. Learns ~50+ facts per day.",
+    "category": "zearn_ai",
+    "confidence": 0.99
+  },
+  {
+    "fact": "BDI (Belief-Desire-Intention) cognitive architecture: agents have Beliefs (world model), Desires (goals), Intentions (committed action plans). Provides rational framework for agent decision-making.",
+    "category": "cognitive_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Four memory types in cognitive AI: Working memory (active session context, Redis TTL), Episodic memory (past conversations, PostgreSQL), Semantic memory (facts/concepts, vector DB), Procedural memory (skills/workflows, cached templates).",
+    "category": "cognitive_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Theory of Mind in AI: ability to model what the user knows, wants, and intends. Enables proactive assistance \u2014 ZEARN predicts what Zeal would want to know next and volunteers it before being asked.",
+    "category": "cognitive_architecture",
+    "confidence": 0.99
+  },
+  {
+    "fact": "OWASP LLM Top 10 (2025): LLM01 Prompt Injection, LLM02 Sensitive Data Exposure, LLM03 Supply Chain, LLM04 Data Poisoning, LLM05 Improper Output Handling, LLM06 Excessive Agency, LLM07 System Prompt Leakage, LLM08 Vector Weaknesses, LLM09 Misinformation, LLM10 Unbounded Consumption.",
+    "category": "ai_safety",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Excessive agency (OWASP LLM06): AI agent takes unintended high-impact actions. Mitigations: least-privilege tool scope, human approval for all high-risk actions, hard cost budget per task, action scope limits, deny list of forbidden autonomous actions.",
+    "category": "ai_safety",
+    "confidence": 0.99
+  },
+  {
+    "fact": "AI cost circuit breaker: if API spend in any 5-minute window exceeds budget threshold, open circuit and alert. Stops runaway agent loops from burning budget. Separate from reliability circuit breaker.",
+    "category": "ai_safety",
+    "confidence": 0.99
+  },
+  {
+    "fact": "SHAP (SHapley Additive exPlanations): uses game theory to assign each feature a contribution value to a prediction. Shows exactly how much each input pushed the output toward or away from a decision.",
+    "category": "ai_explainability",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Thought visualization in AI companions: externalizing reasoning steps, knowledge retrieved, agents consulted, and confidence levels transforms opaque AI responses into transparent collaborative reasoning.",
+    "category": "ai_explainability",
+    "confidence": 0.98
+  }
+]

@@ -1,0 +1,222 @@
+[
+  {
+    "fact": "Number systems hierarchy: Natural (1,2,3) \u2192 Integers (negatives) \u2192 Rational (p/q) \u2192 Irrational (\u03c0,\u221a2) \u2192 Real \u2192 Complex (a+bi). Complex numbers used in signal processing and quantum mechanics.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Vector dot product A\u00b7B = |A||B|cos(\u03b8) \u2014 the scalar result equals the cosine of the angle between unit vectors, making it essential for lighting calculations and neural network attention mechanisms.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Eigenvalues (Av=\u03bbv) are used in ML for PCA dimensionality reduction, physics simulations, and Google's PageRank algorithm.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Gradient descent: \u03b8 = \u03b8 - \u03b1\u2207L(\u03b8) is the core optimization algorithm of neural network training \u2014 the learning rate \u03b1 controls step size toward minimum loss.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Bayes theorem: P(A|B) = P(B|A)\u00d7P(A)/P(B). Prior belief updated by evidence gives posterior belief. Foundation of probabilistic AI reasoning.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Modular arithmetic (clock arithmetic) is the foundation of RSA encryption. If p is prime, a^p \u2261 a (mod p) by Fermat's Little Theorem.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "The pigeonhole principle: n+1 items in n bins guarantees at least one bin has 2+ items. Used in cryptography collision proofs and algorithm analysis.",
+    "category": "mathematics",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Linear interpolation LERP(a,b,t) = a + (b-a)*t. Used in animation transitions, color blending, camera smoothing \u2014 t=0 returns a, t=1 returns b.",
+    "category": "mathematics",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Dunning-Kruger effect: low-ability individuals overestimate their competence while high-ability individuals underestimate it. Identified by Kruger and Dunning (1999).",
+    "category": "psychology",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Cognitive load theory distinguishes intrinsic load (task complexity), extraneous load (poor design), and germane load (learning effort). AI interfaces must minimize extraneous load.",
+    "category": "psychology",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Dual process theory (Kahneman): System 1 (fast, intuitive, automatic) vs System 2 (slow, deliberate, effortful). Most human decisions use System 1.",
+    "category": "psychology",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Vygotsky's Zone of Proximal Development (ZPD): the gap between what a learner can do alone vs with guidance. AI tutors should scaffold within the ZPD.",
+    "category": "psychology",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Cialdini's 7 principles of influence: Reciprocity, Commitment/Consistency, Social Proof, Authority, Liking, Scarcity, Unity.",
+    "category": "psychology",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Flow state (Csikszentmihalyi): optimal experience at the balance point between skill level and challenge. Neither too easy (boredom) nor too hard (anxiety).",
+    "category": "psychology",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Maslow's hierarchy: Physiological \u2192 Safety \u2192 Love/Belonging \u2192 Esteem \u2192 Self-actualisation. Lower needs must be met before higher needs motivate behavior.",
+    "category": "psychology",
+    "confidence": 0.99
+  },
+  {
+    "fact": "OWASP Top 10 web vulnerabilities: A01 Broken Access Control, A02 Cryptographic Failures, A03 Injection, A04 Insecure Design, A05 Security Misconfiguration, A06 Vulnerable Components, A07 Auth Failures, A08 Integrity Failures, A09 Logging Failures, A10 SSRF.",
+    "category": "cybersecurity",
+    "confidence": 0.99
+  },
+  {
+    "fact": "SQL injection prevention: always use parameterized queries (prepared statements). Never concatenate user input into SQL strings. Example: query('SELECT * FROM users WHERE id = $1', [userId]).",
+    "category": "cybersecurity",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Password storage must use Argon2id (preferred) or bcrypt with rounds \u2265 12. Never MD5, SHA1, or SHA256 alone for passwords \u2014 they are too fast for brute-force resistance.",
+    "category": "cybersecurity",
+    "confidence": 0.99
+  },
+  {
+    "fact": "TLS 1.3 is the current secure standard. TLS 1.0 and 1.1 are deprecated and must be disabled. Perfect Forward Secrecy (PFS) ensures past sessions cannot be decrypted if keys are later compromised.",
+    "category": "cybersecurity",
+    "confidence": 0.99
+  },
+  {
+    "fact": "CIA Triad: Confidentiality (encryption, access control), Integrity (hashing, digital signatures), Availability (redundancy, DDoS protection). All three must be maintained.",
+    "category": "cybersecurity",
+    "confidence": 0.99
+  },
+  {
+    "fact": "SIM swapping is a major threat in East Africa targeting mobile money accounts (MTN MoMo, Airtel Money). Attacker convinces carrier to transfer victim's number to attacker-controlled SIM.",
+    "category": "cybersecurity",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Uganda Computer Misuse Act 2011 criminalizes unauthorized computer access. Uganda Data Protection Act 2019 requires consent for personal data processing. NITA-U is the regulatory authority.",
+    "category": "cybersecurity",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Zero trust security model: never trust, always verify. No implicit trust based on network location. Every request must be authenticated, authorized, and continuously validated.",
+    "category": "cybersecurity",
+    "confidence": 0.99
+  },
+  {
+    "fact": "OSI model 7 layers: Physical (bits/cables), Data Link (MAC/Ethernet), Network (IP routing), Transport (TCP/UDP ports), Session, Presentation, Application (HTTP/DNS/SMTP). Mnemonic: Please Do Not Throw Sausage Pizza Away.",
+    "category": "networking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "TCP 3-way handshake: SYN (client\u2192server), SYN-ACK (server\u2192client), ACK (client\u2192server). Establishes reliable ordered error-checked connection before data transfer.",
+    "category": "networking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "DNS resolution chain: Browser \u2192 OS cache \u2192 Resolver \u2192 Root nameserver \u2192 TLD nameserver \u2192 Authoritative nameserver \u2192 IP address. A records map domain to IPv4, AAAA to IPv6.",
+    "category": "networking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "CIDR notation: 192.168.1.0/24 means 24 bits for network, 8 for hosts = 254 usable addresses. Private ranges: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16.",
+    "category": "networking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "HTTP status codes: 2xx success, 3xx redirect, 4xx client error, 5xx server error. 429 = Too Many Requests (rate limiting), 503 = Service Unavailable.",
+    "category": "networking",
+    "confidence": 0.99
+  },
+  {
+    "fact": "HTTP/3 uses QUIC protocol over UDP instead of TCP, enabling 0-RTT connection resumption and better performance on lossy networks like Uganda mobile connections.",
+    "category": "networking",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Cloud service models: IaaS (virtual machines, storage \u2014 e.g. EC2), PaaS (runtime platform \u2014 e.g. Render, Heroku), SaaS (ready-to-use \u2014 e.g. Gmail), FaaS (serverless functions \u2014 e.g. Lambda).",
+    "category": "cloud",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Render free tier: 512MB RAM, sleeps after 15 minutes of inactivity. GitHub Actions keepalive workflow prevents sleep. Paid tiers start at $7/month with no sleep.",
+    "category": "cloud",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Cloudflare Pages: free static site hosting with global CDN, unlimited bandwidth, automatic HTTPS. Zero-config deploy from GitHub. Fastest option for ZEARN frontend.",
+    "category": "cloud",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Railway.com: $5/month starter plan, no sleep, deploy from GitHub, automatic SSL, supports Node.js. Best migration path from Render free tier for ZEARN backend.",
+    "category": "cloud",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Supabase: free tier PostgreSQL (no expiry unlike Render), 500MB database, 2GB bandwidth. Includes auth, realtime, storage. Used by ZEARN as primary database.",
+    "category": "cloud",
+    "confidence": 0.99
+  },
+  {
+    "fact": "12-factor app methodology: config via environment variables, stateless processes, one codebase multiple deploys, declarative dependencies. Standard for cloud-native applications.",
+    "category": "cloud",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Agriculture contributes 24% of Uganda's GDP and employs 70% of the population. Main export crops: coffee (top export, Robusta and Arabica), tea, vanilla, flowers.",
+    "category": "agriculture_uganda",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Uganda post-harvest losses: 30-40% of produce lost between farm and market. Key opportunity for AgriBridge-type platforms connecting farmers directly to buyers.",
+    "category": "agriculture_uganda",
+    "confidence": 0.98
+  },
+  {
+    "fact": "Key Uganda agriculture bodies: MAAIF (Ministry of Agriculture), NAADS (National Agricultural Advisory Services), NARO (National Agricultural Research Organisation), UEPB (Uganda Export Promotions Board).",
+    "category": "agriculture_uganda",
+    "confidence": 0.99
+  },
+  {
+    "fact": "Precision agriculture technologies applicable in Uganda: mobile farm advisory apps, SMS weather forecasts, drone NDVI crop analysis, IoT soil sensors, satellite remote sensing.",
+    "category": "agriculture_uganda",
+    "confidence": 0.97
+  },
+  {
+    "fact": "AgriBridge Uganda: farm-to-market platform connecting farmers to buyers with AI matching, USSD *789# simulator for feature phone users, crop doctor, weather forecasts, price charts.",
+    "category": "zearn_projects",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN OS v5 Phase 5 business security system: evidence chain (immutable incident log), knowledge graph (staff trust scores), goods ledger, shift reports at 14:00 and 22:00 EAT, WhatsApp alerts via CallMeBot to +256755966690.",
+    "category": "zearn_system",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN 7-provider AI cascade order: Grok \u2192 Groq \u2192 Gemini \u2192 Together \u2192 Mistral \u2192 Cohere \u2192 OpenAI. Automatic failover if primary provider fails.",
+    "category": "zearn_system",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN frontend: Cloudflare Pages at zearn-frontend.pages.dev. ZEARN backend: Render/Railway. ZEARN database: Supabase PostgreSQL. Creator: Mugumya Zeal, MUBS, Kampala Uganda.",
+    "category": "zearn_system",
+    "confidence": 0.99
+  },
+  {
+    "fact": "ZEARN knowledge domains: Programming, AI/ML, Uganda Education, Uganda Tech, AgriBridge, Frontend Design Engineering, Fullstack Architecture Security, Universal Dev Algorithm, 3D Digital Human, RootNet \u2014 totaling 845+ facts across 17 knowledge files.",
+    "category": "zearn_system",
+    "confidence": 0.99
+  }
+]

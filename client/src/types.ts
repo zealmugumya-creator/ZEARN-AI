@@ -1,29 +1,30 @@
 export interface Message {
   id: string;
   conversation_id: string;
-  role: 'user' | 'model';
+  role: 'user' | 'model' | 'assistant';
   content: string;
+  created_at: string;
   image_url?: string;
   rating?: 1 | -1;
-  created_at: string;
 }
+
 export interface Conversation {
   id: string;
   title: string;
-  messages?: Message[];
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
+
 export interface AppSettings {
   temperature: number;
   topP: number;
   systemContext: string;
 }
+
 export interface KnowledgeFact {
-  id: number;
+  id: string | number;
   fact: string;
   source: string;
   confidence: number;
   category: string;
-  created_at: string;
 }

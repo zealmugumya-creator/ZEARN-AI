@@ -16,7 +16,7 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | number | null>(null);
   const [editText, setEditText] = useState('');
   const showMessage = (msg: string) => {
     setMessage(msg);
@@ -56,7 +56,7 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
       setLoading(false);
     }
   };
-  const deleteFact = async (id: number) => {
+  const deleteFact = async (id: string | number) => {
     if (!confirm("Delete this fact from Zearn's memory?")) return;
     try {
       await api.admin.deleteFact(id);
@@ -66,7 +66,7 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
       showMessage('Error: ' + e.message);
     }
   };
-  const saveEdit = async (id: number) => {
+  const saveEdit = async (id: string | number) => {
     try {
       await api.admin.updateFact(id, editText, 1.0);
       setKnowledge(prev => prev.map(f => f.id === id ? { ...f, fact: editText } : f));
@@ -80,8 +80,10 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
     if (!learnTopic.trim()) return;
     setLoading(true);
     try {
-      await api.admin.learnTopic(learnTopic);
-      showMessage(`✅ Zearn is now learning about "${learnTopic}" in the background`);
+      const result = await api.admin.learnTopic(learnTopic);
+      showMessage(result.research?.queued
+        ? `Topic queued for ZEARN's next source-checked learning cycle: "${learnTopic}"`
+        : 'Curated knowledge refreshed; this topic was already queued or could not be added.');
       setLearnTopic('');
     } catch (e: any) {
       showMessage('Error: ' + e.message);

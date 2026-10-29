@@ -1,0 +1,7 @@
+# Unified dashboard = the green "Intelligent AI Partner" home.
+# Command center and monitor are merged into it. 302 (reversible).
+/command-center.html   /zearn-home.html   302
+/zearn-monitor.html    /zearn-home.html   302
+/zearn-console.html    /zearn-home.html   302
+/console               /zearn-home.html   302
+/dashboard             /zearn-home.html   302

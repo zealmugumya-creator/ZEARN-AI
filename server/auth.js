@@ -1,173 +1,156 @@
 /**
- * ZEARN AI — User Authentication System
- * Uses PostgreSQL (already on Render) — no Supabase needed
- * Features: Register, Login, JWT tokens, private conversations per user
+ * ═══════════════════════════════════════════════════════════════
+ * ZEARN AI OS — Auth Middleware (auth.js)
+ * JWT authentication, session validation, admin guard
+ * Creator: Mugumya Zeal, Uganda 🇺🇬
+ * ═══════════════════════════════════════════════════════════════
  */
 
-import pg from 'pg';
-import crypto from 'crypto';
-import dotenv from 'dotenv';
-dotenv.config();
+import jwt    from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import { getPool } from './db.js';
+import { hasAdminCredential } from './authUtils.js';
 
-const { Pool } = pg;
+// Shared pool (fixes connection exhaustion — see db.js header).
+// 'pool' kept as the local name so every pool.query(...) call
+// below this line works unchanged.
+const pool = getPool();
 
-// Lazy pool — only connects when first used, never crashes on startup
-let _pool = null;
-function getPool() {
-  if (!_pool) {
-    _pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_URL?.includes('render.com') ? { rejectUnauthorized: false } : false,
-      max: 3,
-      idleTimeoutMillis: 30000,
-    });
-    _pool.on('error', () => {}); // never crash on pool error
-  }
-  return _pool;
+// SECURITY (SEC-05): never let the signing key silently fall back to a
+// public hardcoded string in production — any token would be forgeable.
+// Prefer an explicit JWT_SECRET; ADMIN_TOKEN is a fallback; the dev-only
+// literal is used only outside production.
+const JWT_SECRET = process.env.JWT_SECRET
+  || process.env.ADMIN_TOKEN
+  || (process.env.NODE_ENV === 'production'
+        ? (() => { throw new Error('[FATAL] JWT_SECRET or ADMIN_TOKEN must be set in production'); })()
+        : 'zearn-dev-secret-not-for-production');
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  console.warn('[Auth] JWT_SECRET not set — falling back to ADMIN_TOKEN as the signing key. Set a distinct JWT_SECRET on Render for stronger separation.');
 }
-// Alias for backwards compat
-const pool = { query: (...args) => getPool().query(...args) };
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 
-// ── Hash password ──────────────────────────────────────────────
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
-  return `${salt}:${hash}`;
-}
-
-function verifyPassword(password, stored) {
-  const [salt, hash] = stored.split(':');
-  const verify = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(verify));
-}
-
-// ── Simple JWT (no external library) ──────────────────────────
-const JWT_SECRET = process.env.JWT_SECRET || 'zearn-secret-' + crypto.randomBytes(16).toString('hex');
-
-function signToken(payload) {
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify({ ...payload, iat: Date.now(), exp: Date.now() + 30 * 24 * 60 * 60 * 1000 })).toString('base64url');
-  const sig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
-  return `${header}.${body}.${sig}`;
-}
-
-function verifyToken(token) {
-  try {
-    const [header, body, sig] = token.split('.');
-    const expected = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-    const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
-    if (payload.exp < Date.now()) return null;
-    return payload;
-  } catch { return null; }
-}
-
-// ── Setup users table ──────────────────────────────────────────
+// ── Setup auth tables ─────────────────────────────────────────
 export async function setupAuthTables() {
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      username TEXT UNIQUE NOT NULL,
-      email TEXT UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
-      display_name TEXT,
-      avatar_color TEXT DEFAULT '#00ffc3',
-      is_admin BOOLEAN DEFAULT false,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      last_seen TIMESTAMPTZ DEFAULT NOW()
+    CREATE TABLE IF NOT EXISTS auth_users (
+      id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      email         TEXT UNIQUE,
+      phone         TEXT UNIQUE,
+      password_hash TEXT,
+      display_name  TEXT,
+      role          TEXT DEFAULT 'user',
+      is_active     BOOLEAN DEFAULT TRUE,
+      created_at    TIMESTAMPTZ DEFAULT NOW(),
+      last_login    TIMESTAMPTZ
     );
-    CREATE TABLE IF NOT EXISTS user_sessions (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-      token_hash TEXT NOT NULL,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      expires_at TIMESTAMPTZ DEFAULT NOW() + INTERVAL '30 days'
+    CREATE TABLE IF NOT EXISTS auth_sessions (
+      id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id       UUID REFERENCES auth_users(id) ON DELETE CASCADE,
+      token         TEXT UNIQUE NOT NULL,
+      expires_at    TIMESTAMPTZ DEFAULT NOW() + INTERVAL '30 days',
+      is_active     BOOLEAN DEFAULT TRUE,
+      created_at    TIMESTAMPTZ DEFAULT NOW()
     );
-    ALTER TABLE conversations ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
-  `).catch(() => {});
+    CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token);
+  `).catch(e => console.error('[Auth] Table setup:', e.message));
   console.log('✅ Auth tables ready');
 }
 
-// ── Auth middleware ────────────────────────────────────────────
+// ── JWT helpers ───────────────────────────────────────────────
+export function signToken(payload, expiresIn = '30d') {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn });
+}
+
+export function verifyToken(token) {
+  try {
+    return jwt.verify(token, JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
+
+// ── Hash / verify password ────────────────────────────────────
+export const hashPw   = (pw)         => bcrypt.hash(pw, 12);
+export const verifyPw = (pw, hash)   => bcrypt.compare(pw, hash);
+
+// ── Middleware: optional auth (session ID from header) ────────
+export function optionalAuth(req, res, next) {
+  const sid = req.headers['x-session-id'];
+  if (sid) req.sessionId = sid;
+
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.slice(7);
+    const payload = verifyToken(token);
+    if (payload) {
+      req.user    = payload;
+      req.userId  = payload.userId || payload.id;
+    }
+  }
+  next();
+}
+
+// ── Middleware: require valid JWT ─────────────────────────────
 export function requireAuth(req, res, next) {
-  const auth = req.headers.authorization || '';
-  const token = auth.replace('Bearer ', '') || req.query.token || '';
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith('Bearer ')
+    ? authHeader.slice(7)
+    : req.headers['x-zearn-token'];
+
   if (!token) return res.status(401).json({ error: 'Authentication required' });
+
   const payload = verifyToken(token);
   if (!payload) return res.status(401).json({ error: 'Invalid or expired token' });
-  req.user = payload;
+
+  req.user   = payload;
+  req.userId = payload.userId || payload.id;
   next();
 }
 
-export function optionalAuth(req, res, next) {
-  const auth = req.headers.authorization || '';
-  const token = auth.replace('Bearer ', '') || req.query.token || '';
-  if (token) {
-    const payload = verifyToken(token);
-    if (payload) req.user = payload;
+// ── Middleware: require admin token ───────────────────────────
+export function requireAdmin(req, res, next) {
+  if (!ADMIN_TOKEN) {
+    // Fail closed, not open — an unset ADMIN_TOKEN must never mean
+    // "skip the check." index.js's startup already refuses to boot in
+    // production without ADMIN_TOKEN set, but this route-level check
+    // should not depend on that other file's enforcement to stay safe.
+    console.error('[Auth] requireAdmin called but ADMIN_TOKEN is not configured — denying by default');
+    return res.status(503).json({ error: 'Admin access not configured on this server' });
   }
+  if (!hasAdminCredential(req, ADMIN_TOKEN)) return res.status(403).json({ error: 'Admin token required' });
   next();
 }
 
-// ── Register ───────────────────────────────────────────────────
-export async function registerUser(req, res) {
-  const { username, email, password, displayName } = req.body;
-  if (!username || !email || !password) return res.status(400).json({ error: 'Username, email and password required' });
-  if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) return res.status(400).json({ error: 'Username: 3-20 chars, letters/numbers/underscore only' });
+// ── Simple register/login (used by securitySystem.js as backup) ──
+export async function quickRegister({ email, phone, password, displayName, role = 'user' }) {
+  if (!email && !phone) throw new Error('email or phone required');
+  if (!password || password.length < 8) throw new Error('password must be 8+ chars');
 
-  try {
-    const exists = await pool.query('SELECT id FROM users WHERE username = $1 OR email = $2', [username.toLowerCase(), email.toLowerCase()]);
-    if (exists.rows.length) return res.status(409).json({ error: 'Username or email already taken' });
-
-    const colors = ['#00ffc3','#7b61ff','#ff6b35','#00d4ff','#ff3366'];
-    const color = colors[Math.floor(Math.random() * colors.length)];
-    const result = await pool.query(
-      'INSERT INTO users (username, email, password_hash, display_name, avatar_color) VALUES ($1, $2, $3, $4, $5) RETURNING id, username, display_name, avatar_color, is_admin',
-      [username.toLowerCase(), email.toLowerCase(), hashPassword(password), displayName || username, color]
-    );
-    const user = result.rows[0];
-    const token = signToken({ id: user.id, username: user.username, isAdmin: user.is_admin });
-    res.json({ token, user: { id: user.id, username: user.username, displayName: user.display_name, avatarColor: user.avatar_color, isAdmin: user.is_admin } });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+  const hash = await hashPw(password);
+  const r = await pool.query(
+    `INSERT INTO auth_users (email, phone, password_hash, display_name, role)
+     VALUES ($1,$2,$3,$4,$5) RETURNING id, email, phone, display_name, role`,
+    [email || null, phone || null, hash, displayName || email || phone, role]
+  );
+  return r.rows[0];
 }
 
-// ── Login ──────────────────────────────────────────────────────
-export async function loginUser(req, res) {
-  const { username, password } = req.body;
-  if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
+export async function quickLogin({ email, phone, password }) {
+  const r = await pool.query(
+    'SELECT * FROM auth_users WHERE (email=$1 OR phone=$2) AND is_active=TRUE',
+    [email || null, phone || null]
+  );
+  const user = r.rows[0];
+  if (!user) throw new Error('Invalid credentials');
 
-  try {
-    const result = await pool.query(
-      'SELECT id, username, password_hash, display_name, avatar_color, is_admin FROM users WHERE username = $1 OR email = $1',
-      [username.toLowerCase()]
-    );
-    if (!result.rows.length) return res.status(401).json({ error: 'Invalid username or password' });
-    const user = result.rows[0];
+  const ok = await verifyPw(password, user.password_hash);
+  if (!ok) throw new Error('Invalid credentials');
 
-    if (!verifyPassword(password, user.password_hash)) return res.status(401).json({ error: 'Invalid username or password' });
+  await pool.query('UPDATE auth_users SET last_login=NOW() WHERE id=$1', [user.id]);
 
-    await pool.query('UPDATE users SET last_seen = NOW() WHERE id = $1', [user.id]);
-    const token = signToken({ id: user.id, username: user.username, isAdmin: user.is_admin });
-    res.json({ token, user: { id: user.id, username: user.username, displayName: user.display_name, avatarColor: user.avatar_color, isAdmin: user.is_admin } });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+  const token = signToken({ userId: user.id, email: user.email, role: user.role });
+  return { token, user: { id: user.id, email: user.email, phone: user.phone, displayName: user.display_name, role: user.role } };
 }
 
-// ── Get current user ───────────────────────────────────────────
-export async function getMe(req, res) {
-  try {
-    const result = await pool.query(
-      'SELECT id, username, email, display_name, avatar_color, is_admin, created_at, last_seen FROM users WHERE id = $1',
-      [req.user.id]
-    );
-    if (!result.rows.length) return res.status(404).json({ error: 'User not found' });
-    const u = result.rows[0];
-    res.json({ id: u.id, username: u.username, email: u.email, displayName: u.display_name, avatarColor: u.avatar_color, isAdmin: u.is_admin, createdAt: u.created_at, lastSeen: u.last_seen });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-}
-
-export { verifyToken };
+export { pool as authPool };

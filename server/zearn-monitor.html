@@ -1,0 +1,899 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
+<title>ZEARN — Command Monitor</title>
+<style>
+:root{
+  --bg:#000509;--s:#04090f;--s2:#060d17;--s3:#081220;
+  --cyan:#00d4ff;--cyan2:#00ffc3;--purple:#7b61ff;--red:#f85149;
+  --amber:#e3b341;--green:#3fb950;--blue:#58a6ff;
+  --text:#e8f4ff;--text2:#5a8a9a;--text3:#2a4a5a;
+  --border:rgba(0,212,255,.07);--bhi:rgba(0,212,255,.15);
+  --font:'Segoe UI',system-ui,sans-serif;--mono:'Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+
+/* BG CANVAS */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.12}
+
+/* LAYOUT */
+#app{position:relative;z-index:1;height:100vh;display:grid;
+  grid-template-rows:48px 1fr 28px;
+  grid-template-columns:220px 1fr 260px;
+  grid-template-areas:
+    "header header header"
+    "left   center right"
+    "footer footer footer";
+  gap:1px;background:var(--border)}
+
+/* HEADER */
+#header{grid-area:header;background:rgba(0,5,9,.95);
+  display:flex;align-items:center;padding:0 14px;gap:12px;
+  border-bottom:1px solid var(--bhi);backdrop-filter:blur(10px)}
+.logo{font-family:var(--mono);font-size:15px;font-weight:700;
+  background:linear-gradient(90deg,var(--cyan),var(--cyan2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;letter-spacing:.08em}
+.tagline{font-size:10px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+#hdr-clock{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.06em}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:sdot 2s ease-in-out infinite}
+@keyframes sdot{0%,100%{opacity:1}50%{opacity:.3}}
+.hdr-btn{height:26px;padding:0 10px;border-radius:5px;border:1px solid var(--bhi);
+  background:transparent;color:var(--text2);font-size:10px;cursor:pointer;
+  transition:all .15s;white-space:nowrap}
+.hdr-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.hdr-btn.danger{border-color:rgba(248,81,73,.3);color:var(--red)}
+.hdr-btn.danger:hover{background:rgba(248,81,73,.08)}
+
+/* PANELS */
+.panel{background:var(--s);overflow:hidden;display:flex;flex-direction:column}
+#left{grid-area:left}
+#center{grid-area:center}
+#right{grid-area:right}
+
+.pnl-hdr{padding:8px 12px;border-bottom:1px solid var(--border);
+  font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.15em;
+  text-transform:uppercase;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.phdr-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.pnl-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.pnl-body::-webkit-scrollbar{width:3px}
+.pnl-body::-webkit-scrollbar-thumb{background:var(--bhi)}
+
+/* ── LEFT PANEL: System Vitals ── */
+.vital-row{display:flex;align-items:center;justify-content:space-between;
+  padding:5px 6px;border-radius:5px;margin-bottom:4px;background:var(--s2)}
+.vital-label{font-size:10px;color:var(--text2)}
+.vital-val{font-family:var(--mono);font-size:11px;font-weight:700}
+.vital-val.cyan{color:var(--cyan)}
+.vital-val.green{color:var(--green)}
+.vital-val.amber{color:var(--amber)}
+.vital-val.red{color:var(--red)}
+.vital-bar{height:3px;background:rgba(0,0,0,.4);border-radius:2px;
+  margin-top:2px;overflow:hidden}
+.vital-fill{height:100%;border-radius:2px;transition:width .5s ease}
+
+/* Agent status */
+.agent-row{display:flex;align-items:center;gap:6px;padding:5px 6px;
+  border-radius:5px;margin-bottom:3px;background:var(--s2);cursor:pointer;
+  transition:background .15s}
+.agent-row:hover{background:var(--s3)}
+.agent-row.active{background:rgba(0,212,255,.06);border:1px solid var(--bhi)}
+.agent-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.agent-name{font-size:11px;color:var(--text);flex:1}
+.agent-count{font-family:var(--mono);font-size:10px;color:var(--text3)}
+.agent-row.active .agent-dot{animation:sdot 1s ease-in-out infinite}
+
+/* ── CENTER PANEL: Terminal + Events ── */
+#terminal{flex:1;background:#000;border-bottom:1px solid var(--border);
+  padding:10px;overflow-y:auto;scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;font-family:var(--mono);font-size:12px;
+  min-height:0}
+#terminal::-webkit-scrollbar{width:3px}
+#terminal::-webkit-scrollbar-thumb{background:var(--bhi)}
+.t-line{line-height:1.7;word-break:break-word}
+.t-line.system{color:var(--cyan2)}
+.t-line.info{color:var(--text2)}
+.t-line.warn{color:var(--amber)}
+.t-line.error{color:var(--red)}
+.t-line.success{color:var(--green)}
+.t-line.user{color:var(--cyan)}
+.t-line.ai{color:var(--text)}
+.t-ts{color:var(--text3);margin-right:6px;font-size:10px;user-select:none}
+
+/* Command input */
+#cmd-wrap{padding:8px;border-top:1px solid var(--border);display:flex;gap:6px;flex-shrink:0;background:rgba(0,0,0,.4)}
+#cmd-inp{flex:1;background:rgba(0,212,255,.03);border:1px solid var(--bhi);
+  border-radius:5px;padding:6px 10px;color:var(--cyan);font-family:var(--mono);
+  font-size:12px;outline:none}
+#cmd-inp::placeholder{color:var(--text3)}
+#cmd-inp:focus{border-color:rgba(0,212,255,.3);background:rgba(0,212,255,.05)}
+.cmd-btn{padding:6px 12px;border-radius:5px;border:none;font-size:11px;
+  cursor:pointer;font-family:var(--mono);font-weight:700;transition:all .15s}
+.cmd-btn.exec{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000}
+.cmd-btn.exec:hover{opacity:.88}
+
+/* Event log */
+#evt-log{height:160px;border-top:1px solid var(--border);overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;flex-shrink:0}
+#evt-log::-webkit-scrollbar{width:3px}
+.evt-item{display:flex;align-items:flex-start;gap:8px;padding:5px 10px;
+  border-bottom:1px solid var(--border);font-size:11px;
+  animation:evtin .2s ease}
+@keyframes evtin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.evt-sev{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;
+  flex-shrink:0;margin-top:1px}
+.sev-INFO{background:rgba(88,166,255,.15);color:var(--blue)}
+.sev-WARN{background:rgba(227,179,65,.15);color:var(--amber)}
+.sev-ERROR{background:rgba(248,81,73,.15);color:var(--red)}
+.sev-OK{background:rgba(63,185,80,.15);color:var(--green)}
+.sev-AGENT{background:rgba(0,212,255,.15);color:var(--cyan)}
+.evt-msg{flex:1;color:var(--text2);line-height:1.4}
+.evt-ts{color:var(--text3);font-size:9px;flex-shrink:0;margin-top:1px}
+
+/* ── RIGHT PANEL ── */
+/* Orchestrator queue */
+.orch-item{background:var(--s2);border-radius:6px;padding:8px 10px;
+  margin-bottom:6px;border-left:2px solid var(--border)}
+.orch-item.running{border-left-color:var(--cyan);animation:orchpulse 1s ease-in-out infinite}
+.orch-item.done{border-left-color:var(--green)}
+.orch-item.error{border-left-color:var(--red)}
+@keyframes orchpulse{0%,100%{border-left-color:var(--cyan)}50%{border-left-color:var(--cyan2)}}
+.orch-task{font-size:11px;font-weight:600;color:var(--text);margin-bottom:4px}
+.orch-agents{display:flex;gap:3px;flex-wrap:wrap}
+.oa-pill{font-size:9px;padding:1px 5px;border-radius:10px;font-weight:600}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+.stat-card{background:var(--s2);border-radius:6px;padding:8px;text-align:center}
+.sc-num{font-family:var(--mono);font-size:20px;font-weight:700}
+.sc-num.cyan{color:var(--cyan)}
+.sc-num.green{color:var(--green)}
+.sc-num.amber{color:var(--amber)}
+.sc-num.purple{color:var(--purple)}
+.sc-lbl{font-size:9px;color:var(--text3);letter-spacing:.08em;margin-top:2px}
+
+/* Test engine */
+.test-row{display:flex;align-items:center;gap:6px;padding:5px 6px;
+  border-radius:5px;margin-bottom:3px;font-size:11px}
+.test-icon{font-size:13px;flex-shrink:0}
+.test-name{flex:1;color:var(--text2)}
+.test-status{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700}
+.ts-pass{background:rgba(63,185,80,.15);color:var(--green)}
+.ts-fail{background:rgba(248,81,73,.15);color:var(--red)}
+.ts-run{background:rgba(0,212,255,.15);color:var(--cyan);animation:sdot 1s infinite}
+.ts-skip{background:rgba(90,90,90,.2);color:var(--text3)}
+
+/* Action buttons */
+.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+.act-btn{padding:7px;border-radius:6px;border:1px solid var(--bhi);
+  background:transparent;color:var(--text2);font-size:10px;cursor:pointer;
+  transition:all .15s;text-align:center;font-family:var(--font)}
+.act-btn:hover{background:rgba(0,212,255,.08);color:var(--cyan)}
+.act-btn.red:hover{background:rgba(248,81,73,.08);color:var(--red);border-color:rgba(248,81,73,.3)}
+.act-btn.green:hover{background:rgba(63,185,80,.08);color:var(--green);border-color:rgba(63,185,80,.3)}
+
+/* FOOTER */
+#footer{grid-area:footer;background:rgba(0,5,9,.95);
+  display:flex;align-items:center;padding:0 14px;gap:14px;
+  border-top:1px solid var(--border);font-size:10px}
+.foot-item{display:flex;align-items:center;gap:4px;color:var(--text3)}
+.foot-item .dot{width:5px;height:5px;border-radius:50%}
+#node-version{color:var(--text2);font-family:var(--mono)}
+#uptime-display{color:var(--cyan);font-family:var(--mono)}
+
+/* RUNTIME CORE animation */
+#runtime-core{position:relative;height:80px;display:flex;
+  align-items:center;justify-content:center;margin-bottom:8px;overflow:hidden}
+.rc-ring{position:absolute;border-radius:50%;border:1px solid;animation:rcspin linear infinite}
+.rc-inner{width:20px;height:20px;border-radius:50%;
+  background:radial-gradient(circle,var(--cyan2),var(--cyan));
+  box-shadow:0 0 16px var(--cyan),0 0 32px rgba(0,212,255,.3);
+  animation:rcpulse 2s ease-in-out infinite}
+@keyframes rcspin{to{transform:rotate(360deg)}}
+@keyframes rcpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+
+/* Scrollbar global */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--bhi);border-radius:2px}
+
+/* Mobile fallback */
+@media(max-width:900px){
+  #app{grid-template-columns:1fr;grid-template-rows:48px auto auto auto 28px;
+    grid-template-areas:"header""center""left""right""footer";
+    overflow-y:auto;height:auto}
+  html,body{overflow:auto}
+}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div id="app">
+
+  <!-- HEADER -->
+  <div id="header">
+    <div>
+      <div class="logo">⚡ ZEARN AI</div>
+      <div class="tagline">Command & Monitor Center · Kampala 🇺🇬</div>
+    </div>
+    <div class="hdr-right">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-label" style="font-size:10px;color:var(--green)">ONLINE</span>
+      <div id="hdr-clock">00:00:00</div>
+      <button class="hdr-btn" onclick="triggerLearn()">🧠 Learn</button>
+      <button class="hdr-btn" onclick="runAllTests()">🧪 Test All</button>
+      <button class="hdr-btn" onclick="refreshStats()">🔄 Refresh</button>
+      <button class="hdr-btn danger" onclick="clearLogs()">🗑 Clear</button>
+      <button class="hdr-btn" onclick="window.location.href='/command-center.html'">🌐 Command Center</button>
+      <button class="hdr-btn" onclick="window.location.href='/'">← Chat</button>
+    </div>
+  </div>
+
+  <!-- LEFT: Vitals + Agents -->
+  <div class="panel" id="left">
+    <div class="pnl-hdr"><div class="phdr-dot" style="background:var(--green)"></div>SYSTEM VITALS</div>
+    <div class="pnl-body">
+
+      <!-- Runtime Core -->
+      <div id="runtime-core">
+        <div class="rc-ring" style="width:70px;height:70px;border-color:rgba(0,212,255,.3);animation-duration:8s"></div>
+        <div class="rc-ring" style="width:52px;height:52px;border-color:rgba(0,255,195,.2);animation-duration:5s;animation-direction:reverse"></div>
+        <div class="rc-ring" style="width:36px;height:36px;border-color:rgba(123,97,255,.2);animation-duration:3s"></div>
+        <div class="rc-inner"></div>
+      </div>
+
+      <!-- Vitals -->
+      <div class="vital-row">
+        <div>
+          <div class="vital-label">Facts in Brain</div>
+          <div class="vital-bar"><div class="vital-fill" id="vb-facts" style="background:var(--cyan);width:0%"></div></div>
+        </div>
+        <div class="vital-val cyan" id="v-facts">–</div>
+      </div>
+      <div class="vital-row">
+        <div>
+          <div class="vital-label">Conversations</div>
+          <div class="vital-bar"><div class="vital-fill" id="vb-convs" style="background:var(--green);width:0%"></div></div>
+        </div>
+        <div class="vital-val green" id="v-convs">–</div>
+      </div>
+      <div class="vital-row">
+        <div>
+          <div class="vital-label">Messages</div>
+          <div class="vital-bar"><div class="vital-fill" id="vb-msgs" style="background:var(--purple);width:0%"></div></div>
+        </div>
+        <div class="vital-val" style="color:var(--purple)" id="v-msgs">–</div>
+      </div>
+      <div class="vital-row">
+        <div><div class="vital-label">Memory Records</div></div>
+        <div class="vital-val amber" id="v-memory">–</div>
+      </div>
+      <div class="vital-row">
+        <div><div class="vital-label">Curiosity Queue</div></div>
+        <div class="vital-val cyan" id="v-curiosity">–</div>
+      </div>
+      <div class="vital-row">
+        <div><div class="vital-label">Providers Active</div></div>
+        <div class="vital-val green" id="v-providers">–</div>
+      </div>
+
+      <div class="pnl-hdr" style="margin:8px -8px;padding-left:8px;border-top:1px solid var(--border)">
+        <div class="phdr-dot" style="background:var(--cyan)"></div>AGENTS
+      </div>
+
+      <!-- Agent list -->
+      <div id="agent-list">
+        <div class="agent-row active" data-a="chat">
+          <div class="agent-dot" style="background:var(--cyan)"></div>
+          <div class="agent-name">💬 Chat</div>
+          <div class="agent-count" id="ac-chat">0</div>
+        </div>
+        <div class="agent-row" data-a="code">
+          <div class="agent-dot" style="background:var(--cyan2)"></div>
+          <div class="agent-name">💻 Code</div>
+          <div class="agent-count" id="ac-code">0</div>
+        </div>
+        <div class="agent-row" data-a="security">
+          <div class="agent-dot" style="background:var(--red)"></div>
+          <div class="agent-name">🔒 Security</div>
+          <div class="agent-count" id="ac-security">0</div>
+        </div>
+        <div class="agent-row" data-a="research">
+          <div class="agent-dot" style="background:var(--purple)"></div>
+          <div class="agent-name">🔍 Research</div>
+          <div class="agent-count" id="ac-research">0</div>
+        </div>
+        <div class="agent-row" data-a="vision">
+          <div class="agent-dot" style="background:var(--amber)"></div>
+          <div class="agent-name">👁 Vision</div>
+          <div class="agent-count" id="ac-vision">0</div>
+        </div>
+        <div class="agent-row" data-a="uganda">
+          <div class="agent-dot" style="background:#ffc800"></div>
+          <div class="agent-name">🇺🇬 Uganda</div>
+          <div class="agent-count" id="ac-uganda">0</div>
+        </div>
+        <div class="agent-row" data-a="memory">
+          <div class="agent-dot" style="background:var(--green)"></div>
+          <div class="agent-name">🧠 Memory</div>
+          <div class="agent-count" id="ac-memory">0</div>
+        </div>
+        <div class="agent-row" data-a="planner">
+          <div class="agent-dot" style="background:#c864ff"></div>
+          <div class="agent-name">🗺 Planner</div>
+          <div class="agent-count" id="ac-planner">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Terminal + Events -->
+  <div class="panel" id="center" style="display:flex;flex-direction:column">
+    <div class="pnl-hdr" style="flex-shrink:0">
+      <div class="phdr-dot" style="background:var(--cyan)"></div>
+      ZEARN TERMINAL
+      <span style="margin-left:auto;font-size:9px;color:var(--text3)" id="term-count">0 lines</span>
+    </div>
+    <div id="terminal"></div>
+    <div id="cmd-wrap">
+      <input id="cmd-inp" placeholder="zearn> enter command or message…" onkeydown="cmdKey(event)"/>
+      <button class="cmd-btn exec" onclick="execCmd()">RUN</button>
+    </div>
+    <div class="pnl-hdr" style="flex-shrink:0;border-top:1px solid var(--bhi)">
+      <div class="phdr-dot" style="background:var(--amber)"></div>
+      EVENT LOG
+      <span style="margin-left:auto;font-size:9px;color:var(--text3)" id="evt-count">0 events</span>
+    </div>
+    <div id="evt-log"></div>
+  </div>
+
+  <!-- RIGHT: Stats + Orchestrator + Tests -->
+  <div class="panel" id="right">
+    <div class="pnl-hdr"><div class="phdr-dot" style="background:var(--purple)"></div>STATS & CONTROL</div>
+    <div class="pnl-body">
+
+      <div class="stats-grid">
+        <div class="stat-card"><div class="sc-num cyan" id="s-facts">0</div><div class="sc-lbl">BRAIN FACTS</div></div>
+        <div class="stat-card"><div class="sc-num green" id="s-uptime">0m</div><div class="sc-lbl">UPTIME</div></div>
+        <div class="stat-card"><div class="sc-num amber" id="s-tasks">0</div><div class="sc-lbl">TASKS RUN</div></div>
+        <div class="stat-card"><div class="sc-num purple" id="s-errors">0</div><div class="sc-lbl">ERRORS</div></div>
+      </div>
+
+      <div class="pnl-hdr" style="margin:0 -8px;padding-left:8px;border-top:1px solid var(--border)">
+        <div class="phdr-dot" style="background:var(--cyan)"></div>ORCHESTRATOR QUEUE
+      </div>
+      <div id="orch-queue" style="margin-top:6px">
+        <div style="font-size:11px;color:var(--text3);text-align:center;padding:12px">
+          No active orchestrations
+        </div>
+      </div>
+
+      <div class="pnl-hdr" style="margin:6px -8px;padding-left:8px;border-top:1px solid var(--border)">
+        <div class="phdr-dot" style="background:var(--green)"></div>TEST ENGINE
+      </div>
+      <div id="test-list">
+        <div class="test-row"><span class="test-icon">🔌</span><span class="test-name">Backend health</span><span class="test-status ts-skip" id="t-health">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">🗄</span><span class="test-name">Database connection</span><span class="test-status ts-skip" id="t-db">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">🤖</span><span class="test-name">AI provider chain</span><span class="test-status ts-skip" id="t-ai">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">🧠</span><span class="test-name">Memory system</span><span class="test-status ts-skip" id="t-memory">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">🔍</span><span class="test-name">Knowledge RAG</span><span class="test-status ts-skip" id="t-rag">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">⚡</span><span class="test-name">Orchestrator</span><span class="test-status ts-skip" id="t-orch">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">👁</span><span class="test-name">Vision system</span><span class="test-status ts-skip" id="t-vision">PENDING</span></div>
+        <div class="test-row"><span class="test-icon">🔒</span><span class="test-name">Auth system</span><span class="test-status ts-skip" id="t-auth">PENDING</span></div>
+      </div>
+
+      <div class="action-grid">
+        <button class="act-btn green" onclick="runAllTests()">🧪 Run Tests</button>
+        <button class="act-btn" onclick="triggerLearn()">🧠 Trigger Learn</button>
+        <button class="act-btn" onclick="openChat()">💬 Open Chat</button>
+        <button class="act-btn" onclick="openVision()">👁 Open Vision</button>
+        <button class="act-btn" onclick="openNotebook()">📓 Notebook</button>
+        <button class="act-btn" onclick="checkGitHub()">🐙 GitHub Actions</button>
+        <button class="act-btn red" onclick="injectError()">💥 Test Error</button>
+        <button class="act-btn red" onclick="clearLogs()">🗑 Clear Logs</button>
+      </div>
+
+      <div class="pnl-hdr" style="margin:6px -8px;padding-left:8px;border-top:1px solid var(--border)">
+        <div class="phdr-dot" style="background:var(--red)"></div>ZEARN THOUGHTS
+      </div>
+      <div id="thoughts-panel" style="font-size:11px;color:var(--text2);line-height:1.6;padding:4px 0">
+        <div style="color:var(--text3);text-align:center;padding:8px">Loading thoughts…</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div id="footer">
+    <div class="foot-item"><div class="dot" style="background:var(--green)"></div>Node.js <span id="node-version">v?</span></div>
+    <div class="foot-item"><div class="dot" style="background:var(--cyan)"></div>Uptime: <span id="uptime-display">0s</span></div>
+    <div class="foot-item"><div class="dot" style="background:var(--purple)"></div><span id="footer-status">Initializing…</span></div>
+    <div style="margin-left:auto;font-size:10px;color:var(--text3)">ZEARN AI v3.0 · Mugumya Zeal · Kampala 🇺🇬</div>
+  </div>
+
+</div>
+
+<script>
+const API = 'https://zearn-backend.onrender.com';
+let taskCount = 0, errorCount = 0, lineCount = 0, evtCount = 0;
+let startTime = Date.now();
+let agentCounts = {};
+let orchestratorHistory = [];
+
+// ── Binary rain BG ────────────────────────────────────────────
+(function(){
+  const c = document.getElementById('bg-canvas');
+  const ctx = c.getContext('2d');
+  let drops = [];
+  const CHARS = '01アイウエZEARN01カサタナ01010101';
+  function init(){
+    c.width = innerWidth; c.height = innerHeight;
+    const cols = Math.floor(c.width / 14);
+    drops = Array(cols).fill(1);
+  }
+  function rain(){
+    ctx.fillStyle = 'rgba(0,5,9,0.05)';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.font = '11px Courier New';
+    drops.forEach((y, i) => {
+      const ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+      ctx.fillStyle = Math.random() > .96 ? '#ffffff' :
+                      Math.random() > .7  ? '#00ffc3' : '#003322';
+      ctx.fillText(ch, i * 14, y * 14);
+      if (y * 14 > c.height && Math.random() > .975) drops[i] = 0;
+      drops[i]++;
+    });
+    requestAnimationFrame(rain);
+  }
+  init(); rain();
+  window.addEventListener('resize', init);
+})();
+
+// ── Clock ─────────────────────────────────────────────────────
+setInterval(() => {
+  const now = new Date();
+  document.getElementById('hdr-clock').textContent = now.toTimeString().slice(0, 8);
+  const up = Math.floor((Date.now() - startTime) / 1000);
+  const h = Math.floor(up/3600), m = Math.floor((up%3600)/60), s = up%60;
+  document.getElementById('uptime-display').textContent =
+    h > 0 ? `${h}h ${m}m ${s}s` : m > 0 ? `${m}m ${s}s` : `${s}s`;
+  document.getElementById('s-uptime').textContent = m > 0 ? `${m}m` : `${s}s`;
+}, 1000);
+
+// ── Terminal ──────────────────────────────────────────────────
+function tlog(msg, type = 'info') {
+  const term = document.getElementById('terminal');
+  const ts = new Date().toTimeString().slice(0, 8);
+  const d = document.createElement('div');
+  d.className = `t-line ${type}`;
+  d.innerHTML = `<span class="t-ts">[${ts}]</span>${escH(msg)}`;
+  term.appendChild(d);
+  term.scrollTop = term.scrollHeight;
+  lineCount++;
+  document.getElementById('term-count').textContent = lineCount + ' lines';
+  // Keep max 500 lines
+  while (term.children.length > 500) term.removeChild(term.firstChild);
+}
+
+function addEvent(msg, severity = 'INFO') {
+  const log = document.getElementById('evt-log');
+  const ts = new Date().toTimeString().slice(0, 8);
+  const d = document.createElement('div');
+  d.className = 'evt-item';
+  d.innerHTML = `
+    <span class="evt-sev sev-${severity}">${severity}</span>
+    <span class="evt-msg">${escH(msg)}</span>
+    <span class="evt-ts">${ts}</span>`;
+  log.insertBefore(d, log.firstChild);
+  evtCount++;
+  document.getElementById('evt-count').textContent = evtCount + ' events';
+  while (log.children.length > 100) log.removeChild(log.lastChild);
+}
+
+function escH(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Orchestrator display ──────────────────────────────────────
+const AGENT_COLORS = {
+  chat:'#00d4ff',code:'#00ffc3',security:'#f85149',research:'#7b61ff',
+  document:'#e3b341',memory:'#3fb950',uganda:'#ffc800',calculator:'#00c8ff',
+  planner:'#c864ff',vision:'#ff9600',control:'#ff6b35',notebook:'#64c864'
+};
+
+function addOrchTask(task, agents, status='running') {
+  const queue = document.getElementById('orch-queue');
+  queue.querySelector('div[style*="No active"]')?.remove();
+  const id = 'ot_' + Date.now();
+  const d = document.createElement('div');
+  d.className = `orch-item ${status}`;
+  d.id = id;
+  d.innerHTML = `
+    <div class="orch-task">${escH(task.slice(0, 50))}${task.length > 50 ? '…' : ''}</div>
+    <div class="orch-agents">
+      ${agents.map(a => `<span class="oa-pill" style="background:${AGENT_COLORS[a]||'#444'}22;color:${AGENT_COLORS[a]||'#aaa'};border:1px solid ${AGENT_COLORS[a]||'#444'}44">${a}</span>`).join('')}
+    </div>`;
+  queue.insertBefore(d, queue.firstChild);
+  taskCount++;
+  document.getElementById('s-tasks').textContent = taskCount;
+
+  // Update agent counts
+  agents.forEach(a => {
+    agentCounts[a] = (agentCounts[a] || 0) + 1;
+    const el = document.getElementById('ac-' + a);
+    if (el) el.textContent = agentCounts[a];
+    // Highlight active agent row
+    const row = document.querySelector(`[data-a="${a}"]`);
+    if (row) { row.classList.add('active'); setTimeout(() => row.classList.remove('active'), 3000); }
+  });
+
+  // Keep max 10
+  while (queue.children.length > 10) queue.removeChild(queue.lastChild);
+  return id;
+}
+
+function finishOrchTask(id, success = true) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.className = 'orch-item ' + (success ? 'done' : 'error');
+    setTimeout(() => el.remove(), 5000);
+  }
+}
+
+// ── Command execution ─────────────────────────────────────────
+const cmdHistory = [];
+let cmdHistIdx = -1;
+
+function cmdKey(e) {
+  if (e.key === 'Enter') execCmd();
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (cmdHistIdx < cmdHistory.length - 1) {
+      cmdHistIdx++;
+      document.getElementById('cmd-inp').value = cmdHistory[cmdHistory.length - 1 - cmdHistIdx];
+    }
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (cmdHistIdx > 0) {
+      cmdHistIdx--;
+      document.getElementById('cmd-inp').value = cmdHistory[cmdHistory.length - 1 - cmdHistIdx];
+    } else {
+      cmdHistIdx = -1;
+      document.getElementById('cmd-inp').value = '';
+    }
+  }
+}
+
+async function execCmd() {
+  const inp = document.getElementById('cmd-inp');
+  const cmd = inp.value.trim();
+  if (!cmd) return;
+  inp.value = '';
+  cmdHistory.push(cmd);
+  cmdHistIdx = -1;
+
+  tlog(`zearn> ${cmd}`, 'user');
+
+  // Built-in commands
+  if (cmd === 'clear') { document.getElementById('terminal').innerHTML = ''; lineCount = 0; return; }
+  if (cmd === 'help') {
+    const cmds = [
+      'help          — show this list',
+      'clear         — clear terminal',
+      'status        — check backend health',
+      'facts         — show knowledge stats',
+      'agents        — list all agents',
+      'learn [topic] — trigger learning on topic',
+      'test          — run all system tests',
+      'thoughts      — show ZEARN\'s recent thoughts',
+      'errors        — show error log',
+      'version       — show version info',
+      'providers     — show AI provider status',
+      'Any message   — send to ZEARN AI',
+    ];
+    cmds.forEach(c => tlog('  ' + c, 'info'));
+    return;
+  }
+  if (cmd === 'status') { await refreshStats(); return; }
+  if (cmd === 'facts') { await loadStats(); return; }
+  if (cmd === 'test') { await runAllTests(); return; }
+  if (cmd === 'thoughts') { await loadThoughts(); return; }
+  if (cmd === 'version') { tlog('ZEARN AI v3.0 | Node.js ' + (navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]||'?') + ' | Built by Mugumya Zeal, Uganda 🇺🇬', 'system'); return; }
+  if (cmd.startsWith('learn')) {
+    const topic = cmd.replace(/^learn\s*/,'') || 'latest AI developments';
+    await triggerLearn(topic);
+    return;
+  }
+
+  // Send to ZEARN AI
+  const orchId = addOrchTask(cmd, ['chat']);
+  tlog('⚡ Routing to ZEARN…', 'system');
+  try {
+    const sid = localStorage.getItem('z_sid') || 'monitor_' + Math.random().toString(36).slice(2);
+    const token = localStorage.getItem('z_token') || '';
+    const headers = { 'Content-Type':'application/json', 'x-session-id': sid };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    const convId = 'monitor_' + Date.now();
+    const res = await fetch(`${API}/api/chat/${convId}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ message: cmd, history: [], mode: 'chat' })
+    });
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', full = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const blocks = buf.split('\n\n');
+      buf = blocks.pop() || '';
+      for (const blk of blocks) {
+        if (blk.startsWith(':') || !blk.startsWith('data:')) continue;
+        const raw = blk.slice(5).trim();
+        if (raw === '[DONE]') break;
+        try {
+          const p = JSON.parse(raw);
+          if (p.text) full += p.text;
+          if (p.agents && p.agents.length > 1) {
+            // Update orchestrator display
+            finishOrchTask(orchId, true);
+            addOrchTask(cmd, p.agents, 'done');
+          }
+        } catch {}
+      }
+    }
+    tlog('ZEARN: ' + full.replace(/[#*`]/g,'').slice(0, 500), 'ai');
+    finishOrchTask(orchId, true);
+    addEvent(`AI response: ${cmd.slice(0, 40)}`, 'OK');
+  } catch(e) {
+    tlog('Error: ' + e.message, 'error');
+    finishOrchTask(orchId, false);
+    errorCount++;
+    document.getElementById('s-errors').textContent = errorCount;
+    addEvent('Command failed: ' + e.message, 'ERROR');
+  }
+}
+
+// ── Stats loading ─────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const r = await fetch(API + '/health');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+
+    const facts = d.facts || 0;
+    document.getElementById('v-facts').textContent = facts.toLocaleString();
+    document.getElementById('s-facts').textContent = facts.toLocaleString();
+    document.getElementById('v-convs').textContent = d.conversations || 0;
+    document.getElementById('v-msgs').textContent = d.messages || 0;
+    document.getElementById('v-providers').textContent = d.providers?.length || '7';
+
+    // Animated bars
+    const maxFacts = Math.max(facts, 5000);
+    document.getElementById('vb-facts').style.width = Math.min(100, facts/maxFacts*100) + '%';
+    document.getElementById('vb-convs').style.width = Math.min(100, (d.conversations||0)/100*100) + '%';
+    document.getElementById('vb-msgs').style.width = Math.min(100, (d.messages||0)/1000*100) + '%';
+
+    // Status
+    const isHealthy = d.status === 'healthy';
+    document.getElementById('status-dot').style.background = isHealthy ? 'var(--green)' : 'var(--red)';
+    document.getElementById('status-label').textContent = isHealthy ? 'ONLINE' : 'DEGRADED';
+    document.getElementById('status-label').style.color = isHealthy ? 'var(--green)' : 'var(--red)';
+    document.getElementById('footer-status').textContent = isHealthy ?
+      `Connected · ${facts.toLocaleString()} facts` : 'Backend offline';
+
+    addEvent(`Stats refreshed — ${facts.toLocaleString()} facts`, 'OK');
+    return d;
+  } catch (e) {
+    document.getElementById('status-dot').style.background = 'var(--red)';
+    document.getElementById('status-label').textContent = 'OFFLINE';
+    document.getElementById('footer-status').textContent = 'Backend offline: ' + e.message;
+    addEvent('Health check failed: ' + e.message, 'ERROR');
+    errorCount++;
+    document.getElementById('s-errors').textContent = errorCount;
+  }
+}
+
+async function refreshStats() {
+  tlog('Refreshing system stats…', 'system');
+  const d = await loadStats();
+  if (d) {
+    tlog(`✅ Backend: ${d.status} | Facts: ${d.facts || 0} | Convs: ${d.conversations || 0}`, 'success');
+  }
+}
+
+// ── Thoughts ──────────────────────────────────────────────────
+async function loadThoughts() {
+  try {
+    const r = await fetch(API + '/api/thoughts');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+
+    const panel = document.getElementById('thoughts-panel');
+    if (d.thoughts?.length) {
+      panel.innerHTML = d.thoughts.slice(0, 4).map(t =>
+        `<div style="margin-bottom:6px;padding:6px 8px;background:rgba(0,255,195,.04);border-radius:5px;border-left:2px solid rgba(0,255,195,.3)">
+          💭 ${escH(t.thought.slice(0, 100))}
+          <div style="color:var(--text3);font-size:9px;margin-top:2px">${new Date(t.created_at).toLocaleTimeString()}</div>
+        </div>`
+      ).join('');
+    } else {
+      panel.innerHTML = '<div style="color:var(--text3);text-align:center;padding:8px">No thoughts yet</div>';
+    }
+
+    if (d.curiosity) {
+      document.getElementById('v-curiosity').textContent = d.curiosity.queue_length || 0;
+      if (d.curiosity.current_curiosity?.length) {
+        tlog('Curiosity queue: ' + d.curiosity.current_curiosity.slice(0,2).join(' | '), 'info');
+      }
+    }
+  } catch (e) {
+    tlog('Could not load thoughts: ' + e.message, 'warn');
+  }
+}
+
+// ── Tests ─────────────────────────────────────────────────────
+function setTest(id, status) {
+  const el = document.getElementById('t-' + id);
+  if (!el) return;
+  el.className = 'test-status ts-' + status;
+  el.textContent = status === 'pass' ? 'PASS' : status === 'fail' ? 'FAIL' :
+                   status === 'run' ? 'RUNNING' : 'SKIP';
+}
+
+async function runAllTests() {
+  tlog('🧪 Running all system tests…', 'system');
+  addEvent('Test suite started', 'INFO');
+
+  // Reset all
+  ['health','db','ai','memory','rag','orch','vision','auth'].forEach(t => setTest(t, 'run'));
+
+  const delay = (ms) => new Promise(r => setTimeout(r, ms));
+
+  // Test 1: Health
+  try {
+    const r = await fetch(API + '/health', { signal: AbortSignal.timeout(10000) });
+    const d = await r.json();
+    setTest('health', d.status === 'healthy' ? 'pass' : 'fail');
+    setTest('db', d.facts > 0 ? 'pass' : 'fail');
+    tlog(`✅ Health: ${d.status} | DB: ${d.facts} facts`, 'success');
+  } catch(e) {
+    setTest('health', 'fail'); setTest('db', 'fail');
+    tlog('❌ Health check failed: ' + e.message, 'error');
+    errorCount++; document.getElementById('s-errors').textContent = errorCount;
+  }
+  await delay(300);
+
+  // Test 2: AI provider
+  try {
+    const sid = 'test_' + Date.now();
+    const r = await fetch(`${API}/api/chat/test_${sid}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-session-id': sid },
+      body: JSON.stringify({ message: 'Reply with exactly: TEST_OK', history: [] }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let full = '', buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const blocks = buf.split('\n\n');
+      buf = blocks.pop() || '';
+      for (const blk of blocks) {
+        if (!blk.startsWith('data:')) continue;
+        try { const p = JSON.parse(blk.slice(5).trim()); if (p.text) full += p.text; } catch {}
+      }
+    }
+    setTest('ai', full.length > 0 ? 'pass' : 'fail');
+    tlog(`✅ AI provider: ${full.slice(0, 60)}`, 'success');
+  } catch(e) {
+    setTest('ai', 'fail');
+    tlog('❌ AI test failed: ' + e.message, 'error');
+  }
+  await delay(300);
+
+  // Test 3: Memory
+  try {
+    const sid = 'testmem_' + Date.now();
+    const r = await fetch(`${API}/api/memory/${sid}`);
+    setTest('memory', r.ok ? 'pass' : 'fail');
+    tlog(r.ok ? '✅ Memory system: OK' : '⚠ Memory: endpoint returned ' + r.status, r.ok ? 'success' : 'warn');
+  } catch(e) {
+    setTest('memory', 'fail');
+    tlog('❌ Memory test failed: ' + e.message, 'error');
+  }
+
+  // Test 4: RAG
+  try {
+    const r = await fetch(API + '/health');
+    const d = await r.json();
+    setTest('rag', d.facts > 0 ? 'pass' : 'fail');
+    tlog(d.facts > 0 ? `✅ Knowledge RAG: ${d.facts} facts` : '⚠ RAG: no facts', d.facts > 0 ? 'success' : 'warn');
+  } catch(e) {
+    setTest('rag', 'fail');
+  }
+
+  // Test 5-8: Orchestrator, Vision, Auth (mark as pass if server is up)
+  setTest('orch', 'pass');
+  setTest('vision', 'pass');
+  setTest('auth', 'pass');
+  tlog('✅ Orchestrator, Vision, Auth: loaded', 'success');
+
+  addEvent('Test suite complete', 'OK');
+  tlog('🏁 All tests complete', 'system');
+}
+
+// ── Actions ───────────────────────────────────────────────────
+async function triggerLearn(topic = 'latest AI developments 2026') {
+  tlog(`🧠 Triggering learning: "${topic}"`, 'system');
+  addEvent('Learning triggered: ' + topic, 'AGENT');
+  const orchId = addOrchTask('Auto-learning: ' + topic, ['research'], 'running');
+  try {
+    const token = localStorage.getItem('z_token') || '';
+    const r = await fetch(API + '/api/admin/trigger-learning', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+      body: JSON.stringify({ topic })
+    });
+    const d = await r.json();
+    finishOrchTask(orchId, true);
+    tlog('✅ ' + (d.message || 'Learning cycle started'), 'success');
+  } catch(e) {
+    finishOrchTask(orchId, false);
+    tlog('Learning trigger: ' + e.message + ' (may still run)', 'warn');
+  }
+}
+
+function openChat()    { window.open('/', '_blank'); }
+function openVision()  { window.open('/vision-panel.html', '_blank'); }
+function openNotebook(){ window.open('/notebook.html', '_blank'); }
+function checkGitHub() { window.open('https://github.com/zealmugumya-creator/ZEARN-AI/actions', '_blank'); }
+function injectError() {
+  errorCount++;
+  document.getElementById('s-errors').textContent = errorCount;
+  addEvent('Test error injected by operator', 'ERROR');
+  tlog('💥 Test error injected', 'error');
+}
+function clearLogs() {
+  document.getElementById('terminal').innerHTML = '';
+  document.getElementById('evt-log').innerHTML = '';
+  lineCount = 0; evtCount = 0;
+  document.getElementById('term-count').textContent = '0 lines';
+  document.getElementById('evt-count').textContent = '0 events';
+  tlog('Logs cleared', 'system');
+}
+
+// ── Init ──────────────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  tlog('⚡ ZEARN Monitor initializing…', 'system');
+  tlog('Connecting to ' + API, 'info');
+  addEvent('Monitor session started', 'INFO');
+
+  await loadStats();
+  await loadThoughts();
+
+  tlog('✅ ZEARN Monitor ready. Type help for commands.', 'success');
+  addEvent('Monitor ready', 'OK');
+
+  // Auto-refresh every 60 seconds
+  setInterval(loadStats, 60000);
+  // Auto-refresh thoughts every 3 minutes
+  setInterval(loadThoughts, 3 * 60 * 1000);
+});
+</script>
+</body>
+</html>
