@@ -1068,18 +1068,6 @@ function enterApp(){
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show')}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show')}
 async function loadConvs(){
-<<<<<<< HEAD
-  try{const r=await fetch(API+'/api/conversations',{headers:H()});if(!r.ok)return;
-    const d=await r.json();convs=Array.isArray(d)?d:d.conversations||[];renderConvs();
-  }catch{}
-}
-function renderConvs(){
-  const el=document.getElementById('conv-list');
-  if(!convs.length){el.innerHTML='<div style="padding:8px 10px;font-size:10px;color:var(--muted);font-family:var(--mono)">No conversations yet</div>';return}
-  el.innerHTML=convs.map(c=>`<div class="conv-item ${c.id===convId?'active':''}" onclick="openConv('${c.id}','${escH(c.title||'Untitled')}')">
-    <span class="conv-title">${escH(c.title||'Untitled')}</span>
-    <button class="conv-del" onclick="event.stopPropagation();delConv('${c.id}')">✕</button></div>`).join('');
-=======
   try{const suffix=activeProjectId?'?projectId='+encodeURIComponent(activeProjectId):'';const r=await fetch(API+'/api/conversations'+suffix,{headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(`History request failed (${r.status})`);convs=await r.json();renderConvs()}catch(error){console.warn('[Chat] Conversation list unavailable:',error.message);const list=document.getElementById('conv-list');if(list&&!convs.length)list.innerHTML='<div class="conv-item">Conversation history is temporarily unavailable. Retry shortly.</div>'}
 }
 async function loadProjects(){
@@ -1144,7 +1132,6 @@ function renderConvs(){
   const el=document.getElementById('conv-list');
   const visible=activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs;
   el.innerHTML=visible.slice(0,30).map(c=>`<div class="conv-item${c.id===convId?' active':''}" onclick="openConv('${c.id}','${escH(c.title||'Untitled')}','${c.project_id||''}')">${escH((c.title||'Untitled').slice(0,36))}</div>`).join('');
->>>>>>> origin/main
 }
 async function openConv(id,title,projectId=null){
   const generation=++convLoadGeneration;
@@ -1155,67 +1142,6 @@ async function openConv(id,title,projectId=null){
   document.getElementById('welcome').style.display='none';
   const chat=document.getElementById('chat');chat.innerHTML='';
   try{
-<<<<<<< HEAD
-    if(ci){
-      const r=await fetch(API+'/api/vision/analyze',{method:'POST',headers:H(),body:JSON.stringify({image:ci,mimeType:cm,prompt:text})});
-      const d=await r.json().catch(()=>({}));
-      bubble.classList.remove('streaming');
-      if(!r.ok||!d.description){
-        bubble.innerHTML='<div class="msg-error">'+escH(d.error||'Image analysis failed — please try again.')+'</div>';
-        mlog('Vision failed: '+(d.error||r.status),'err');
-      } else {
-        bubble.innerHTML=renderMD(d.description);
-      }
-      addActions(wrap,bubble);busy=false;document.getElementById('send-btn').disabled=false;scrollBot();return;
-    }
-    let msg=text;
-    if(activeMode==='web'||activeMode==='research'){
-      try{const sr=await fetch(API+'/api/search',{method:'POST',headers:H(),body:JSON.stringify({query:text})});
-        const sd=await sr.json();
-        if(sd.results?.length){const ctx=sd.results.slice(0,5).map(r=>'- '+r.title+': '+r.snippet).join('\n');
-          msg=(activeMode==='research'?'[Think step by step]\n':'')+'[Web results:\n'+ctx+']\n\nAnswer: '+text;}
-      }catch{}
-    }
-    if(activeMode==='research')msg='[DEEP RESEARCH - Reason carefully, show your thinking step by step]\n\n'+msg;
-
-    let res,att=0;
-    while(att<3){
-      try{res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:msg,history:[],mode:activeMode}),signal:AbortSignal.timeout(90000)});break}
-      catch(e){att++;if(att>=3)throw e;setWake('Retrying ('+att+'/3)…','warn');await new Promise(r=>setTimeout(r,2000*att));}
-    }
-    if(!res?.ok){let em='Server '+res?.status;try{const ej=await res.json();if(ej.error)em=ej.error}catch{}throw new Error(em)}
-    wrap.querySelector('.thinking-bar')?.remove();
-
-    const ct=res.headers.get('content-type')||'';
-    let fullText='';
-    if(ct.includes('event-stream')||ct.includes('text/plain')){
-      const reader=res.body.getReader(),dec=new TextDecoder();
-      let buf='';bubble.textContent='';
-      while(true){const{value,done}=await reader.read();if(done)break;
-        buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';
-        for(const block of blocks){
-          if(!block.startsWith('data:'))continue;
-          const raw=block.slice(5).trim();if(raw==='[DONE]')break;
-          try{const p=JSON.parse(raw);
-            if(p.error){fullText=(p.error.includes('quota')||p.error.includes('429'))?'Switching AI providers — please wait a moment.':p.error;break}
-            const chunk=p.text??p.content??p.delta??p.choices?.[0]?.delta?.content??'';
-            if(chunk){fullText+=chunk;bubble.textContent=fullText;scrollBot()}
-            if(p.done||p.finished)break;
-          }catch{if(raw&&raw!=='[DONE]'){fullText+=raw;bubble.textContent=fullText;scrollBot()}}
-        }
-      }
-    } else {const d=await res.json();fullText=d.response||d.text||d.message||'';}
-
-    bubble.classList.remove('streaming');
-    if(fullText){bubble.innerHTML=renderMD(fullText);if(autoSpeak)speakText(fullText);}
-    else bubble.innerHTML='<span style="color:var(--muted)">No response — check Render logs & API keys</span>';
-    addActions(wrap,bubble);backendReady=true;mlog('Response OK','ok');
-  }catch(e){
-    wrap.querySelector('.thinking-bar')?.remove();bubble.classList.remove('streaming');
-    const um=e.message.includes('fetch')||e.message.includes('abort')?'Connection interrupted — please try again':'Something went wrong — please try again';
-    bubble.innerHTML='<div class="msg-error">'+um+'</div>';
-    mlog(e.message,'err');if(e.message.includes('fetch')){backendReady=false;startWakeUp();}
-=======
     const r=await fetch(API+'/api/conversations/'+id,{headers:H(),signal:AbortSignal.timeout(15000)});
     if(!r.ok&&generation===convLoadGeneration){addMsg('assistant',`Could not load this conversation (server returned ${r.status}). Your other chats have not been changed.`)}
     if(r.ok&&generation===convLoadGeneration){
@@ -1274,7 +1200,6 @@ async function recoverPendingConversation(id,generation,requestIds){
       pendingRecovery=false;document.getElementById('send-btn').disabled=busy;
       return;
     }catch{}
->>>>>>> origin/main
   }
   if(generation===convLoadGeneration&&convId===id){
     const progress=document.getElementById(typingId);if(progress)progress.remove();

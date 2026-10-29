@@ -36,8 +36,12 @@ export function buildSelfModel({
 } = {}) {
   const providerList = Array.isArray(providers) ? providers : [];
   const configured = providerList.filter(p => p.configured);
-  const ready = configured.filter(p => p.status === 'ready');
+  // aiProviders reports 'configured'/'tested-ok'; tests and future adapters may
+  // report 'ready'. All three mean the provider can serve a request now.
+  const READY_STATUSES = new Set(['ready', 'configured', 'tested-ok']);
+  const ready = configured.filter(p => READY_STATUSES.has(p.status));
   const cooling = configured.filter(p => p.status === 'cooldown').map(p => p.name);
+  const failing = configured.filter(p => p.status === 'test-failed').map(p => p.name);
   const missing = providerList.filter(p => !p.configured).map(p => p.name);
   const capabilities = modelCapabilities(models);
 
@@ -61,6 +65,13 @@ export function buildSelfModel({
       code: 'providers-cooling',
       severity: 'warning',
       detail: `Temporarily cooling down: ${cooling.join(', ')}.`,
+    });
+  }
+  if (failing.length > 0) {
+    limitations.push({
+      code: 'providers-failing-tests',
+      severity: 'warning',
+      detail: `Configured but failing their last test: ${failing.join(', ')}.`,
     });
   }
   if (!capabilities.vision) {

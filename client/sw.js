@@ -6,14 +6,9 @@
  * The version string is updated on every deploy via fix.cjs.
  */
 
-<<<<<<< HEAD
-const CACHE = 'zearn-v9';
-const STATIC = ['/index.html', '/manifest.json', '/offline.html'];
-=======
 // SW_VERSION is injected by fix.cjs on every build — forces SW update
 const SW_VERSION = 'zearn-v4-mrkhaa6w';
 const CACHE_NAME = SW_VERSION;
->>>>>>> origin/main
 
 // ── Install: skip waiting immediately so new SW activates right away ──
 self.addEventListener('install', () => self.skipWaiting());

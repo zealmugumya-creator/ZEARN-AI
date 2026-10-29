@@ -97,12 +97,6 @@ export async function embedText(text) {
   const base = EMBED_URL.replace(/\/+$/, '');
   const input = String(text || '').slice(0, 8000);
   try {
-<<<<<<< HEAD
-    const { response } = await callAIFn(
-      'Extract 4-6 specific, factual, self-contained sentences from this text. Each must be independently meaningful. Return ONLY the facts, one per line, starting with -:',
-      combined.slice(0, 2500),
-      []
-=======
     const r = await fetch(`${base}/api/embeddings`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: EMBED_MODEL, prompt: input }),
@@ -173,7 +167,6 @@ async function vectorSearch(query, limit) {
        FROM knowledge WHERE embedding IS NOT NULL AND COALESCE(source, '') <> 'self-reflection'
        ORDER BY embedding <=> $1 LIMIT $2`,
       [toVectorLiteral(vec), limit]
->>>>>>> origin/main
     );
     return r.rows;
   } catch (e) {
@@ -229,6 +222,8 @@ export async function setupKnowledgeTables() {
     ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS category   TEXT DEFAULT 'general';
     ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS confidence FLOAT DEFAULT 0.8;
     ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+    ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS verified   BOOLEAN DEFAULT TRUE;
+    ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS evidence   TEXT;
   `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (columns):', e.message));
 
   // 3. De-duplicate existing rows BEFORE adding the unique constraint —
@@ -348,60 +343,6 @@ export async function loadKnowledgeFiles() {
 
     const filepath = path.join(knowledgeDir, filename);
     try {
-<<<<<<< HEAD
-      const result = await pool.query(
-        `INSERT INTO knowledge (fact, source, confidence, category, verified, evidence)
-         VALUES ($1, $2, $3, $4, false, $5)
-         ON CONFLICT (fact) DO NOTHING
-         RETURNING id`,
-        [fact, `web:${topic}`, 0.75, 'auto-learned', 'web text; unreviewed']
-      );
-      if (result.rows.length) stored++;
-    } catch {}
-  }
-
-  console.log(`[AutoLearn] ✅ "${topic}" → ${stored} new facts stored`);
-  return stored;
-}
-
-// ── RAG: retrieve relevant knowledge ─────────────────────────
-// Returns structured rows so callers can merge both retrievers and budget the
-// result. Kept separate from formatting for that reason.
-export async function retrieveKnowledgeFacts(question, limit = 5) {
-  try {
-    // Extract keywords (words > 3 chars, not stopwords)
-    const stopwords = new Set(['what','this','that','with','from','have','they','will','your','about','which','when','were','there','their','then','than','more','also','into']);
-    const words = String(question || '').toLowerCase()
-      .replace(/[^a-z\s]/g, ' ')
-      .split(/\s+/)
-      .filter(w => w.length > 3 && !stopwords.has(w));
-
-    if (!words.length) return [];
-
-    // Search using PostgreSQL text search
-    const searchQuery = words.slice(0, 6).join(' | ');
-    const result = await pool.query(
-      `SELECT fact, category, confidence
-       FROM knowledge
-       WHERE to_tsvector('english', fact) @@ to_tsquery('english', $1)
-         AND verified IS NOT FALSE
-       ORDER BY confidence DESC, times_used DESC
-       LIMIT $2`,
-      [searchQuery.replace(/[^a-z|\s]/g, ''), limit]
-    ).catch(() => ({ rows: [] }));
-
-    if (!result.rows.length) return [];
-
-    // Mark as used
-    const facts = result.rows.map(r => r.fact);
-    await pool.query(
-      'UPDATE knowledge SET times_used = times_used + 1 WHERE fact = ANY($1)',
-      [facts]
-    ).catch(() => {});
-
-    return result.rows;
-  } catch {
-=======
       const raw = fs.readFileSync(filepath, 'utf8');
       let parsed;
       try {
@@ -502,6 +443,7 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
                 ts_rank_cd(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
          FROM knowledge
          WHERE COALESCE(source, '') <> 'self-reflection'
+           AND verified IS NOT FALSE
            AND to_tsvector('english', fact) @@ to_tsquery('english', $1)
          ORDER BY rank * (0.5 + confidence) DESC
          LIMIT $2`,
@@ -515,7 +457,7 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
       const params = words.map(w => `%${w}%`);
       result = await pool.query(
         `SELECT fact, source, category, confidence, (${scoreExpr}) AS rank
-         FROM knowledge WHERE COALESCE(source, '') <> 'self-reflection' AND (${conditions})
+         FROM knowledge WHERE COALESCE(source, '') <> 'self-reflection' AND verified IS NOT FALSE AND (${conditions})
          ORDER BY rank DESC, confidence DESC LIMIT ${limit}`,
         params
       );
@@ -523,7 +465,6 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
     return result.rows.slice(0, limit);
   } catch (e) {
     console.error('[KnowledgeLoader] RAG error:', e.message);
->>>>>>> origin/main
     return [];
   }
 }
@@ -536,20 +477,6 @@ export async function storeFact(fact, source = 'manual', confidence = 0.8, categ
   const p = await ensurePool();
   if (!p || !fact) return false;
   try {
-<<<<<<< HEAD
-    const total = await pool.query('SELECT COUNT(*) FROM knowledge');
-    const verified = await pool.query('SELECT COUNT(*) FROM knowledge WHERE verified IS NOT FALSE');
-    const byCategory = await pool.query(
-      'SELECT category, COUNT(*) as cnt FROM knowledge GROUP BY category ORDER BY cnt DESC LIMIT 10'
-    );
-    return {
-      total: parseInt(total.rows[0].count),
-      verified: parseInt(verified.rows[0].count),
-      quarantined: parseInt(total.rows[0].count) - parseInt(verified.rows[0].count),
-      categories: byCategory.rows
-    };
-  } catch { return { total: 0, verified: 0, quarantined: 0, categories: [] }; }
-=======
     await p.query(
       `INSERT INTO knowledge (fact, source, category, confidence)
        VALUES ($1, $2, $3, $4)
@@ -570,7 +497,28 @@ export async function countFacts() {
     const r = await p.query('SELECT COUNT(*) FROM knowledge');
     return parseInt(r.rows[0].count, 10);
   } catch { return 0; }
->>>>>>> origin/main
+}
+
+export async function getKnowledgeStats() {
+  const p = await ensurePool();
+  if (!p) return { total: 0, verified: 0, quarantined: 0, categories: [] };
+  try {
+    const total = await p.query('SELECT COUNT(*) FROM knowledge');
+    const verified = await p.query('SELECT COUNT(*) FROM knowledge WHERE verified IS NOT FALSE');
+    const byCategory = await p.query(
+      'SELECT category, COUNT(*) as cnt FROM knowledge GROUP BY category ORDER BY cnt DESC LIMIT 10'
+    );
+    const totalCount = parseInt(total.rows[0].count, 10);
+    const verifiedCount = parseInt(verified.rows[0].count, 10);
+    return {
+      total: totalCount,
+      verified: verifiedCount,
+      quarantined: totalCount - verifiedCount,
+      categories: byCategory.rows,
+    };
+  } catch {
+    return { total: 0, verified: 0, quarantined: 0, categories: [] };
+  }
 }
 
 export { pool };

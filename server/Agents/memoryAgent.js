@@ -36,12 +36,6 @@ export const MemoryAgent = {
     try {
       const importance = 0.8;
       await pool.query(
-<<<<<<< HEAD
-        `INSERT INTO episodic_memory (session_id, summary, user_message, importance_score) VALUES ($1,$2,$3,$4)`,
-        ["agent-system", `Query: ${query.substring(0,100)}`, query.substring(0,500), importance]
-      ).catch(() => {});
-    } catch { }
-=======
         `INSERT INTO episodic_memory (session_id, summary, user_message, ai_response, importance_score)
          VALUES ($1,$2,$3,$4,$5)`,
         [sessionId, `Query: ${query.substring(0,100)}`, query.substring(0,500), response.substring(0,1000), importance]
@@ -51,6 +45,5 @@ export const MemoryAgent = {
       console.warn('[MemoryAgent] Episodic memory write failed:', error.message);
       return false;
     }
->>>>>>> origin/main
   }
 };
