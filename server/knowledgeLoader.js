@@ -251,7 +251,7 @@ export async function runLearningCycle(callAIFn) {
   // Use AI to extract clean facts
   let facts = [];
   try {
-    const response = await callAIFn(
+    const { response } = await callAIFn(
       'Extract 4-6 specific, factual, self-contained sentences from this text. Each must be independently meaningful. Return ONLY the facts, one per line, starting with -:',
       combined.slice(0, 2500),
       []
@@ -269,11 +269,11 @@ export async function runLearningCycle(callAIFn) {
   for (const fact of facts) {
     try {
       const result = await pool.query(
-        `INSERT INTO knowledge (fact, source, confidence, category)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO knowledge (fact, source, confidence, category, verified, evidence)
+         VALUES ($1, $2, $3, $4, false, $5)
          ON CONFLICT (fact) DO NOTHING
          RETURNING id`,
-        [fact, `web:${topic}`, 0.75, 'auto-learned']
+        [fact, `web:${topic}`, 0.75, 'auto-learned', 'web text; unreviewed']
       );
       if (result.rows.length) stored++;
     } catch {}
@@ -284,16 +284,18 @@ export async function runLearningCycle(callAIFn) {
 }
 
 // ── RAG: retrieve relevant knowledge ─────────────────────────
-export async function retrieveRelevantKnowledge(question, limit = 5) {
+// Returns structured rows so callers can merge both retrievers and budget the
+// result. Kept separate from formatting for that reason.
+export async function retrieveKnowledgeFacts(question, limit = 5) {
   try {
     // Extract keywords (words > 3 chars, not stopwords)
     const stopwords = new Set(['what','this','that','with','from','have','they','will','your','about','which','when','were','there','their','then','than','more','also','into']);
-    const words = question.toLowerCase()
+    const words = String(question || '').toLowerCase()
       .replace(/[^a-z\s]/g, ' ')
       .split(/\s+/)
       .filter(w => w.length > 3 && !stopwords.has(w));
 
-    if (!words.length) return '';
+    if (!words.length) return [];
 
     // Search using PostgreSQL text search
     const searchQuery = words.slice(0, 6).join(' | ');
@@ -301,12 +303,13 @@ export async function retrieveRelevantKnowledge(question, limit = 5) {
       `SELECT fact, category, confidence
        FROM knowledge
        WHERE to_tsvector('english', fact) @@ to_tsquery('english', $1)
+         AND verified IS NOT FALSE
        ORDER BY confidence DESC, times_used DESC
        LIMIT $2`,
       [searchQuery.replace(/[^a-z|\s]/g, ''), limit]
     ).catch(() => ({ rows: [] }));
 
-    if (!result.rows.length) return '';
+    if (!result.rows.length) return [];
 
     // Mark as used
     const facts = result.rows.map(r => r.fact);
@@ -315,9 +318,9 @@ export async function retrieveRelevantKnowledge(question, limit = 5) {
       [facts]
     ).catch(() => {});
 
-    return `\n[ZEARN KNOWLEDGE BASE]\n${facts.map((f,i) => `${i+1}. ${f}`).join('\n')}\n`;
+    return result.rows;
   } catch {
-    return '';
+    return [];
   }
 }
 
@@ -325,14 +328,17 @@ export async function retrieveRelevantKnowledge(question, limit = 5) {
 export async function getKnowledgeStats() {
   try {
     const total = await pool.query('SELECT COUNT(*) FROM knowledge');
+    const verified = await pool.query('SELECT COUNT(*) FROM knowledge WHERE verified IS NOT FALSE');
     const byCategory = await pool.query(
       'SELECT category, COUNT(*) as cnt FROM knowledge GROUP BY category ORDER BY cnt DESC LIMIT 10'
     );
     return {
       total: parseInt(total.rows[0].count),
+      verified: parseInt(verified.rows[0].count),
+      quarantined: parseInt(total.rows[0].count) - parseInt(verified.rows[0].count),
       categories: byCategory.rows
     };
-  } catch { return { total: 0, categories: [] }; }
+  } catch { return { total: 0, verified: 0, quarantined: 0, categories: [] }; }
 }
 
 export { pool };

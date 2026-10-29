@@ -5,12 +5,13 @@
 
 import { AGENT_PROMPTS, AGENT_CONFIG } from './agentPrompts.js';
 import { callAI } from './aiProviders.js';
+import { intentForQuery } from './queryClassifier.js';
 
-const VALID_INTENTS = ['coder','debugger','security','architect','researcher','writer','systems','analyst','uganda','general'];
+export const VALID_INTENTS = ['coder','debugger','security','architect','researcher','writer','systems','analyst','uganda','general'];
 
 // Simple keyword pre-classifier (instant, no API call needed for obvious cases)
-function quickClassify(message) {
-  const m = message.toLowerCase();
+export function quickClassify(message) {
+  const m = String(message || '').toLowerCase();
   // Code keywords
   if (/\b(write code|build|create a function|implement|npm|pip install|import|export|async|await|useState|useEffect|class |def |fn |pub fn)\b/.test(m)) return 'coder';
   // Debug keywords
@@ -32,27 +33,49 @@ function quickClassify(message) {
   return null; // needs AI classification
 }
 
-export async function routeMessage(userMessage) {
-  // Try quick keyword classify first (0ms)
-  let intent = quickClassify(userMessage);
+/**
+ * Deterministic routing: the fast keyword list first, then the orchestrator's
+ * broader signal rules. Both are free, so an AI classification call is only
+ * spent when neither layer recognises the request.
+ */
+export function deterministicIntent(message) {
+  return quickClassify(message) || intentForQuery(message);
+}
+
+async function classifyWithModel(userMessage) {
+  try {
+    const { response: result } = await callAI(
+      AGENT_PROMPTS.orchestrator,
+      userMessage.slice(0, 400),
+      []
+    );
+    const classified = String(result || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+    return VALID_INTENTS.includes(classified) ? classified : 'general';
+  } catch {
+    return 'general';
+  }
+}
+
+// options.classify lets tests supply a classifier instead of calling a provider.
+export async function routeMessage(userMessage, options = {}) {
+  const message = String(userMessage || '');
+  let intent = deterministicIntent(message);
+
+  // Very short replies ("Finance", "Everything", "continue") are follow-ups to
+  // the previous turn, not new topics. Reuse the active specialist.
+  const wordCount = message.trim().split(/\s+/).filter(Boolean).length;
+  if (!intent && wordCount <= 3 && VALID_INTENTS.includes(options.previousAgent)) {
+    intent = options.previousAgent;
+  }
 
   // Fall back to AI classification for ambiguous messages
   if (!intent) {
-    try {
-      const result = await callAI(
-        AGENT_PROMPTS.orchestrator,
-        userMessage.slice(0, 400),
-        []
-      );
-      const classified = result.trim().toLowerCase().replace(/[^a-z]/g, '');
-      intent = VALID_INTENTS.includes(classified) ? classified : 'general';
-    } catch {
-      intent = 'general';
-    }
+    intent = await (options.classify || classifyWithModel)(message);
+    if (!VALID_INTENTS.includes(intent)) intent = 'general';
   }
 
   const config = AGENT_CONFIG[intent] || AGENT_CONFIG.general;
-  console.log(`[Router] "${userMessage.slice(0,40)}…" → ${intent} (${config.provider})`);
+  console.log(`[Router] "${message.slice(0,40)}…" → ${intent} (${config.provider})`);
 
   return {
     intent,

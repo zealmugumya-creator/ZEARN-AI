@@ -1,7 +1,7 @@
 // sw.js — ZEARN AI Service Worker v8.0
 // Offline support + push notifications + cache management
 
-const CACHE = 'zearn-v8';
+const CACHE = 'zearn-v9';
 const STATIC = ['/index.html', '/manifest.json', '/offline.html'];
 
 // Install — cache static assets

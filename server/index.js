@@ -18,10 +18,24 @@ import { v4 as uuidv4 } from 'uuid';
 import rateLimit from 'express-rate-limit';
 import { callAI, getProviderStatus } from './aiProviders.js';
 import { routeMessage } from './agentRouter.js';
+import { getModelCatalog, routeModels } from './modelRegistry.js';
+import { requestSession, canAccessConversation } from './sessionIdentity.js';
+import {
+  composeHistory,
+  buildEarlierSummary,
+  buildMemorySuffix,
+} from './conversationMemory.js';
 import {
   ensureKnowledgeTable, loadKnowledgeFiles, runLearningCycle,
-  retrieveRelevantKnowledge, getKnowledgeStats
+  retrieveKnowledgeFacts, getKnowledgeStats
 } from './knowledgeLoader.js';
+import { composeChatPrompt } from './promptBudget.js';
+import { mergeKnowledgeFacts, formatKnowledge, safeRetrieve } from './retrieval.js';
+import { rankKnowledge } from './retrievalRank.js';
+import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
+import { CORPUS, CASES } from './eval/retrievalCases.js';
+import { evaluateRanker } from './eval/retrievalEval.js';
+import { buildSelfModel } from './selfModel.js';
 import {
   setupAuthTables, registerUser, loginUser, getMe, requireAuth, optionalAuth
 } from './auth.js';
@@ -29,6 +43,9 @@ import {
 dotenv.config();
 
 const app = express();
+// Render/Railway terminate TLS at one proxy hop; without this every guest
+// shares the proxy's IP and therefore one combined rate-limit bucket.
+app.set('trust proxy', 1);
 // FIX: Allow file:// origin (null) so zearn-simple.html works
 const corsOptions = {
   origin: (origin, cb) => cb(null, true),
@@ -37,9 +54,23 @@ const corsOptions = {
   exposedHeaders: ['x-session-id'],
   credentials: true,
 };
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  }
+  next();
+});
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '50mb' }));
+// Resolve a JWT for every request without rejecting guests. Identity is used by
+// rate limiting and ownership checks, never trusted from the browser header.
+app.use(optionalAuth);
 
 // ── Database ──────────────────────────────────────────────────
 const { Pool } = pg;
@@ -109,6 +140,8 @@ async function runMigrations() {
       confidence REAL DEFAULT 1.0,
       category TEXT DEFAULT 'general',
       times_used INTEGER DEFAULT 0,
+      verified BOOLEAN DEFAULT true,
+      evidence TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW(),
       updated_at TIMESTAMPTZ DEFAULT NOW()
     );
@@ -136,7 +169,17 @@ async function runMigrations() {
       facts_learned INTEGER DEFAULT 0,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id BIGSERIAL PRIMARY KEY,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target TEXT,
+      metadata JSONB,
+      ip TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
     CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
+    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_knowledge_cat ON knowledge(category);
     CREATE INDEX IF NOT EXISTS idx_knowledge_conf ON knowledge(confidence DESC);
     CREATE INDEX IF NOT EXISTS idx_knowledge_src ON knowledge(source);
@@ -146,6 +189,10 @@ async function runMigrations() {
   await pool.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS session_id TEXT`).catch(()=>{});
   await pool.query(`ALTER TABLE messages ADD COLUMN IF NOT EXISTS agent TEXT`).catch(()=>{});
   await pool.query(`ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS times_used INTEGER DEFAULT 0`).catch(()=>{});
+  // Existing rows were curated or reviewed before provenance existed, so they
+  // stay retrievable. New machine-derived facts are written with verified=false.
+  await pool.query(`ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS verified BOOLEAN DEFAULT true`).catch(()=>{});
+  await pool.query(`ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS evidence TEXT`).catch(()=>{});
   console.log('✅ Migrations complete');
 }
 
@@ -206,14 +253,14 @@ async function retrieveKnowledge(query, limit = 15) {
       : `confidence DESC`;
 
     const result = await pool.query(
-      `SELECT fact, confidence, category FROM knowledge WHERE ${conditions} ORDER BY ${orderBy} LIMIT ${limit}`,
+      `SELECT fact, confidence, category FROM knowledge WHERE (${conditions}) AND verified IS NOT FALSE ORDER BY ${orderBy} LIMIT ${limit}`,
       params
     );
 
     // Fallback: if nothing matched keywords, do a broader category search
     if (result.rows.length === 0 && boostedCategories) {
       const fallback = await pool.query(
-        `SELECT fact, confidence, category FROM knowledge WHERE category IN ${boostedCategories} ORDER BY confidence DESC LIMIT ${limit}`
+        `SELECT fact, confidence, category FROM knowledge WHERE category IN ${boostedCategories} AND verified IS NOT FALSE ORDER BY confidence DESC LIMIT ${limit}`
       );
       return fallback.rows;
     }
@@ -232,13 +279,14 @@ async function getWorkingMemory(sessionId) {
   } catch { return {}; }
 }
 
-async function updateWorkingMemory(sessionId, userMessage) {
+async function updateWorkingMemory(sessionId, userMessage, agent) {
   try {
     const ctx = await getWorkingMemory(sessionId);
     const topics = userMessage.toLowerCase().split(/\s+/).filter(w => w.length > 4).slice(0, 5);
     ctx.recent_topics = [...(ctx.recent_topics || []), ...topics].slice(-20);
     ctx.message_count = (ctx.message_count || 0) + 1;
     ctx.last_message = userMessage.substring(0, 200);
+    if (agent) ctx.current_agent = agent;
 
     await pool.query(
       `INSERT INTO working_memory (session_id, context, last_updated) VALUES ($1, $2, NOW())
@@ -248,13 +296,73 @@ async function updateWorkingMemory(sessionId, userMessage) {
   } catch {}
 }
 
+// ── Conversation ownership ───────────────────────────────────
+async function findOwnedConversation(id, sessionId) {
+  try {
+    const r = await pool.query('SELECT id, session_id FROM conversations WHERE id = $1', [id]);
+    if (r.rows.length === 0) return { ok: false, status: 404 };
+    if (!canAccessConversation(r.rows[0].session_id, sessionId)) return { ok: false, status: 403 };
+    return { ok: true, row: r.rows[0] };
+  } catch {
+    // Do not take chat down when the database hiccups; ownership is
+    // re-checked on the next successful request.
+    return { ok: true, unavailable: true };
+  }
+}
+
+async function loadConversationMessages(conversationId) {
+  try {
+    const r = await pool.query(
+      `SELECT role, content FROM (
+         SELECT role, content, created_at FROM messages
+         WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 60
+       ) recent ORDER BY created_at ASC`,
+      [conversationId]
+    );
+    return r.rows;
+  } catch {
+    return [];
+  }
+}
+
+// Agent intent → model-registry task. Keeps routing honest: a coding request
+// is not sent to a general-only model while a code-capable one is configured.
+function taskForIntent(intent) {
+  if (['coder', 'debugger', 'security', 'architect'].includes(intent)) return 'code';
+  if (['researcher', 'analyst', 'systems'].includes(intent)) return 'reasoning';
+  if (intent === 'writer') return 'long-context';
+  return 'general';
+}
+
 // ── Rate limiting ─────────────────────────────────────────────
-const chatLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 500 });
-const adminLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
+// Signed-in users are limited per account, so one busy network cannot exhaust
+// another user's quota. Guests stay on the default IP limit because their
+// session id is client-generated and therefore rotatable.
+const rateLimitKey = (req) => (req.user?.id ? `user:${req.user.id}` : req.ip);
+const chatLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 500, keyGenerator: rateLimitKey });
+const adminLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, keyGenerator: rateLimitKey });
+
+// Audit trail for privileged and destructive operations. Never stores header
+// values, because the admin token itself must not end up in the database.
+function writeAudit(req, action, target = null, metadata = null) {
+  const isAdmin = Boolean(req.headers['x-admin-token'] || req.headers['x-admin-key']);
+  const actor = isAdmin ? 'admin-token' : (req.user?.id ? `user:${req.user.id}` : 'anonymous');
+  pool.query(
+    'INSERT INTO audit_log (actor, action, target, metadata, ip) VALUES ($1, $2, $3, $4, $5)',
+    [actor, action, target, metadata ? JSON.stringify(metadata) : null, req.ip]
+  ).catch(() => {});
+}
+
 const verifyAdmin = (req, res, next) => {
-  if (req.headers['x-admin-token'] !== process.env.ADMIN_TOKEN) {
+  const provided = req.headers['x-admin-token'] || req.headers['x-admin-key'];
+  if (!process.env.ADMIN_TOKEN || provided !== process.env.ADMIN_TOKEN) {
     return res.status(403).json({ error: 'Unauthorized' });
   }
+  res.on('finish', () => {
+    if (res.statusCode < 400) {
+      writeAudit(req, `${req.method} ${req.originalUrl.split('?')[0]}`);
+    }
+  });
   next();
 };
 
@@ -268,8 +376,8 @@ pool.query(`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS session_id TEXT`)
 
 app.get('/api/conversations', async (req, res) => {
   try {
-    const sessionId = req.headers['x-session-id'] || req.query.session_id;
-    if (!sessionId) return res.json([]); // no session = no convos shown
+    const sessionId = requestSession(req, req.query);
+    if (sessionId === 'anonymous') return res.json([]); // no identity = no convos shown
     const r = await pool.query(
       'SELECT id, title, created_at, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
       [sessionId]
@@ -280,6 +388,8 @@ app.get('/api/conversations', async (req, res) => {
 
 app.get('/api/conversations/:id', async (req, res) => {
   try {
+    const access = await findOwnedConversation(req.params.id, requestSession(req));
+    if (!access.ok) return res.status(access.status).json({ error: access.status === 403 ? 'Forbidden' : 'Not found' });
     const conv = await pool.query('SELECT * FROM conversations WHERE id = $1', [req.params.id]);
     if (!conv.rows.length) return res.status(404).json({ error: 'Not found' });
     const msgs = await pool.query('SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC', [req.params.id]);
@@ -290,7 +400,7 @@ app.get('/api/conversations/:id', async (req, res) => {
 app.post('/api/conversations', async (req, res) => {
   try {
     const id = uuidv4();
-    const sessionId = req.headers['x-session-id'] || req.body.session_id || 'anonymous';
+    const sessionId = requestSession(req, req.body);
     await pool.query(
       'INSERT INTO conversations (id, title, session_id) VALUES ($1, $2, $3)',
       [id, req.body.title || 'New conversation', sessionId]
@@ -301,6 +411,8 @@ app.post('/api/conversations', async (req, res) => {
 
 app.patch('/api/conversations/:id', async (req, res) => {
   try {
+    const access = await findOwnedConversation(req.params.id, requestSession(req, req.body));
+    if (!access.ok) return res.status(access.status).json({ error: access.status === 403 ? 'Forbidden' : 'Not found' });
     await pool.query('UPDATE conversations SET title = $1, updated_at = NOW() WHERE id = $2', [req.body.title, req.params.id]);
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -308,7 +420,10 @@ app.patch('/api/conversations/:id', async (req, res) => {
 
 app.delete('/api/conversations/:id', async (req, res) => {
   try {
+    const access = await findOwnedConversation(req.params.id, requestSession(req, req.body));
+    if (!access.ok) return res.status(access.status).json({ error: access.status === 403 ? 'Forbidden' : 'Not found' });
     await pool.query('DELETE FROM conversations WHERE id = $1', [req.params.id]);
+    writeAudit(req, 'conversation.delete', req.params.id);
     res.status(204).send();
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -318,8 +433,19 @@ app.delete('/api/conversations/:id', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   const { conversationId } = req.params;
-  const { message, history = [], temperature = 0.4, topP = 0.95, sessionId } = req.body;
-  const sid = sessionId || conversationId;
+  const { message, history: clientHistory = [], temperature = 0.4, topP = 0.95 } = req.body;
+
+  const access = await findOwnedConversation(conversationId, requestSession(req, req.body));
+  if (!access.ok) {
+    return res.status(access.status).json({
+      error: access.status === 403
+        ? 'This conversation belongs to another session.'
+        : 'Conversation not found.',
+    });
+  }
+
+  // Working memory is scoped to the conversation, not just the browser session.
+  const memoryId = conversationId;
 
   // Set up SSE streaming first so errors can be streamed back
   res.setHeader('Content-Type', 'text/event-stream');
@@ -336,45 +462,73 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
   // Clean up heartbeat if client disconnects early
   req.on('close', () => clearInterval(heartbeat));
 
+  // Counts and timings only; startTurn never stores the message text.
+  const trace = startTurn(message);
+
   try {
+    // Load memory BEFORE saving the new turn, otherwise the current message is
+    // duplicated and the earlier context is lost.
+    const contextStarted = Date.now();
+    let workingMemory = {};
+    try { workingMemory = await getWorkingMemory(memoryId); } catch {}
+    const dbRows = await loadConversationMessages(conversationId);
+    const history = composeHistory(dbRows, clientHistory, 24);
+    const earlierSummary = buildEarlierSummary(dbRows, 24);
+    addStep(trace, 'context', Date.now() - contextStarted, { historyTurns: history.length });
+
     // Save user message (non-blocking)
     pool.query('INSERT INTO messages (id, conversation_id, role, content) VALUES ($1, $2, $3, $4)',
       [uuidv4(), conversationId, 'user', message]).catch(() => {});
 
-    // Get working memory (non-blocking, don't crash if fails)
-    updateWorkingMemory(sid, message).catch(() => {});
-
-    // RAG knowledge retrieval (safe - returns '' on error)
-    let ragContext = '';
-    try {
-      const knowledgeResults = await retrieveKnowledge(message, 8);
-      if (knowledgeResults.length > 0) {
-        ragContext = '\n[Relevant knowledge from Zearn memory:\n' +
-          knowledgeResults.map(k => `• [${k.category}] ${k.fact}`).join('\n') + ']\n';
-      }
-    } catch {}
+    // Two retrievers (keyword ILIKE + full-text) overlap heavily. Merge first
+    // so duplicate facts do not consume the knowledge budget.
+    const retrieveStarted = Date.now();
+    const [keywordHits, fullTextHits] = await Promise.all([
+      safeRetrieve(() => retrieveKnowledge(message, 8), []),
+      safeRetrieve(() => retrieveKnowledgeFacts(message, 5), []),
+    ]);
+    const mergedKnowledge = mergeKnowledgeFacts(keywordHits, fullTextHits, 12);
+    const knowledgeRows = rankKnowledge(mergedKnowledge, message, { limit: 10 });
+    const ragContext = formatKnowledge(knowledgeRows);
+    addStep(trace, 'retrieve', Date.now() - retrieveStarted, {
+      candidates: mergedKnowledge.length,
+      facts: knowledgeRows.length,
+    });
 
     // ── Route to the right agent ──────────────────────────────
-    let agentPrompt, preferredProvider, intent;
+    const routeStarted = Date.now();
+    let agentPrompt, intent;
     try {
-      const routed = await routeMessage(message);
+      const routed = await routeMessage(message, { previousAgent: workingMemory.current_agent });
       agentPrompt = routed.systemPrompt;
-      preferredProvider = routed.preferredProvider;
       intent = routed.intent;
-      console.log(`[Chat] Agent: ${intent} | Provider: ${preferredProvider}`);
+      console.log(`[Chat] Agent: ${intent} | Task: ${taskForIntent(intent)}`);
     } catch {
-      agentPrompt = buildSystemPrompt(ragContext);
-      preferredProvider = 'groq';
+      // RAG is appended by the budget composer, so it must not be embedded twice.
+      agentPrompt = buildSystemPrompt();
       intent = 'general';
     }
+    addStep(trace, 'route', Date.now() - routeStarted, { intent });
 
-    // Extra RAG from knowledgeLoader
-    let extraKnowledge = '';
-    try { extraKnowledge = await retrieveRelevantKnowledge(message, 5); } catch {}
+    updateWorkingMemory(memoryId, message, intent).catch(() => {});
 
-    const systemPrompt = agentPrompt + ragContext + extraKnowledge;
+    const memorySuffix = buildMemorySuffix({ summary: earlierSummary, workingMemory });
+    const budgeted = composeChatPrompt({ agentPrompt, ragContext, memorySuffix });
+    const systemPrompt = budgeted.prompt;
+    addStep(trace, 'compose', 0, {
+      chars: budgeted.totalChars,
+      tokens: budgeted.tokens,
+      sections: budgeted.sections.length,
+      truncated: budgeted.sections.filter(s => s.truncated).length,
+    });
+    console.log(`[Prompt] ${budgeted.totalChars} chars ≈ ${budgeted.tokens} tokens | ` +
+      budgeted.sections.map(s => `${s.name}:${s.keptChars}${s.truncated ? '✂' : ''}`).join(' '));
 
-    const { response: fullResponse, provider } = await callAI(systemPrompt, message, history);
+    const generateStarted = Date.now();
+    const { response: fullResponse, provider } = await callAI(
+      systemPrompt, message, history, { task: taskForIntent(intent) }
+    );
+    addStep(trace, 'generate', Date.now() - generateStarted, { provider });
 
     // Stream the response word by word for typing effect
     const words = fullResponse.split(' ');
@@ -392,7 +546,7 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
     await pool.query('UPDATE conversations SET updated_at = NOW() WHERE id = $1', [conversationId]).catch(() => {});
 
     // Auto-title on first message
-    if (history.length === 0) {
+    if (dbRows.length === 0) {
       try {
         const titleWords = message.substring(0, 60).split(' ').slice(0, 6).join(' ');
         const title = titleWords.length > 3 ? titleWords : message.substring(0, 40);
@@ -412,22 +566,27 @@ app.post('/api/chat/:conversationId', chatLimiter, async (req, res) => {
           const cleaned = fact.trim().replace(/^[-•]\s*/, '');
           if (cleaned.length > 30 && cleaned.length < 600) {
             await pool.query(
-              'INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4)',
-              [cleaned, 'self-reflection', 0.85, 'self-learned']
+              'INSERT INTO knowledge (fact, source, confidence, category, verified, evidence) VALUES ($1, $2, $3, $4, false, $5)',
+              [cleaned, 'self-reflection', 0.85, 'self-learned', 'model output; unreviewed']
             );
           }
         } catch {}
       });
     }
 
-    res.write(`data: ${JSON.stringify({ done: true, provider })}\n\n`);
+    const turn = finishTurn(trace, { provider, responseChars: fullResponse.length });
+    console.log(`[Trace] ${turn.id} ${turn.totalMs}ms | ` +
+      turn.steps.map(s => `${s.name}:${s.ms}ms`).join(' ') + ` | facts:${knowledgeRows.length}`);
+    res.write(`data: ${JSON.stringify({ done: true, provider, trace: turn })}\n\n`);
     res.write('data: [DONE]\n\n');
     clearInterval(heartbeat);
     res.end();
   } catch (error) {
     console.error('Chat error:', error.message);
+    addFailure(trace, 'turn', error);
+    const failed = finishTurn(trace, { provider: 'error', responseChars: 0 });
     clearInterval(heartbeat);
-    res.write(`data: ${JSON.stringify({ text: 'I encountered an error. Please try again in a moment.' })}\n\n`);
+    res.write(`data: ${JSON.stringify({ error: 'Zearn could not complete this reply. Please try again.', trace: failed })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
   }
@@ -513,6 +672,9 @@ app.post('/api/generate/explain', chatLimiter, async (req, res) => {
 });
 
 // ── Vision ────────────────────────────────────────────────────
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
 app.post('/api/vision/analyze', chatLimiter, async (req, res) => {
   try {
     const {
@@ -520,25 +682,49 @@ app.post('/api/vision/analyze', chatLimiter, async (req, res) => {
       prompt = 'Analyze this image in full detail. Describe everything you see. If there is text, read it all. If there is code, explain it. If there is a document, summarize it.'
     } = req.body;
 
-    if (!image) {
+    if (!image || typeof image !== 'string') {
       return res.status(400).json({ error: 'No image data provided' });
     }
+    if (!ALLOWED_IMAGE_TYPES.has(mimeType)) {
+      return res.status(415).json({ error: 'Unsupported image type. Use JPEG, PNG, WebP or GIF.' });
+    }
 
-    // Try Gemini Vision REST API (handles images natively)
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey) {
+    const imageData = image.replace(/^data:[^;]+;base64,/, '');
+    if (Buffer.byteLength(imageData, 'base64') > MAX_IMAGE_BYTES) {
+      return res.status(413).json({ error: 'Image is too large. Maximum size is 8 MB.' });
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(imageData)) {
+      return res.status(400).json({ error: 'Image data is not valid base64.' });
+    }
+
+    // Gemini is the only configured provider that accepts images. Never answer
+    // an image request with a text-only model; report the failure instead.
+    const geminiKeys = [
+      process.env.GEMINI_API_KEY,
+      ...Array.from({ length: 6 }, (_, i) => process.env[`GEMINI_API_KEY_${i + 2}`]),
+    ].filter(Boolean);
+
+    if (geminiKeys.length === 0) {
+      return res.status(503).json({
+        error: 'Image analysis is not configured on the server. GEMINI_API_KEY is missing.',
+        code: 'VISION_NOT_CONFIGURED',
+      });
+    }
+
+    const https = await import('https');
+    const body = JSON.stringify({
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inline_data: { mime_type: mimeType, data: imageData } }
+        ]
+      }],
+      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
+    });
+
+    let lastVisionError = 'unknown error';
+    for (const geminiKey of geminiKeys) {
       try {
-        const https = await import('https');
-        const body = JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mimeType, data: image } }
-            ]
-          }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
-        });
-
         const description = await new Promise((resolve, reject) => {
           const path = `/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
           const req2 = https.default.request(
@@ -565,17 +751,15 @@ app.post('/api/vision/analyze', chatLimiter, async (req, res) => {
 
         return res.json({ description, provider: 'Gemini Vision' });
       } catch (visionErr) {
+        lastVisionError = visionErr.message;
         console.error('Gemini Vision error:', visionErr.message);
-        // Fall through to text-only fallback
       }
     }
 
-    // Fallback: describe without image (Groq/others don't support vision)
-    const { response } = await callAI(
-      'You are an expert image analyst. The user has uploaded an image.',
-      `The user uploaded an image and asks: "${prompt}". Since vision is temporarily unavailable, ask them to describe what's in the image and you'll analyze it from their description.`
-    );
-    res.json({ description: response, provider: 'text-fallback' });
+    return res.status(503).json({
+      error: `The vision model could not analyze this image (${lastVisionError}). Please try again shortly.`,
+      code: 'VISION_UNAVAILABLE',
+    });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -615,8 +799,8 @@ app.post('/api/search', chatLimiter, async (req, res) => {
           const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
           for (const fact of facts) {
             if (fact.length > 20 && fact.length < 500) {
-              await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-                [fact, `search: ${req.body.query}`, 0.65, 'web-search']).catch(() => {});
+              await pool.query('INSERT INTO knowledge (fact, source, confidence, category, verified, evidence) VALUES ($1, $2, $3, $4, false, $5) ON CONFLICT DO NOTHING',
+                [fact, `search: ${req.body.query}`, 0.65, 'web-search', 'duckduckgo snippets; unreviewed']).catch(() => {});
             }
           }
         } catch {}
@@ -632,10 +816,11 @@ app.post('/api/search', chatLimiter, async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 app.get('/api/admin/stats', adminLimiter, verifyAdmin, async (req, res) => {
   try {
-    const [convs, msgs, facts, cats, recent, jobs, episodic] = await Promise.all([
+    const [convs, msgs, facts, quarantined, cats, recent, jobs, episodic] = await Promise.all([
       pool.query('SELECT COUNT(*) FROM conversations'),
       pool.query('SELECT COUNT(*) FROM messages'),
       pool.query('SELECT COUNT(*) FROM knowledge'),
+      pool.query('SELECT COUNT(*) FROM knowledge WHERE verified IS FALSE'),
       pool.query('SELECT category, COUNT(*) as count FROM knowledge GROUP BY category ORDER BY count DESC'),
       pool.query('SELECT fact, source, created_at FROM knowledge ORDER BY created_at DESC LIMIT 10'),
       pool.query('SELECT * FROM learning_jobs ORDER BY last_run DESC NULLS LAST LIMIT 20'),
@@ -645,6 +830,7 @@ app.get('/api/admin/stats', adminLimiter, verifyAdmin, async (req, res) => {
       conversations: parseInt(convs.rows[0].count),
       messages: parseInt(msgs.rows[0].count),
       total_facts: parseInt(facts.rows[0].count),
+      quarantined_facts: parseInt(quarantined.rows[0].count),
       episodic_memories: parseInt(episodic.rows[0].count),
       knowledge_by_category: cats.rows,
       recently_learned: recent.rows,
@@ -653,13 +839,24 @@ app.get('/api/admin/stats', adminLimiter, verifyAdmin, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+app.get('/api/admin/audit', adminLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const r = await pool.query('SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 200');
+    res.json(r.rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/admin/knowledge', adminLimiter, verifyAdmin, async (req, res) => {
   try {
-    const { search, category } = req.query;
+    const { search, category, verified } = req.query;
     let q = 'SELECT * FROM knowledge WHERE 1=1';
     const p = [];
     if (search) { p.push(`%${search}%`); q += ` AND fact ILIKE $${p.length}`; }
     if (category) { p.push(category); q += ` AND category = $${p.length}`; }
+    if (verified === 'true' || verified === 'false') {
+      p.push(verified === 'true');
+      q += ` AND verified = $${p.length}`;
+    }
     q += ' ORDER BY confidence DESC, created_at DESC LIMIT 500';
     res.json((await pool.query(q, p)).rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -677,6 +874,20 @@ app.put('/api/admin/knowledge/:id', adminLimiter, verifyAdmin, async (req, res) 
   try {
     await pool.query('UPDATE knowledge SET fact=$1, confidence=$2, updated_at=NOW() WHERE id=$3', [req.body.fact, req.body.confidence, req.params.id]);
     res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Promote a quarantined fact into retrievable memory, or revoke it again.
+app.patch('/api/admin/knowledge/:id/verify', adminLimiter, verifyAdmin, async (req, res) => {
+  try {
+    const verified = req.body.verified !== false;
+    const evidence = req.body.evidence || null;
+    const r = await pool.query(
+      'UPDATE knowledge SET verified = $1, evidence = COALESCE($2, evidence), updated_at = NOW() WHERE id = $3 RETURNING id, verified, evidence',
+      [verified, evidence, req.params.id]
+    );
+    if (!r.rows.length) return res.status(404).json({ error: 'Not found' });
+    res.json(r.rows[0]);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -728,8 +939,8 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
       for (const fact of facts) {
         if (fact.length > 20 && fact.length < 600) {
           try {
-            await pool.query('INSERT INTO knowledge (fact, source, confidence, category) VALUES ($1, $2, $3, $4)',
-              [fact, `learned: ${topic}`, 0.75, 'auto-learned']);
+            await pool.query('INSERT INTO knowledge (fact, source, confidence, category, verified, evidence) VALUES ($1, $2, $3, $4, false, $5)',
+              [fact, `learned: ${topic}`, 0.75, 'auto-learned', 'wikipedia/duckduckgo; unreviewed']);
             learned++;
           } catch {}
         }
@@ -749,6 +960,14 @@ app.post('/api/admin/learn', adminLimiter, verifyAdmin, async (req, res) => {
 // ── Message rating ────────────────────────────────────────────
 app.patch('/api/messages/:id/rate', async (req, res) => {
   try {
+    const m = await pool.query(
+      'SELECT c.session_id FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.id = $1',
+      [req.params.id]
+    );
+    if (!m.rows.length) return res.status(404).json({ error: 'Message not found' });
+    if (!canAccessConversation(m.rows[0].session_id, requestSession(req, req.body))) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
     await pool.query('UPDATE messages SET rating=$1 WHERE id=$2', [req.body.rating, req.params.id]);
     if (req.body.rating === -1 && req.body.conversationId) {
       setImmediate(async () => {
@@ -758,7 +977,7 @@ app.patch('/api/messages/:id/rate', async (req, res) => {
             'Zearn AI by Mugumya Zeal: user disliked this response. One specific improvement to remember (one sentence):',
             JSON.stringify(msgs.rows)
           );
-          if (insight.trim().length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)', [insight.trim(),'self-correction',0.9,'improvement']);
+          if (insight.trim().length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category,verified,evidence) VALUES ($1,$2,$3,$4,false,$5)', [insight.trim(),'self-correction',0.9,'improvement','model output; unreviewed']);
         } catch {}
       });
     }
@@ -776,7 +995,18 @@ app.post('/api/agent/chat', chatLimiter, async (req, res) => {
     const { message, history = [], conversationId } = req.body;
     if (!message?.trim()) return res.status(400).json({ error: 'Message required' });
 
+    const sessionId = requestSession(req, req.body);
     const convId = conversationId || uuidv4();
+
+    if (conversationId) {
+      const access = await findOwnedConversation(conversationId, sessionId);
+      if (!access.ok) return res.status(access.status).json({ error: access.status === 403 ? 'Forbidden' : 'Conversation not found.' });
+    } else {
+      await pool.query(
+        'INSERT INTO conversations (id, title, session_id) VALUES ($1, $2, $3)',
+        [convId, message.slice(0, 60), sessionId]
+      ).catch(() => {});
+    }
 
     // Save user message
     await pool.query(
@@ -799,6 +1029,38 @@ app.post('/api/agent/chat', chatLimiter, async (req, res) => {
     console.error('Agent chat error:', e.message);
     res.status(500).json({ error: e.message });
   }
+});
+
+// GET /api/models — model catalogue and the routing decision for a task
+app.get('/api/models', (req, res) => {
+  const task = req.query.task;
+  const policy = req.query.policy;
+  const routed = routeModels({ task, policy });
+  res.json({
+    models: getModelCatalog(),
+    providers: getProviderStatus(),
+    route: {
+      task: task || 'general',
+      policy: policy || 'balanced',
+      order: [...new Set(routed.map(m => m.id))],
+      selected: routed[0]?.id || null,
+    },
+  });
+});
+
+// GET /api/self — capability and limitation record from live telemetry
+app.get('/api/self', async (req, res) => {
+  try {
+    const knowledge = await getKnowledgeStats();
+    const benchmark = evaluateRanker(rankKnowledge, CORPUS, CASES, { k: 6 });
+    res.json(buildSelfModel({
+      providers: getProviderStatus(),
+      models: getModelCatalog(),
+      knowledge,
+      benchmark,
+      uptimeSeconds: process.uptime(),
+    }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // GET /api/agents/status
@@ -854,30 +1116,6 @@ app.post('/api/auth/register', registerUser);
 app.post('/api/auth/login', loginUser);
 app.get('/api/me', requireAuth, getMe);
 
-// 404 handler MUST be last — after all routes
-app.use('/api/*', (req, res) => {
-  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
-});
-
-// ── Admin stats (creator only) ────────────────────────────────
-app.get('/api/admin/stats', requireAuth, async (req, res) => {
-  if (!req.user.isAdmin) return res.status(403).json({ error: 'Admin only' });
-  try {
-    const users = await pool.query('SELECT COUNT(*) FROM users').catch(() => ({rows:[{count:0}]}));
-    const kStats = await getKnowledgeStats();
-    const convs = await pool.query('SELECT COUNT(*) FROM conversations').catch(() => ({rows:[{count:0}]}));
-    const msgs = await pool.query('SELECT COUNT(*) FROM messages').catch(() => ({rows:[{count:0}]}));
-    res.json({
-      users: parseInt(users.rows[0].count),
-      facts: kStats.total,
-      conversations: parseInt(convs.rows[0].count),
-      messages: parseInt(msgs.rows[0].count),
-      providers: getProviderStatus(),
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-
 // ── Trigger learning manually ─────────────────────────────────
 app.post('/api/admin/trigger-learning', adminLimiter, verifyAdmin, async (req, res) => {
   res.json({ started: true, message: 'Learning cycle triggered' });
@@ -887,6 +1125,11 @@ app.post('/api/admin/trigger-learning', adminLimiter, verifyAdmin, async (req, r
       console.log('✅ Manual learning cycle complete');
     } catch (e) { console.error('[Manual Learn]', e.message); }
   });
+});
+
+// 404 handler MUST be after every API route.
+app.use('/api/*', (req, res) => {
+  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
 });
 
 // ── Health check ──────────────────────────────────────────────
@@ -900,6 +1143,8 @@ app.get('/health', async (req, res) => {
       status: 'healthy',
       creator: 'Mugumya Zeal, Uganda 🇺🇬',
       facts: kStats.total,
+      verified_facts: kStats.verified,
+      quarantined_facts: kStats.quarantined,
       categories: kStats.categories,
       conversations: parseInt(convs.rows[0].count),
       messages: parseInt(msgs.rows[0].count),
@@ -950,8 +1195,8 @@ function startAutonomousLearning() {
         let count = 0;
         for (const fact of facts) {
           if (fact.length > 20) {
-            await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
-              [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
+            await pool.query('INSERT INTO knowledge (fact,source,confidence,category,verified,evidence) VALUES ($1,$2,$3,$4,false,$5)',
+              [fact, `auto: ${topic}`, 0.7, 'auto-learned', 'duckduckgo; unreviewed']).catch(() => {});
             count++;
           }
         }
@@ -972,8 +1217,8 @@ function startAutonomousLearning() {
         const { response } = await callAI('Extract 3 key facts. One per line starting with -:', data.AbstractText);
         const facts = response.split('\n').filter(l => l.trim().startsWith('-')).map(l => l.replace(/^-\s*/, '').trim());
         for (const fact of facts) {
-          if (fact.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category) VALUES ($1,$2,$3,$4)',
-            [fact, `auto: ${topic}`, 0.7, 'auto-learned']).catch(() => {});
+          if (fact.length > 20) await pool.query('INSERT INTO knowledge (fact,source,confidence,category,verified,evidence) VALUES ($1,$2,$3,$4,false,$5)',
+            [fact, `auto: ${topic}`, 0.7, 'auto-learned', 'duckduckgo; unreviewed']).catch(() => {});
         }
         console.log(`📚 [Auto] learned: ${topic}`);
       }

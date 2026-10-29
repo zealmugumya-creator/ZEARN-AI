@@ -7,10 +7,15 @@
  */
 
 import https from 'https'; // built-in, no npm install needed
+import { providerOrder } from './modelRegistry.js';
+import { trimHistory, truncateMiddle } from './promptBudget.js';
 
 const e = k => process.env[k];
-const SYS_MAX = 3200;
-const trim = p => !p || p.length <= SYS_MAX ? (p||'') : p.slice(0, SYS_MAX-150)+'\n[...]\n'+p.slice(-150);
+
+// Safety cap only. Real budgeting happens in promptBudget.js before assembly;
+// this prevents an accidentally unbounded prompt from reaching a provider.
+const SYS_MAX = 30000;
+const trim = p => truncateMiddle(p || '', SYS_MAX);
 
 // ── COOLDOWNS ─────────────────────────────────────────────────
 const cd = {};
@@ -26,10 +31,21 @@ function cooldown(name, ms) {
   console.log(`⏸  ${name} cooldown ${ms/60000}min`);
 }
 
+// ── PROVIDER KEYS ─────────────────────────────────────────────
+// Production may expose numbered keys instead of the bare name. Read them at
+// call time so dotenv has already run and a restarted key list is picked up.
+const keyList = (base, extra) => [
+  e(base),
+  ...Array.from({ length: extra }, (_, i) => e(`${base}_${i + 1}`)),
+].filter(Boolean);
+
+const groqKeys = () => keyList('GROQ_API_KEY', 4);
+const geminiKeys = () => keyList('GEMINI_API_KEY', 2);
+
 // ── PROVIDER TABLE ────────────────────────────────────────────
 const PROVIDERS = [
-  { name:'Groq',       on:()=>!!e('GROQ_API_KEY'),       fn:(s,u,h)=>groq(e('GROQ_API_KEY'),s,u,h) },
-  { name:'Gemini',     on:()=>!!e('GEMINI_API_KEY'),     fn:(s,u,h)=>gemini(e('GEMINI_API_KEY'),s,u,h) },
+  { name:'Groq',       on:()=>groqKeys().length > 0,     fn:(s,u,h)=>groq(groqKeys(),s,u,h) },
+  { name:'Gemini',     on:()=>geminiKeys().length > 0,   fn:(s,u,h)=>gemini(geminiKeys(),s,u,h) },
   { name:'Together',   on:()=>!!e('TOGETHER_API_KEY'),   fn:(s,u,h)=>together(e('TOGETHER_API_KEY'),s,u,h) },
   { name:'Mistral',    on:()=>!!e('MISTRAL_API_KEY'),    fn:(s,u,h)=>mistral(e('MISTRAL_API_KEY'),s,u,h) },
   { name:'Cohere',     on:()=>!!e('COHERE_API_KEY'),     fn:(s,u,h)=>cohere(e('COHERE_API_KEY'),s,u,h) },
@@ -37,28 +53,68 @@ const PROVIDERS = [
   { name:'OpenAI',     on:()=>!!e('OPENAI_API_KEY'),     fn:(s,u,h)=>openai(e('OPENAI_API_KEY'),s,u,h) },
 ];
 
-// ── MAIN EXPORT ───────────────────────────────────────────────
-export async function callAI(systemPrompt, userMessage, history=[]) {
-  const sys = trim(systemPrompt);
+// ── PROVIDER CHAIN ────────────────────────────────────────────
+// Pure orchestration of the fallback walk, separated from the network calls so
+// failure behaviour can be tested without hitting a provider.
+export async function runProviderChain(order = [], {
+  isAvailable = () => true,
+  isReady = () => true,
+  run,
+  markCooldown = () => {},
+  log = () => {},
+} = {}) {
   const tried = [];
-  for (const p of PROVIDERS) {
-    if (!p.on()) continue;
-    if (!ready(p.name)) { console.log(`⏭  Skip ${p.name}`); continue; }
+  for (const name of order) {
+    if (!isAvailable(name)) continue;
+    if (!isReady(name)) { log(`⏭  Skip ${name} (cooldown)`); continue; }
     try {
-      console.log(`🤖 Trying ${p.name}...`);
-      const text = await p.fn(sys, userMessage, history);
-      console.log(`✅ ${p.name} OK`);
-      return { response: text, provider: p.name };
-    } catch(err) {
-      tried.push(p.name);
-      const m = String(err.message||'');
-      const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded|limit.*0/i.test(m);
-      cooldown(p.name, isRate ? RATE_CD : ERR_CD);
-      console.error(`❌ ${p.name}: ${m.slice(0,100)}`);
+      const result = await run(name);
+      return { ok: true, provider: name, result, tried };
+    } catch (err) {
+      tried.push(name);
+      markCooldown(name, err);
+      log(`❌ ${name}: ${String(err?.message || '').slice(0, 100)}`);
     }
   }
+  return { ok: false, tried };
+}
+
+// ── MAIN EXPORT ───────────────────────────────────────────────
+// options.task       general | code | reasoning | vision | long-context
+// options.policy     balanced | cheap | best | fast
+// options.exclude    provider names or model ids to skip this call
+// Routing only changes the order; every configured provider stays as fallback.
+export async function callAI(systemPrompt, userMessage, history=[], options={}) {
+  const sys = trim(systemPrompt);
+  const hist = trimHistory(history);
+  const routed = providerOrder({
+    task: options.task || 'general',
+    policy: options.policy || 'balanced',
+    exclude: options.exclude || [],
+  });
+  const order = [...new Set([...routed, ...PROVIDERS.map(p => p.name)])];
+  const byName = new Map(PROVIDERS.map(p => [p.name, p]));
+
+  const outcome = await runProviderChain(order, {
+    isAvailable: name => !!byName.get(name)?.on(),
+    isReady: name => ready(name),
+    run: async name => {
+      console.log(`🤖 Trying ${name} (${options.task || 'general'}/${options.policy || 'balanced'})...`);
+      const text = await byName.get(name).fn(sys, userMessage, hist);
+      console.log(`✅ ${name} OK`);
+      return text;
+    },
+    markCooldown: (name, err) => {
+      const m = String(err?.message || '');
+      const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded|limit.*0/i.test(m);
+      cooldown(name, isRate ? RATE_CD : ERR_CD);
+    },
+    log: msg => console.log(msg),
+  });
+
+  if (outcome.ok) return { response: outcome.result, provider: outcome.provider };
   return {
-    response: `I'm resting for a moment (tried: ${tried.join(', ')||'none'}). All providers busy — please try again in 30 seconds!`,
+    response: `I'm resting for a moment (tried: ${outcome.tried.join(', ')||'none'}). All providers busy — please try again in 30 seconds!`,
     provider: 'offline'
   };
 }
@@ -102,29 +158,42 @@ function post(host, path, headers, body) {
 }
 
 // ── GROQ ──────────────────────────────────────────────────────
-async function groq(key, sys, user, hist) {
-  const j = await post('api.groq.com', '/openai/v1/chat/completions',
-    {Authorization:`Bearer ${key}`},
-    {model:'llama-3.3-70b-versatile', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
-  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
-  return j.choices[0].message.content;
+async function groq(keys, sys, user, hist) {
+  let lastErr;
+  for (const key of keys) {
+    try {
+      const j = await post('api.groq.com', '/openai/v1/chat/completions',
+        {Authorization:`Bearer ${key}`},
+        {model:'llama-3.3-70b-versatile', messages:msgs(sys,user,hist,8), temperature:0.85, max_tokens:4096});
+      if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+      return j.choices[0].message.content;
+    } catch (err) { lastErr = err; }
+  }
+  throw lastErr || new Error('Groq: no key');
 }
 
 // ── GEMINI ────────────────────────────────────────────────────
-async function gemini(key, sys, user, hist) {
+async function gemini(keys, sys, user, hist) {
   const contents = [
     ...hist.slice(-10).map(h=>({role:h.role==='assistant'?'model':'user', parts:[{text:h.content}]})),
     {role:'user', parts:[{text:user}]},
   ];
   const body = {contents, generationConfig:{temperature:0.85, maxOutputTokens:8192}};
   if (sys) body.systemInstruction = {parts:[{text:sys}]};
-  const j = await post('generativelanguage.googleapis.com',
-    `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-    {}, body);
-  if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
-  const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini: empty');
-  return text;
+
+  let lastErr;
+  for (const key of keys) {
+    try {
+      const j = await post('generativelanguage.googleapis.com',
+        `/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+        {}, body);
+      if (j.error) throw new Error(j.error.message||JSON.stringify(j.error));
+      const text = j.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Gemini: empty');
+      return text;
+    } catch (err) { lastErr = err; }
+  }
+  throw lastErr || new Error('Gemini: no key');
 }
 
 // ── TOGETHER ──────────────────────────────────────────────────

@@ -7,11 +7,15 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "start:render": "node index.js",
+    "test": "node --test tests/",
     "evolve": "node -e \"import('./zearnEvolve.js').then(m => m.runWeeklyEvolution()).then(console.log)\""
   },
   "dependencies": {
     "express": "^4.18.2",
     "cors": "^2.8.5",
+    "express-rate-limit": "^7.4.1",
+    "uuid": "^9.0.1",
     "pg": "^8.11.3",
     "bcryptjs": "^2.4.3",
     "jsonwebtoken": "^9.0.2",

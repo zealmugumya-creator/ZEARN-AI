@@ -1036,14 +1036,13 @@ async function startWakeUp(){
 
 // ── CONVERSATIONS ─────────────────────────────────────────────
 async function loadConvs(){
-  if(!currentUser)return;
   try{const r=await fetch(API+'/api/conversations',{headers:H()});if(!r.ok)return;
     const d=await r.json();convs=Array.isArray(d)?d:d.conversations||[];renderConvs();
   }catch{}
 }
 function renderConvs(){
   const el=document.getElementById('conv-list');
-  if(!convs.length){el.innerHTML='<div style="padding:8px 10px;font-size:10px;color:var(--muted);font-family:var(--mono)">'+(currentUser?'No conversations yet':'Sign in to save chats')+'</div>';return}
+  if(!convs.length){el.innerHTML='<div style="padding:8px 10px;font-size:10px;color:var(--muted);font-family:var(--mono)">No conversations yet</div>';return}
   el.innerHTML=convs.map(c=>`<div class="conv-item ${c.id===convId?'active':''}" onclick="openConv('${c.id}','${escH(c.title||'Untitled')}')">
     <span class="conv-title">${escH(c.title||'Untitled')}</span>
     <button class="conv-del" onclick="event.stopPropagation();delConv('${c.id}')">✕</button></div>`).join('');
@@ -1122,8 +1121,14 @@ async function sendText(text){
   try{
     if(ci){
       const r=await fetch(API+'/api/vision/analyze',{method:'POST',headers:H(),body:JSON.stringify({image:ci,mimeType:cm,prompt:text})});
-      const d=await r.json();bubble.classList.remove('streaming');
-      bubble.innerHTML=renderMD(d.description||d.analysis||d.response||'Vision unavailable');
+      const d=await r.json().catch(()=>({}));
+      bubble.classList.remove('streaming');
+      if(!r.ok||!d.description){
+        bubble.innerHTML='<div class="msg-error">'+escH(d.error||'Image analysis failed — please try again.')+'</div>';
+        mlog('Vision failed: '+(d.error||r.status),'err');
+      } else {
+        bubble.innerHTML=renderMD(d.description);
+      }
       addActions(wrap,bubble);busy=false;document.getElementById('send-btn').disabled=false;scrollBot();return;
     }
     let msg=text;
@@ -1141,7 +1146,7 @@ async function sendText(text){
       try{res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:msg,history:[],mode:activeMode}),signal:AbortSignal.timeout(90000)});break}
       catch(e){att++;if(att>=3)throw e;setWake('Retrying ('+att+'/3)…','warn');await new Promise(r=>setTimeout(r,2000*att));}
     }
-    if(!res?.ok)throw new Error('Server '+res?.status);
+    if(!res?.ok){let em='Server '+res?.status;try{const ej=await res.json();if(ej.error)em=ej.error}catch{}throw new Error(em)}
     wrap.querySelector('.thinking-bar')?.remove();
 
     const ct=res.headers.get('content-type')||'';

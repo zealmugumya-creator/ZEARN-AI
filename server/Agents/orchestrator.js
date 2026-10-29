@@ -6,6 +6,7 @@
  */
 
 import { callAI } from '../aiProviders.js';
+import { classifyQuery } from '../queryClassifier.js';
 import { CoderAgent } from './coderAgent.js';
 import { ResearcherAgent } from './researcherAgent.js';
 import { ArchitectAgent } from './architectAgent.js';
@@ -13,42 +14,8 @@ import { SecurityAgent } from './securityAgent.js';
 import { CriticAgent } from './criticAgent.js';
 import { MemoryAgent } from './memoryAgent.js';
 
-// ── QUERY CLASSIFIER ───────────────────────────────────────────────
-function classifyQuery(query) {
-  const q = query.toLowerCase();
-  const tasks = [];
-
-  // Always run memory retrieval
-  tasks.push('memory');
-
-  // Code generation signals
-  if (q.match(/code|write|build|create|implement|function|class|script|program|develop|fix|debug|refactor|api|endpoint|component|app|website|bot|cli|tool/i))
-    tasks.push('coder');
-
-  // Architecture signals
-  if (q.match(/design|architect|system|schema|database|structure|scale|microservice|infrastructure|deploy|docker|kubernetes|pipeline|workflow|diagram|plan/i))
-    tasks.push('architect');
-
-  // Security signals
-  if (q.match(/secur|hack|vuln|exploit|pentest|audit|safe|protect|owasp|inject|xss|csrf|auth|jwt|encrypt|password|token/i))
-    tasks.push('security');
-
-  // Research signals
-  if (q.match(/latest|recent|2024|2025|news|trend|learn|research|paper|discover|what is|explain|how does|why|best practice/i))
-    tasks.push('researcher');
-
-  // Complex queries always get critic review
-  if (query.length > 100 || tasks.length >= 3)
-    tasks.push('critic');
-
-  // If nothing specific matched, default to coder + researcher
-  if (tasks.length === 1) {
-    tasks.push('coder');
-    tasks.push('researcher');
-  }
-
-  return [...new Set(tasks)]; // deduplicate
-}
+// Query classification lives in ../queryClassifier.js so the single-agent
+// router can reuse the same deterministic rules.
 
 // ── AGENT RUNNER ───────────────────────────────────────────────────
 async function runAgents(tasks, query, context, pool) {

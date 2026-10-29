@@ -35,8 +35,8 @@ export const MemoryAgent = {
       );
       if (importance < 0.4) return;
       await pool.query(
-        `INSERT INTO episodic_memory (session_id, summary, user_message, ai_response, importance_score) VALUES ($1,$2,$3,$4,$5)`,
-        ["agent-system", `Query: ${query.substring(0,100)}`, query.substring(0,500), response.substring(0,1000), importance]
+        `INSERT INTO episodic_memory (session_id, summary, user_message, importance_score) VALUES ($1,$2,$3,$4)`,
+        ["agent-system", `Query: ${query.substring(0,100)}`, query.substring(0,500), importance]
       ).catch(() => {});
     } catch { }
   }
