@@ -85,6 +85,7 @@ import { mergeKnowledgeFacts, selectChatKnowledge, CHAT_RETRIEVAL } from './retr
 import { rankKnowledge } from './retrievalRank.js';
 import { estimateTokens } from './promptBudget.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
+import { turnBaseline } from './turnBaseline.js';
 import { buildSelfModel } from './selfModel.js';
 import { getModelCatalog } from './modelRegistry.js';
 import { evaluateRanker } from './eval/retrievalEval.js';
@@ -1033,7 +1034,9 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     });
 
     res.write(`data: ${JSON.stringify({ type: 'model_metadata', model_calls: modelCalls })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishTurn(turnTrace, { provider: usedProvider, responseChars: fullResponse.length }) })}\n\n`);
+    const finishedTrace = finishTurn(turnTrace, { provider: usedProvider, responseChars: fullResponse.length });
+    turnBaseline.record(finishedTrace);
+    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishedTrace })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -1114,7 +1117,9 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       console.warn('[DocAgent] Auto-gen failed:', fileErr.message);
     }
 
-    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishTurn(turnTrace, { provider: 'error' }) })}\n\n`);
+    const failedTrace = finishTurn(turnTrace, { provider: 'error' });
+    turnBaseline.record(failedTrace);
+    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: failedTrace })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -1650,6 +1655,8 @@ app.get('/genesis/status', async (req, res) => {
 });
 
 // Admin knowledge management APIs used by the optional React control panel.
+app.get('/api/admin/baseline', requireAdmin, (_req, res) => res.json(turnBaseline.summary()));
+
 app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
   const result = { conversations: 0, messages: 0, knowledge: [], learningJobs: [] };
   try {
