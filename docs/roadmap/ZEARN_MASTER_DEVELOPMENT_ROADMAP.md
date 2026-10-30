@@ -310,11 +310,11 @@ Parts 2–14 below use a compact table (ID, feature, status, evidence, depends, 
 | P13-05 | Stronger confirmation for destructive/financial | **Not started** | [None] | P13-04 | Typed confirmation |
 | P13-06 | Permission revocation | **In progress** | [Code] permission set/remove routes | P13-01 | Revoked permission blocks next call |
 | P13-07 | Secure device pairing | **Not started** | [None] | P13-01 | Short-lived pairing code, per-device keys |
-| P13-08 | Protect keys and credentials | **In progress** | [Code] env vars; MCP config stores connection settings in DB JSON | — | Secrets encrypted at rest; never returned by APIs |
+| P13-08 | Protect keys and credentials | **In progress** | [V-now] MCP server listing now hides every `type:'password'` field, derived from the registry (4 tests; SQL checked on Postgres 16). [Code] secrets are still stored as plain JSON in the database, not encrypted at rest | — | Secrets encrypted at rest; never returned by APIs |
 | P13-09 | Isolate project execution | **In progress** | [V-prior] external sandboxes opt-in | P3-06 | No host execution path |
 | P13-10 | Audit logs | **In progress** | [V-prior] MCP audit; admin-only view | P13-01 | Cover every consequential action |
 | P13-11 | Camera/mic activity indicators | **Not started** | [None] | P7-07 | Always visible |
-| P13-12 | Prompt-injection protection | **In progress** | [Code] web evidence labelled untrusted in chat and curiosity; MCP calls pass through approvals; no systematic test | P12-05 | Red-team set of ≥50 injections; zero unapproved tool calls |
+| P13-12 | Prompt-injection protection | **In progress** | [Code] web evidence labelled untrusted in chat and curiosity; MCP medium/high calls need approval. [V-now] model-emitted tool calls are now shape-validated and capped at 5 per reply (5 tests). Still no red-team set, and low-risk tools run without approval | P12-05 | Red-team set of ≥50 injections; zero unapproved tool calls |
 | P13-13 | Cloudflare rate limits (login, register, reset, AI endpoints) | **Not started** | [Code] app has an in-process limiter (login 8 per 10 min per IP); resets on restart; no Cloudflare rules inspected | — | Rules configured by you in the Cloudflare dashboard; I cannot access it |
 | P13-14 | Bot protection and OWASP WAF | **Not started** | [None] | P13-13 | Managed ruleset on, log-only first |
 | P13-15 | False-positive testing | **Not started** | [None] | P13-13 | Real-user login/chat flows pass with rules on |
