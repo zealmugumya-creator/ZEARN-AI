@@ -23,6 +23,13 @@ import { mergeCuriosityQuestions } from './curiosityTopics.js';
 // below this line works unchanged.
 const pool = getPool();
 
+// Web-derived facts are unverified by definition. Set QUARANTINE_AUTOLEARN=true
+// to store them that way: they then stay out of retrieval until an admin
+// promotes them through /api/admin/knowledge/:id/promote, which writes the
+// decision to the promotion ledger. Default is off so enabling the review
+// workflow is a deliberate change to production behaviour.
+const QUARANTINE_AUTOLEARN = process.env.QUARANTINE_AUTOLEARN === 'true';
+
 // ── ZEARN's curiosity state ───────────────────────────────────
 let curiosityQueue = [
   "What is the latest breakthrough in AI reasoning models?",
@@ -302,9 +309,9 @@ export async function runCuriosityLoop(callAI) {
     for (const fact of facts) {
       try {
         const stored = await pool.query(
-          `INSERT INTO knowledge (fact, source, confidence, category)
-           VALUES ($1, $2, $3, $4) ON CONFLICT (fact) DO NOTHING`,
-          [fact.fact, fact.source_url, fact.confidence, fact.category || 'general']
+          `INSERT INTO knowledge (fact, source, confidence, category, verified)
+           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (fact) DO NOTHING`,
+          [fact.fact, fact.source_url, fact.confidence, fact.category || 'general', !QUARANTINE_AUTOLEARN]
         );
         if (stored.rowCount > 0) saved++;
       } catch { persistenceFailures++; }

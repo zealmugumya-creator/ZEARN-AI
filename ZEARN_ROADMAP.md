@@ -155,6 +155,24 @@ benchmark is a curated pool), add embedding retrieval behind the same reranker,
 feed self-model limitations into routing policy, and record per-task success rates
 from the turn traces.
 
+## Phase 2d — Control semantics (2026-10-30)
+
+Added the layer that decides *what may influence a turn*, not just what can be
+computed: a workspace with typed claim statuses and a budgeted admission step
+(`workspace.js`), a deterministic grounding score reported per turn
+(`grounding.js`), a frozen retrieval holdout that is reported separately from the
+development benchmark (`eval/holdout.js`), and a promotion gate with a
+hash-chained ledger for unverified knowledge (`promotionGate.js`,
+`auditLedger.js`). `npm run test:core` now gates the deploy job in
+`.github/workflows/deploy.yml`.
+
+Measured: core suite 111/111; project suite 248 pass / 3 environmental failures
+unchanged; holdout baseline recall@6 0.96, MRR 0.94, false returns 0.25.
+
+Next in this phase: exercise the promotion routes against a real database,
+decide whether `QUARANTINE_AUTOLEARN` should be enabled, and add a procedural
+store only once a repeatable workflow exists to promote into it.
+
 ## Phase discipline
 
 The Phase 3 database preflight is available as `cd server && npm run db:check`. It only inspects the configured PostgreSQL schema and emits missing table/column/index names; it does not print credentials or modify data/schema. Run it only in the Zearn backend environment after confirming `DATABASE_URL` is configured for the intended Zearn database. Do not point it at Agribridge.

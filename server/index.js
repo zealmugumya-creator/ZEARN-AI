@@ -80,15 +80,23 @@ import {
   retrieveKnowledge, storeFact, countFacts,
   setupVectorStore, backfillEmbeddings, vectorEnabled,
   getKnowledgeStats,
+  listQuarantinedFacts, getKnowledgeFactById, markFactVerified,
 } from './knowledgeLoader.js';
 import { mergeKnowledgeFacts } from './retrieval.js';
 import { rankKnowledge } from './retrievalRank.js';
+import {
+  createWorkspace, addClaim, admit, claimsToFacts, admissionDetail,
+} from './workspace.js';
+import { evaluatePromotion } from './promotionGate.js';
+import { appendLedgerEntry, readLedger, verifyChain } from './auditLedger.js';
 import { estimateTokens } from './promptBudget.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
+import { groundingScore } from './grounding.js';
 import { buildSelfModel } from './selfModel.js';
 import { getModelCatalog } from './modelRegistry.js';
 import { evaluateRanker } from './eval/retrievalEval.js';
 import { CORPUS as RETRIEVAL_CORPUS, CASES as RETRIEVAL_CASES } from './eval/retrievalCases.js';
+import { evaluateHoldout } from './eval/holdout.js';
 import {
   setupMemoryTables, buildMemoryContext,
   extractMemoriesFromConversation, getMemories, getProfile, summarizeConversation,
@@ -721,6 +729,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     let systemPrompt = '';  // declared here — set by context engine below
     let profile = {};
     let ragContext = [];
+    let workspace = null;
+    let admittedClaims = [];
     let latestSelfAudit = null;
     let retrieveMs = 0;
     try {
@@ -737,9 +747,24 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       const rankedHits = rankKnowledge(mergedHits, trimmedMsg, { limit: 10 });
       // Vector hits may have no lexical overlap, so keep the merged order when
       // the reranker finds no lexical evidence rather than dropping them.
-      ragContext = rankedHits.length ? rankedHits : mergedHits.slice(0, 10);
+      const candidates = rankedHits.length ? rankedHits : mergedHits.slice(0, 10);
+      workspace = createWorkspace({ taskId: requestId, goal: trimmedMsg.slice(0, 160) });
+      for (const hit of candidates) {
+        addClaim(workspace, {
+          text: hit.fact,
+          category: hit.category,
+          confidence: hit.confidence,
+          source: 'knowledge',
+          status: hit.verified === true ? 'verified' : 'observed',
+          support: Number(hit.lexical) > 0 ? 'lexical' : 'unscored',
+        });
+      }
+      const admission = admit(workspace, { budgetChars: 4000 });
+      admittedClaims = admission.admitted;
+      ragContext = claimsToFacts(admittedClaims);
       retrieveMs = Date.now() - retrieveStartedAt;
       addStep(turnTrace, 'retrieve', retrieveMs, { candidates: mergedHits.length, facts: ragContext.length });
+      addStep(turnTrace, 'workspace', 0, admissionDetail(workspace));
       latestSelfAudit = audit;
     } catch(ragErr) {
       console.warn('[RAG] retrieval error:', ragErr.message);
@@ -963,6 +988,18 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       }
     }
     fullResponse = response;
+    // Measured, not enforced: a low support rate is recorded so it can be
+    // tracked over time, but it must never block a reply the user is waiting on.
+    const grounding = groundingScore(response, admittedClaims.map(c => c.text));
+    addStep(turnTrace, 'grounding', 0, {
+      sentences: grounding.sentences,
+      supported: grounding.supported,
+      hedged: grounding.hedged,
+      ungrounded: grounding.ungrounded,
+      measured: grounding.supportRate !== null,
+      rate: Number((grounding.supportRate ?? 0).toFixed(2)),
+      evidenceTerms: grounding.evidenceTerms,
+    });
 
     // Stream response
     const CHUNK = 150;
@@ -1131,11 +1168,13 @@ app.get('/api/self', async (req, res) => {
   try {
     const knowledge = await getKnowledgeStats();
     const benchmark = evaluateRanker(rankKnowledge, RETRIEVAL_CORPUS, RETRIEVAL_CASES, { k: 6 });
+    const holdout = evaluateHoldout(rankKnowledge, { k: 6 });
     res.json(buildSelfModel({
       providers: getProviderStatus(),
       models: getModelCatalog(),
       knowledge,
       benchmark,
+      holdout,
       uptimeSeconds: process.uptime(),
     }));
   } catch (e) {
@@ -1717,6 +1756,49 @@ app.delete('/api/admin/knowledge/:id', requireAdmin, async (req, res) => {
   localStore.knowledge.splice(index, 1);
   saveLocal();
   res.json({ deleted: true });
+});
+
+// ── Quarantine review and promotion ledger ────────────────────
+// Machine-derived facts are stored unverified and excluded from retrieval.
+// Promotion is the only route back, it needs a written reason and evidence,
+// and every decision is appended to a hash-chained ledger.
+app.get('/api/admin/knowledge/quarantine', requireAdmin, async (req, res) => {
+  try {
+    res.json({ facts: await listQuarantinedFacts(req.query.limit) });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not list quarantined facts' });
+  }
+});
+
+app.post('/api/admin/knowledge/:id/promote', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'valid fact id required' });
+  const reason = String(req.body?.reason || '').trim();
+  const evidence = String(req.body?.evidence || '').trim();
+  const actor = String(req.body?.actor || 'admin-token').slice(0, 120);
+  try {
+    const fact = await getKnowledgeFactById(id);
+    if (!fact) return res.status(404).json({ error: 'Knowledge fact not found' });
+    const gate = evaluatePromotion({ fact: fact.fact, reason, evidence, actor });
+    if (!gate.ok) return res.status(400).json({ verdict: gate.verdict, errors: gate.errors });
+    if (fact.verified !== false) return res.status(409).json({ error: 'Fact is not quarantined' });
+    const updated = await markFactVerified(id, `[promoted ${new Date().toISOString()} by ${actor}] ${reason} — ${evidence}`);
+    const ledger = await appendLedgerEntry(getPool(), {
+      action: 'promote', subject: `knowledge:${id}`, actor, reason, evidence,
+    });
+    res.json({ fact: updated, ledger });
+  } catch (error) {
+    res.status(500).json({ error: 'Promotion failed; the fact remains quarantined' });
+  }
+});
+
+app.get('/api/admin/promotions', requireAdmin, async (_req, res) => {
+  try {
+    const entries = await readLedger(getPool(), 200);
+    res.json({ entries, chain: verifyChain(entries) });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not read promotion ledger' });
+  }
 });
 
 // Admin-only controls: inspect the latest fixed-file syntax audit or run it now.

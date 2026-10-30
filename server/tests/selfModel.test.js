@@ -102,3 +102,28 @@ test('the self-model is serialisable and tolerates empty input', () => {
   assert.equal(model.knowledge.quarantined, 0);
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(model)));
 });
+
+test('the frozen holdout is reported separately from the development benchmark', () => {
+  const model = buildSelfModel({
+    providers: readyProviders,
+    models,
+    knowledge: {},
+    benchmark: passingBenchmark,
+    holdout: { ...passingBenchmark, recallAtK: 0.5 },
+  });
+  // Passing the development set must not imply passing the gate.
+  assert.equal(model.retrieval.passesTargets, true);
+  assert.equal(model.holdout.passesTargets, false);
+  assert.ok(model.limitations.some(l => l.code === 'holdout-below-target'));
+});
+
+test('an unscored holdout is reported instead of assumed passed', () => {
+  const model = buildSelfModel({
+    providers: readyProviders,
+    models,
+    knowledge: {},
+    benchmark: passingBenchmark,
+  });
+  assert.equal(model.holdout, null);
+  assert.ok(model.limitations.some(l => l.code === 'holdout-unmeasured' && l.severity === 'info'));
+});

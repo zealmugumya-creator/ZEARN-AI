@@ -522,3 +522,51 @@ export async function getKnowledgeStats() {
 }
 
 export { pool };
+
+// ── Quarantine review ────────────────────────────────────────────────────────
+// Machine-derived facts are stored with verified = false and are excluded from
+// retrieval. These functions are the only path back into the retrievable set,
+// and every decision is written to the hash-chained promotion ledger.
+
+export async function listQuarantinedFacts(limit = 50) {
+  const p = await ensurePool();
+  if (!p) return [];
+  try {
+    const r = await p.query(
+      `SELECT id, fact, source, category, confidence, created_at
+       FROM knowledge WHERE verified IS FALSE
+       ORDER BY created_at DESC LIMIT $1`,
+      [Math.max(1, Math.min(200, Number(limit) || 50))]
+    );
+    return r.rows;
+  } catch { return []; }
+}
+
+export async function getKnowledgeFactById(id) {
+  const p = await ensurePool();
+  if (!p) return null;
+  try {
+    const r = await p.query(
+      'SELECT id, fact, source, category, confidence, verified, evidence FROM knowledge WHERE id = $1',
+      [id]
+    );
+    return r.rows[0] || null;
+  } catch { return null; }
+}
+
+/** Flip verified to TRUE and keep the reviewer's note alongside the fact. */
+export async function markFactVerified(id, note = '') {
+  const p = await ensurePool();
+  if (!p) throw new Error('database unavailable');
+  const r = await p.query(
+    `UPDATE knowledge
+        SET verified = TRUE,
+            evidence = COALESCE(NULLIF(evidence, ''), '') ||
+                       CASE WHEN COALESCE(evidence, '') = '' THEN '' ELSE E'\n' END || $2
+      WHERE id = $1
+      RETURNING id, fact, source, category, confidence, verified`,
+    [id, String(note || '').slice(0, 2000)]
+  );
+  return r.rows[0] || null;
+}
+

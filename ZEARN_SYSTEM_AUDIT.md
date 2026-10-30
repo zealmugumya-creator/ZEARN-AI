@@ -288,3 +288,65 @@ The three project-suite failures are environmental, not merge regressions:
 **Not verified** — no live provider call, no database write, and no deployed
 check of `/health` or `/api/self` was performed. The push that accompanies this
 section may trigger a Render deploy; verification of that deploy is outstanding.
+
+## Control-semantics layer (2026-10-30, second pass)
+
+Built on top of the cognitive-core commit, following the ZCDA documents in
+`F:\` (see `ZEARN_Cognitive_Development_Architecture.md` and the review memo).
+The work targets control semantics — what enters the prompt, what is admitted
+as evidence, and what may be promoted — rather than new components.
+
+**What was added**
+
+| Concern | Module | Behaviour |
+|---|---|---|
+| Deploy gate | `.github/workflows/deploy.yml` | `npm run test:core` now runs in the `test` job; `deploy` is `needs: test`, so a failing assertion blocks the release. Previously only a syntax pass and a `/health` probe gated a deploy. |
+| Frozen holdout | `eval/holdout.js`, `tests/holdout.test.js`, `GET /api/self` | 24 labelled cases plus 4 no-evidence cases on topics disjoint from the development benchmark. A test asserts no query or fact is duplicated from it, so tuning cases cannot be copied in. Reported separately from the dev benchmark in the self-model. |
+| Workspace and admission control | `workspace.js`, chat route | Retrieval candidates become claims with an explicit status (`verified`/`observed`/`inferred`/`hypothesis`/`disputed`/`superseded`), contradictions and supersession are recorded rather than overwritten, and a 4,000-char budgeted `admit()` decides what reaches the prompt. Every excluded claim carries a reason (`status:*`, `low-confidence`, `unsupported`, `budget`), summarised into the turn trace. |
+| Grounding metric | `grounding.js`, chat route | Deterministic content-word overlap between the final answer and the admitted claims. Code fences and hedged refusals are excluded from the denominator. Recorded in the trace as a `grounding` step; it never blocks a reply. |
+| Promotion gate | `promotionGate.js`, `auditLedger.js`, admin routes | `verified = false` facts are excluded from retrieval; promotion requires a reviewer, a reason of at least 8 characters and recorded evidence. Each decision appends a hash-chained row to `promotion_ledger`; `GET /api/admin/promotions` returns the chain and its verification result. |
+| Quarantine source | `curiosityEngine.js` | Web-derived facts can be stored unverified with `QUARANTINE_AUTOLEARN=true`. **Default off**, so the change is inert until deliberately enabled — turning it on will remove auto-learned facts from retrieval until they are promoted. |
+
+**Deliberate behaviour change:** when the reranker finds at least one lexical
+match, candidates with no lexical support are no longer padded into the prompt.
+Before this change, `rankKnowledge` returned up to ten rows including zero-score
+fillers; now those are dropped with reason `unsupported`. When no lexical match
+exists, the previous fallback (merged order) still admits them, so vector-only
+retrieval behaves as before.
+
+**Frozen holdout baseline** (measured 2026-10-30, holdout version `2026-10-30.1`,
+`evaluateHoldout(rankKnowledge, { k: 6 })` on the checked-in corpus):
+
+| Metric | Dev benchmark | Holdout |
+|---|---|---|
+| recall@6 | 1.00 | 0.96 |
+| MRR | 0.97 | 0.94 |
+| precision@6 | 0.17 | 0.16 |
+| no-evidence false returns | 0.00 (4 cases) | 0.25 (4 cases) |
+
+The one holdout false return is "How do I replace a bicycle chain?" matching a
+fact containing "certificate chain". A lexical system cannot distinguish a
+compound noun from a shared word; that is recorded as a known limitation for the
+embedding/cross-encoder stage, not tuned away. `tests/holdout.test.js` gates on
+recall ≥ 0.90 and false returns ≤ 0.25.
+
+**Verification actually performed**
+
+| Check | Result |
+|---|---|
+| `node --check` on `index.js`, `knowledgeLoader.js`, `workspace.js`, `grounding.js`, `auditLedger.js`, `promotionGate.js`, `curiosityEngine.js` | pass |
+| `npm run test:core` | **111/111 pass** (was 76; +35 new) |
+| Project suite (`npm test`) | **248 pass, 3 fail, 1 skipped** — the same three environment-only failures as before |
+| Frozen holdout scored | yes, numbers above |
+| Admin DB routes exercised | **no** — no database write was performed from tests or from this environment |
+
+**Deployment state checked before this change:** `GET /health` returned HTTP 200
+with `revision = 9eb5ce994e8adf57cf073cb7aeed789b935ba3e3` (Render's own
+`RENDER_GIT_COMMIT`), `db = ok`, 14,752 facts, uptime 23,216 s. `GET /api/self`
+returned 401 `Login required`, which is the login gate working, not a fault — its
+body was therefore not verified live.
+
+**Not verified:** the promotion routes against a live database, the effect of
+`QUARANTINE_AUTOLEARN=true` on retrieval quality, any browser-side rendering of
+the new trace steps, and the deploy of this commit. Pushing to `main` triggers a
+Render deploy and must be authorised separately.

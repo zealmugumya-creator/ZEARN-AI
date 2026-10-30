@@ -62,6 +62,13 @@ jobs:
           done
           exit $FAILED
 
+      # Deploy is `needs: test`, so a failing assertion here blocks the release.
+      # The core suite is database- and browser-free by design; do not add
+      # integration tests to it without provisioning their dependencies here.
+      - name: Core Test Suite
+        working-directory: server
+        run: npm run test:core
+
       - name: Cross-Module Import Audit
         working-directory: server
         run: |
