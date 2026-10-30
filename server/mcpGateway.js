@@ -11,6 +11,7 @@
  * ═══════════════════════════════════════════════════════════════
  */
 
+import { buildApiUrl } from './httpApiPath.js';
 import { getPool } from './db.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
@@ -620,20 +621,22 @@ async function execCloudStorage(config, tool, input) {
 
 // Custom HTTP API
 async function execHttpApi(config, tool, input) {
-  const url = config.baseUrl.replace(/\/$/, '') + input.path;
   const headers = {};
   if (config.authHeader) headers['Authorization'] = config.authHeader;
 
   if (tool === 'get') {
-    const params = input.params ? '?' + new URLSearchParams(input.params) : '';
-    const r = await fetch(url + params, { headers, signal: AbortSignal.timeout(15000) });
+    // buildApiUrl refuses paths that would send the Authorization header to another host.
+    const url = buildApiUrl(config.baseUrl, input.path, input.params);
+    const r = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(15000) });
     const text = await r.text();
     try { return { status: r.status, data: JSON.parse(text) }; }
     catch { return { status: r.status, data: text.slice(0, 5000) }; }
   }
   if (tool === 'post') {
+    const url = buildApiUrl(config.baseUrl, input.path);
     const r = await fetch(url, {
       method: 'POST',
+      redirect: 'manual',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify(input.body || {}),
       signal: AbortSignal.timeout(15000),

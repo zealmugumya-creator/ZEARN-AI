@@ -81,7 +81,7 @@ import {
   setupVectorStore, backfillEmbeddings, vectorEnabled,
   getKnowledgeStats,
 } from './knowledgeLoader.js';
-import { mergeKnowledgeFacts } from './retrieval.js';
+import { mergeKnowledgeFacts, selectChatKnowledge, CHAT_RETRIEVAL } from './retrieval.js';
 import { rankKnowledge } from './retrievalRank.js';
 import { estimateTokens } from './promptBudget.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
@@ -727,19 +727,17 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       const retrieveStartedAt = Date.now();
       const [mem, rag, audit] = await Promise.all([
         pool ? pool.query(`SELECT profile_data FROM user_profiles WHERE session_id=$1 LIMIT 1`, [sid]).catch(()=>({rows:[]})) : {rows:[]},
-        retrieveKnowledge(trimmedMsg, 6).catch(()=>[]),
+        retrieveKnowledge(trimmedMsg, CHAT_RETRIEVAL.candidatePool).catch(()=>[]),
         pool ? getLatestSelfAudit().catch(() => null) : null,
       ]);
       profile = mem.rows[0]?.profile_data || {};
       const remoteHits = Array.isArray(rag) ? rag : [];
       const localHits = remoteHits.length ? [] : localSearchFacts(trimmedMsg, 6);
-      const mergedHits = mergeKnowledgeFacts(remoteHits, localHits, 12);
-      const rankedHits = rankKnowledge(mergedHits, trimmedMsg, { limit: 10 });
-      // Vector hits may have no lexical overlap, so keep the merged order when
-      // the reranker finds no lexical evidence rather than dropping them.
-      ragContext = rankedHits.length ? rankedHits : mergedHits.slice(0, 10);
+      // A wide candidate pool is reranked; "no sufficient evidence" is kept as an answer.
+      const selection = selectChatKnowledge(remoteHits, localHits, trimmedMsg, { vectorActive: vectorEnabled() });
+      ragContext = selection.facts;
       retrieveMs = Date.now() - retrieveStartedAt;
-      addStep(turnTrace, 'retrieve', retrieveMs, { candidates: mergedHits.length, facts: ragContext.length });
+      addStep(turnTrace, 'retrieve', retrieveMs, { candidates: selection.candidates, facts: ragContext.length });
       latestSelfAudit = audit;
     } catch(ragErr) {
       console.warn('[RAG] retrieval error:', ragErr.message);

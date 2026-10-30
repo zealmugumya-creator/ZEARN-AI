@@ -90,9 +90,10 @@ export function scoreCandidate(row, queryTerms, corpusStats) {
 
 /**
  * Rank a candidate pool. Returns [] when the best lexical score is below the
- * evidence floor, so "I don't know" stays a possible answer.
+ * evidence floor, or when no fact covers `minMatched` question terms, so
+ * "I don't know" stays a possible answer.
  */
-export function rankKnowledge(rows = [], query = '', { limit = 10, minScore = MIN_EVIDENCE_SCORE } = {}) {
+export function rankKnowledge(rows = [], query = '', { limit = 10, minScore = MIN_EVIDENCE_SCORE, minMatched = 1 } = {}) {
   const candidates = (Array.isArray(rows) ? rows : []).map(rowOf).filter(Boolean);
   const queryTerms = [...new Set(tokenize(query))];
   if (candidates.length === 0 || queryTerms.length === 0) return [];
@@ -114,5 +115,9 @@ export function rankKnowledge(rows = [], query = '', { limit = 10, minScore = MI
 
   scored.sort((a, b) => b.score - a.score || b.confidence - a.confidence);
   if (scored[0].lexical < minScore) return [];
+  // One shared word is rarely evidence. Require the best fact to cover at least
+  // `minMatched` distinct question terms (or all of them for a short question).
+  const mostMatched = scored.reduce((max, row) => Math.max(max, row.matched), 0);
+  if (mostMatched < Math.min(minMatched, queryTerms.length)) return [];
   return scored.slice(0, Math.max(0, limit));
 }
