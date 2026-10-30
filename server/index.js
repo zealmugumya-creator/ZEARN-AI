@@ -179,6 +179,7 @@ import {
   registerDashboardClient, pushToDashboard, startReAlertLoop,
 } from './alertDispatcher.js';
 import docAgent from './docAgent.js';
+import { pickDocumentContent } from './docRequest.js';
 import { assembleContext, analyzeIntent, buildCritiquePrompt, parseEvaluationResult, formatKnowledgeBlock } from './contextEngine.js';
 import { getRouterStats } from './modelRouter.js';
 import { buildGroundedKnowledgeFallback } from './learningSafety.js';
@@ -618,19 +619,6 @@ function deriveDocTitle(msg) {
   return (cleaned.slice(0, 70) || 'ZEARN Document').replace(/^\w/, c => c.toUpperCase());
 }
 
-// Strip the model's conversational wrapper so the generated document
-// contains only the substantive content, not "Sure! Here's the PDF…".
-function cleanDocContent(text) {
-  let t = String(text || '');
-  // Drop a leading chatty preamble line ending in a colon
-  t = t.replace(/^\s*(sure|certainly|absolutely|of course|okay|ok|here(?:'s| is)|i'?ll?|i will|i have|below is|as requested)[^\n]{0,160}:\s*\n+/i, '');
-  // Drop a leading markdown horizontal rule the model adds after the preamble
-  t = t.replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*\n+/, '');
-  // Drop a trailing "Let me know if…" style sign-off
-  t = t.replace(/\n+\s*(let me know|feel free|i hope this|would you like|do you want)[^\n]*$/i, '');
-  return t.trim() || text;
-}
-
 app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, async (req, res) => {
   const { conversationId } = req.params;
   const { message, mode = 'auto', image, imageMime } = req.body;
@@ -1037,7 +1025,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
         const fileResult = await docAgent.generate({
           fmt:     detectedFmt,
           title:   fileTitle,
-          content: cleanDocContent(fullResponse || trimmedMsg),
+          content: pickDocumentContent(trimmedMsg, fullResponse),
           userId:  sid,
         });
 
@@ -1139,7 +1127,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
         const fileResult = await docAgent.generate({
           fmt:     detectedFmt,
           title:   fileTitle,
-          content: cleanDocContent(fullResponse || trimmedMsg),
+          content: pickDocumentContent(trimmedMsg, fullResponse),
           userId:  sid,
         });
 
@@ -2590,8 +2578,13 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
   let { task, language = 'auto', framework = '' } = req.body || {};
   let { projectId = null, runId = null } = req.body || {};
   let { executeChecks = false, runtimeProvider = 'auto' } = req.body || {};
-  if (typeof task !== 'string' || !task.trim() || task.length > 8000) {
-    return res.status(400).json({ error: 'task must be a non-empty string up to 8000 characters' });
+  if (typeof task !== 'string' || !task.trim()) {
+    return res.status(400).json({ error: 'task must be a non-empty string' });
+  }
+  if (task.length > 8000) {
+    return res.status(400).json({
+      error: `task is ${task.length} characters; Project mode accepts up to 8000 because it builds and packages software. Turn Project mode off and send it in Chat to have ZEARN turn it into a document, or shorten it.`,
+    });
   }
   if (typeof language !== 'string' || language.length > 50 || typeof framework !== 'string' || framework.length > 120) {
     return res.status(400).json({ error: 'language or framework is invalid or too long' });

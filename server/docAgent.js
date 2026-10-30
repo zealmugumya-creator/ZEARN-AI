@@ -8,6 +8,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import { normalizeProjectFiles } from './projectBuilder.js';
+import { detectDocumentFormat } from './docRequest.js';
 
 const _require = createRequire(import.meta.url);
 
@@ -804,33 +805,9 @@ function removeFile(filename, ownerId) {
 
 /**
  * Detect file format from a user's chat message.
+ * The trigger table lives in docRequest.js so it stays dependency-free.
  */
-const FORMAT_TRIGGERS = [
-  [/\bpdf\b/i,                                                      'pdf'],
-  [/\bdoc[x]?\b|\bword\b/i,                                         'docx'],
-  [/\bxls[x]?\b|\bexcel\b|\bspreadsheet\b/i,                        'xlsx'],
-  [/\bppt[x]?\b|\bpowerpoint\b|\bpresentation\b|\bslides?\b|\bdeck\b/i, 'pptx'],
-  [/\bcsv\b/i,                                                       'csv'],
-  [/\bjson\b/i,                                                      'json'],
-  [/\bxml\b/i,                                                       'xml'],
-  [/\bmarkdown\b|\b\.md\b/i,                                         'md'],
-  [/\bzip\b|\barchive\b|\bproject\s+folder\b/i,                      'zip'],
-  [/\bbusiness\s+plan\b|\binvoice\b|\breport\b|\bproposal\b/i,       'pdf'],
-  [/\bbudget\b|\bfinancial\s+model\b|\btracker\b/i,                  'xlsx'],
-  [/\bpitch\s+deck\b/i,                                              'pptx'],
-];
-
-function detectFormat(message) {
-  // Require explicit creation intent — bare keyword matches meant casual
-  // phrases ("say hello in one word", "the report said...") auto-generated
-  // files on normal chat messages.
-  const intent = /\b(create|generate|make|build|write|produce|export|download|draft|prepare|convert|give\s+me|i\s+(?:need|want))\b/i;
-  if (!intent.test(message)) return null;
-  for (const [pattern, fmt] of FORMAT_TRIGGERS) {
-    if (pattern.test(message)) return fmt;
-  }
-  return null;
-}
+const detectFormat = detectDocumentFormat;
 
 const MIME_TYPES = {
   pdf:  'application/pdf',

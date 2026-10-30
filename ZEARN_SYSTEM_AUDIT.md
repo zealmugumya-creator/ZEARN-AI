@@ -500,3 +500,154 @@ no skips.
 
 **Deployment:** pushing `main` triggers a Render auto-deploy. Nothing was pushed
 as part of these fixes without separate authorisation.
+
+## Document requests from Project mode (2026-10-30, fourth pass)
+
+**Reported:** a long pasted text plus "turn this into a document" failed in
+Project mode with *"task must be a non-empty string up to 8000 characters"* and a
+hint about duplicate builds.
+
+**Cause (three defects, one symptom):**
+
+1. `client/index.html` routed every message from Project mode to
+   `/api/agent/build`, which builds a software ZIP; document generation lives
+   only on `/api/chat/:conversationId`. `isProjectBuildRequest` also switched
+   Project mode on automatically for any text containing an action verb and a
+   software noun such as *platform* or *dashboard*, which long architecture
+   notes contain.
+2. `docAgent.detectFormat` required a creation verb and did not treat "turn
+   … into" as one, and `\bdoc[x]?\b` never matched "document". "Turn this into
+   a document" therefore produced no file even on the chat path.
+3. The build route rejected the whole task at 8,000 characters with a message
+   that named no limit context, and the client appended the duplicate-build
+   hint to every failure, including 4xx validation rejections.
+
+**Change:**
+
+- `docRequest.js` (new, dependency-free): the format trigger table, an intent
+  list that now includes `turn` and `save`, `document`/`write-up` mapped to
+  DOCX (negative lookahead excludes "document generator/builder/app"), and
+  `pickDocumentContent`, which keeps the user's pasted body when it survives
+  stripping an instruction line (≥200 chars) or is long on its own (≥1,200).
+  `docAgent.detectFormat` now delegates to it; `cleanDocumentContent` moved here.
+- `index.js`: both DocAgent call sites use `pickDocumentContent(trimmedMsg,
+  fullResponse)`; `/api/agent/build` splits the task validation and names the
+  received length and the remedy.
+- `client/index.html`: `isDocumentRequest` routes conversions to the chat
+  endpoint even with Project mode on (and keeps Project mode from
+  auto-enabling on them), a pre-flight length check explains the 8,000/32,000
+  limits with the actual count, the thinking label states the switch, and the
+  duplicate-build hint is suppressed for 4xx responses.
+
+**Deliberate behaviour change:** "create a document …" and "save this as a
+PDF" in plain chat now generate a file where they previously produced prose
+only. Conversion requests are answered by the chat route instead of the project
+builder whenever the phrase is explicit.
+
+**Verification actually performed**
+
+| Check | Result |
+|---|---|
+| `node --check` on `docRequest.js`, `docAgent.js`, `index.js`, `tests/docRequest.test.js`, `test/clientScript.test.js` | pass |
+| `npm run test:core` | **139/139 pass** (was 130; +9) |
+| `npm test` (project suite) | **252/252 pass, 0 skipped** in 44 s |
+| Client predicate executed in Node (extracted from `index.html`) | 5 cases correct: conversion phrasings true; "document generator app" and "sales dashboard" false |
+| Real DOCX from a 5,690-character pasted body | generated, **7,881 bytes**, body preserved byte-for-byte, file deleted after the check |
+| Local server (`DATABASE_URL` unreachable), `POST /api/agent/build` with a 9,000-character task | HTTP 400 naming `9000` and pointing to Chat; `/health` reported `degraded` |
+
+**Not verified**
+
+- The browser flow end to end: no live provider call and no production download.
+- The PWA picking up the new `index.html`; the service worker is network-first
+  for documents, so a reload should suffice, but that was not observed.
+- Auto-file generation on ordinary chat messages: adding `document` widens the
+  trigger, and the false-positive rate on real conversations is unmeasured.
+- Deployment: nothing was pushed, so Render still serves `6eb9fcd`.
+
+## Interface redesign Stage A (2026-10-30, fifth pass)
+
+`docs/design/ZEARN_WORKSPACE_UX_REDESIGN.md` holds the audit and the staged plan; §8 of that file
+is the Stage A record. Summary of what actually changed and what it cost.
+
+**Changed.** `client/index.html` only, plus two colours in `client/manifest.json`. A dual-theme
+token layer (`:root[data-theme="dark"]` / `[data-theme="light"]`), a pre-paint theme boot script,
+system font stacks replacing `Syne`/`Orbitron` and the Google Fonts request, focus-visible rings,
+a `prefers-reduced-motion` block, an 11 px text floor, and the conversion of 14 mouse-only
+`div`/`span` controls into real `<button>`s. `client/sw.js` caches JS cache-first, so every byte of
+the new stylesheet stays inline in the `no-store` document rather than becoming a cached file.
+
+**Fixed as a side effect.** Four CSS variables (`--bg2`, `--s2`, `--bhi`, `--green`) were read by
+the stylesheet but never defined, so those declarations resolved to nothing. A second
+`<meta name="theme-color">` with a stale value was still in `<head>`. `loadConvs()` assumed the
+history payload was an array and threw inside `renderConvs()` when it was not; the check now sits
+at the fetch boundary.
+
+**Measured.** Core `139/139`, project `252/252` with 0 skipped, `clientScript.test.js` `8/8` with
+no assertion edited or removed. Zero undefined variables, zero literal colours outside the theme
+blocks, zero sub-11 px font declarations. WCAG AA on 18 text/background pairs per theme with
+alpha compositing and per-stop gradient evaluation: light 4.64–16.67, dark 4.68–16.79, no failures.
+Two light-theme pairs failed first (3.97 and 3.84) and were fixed by darkening the light
+`--purple` and `--accent-2`. 86 interactive elements now all carry an accessible name; a real
+`Tab` press produces the focus ring.
+
+**Not verified.** Rendering on a real device or on Cloudflare Pages with the API behind it — the
+numbers come from a headless browser at a 720 px viewport against a loopback static server, with no
+authenticated session, SSE stream or project build exercised. No service-worker install/update
+cycle was observed. 27 of the 71 tokens are defined but unused, so they are unproven rather than
+verified. The other **13 pages still carry the old single-theme stylesheet**; this stage was one
+page, and the token layer has not been shared.
+
+**Open decisions before Stage B.** (1) Keep the no-build inline client or adopt the orphaned
+React/Vite app. (2) Consolidate or keep the 13 legacy pages. (3) Whether to authorise Stage D's
+project file-write and diff endpoints. Nothing was committed or pushed.
+
+## Interface redesign Stages B–G and first ship (2026-10-30, sixth pass)
+
+The interface work is recorded in `docs/design/ZEARN_WORKSPACE_UX_REDESIGN.md` §9. This section is
+the system-level consequence: one new finding, and what changed in the delivery path.
+
+### F-12 — the deploy script reverts the interface it is deploying
+
+| Item | Status | Evidence |
+|---|---|---|
+| F-12 `fix.cjs` copies stale `server/*.html` over `client/*.html` | **Fixed for the two shipped files, verified by test; 8 pages still diverged** | `clientScript.test.js` pair-identity test; byte comparison of all 12 copied files |
+
+`npm run deploy` is `npm run test:core && node fix.cjs && git commit -am … && git push origin main`.
+`server/fix.cjs` treats `server/` as the source of truth and copies `index.html`, `manifest.json`
+and ten other pages into `client/` **before** the commit. That means the last step of shipping the
+redesign would first overwrite it. It was already true before this session: at the previous commit
+`server/index.html` held 107,568 bytes against `client/index.html`'s 164,112, so running the deploy
+script would have shipped a five-month-old page over the current one. The CI `test` job runs
+`node fix.cjs` too, but as its final step in an ephemeral workspace, and the `client` and `deploy`
+jobs check the repository out again — so CI never published a reverted page. The backend serves
+`CLIENT_DIR = ../client` for both static assets and the SPA fallback (`server/index.js:370,3126`),
+so `server/*.html` has exactly one consumer: `fix.cjs`.
+
+**Fixed.** `server/index.html` and `server/manifest.json` now equal their `client/` counterparts, and
+`test/clientScript.test.js` asserts the pairs stay identical. Verified negatively: appending one
+space to `server/index.html` makes that test fail with the explanatory message, and restoring it
+returns the file to 11/11.
+
+**Not fixed, by choice.** Eight further pairs are out of sync and the size difference runs both
+ways — `notebook.html` (server 59,032 / client 58,969), `vision-panel.html` (35,657 / 54,284),
+`zearn-monitor.html` (41,281 / 41,381), `command-center.html` (29,657 / 29,545),
+`admin.html` (15,161 / 24,675), `network.html` (15,361 / 15,253), `zearn-home.html`
+(1,533,376 / 1,530,923), `zearn-console.html` (18,359 / 18,375) — so no mechanical rule says which
+copy is newer, and picking a direction per page would risk discarding real work. The owner should
+either delete `server/fix.cjs`'s copy list or reconcile these pages one at a time.
+
+### Verification for this pass
+
+| Check | How obtained | Result |
+|---|---|---|
+| `node --test test/clientScript.test.js` | run in `server/` | **11 / 11** (8 → 11) |
+| `npm run test:core` | run in `server/` | **139 / 139**, 7,044 ms |
+| `npm test` | run in `server/` | **254 / 254, 0 skipped**, 37,159 ms |
+| Client build gate (`npm ci` + `npm run build` in `client/`) | attempted twice, then `--offline` | **could not run here** — `UNABLE_TO_VERIFY_LEAF_SIGNATURE` on every registry fetch, `ENOTCACHED` offline (F-09's cause). `client/node_modules` was left incomplete by `npm ci`, which deletes before installing; it is gitignored and CI installs fresh |
+| Endpoint honesty | set of every `API+'/…'` literal in `client/index.html` vs routes parsed from the five route-owning server modules | **118 routes registered; every endpoint the page calls exists** |
+| Browser behaviour | headless Chrome against a loopback static server that rewrites the API base to a mock and refuses to serve a page it cannot rewrite | desktop **61/61**, mobile **58/58**, 0 uncaught errors, 0 AA failures (lowest measured pair 4.63:1), 0 sub-11 px text, 0 undefined CSS variables |
+
+**Unverified after this pass:** the CI `client` job running against this markup for the first time;
+any authenticated session, real SSE stream or real project build; rendering on a physical device;
+the service-worker update cycle; and the 13 legacy pages.
+

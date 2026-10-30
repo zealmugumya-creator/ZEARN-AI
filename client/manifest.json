@@ -4,8 +4,8 @@
   "description": "Superintelligent AI — Always Learning · Built in Uganda",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000509",
-  "theme_color": "#00d4ff",
+  "background_color": "#070c14",
+  "theme_color": "#070c14",
   "orientation": "any",
   "categories": ["productivity", "education", "utilities"],
   "icons": [
