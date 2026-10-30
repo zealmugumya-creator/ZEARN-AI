@@ -350,3 +350,153 @@ body was therefore not verified live.
 `QUARANTINE_AUTOLEARN=true` on retrieval quality, any browser-side rendering of
 the new trace steps, and the deploy of this commit. Pushing to `main` triggers a
 Render deploy and must be authorised separately.
+
+## Examination fixes (2026-10-30, third pass)
+
+Scope: the eleven findings in `docs/audit/ZEARN_EXAMINATION_2026-10-29.md`.
+Status labels here match that report: **Verified** means observed by a command
+recorded below; **Unverified** means not measured in this environment.
+
+| Finding | Status now | Basis |
+|---|---|---|
+| F-01 prompt truncated at 3,200 chars | **Fixed, verified by test** | `promptBudget.js`, `index.js`; worst-case turn test |
+| F-02 full-text query always fails | **Fixed at query-shape level, not executed on PostgreSQL** | subquery rewrite; injected-pool test |
+| F-03 retrieval quality / no evidence | **Open** | only the frozen holdout gate exists; no benchmark rerun |
+| F-04 instruction text in the fact store | **Partly fixed** | filtered at load and at retrieval; no prompt store |
+| F-05 build cannot learn from execution | **Open** | out of scope this pass |
+| F-06 multi-agent layer disconnected | **Closed as a decision** | dead import removed; modules kept unwired, documented |
+| F-07 MCP `http_api` path escape | **Fixed, verified by test** | path validator, origin check, risk raised |
+| F-08 memory isolation unproven | **Open** | needs a two-account test |
+| F-09 dependency vulnerabilities | **Unverified** | `npm audit` blocked by TLS interception here |
+| F-10 CI does not test, deploys on push | **Fixed** | project suite + client build gate the deploy job |
+| F-11 Windows-only browser test | **Fixed, verified** | the test now runs and passes on this machine |
+
+### F-01 — one budget for the whole turn
+
+The route used to build `systemPrompt` by string concatenation: the context
+engine's output, then project, mode, earthquake, memory, MCP tools, web evidence
+and a template. The provider then cut the finished string to 3,200 characters
+from the start, so everything appended after assembly was at risk.
+
+Now every append becomes a named block (`project`, `mode`, `knowledge`,
+`evidence`, `memory`, `tools`, `style`) and the turn is fitted once by
+`composeTurnPrompt()` against `CHAT_BUDGET` (24,000 characters). Blocks with the
+same name are merged first, so one name maps to one allocation. Knowledge is no
+longer buried inside the context engine's text: `contextEngine.formatKnowledgeBlock`
+is used both inside `assembleContext` and by the route, so the retrieved facts
+form their own budgeted section. The trace step `compose` records per-section
+kept/original sizes and anything dropped.
+
+Worst case measured by `tests/promptBudget.test.js` (agent 9,005, project 7,000,
+mode 3,000, knowledge 4,936, evidence 12,000, memory 4,000, tools 5,000,
+style 3,000 — 45,000 characters of input):
+
+| Section | Input | Kept |
+|---|---|---|
+| agent | 9,005 | 9,005 |
+| project | 7,000 | 1,573 |
+| mode | 3,000 | 1,509 |
+| knowledge | 4,936 | 4,936 |
+| evidence | 12,000 | 3,855 |
+| memory | 4,000 | 2,019 (tail preserved) |
+| tools | 5,000 | 744 |
+| style | 3,000 | 345 |
+| **total** | **45,000** | **24,000** |
+
+Tests: budget never exceeded, no section dropped, every section header present,
+all six facts intact, memory tail intact, duplicate names merged.
+
+### F-02 — the full-text query
+
+`knowledgeLoader.js` now computes `ts_rank_cd` in a subquery and orders the outer
+query by `rank * (0.5 + confidence)`, which PostgreSQL accepts. The retrieval
+path is recorded (`getLastRetrievalPath()` → `vector`, `full-text` or
+`keyword-fallback`) and the fallback logs a warning instead of failing silently.
+
+Tests: `tests/retrievalPath.test.js` injects a fake pool and asserts the subquery
+shape, the warning plus fallback on error, and instruction filtering. **Not
+verified:** the query has not been executed against PostgreSQL in this
+environment — there is no local server, and the production database is not
+written to from tests. The failure mode being fixed was PostgreSQL-specific, so
+this remains the one confidence gap in the fix.
+
+### F-04 — prompt text is not a fact
+
+`factSafety.js` flags entries that open with a system label (`ZEARN IDENTITY:`,
+`RULES:`, `SYSTEM PROMPT:`) or that open by addressing the model (`You must…`,
+`Always write…`, `I am Zearn…`). Detection is anchored to the start of the entry:
+an early version matched anywhere in the text and removed 25 real facts, including
+`Central banks … act as lender of last resort` and
+`Always include: user profile …` inside a context-management fact. Measured over
+the corpus with the tightened rules: **3 of 12,412 entries flagged**, all three
+genuine prompt text from `01_core_intelligence.json`; zero false positives.
+
+The filter runs when files are loaded (so prompt text stops entering the store)
+and again on every retrieval result (so rows stored before this change cannot be
+served as evidence). Known limitation: those older rows remain in the table and
+are hidden rather than deleted; there is still no separate prompt store, no
+per-fact URL/date, and confidence is still a loader default for most facts.
+
+### F-07 — `http_api` could be pointed at another host
+
+`buildHttpApiUrl()` requires the path to start with a single `/`, and rejects
+`\`, whitespace, `:`, `@`, `..` segments, `//` prefixes and percent-encoded
+separators; after construction it asserts the resolved origin equals the
+configured origin. `http_api.get` is no longer `low` risk (it sends the stored
+auth header). On a turn where web search ran, `processMCPToolCalls` passes
+`untrustedTurn`, and any credential-bearing tool (`http_api.get/post`,
+`postgres.query/listTables/describeTable`) is escalated to high risk and must be
+approved even if the user previously auto-approved it.
+
+Tests: `tests/mcpHttpApiPath.test.js` — 13 hostile paths rejected, non-http base
+rejected, stubbed `fetch` proves no off-host request is made and the auth header
+is unchanged.
+
+### F-06, F-10, F-11 — process
+
+- F-06: the unused `{ AGENTS, routeToAgents, routeWithTimeout }` import is gone.
+  `agentRouter.js` and `orchestrator.js` stay in the repository but nothing
+  imports them; the decision (single call with budgeted context is the baseline
+  until a benchmark shows otherwise) is recorded where the import used to be.
+- F-10: `.github/workflows/deploy.yml` now runs `npm test` (252 tests) after the
+  core suite, has a separate `client` job that installs and builds the client,
+  and the deploy job `needs: [test, client]`. The `deploy` npm script now runs
+  `npm run test:core` first and uses `git commit -am` instead of `git add -A`, so
+  untracked files can no longer be swept into a release commit.
+- F-11: the browser acceptance test probes the usual Chrome/Chromium locations
+  for Windows, macOS and Linux, still honouring `ZEARN_CHROME_PATH`, and skips
+  with a message naming the platform when none exists.
+
+**Verification actually performed**
+
+| Check | Result |
+|---|---|
+| `node --check` on every modified file | pass |
+| `npm run check` (backend + vision modules) | pass |
+| `npm run test:core` | **130/130 pass** (was 111; +19) |
+| `npm test` (project suite) | **252/252 pass, 0 skipped** in 64 s |
+| Boot with `DATABASE_URL=""`, `GET /health` | HTTP 200, `{"status":"degraded","db":"error"}`, Node v20.19.0 — expected with no database |
+| Corpus check for the instruction filter | 3/12,412 flagged, all genuine prompt text |
+| `npm audit --omit=dev` | **failed**: `UNABLE_TO_VERIFY_LEAF_SIGNATURE` from the registry |
+| `cd client && npm install && npm run build` | **failed**: the same TLS interception blocked package downloads, so the client build could not be run here |
+
+The 3 project-suite failures recorded in the previous entry were missing local
+dependencies, not code defects: after installing them, the suite is 252/252 with
+no skips.
+
+**Not verified**
+
+- The rewritten PostgreSQL query against a real server (no local PostgreSQL; no
+  production writes from tests).
+- Dependency vulnerabilities (F-09): the audit endpoint is unreachable here, so no
+  upgrade was attempted. `multer ^1.4.5-lts.1` is still declared.
+- The client build, locally and in CI (CI has not run these changes yet).
+- The workflow YAML: no YAML parser is available in this environment, so the edit
+  is structurally reviewed only.
+- A live chat turn end to end: no provider call was made, so the composed prompt
+  has not been observed at a provider.
+- Memory isolation (F-08), retrieval quality (F-03) and execution feedback (F-05)
+  are unchanged and still open.
+
+**Deployment:** pushing `main` triggers a Render auto-deploy. Nothing was pushed
+as part of these fixes without separate authorisation.

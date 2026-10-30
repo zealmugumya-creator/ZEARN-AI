@@ -14,11 +14,14 @@
 export const CHAT_BUDGET = Object.freeze({
   total: 24000, // characters (~6k tokens), safe for every configured provider
   sections: Object.freeze({
-    agent: { weight: 0.30, min: 1600, max: 12000 },
-    project: { weight: 0.10, min: 0, max: 6000 },
-    tools: { weight: 0.10, min: 0, max: 6000 },
-    knowledge: { weight: 0.30, min: 900, max: 9000 },
-    memory: { weight: 0.20, min: 600, max: 6000 },
+    agent: { weight: 0.28, min: 1600, max: 12000 },
+    project: { weight: 0.06, min: 0, max: 4000 },
+    mode: { weight: 0.05, min: 300, max: 2500 },
+    knowledge: { weight: 0.24, min: 900, max: 7000 },
+    evidence: { weight: 0.18, min: 500, max: 7000 },
+    memory: { weight: 0.10, min: 600, max: 3000 },
+    tools: { weight: 0.06, min: 0, max: 4000 },
+    style: { weight: 0.03, min: 0, max: 2500 },
   }),
 });
 
@@ -153,6 +156,26 @@ export function composeChatPrompt({
     { name: 'knowledge', content: ragContext },
     { name: 'memory', content: memorySuffix },
   ], budget);
+}
+
+/**
+ * Compose the real chat turn: the agent prompt plus every block the route
+ * appends (mode, evidence, memory, tools, style). Blocks with the same name are
+ * concatenated first so one name maps to one budget allocation, and the whole
+ * turn is fitted to CHAT_BUDGET before it reaches a provider.
+ */
+export function composeTurnPrompt({ agentPrompt = '', blocks = [], budget = CHAT_BUDGET } = {}) {
+  const merged = new Map();
+  const add = (name, content) => {
+    const text = String(content ?? '').trim();
+    if (!text) return;
+    merged.set(name, merged.has(name) ? `${merged.get(name)}\n\n${text}` : text);
+  };
+  add('agent', agentPrompt);
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    add(String(block?.name || 'extra'), block?.content);
+  }
+  return budgetSections([...merged].map(([name, content]) => ({ name, content })), budget);
 }
 
 /**

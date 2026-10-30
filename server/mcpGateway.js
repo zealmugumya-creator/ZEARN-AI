@@ -221,8 +221,10 @@ export const MCP_SERVER_TYPES = {
     ],
     tools: {
       get: {
-        description: 'Make a GET request to the API',
-        risk: 'low',
+        // Sends the stored auth header, so a model-chosen path can reach
+        // anything on the configured host. Never low-risk.
+        description: 'Make a GET request to the API (requires approval)',
+        risk: 'medium',
         schema: { path: 'string', params: 'object (optional)' },
       },
       post: {
@@ -358,7 +360,15 @@ export async function listAvailableTools(sessionId) {
   return tools;
 }
 
-export async function executeTool(sessionId, serverName, toolName, input, skipApprovalCheck = false) {
+// Tools that carry a stored credential or read private data from it. When the
+// same turn consumed untrusted web text, a prompt injection could drive them,
+// so they require approval even if otherwise auto-approved.
+export const CREDENTIAL_READ_TOOLS = new Set([
+  'http_api.get', 'http_api.post',
+  'postgres.query', 'postgres.listTables', 'postgres.describeTable',
+]);
+
+export async function executeTool(sessionId, serverName, toolName, input, skipApprovalCheck = false, options = {}) {
   const server = await getServer(sessionId, serverName);
   if (!server) {
     await logAudit(sessionId, serverName, toolName, input, 'error', 'Server not found', 'unknown');
@@ -372,20 +382,25 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
     return { error: `Tool '${toolName}' not available on ${server.type}` };
   }
 
+  const escalated = options.untrustedTurn === true
+    && CREDENTIAL_READ_TOOLS.has(`${server.type}.${toolName}`);
+  const effectiveRisk = escalated ? 'high' : tool.risk;
+
   // Check approval requirement
-  if (!skipApprovalCheck && tool.risk !== 'low') {
-    const approved = await isAutoApproved(sessionId, serverName, toolName, tool.risk);
+  if (!skipApprovalCheck && effectiveRisk !== 'low') {
+    const approved = await isAutoApproved(sessionId, serverName, toolName, effectiveRisk);
     if (!approved) {
       const r = await pool.query(
         `INSERT INTO mcp_pending_approvals (session_id, server_name, tool_name, input, risk_level)
          VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-        [sessionId, serverName, toolName, JSON.stringify(input), tool.risk]
+        [sessionId, serverName, toolName, JSON.stringify(input), effectiveRisk]
       );
-      await logAudit(sessionId, serverName, toolName, input, 'pending_approval', 'Awaiting user approval', tool.risk);
+      await logAudit(sessionId, serverName, toolName, input, 'pending_approval', 'Awaiting user approval', effectiveRisk);
       return {
         pendingApproval: true,
         approvalId: r.rows[0].id,
-        message: `This action (${toolName} on ${serverName}) requires your approval because it's ${tool.risk}-risk. Check the MCP panel to approve or deny.`,
+        message: `This action (${toolName} on ${serverName}) requires your approval because it's ${effectiveRisk}-risk`
+          + (escalated ? ' (this turn included untrusted web content)' : '') + '. Check the MCP panel to approve or deny.',
       };
     }
   }
@@ -403,11 +418,11 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
     }
 
     await logAudit(sessionId, serverName, toolName, input, 'success',
-      JSON.stringify(result).slice(0, 200), tool.risk);
+      JSON.stringify(result).slice(0, 200), effectiveRisk);
     return result;
 
   } catch (e) {
-    await logAudit(sessionId, serverName, toolName, input, 'error', e.message, tool.risk);
+    await logAudit(sessionId, serverName, toolName, input, 'error', e.message, effectiveRisk);
     return { error: e.message };
   }
 }
@@ -619,20 +634,58 @@ async function execCloudStorage(config, tool, input) {
 }
 
 // Custom HTTP API
-async function execHttpApi(config, tool, input) {
-  const url = config.baseUrl.replace(/\/$/, '') + input.path;
+//
+// URL building is security-relevant: the model chooses `path`, and the
+// request carries the stored auth header. A path like `.evil.com/x`,
+// `@evil.com/x` or `//evil.com/x` would otherwise be resolved against the
+// configured origin and send that header to a host the user never chose.
+
+// Percent-encoded forms of the characters that can change a URL's host.
+const ENCODED_ESCAPE = /%(?:2e|2f|5c|3a|40)/i;
+
+export function assertSafeApiPath(path) {
+  if (typeof path !== 'string' || !path.length) throw new Error('http_api: path must be a non-empty string');
+  if (path.length > 2048) throw new Error('http_api: path is too long');
+  if (!path.startsWith('/')) throw new Error('http_api: path must start with "/"');
+  if (path.startsWith('//')) throw new Error('http_api: path must not start with "//"');
+  if (/[\\\s]/.test(path)) throw new Error('http_api: path must not contain backslashes or whitespace');
+  if (/[:@]/.test(path)) throw new Error('http_api: path must not contain ":" or "@"');
+  if (ENCODED_ESCAPE.test(path)) throw new Error('http_api: path must not contain encoded separators');
+  if (/(?:^|\/)\.\.(?:\/|$)/.test(path)) throw new Error('http_api: path must not contain ".." segments');
+  return path;
+}
+
+export function buildHttpApiUrl(baseUrl, rawPath, params) {
+  let base;
+  try { base = new URL(String(baseUrl || '')); }
+  catch { throw new Error('http_api: baseUrl is not a valid absolute URL'); }
+  if (base.protocol !== 'https:' && base.protocol !== 'http:') {
+    throw new Error('http_api: baseUrl must be http(s)');
+  }
+  const path = assertSafeApiPath(rawPath);
+  const url = new URL(base.origin + base.pathname.replace(/\/+$/, '') + path);
+  if (url.origin !== base.origin) throw new Error('http_api: path escapes the configured host');
+  if (params && typeof params === 'object') {
+    const qs = new URLSearchParams(params).toString();
+    if (qs) url.search = qs;
+  }
+  return url;
+}
+
+export async function execHttpApi(config, tool, input) {
+  if (!input || typeof input !== 'object') throw new Error('http_api: input must be an object');
+  const url = buildHttpApiUrl(config.baseUrl, input.path, tool === 'get' ? input.params : null);
   const headers = {};
   if (config.authHeader) headers['Authorization'] = config.authHeader;
 
   if (tool === 'get') {
-    const params = input.params ? '?' + new URLSearchParams(input.params) : '';
-    const r = await fetch(url + params, { headers, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(url.href, { headers, signal: AbortSignal.timeout(15000) });
     const text = await r.text();
     try { return { status: r.status, data: JSON.parse(text) }; }
     catch { return { status: r.status, data: text.slice(0, 5000) }; }
   }
   if (tool === 'post') {
-    const r = await fetch(url, {
+    const r = await fetch(url.href, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify(input.body || {}),
@@ -662,14 +715,14 @@ export async function buildMCPContext(sessionId) {
 }
 
 // Parse and execute MCP tool calls found in AI response
-export async function processMCPToolCalls(sessionId, aiResponse) {
+export async function processMCPToolCalls(sessionId, aiResponse, options = {}) {
   const regex = /```mcp_tool_call\s*\n([\s\S]*?)\n```/g;
   const results = [];
   let match;
   while ((match = regex.exec(aiResponse)) !== null) {
     try {
       const call = JSON.parse(match[1]);
-      const result = await executeTool(sessionId, call.server, call.tool, call.input || {});
+      const result = await executeTool(sessionId, call.server, call.tool, call.input || {}, false, options);
       results.push({ call, result });
     } catch (e) {
       results.push({ error: e.message, raw: match[1] });
