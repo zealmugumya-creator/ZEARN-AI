@@ -31,6 +31,7 @@ export function buildSelfModel({
   models = [],
   knowledge = {},
   benchmark = null,
+  holdout = null,
   uptimeSeconds = 0,
   now = new Date(),
 } = {}) {
@@ -107,6 +108,33 @@ export function buildSelfModel({
     });
   }
 
+  // The frozen holdout is a promotion gate, so it is reported separately from
+  // the development benchmark: passing one does not imply passing the other.
+  let holdoutResult = null;
+  if (holdout) {
+    const passesTargets =
+      holdout.recallAtK >= SELF_MODEL_TARGETS.recallAtK &&
+      holdout.falseReturnRate <= SELF_MODEL_TARGETS.falseReturnRate;
+    holdoutResult = {
+      ...holdout,
+      targets: { ...SELF_MODEL_TARGETS },
+      passesTargets,
+    };
+    if (!passesTargets) {
+      limitations.push({
+        code: 'holdout-below-target',
+        severity: 'warning',
+        detail: `Holdout recall ${holdout.recallAtK.toFixed(2)} / target ${SELF_MODEL_TARGETS.recallAtK}; false returns ${holdout.falseReturnRate.toFixed(2)} / ceiling ${SELF_MODEL_TARGETS.falseReturnRate}.`,
+      });
+    }
+  } else {
+    limitations.push({
+      code: 'holdout-unmeasured',
+      severity: 'info',
+      detail: 'The frozen retrieval holdout has not been scored.',
+    });
+  }
+
   const quarantined = Math.max(0, Number(knowledge.quarantined) || 0);
   if (quarantined > 0) {
     limitations.push({
@@ -137,6 +165,7 @@ export function buildSelfModel({
       quarantined,
     },
     retrieval,
+    holdout: holdoutResult,
     limitations,
   };
 }

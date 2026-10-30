@@ -155,6 +155,42 @@ benchmark is a curated pool), add embedding retrieval behind the same reranker,
 feed self-model limitations into routing policy, and record per-task success rates
 from the turn traces.
 
+## Phase 2d — Control semantics (2026-10-30)
+
+Added the layer that decides *what may influence a turn*, not just what can be
+computed: a workspace with typed claim statuses and a budgeted admission step
+(`workspace.js`), a deterministic grounding score reported per turn
+(`grounding.js`), a frozen retrieval holdout that is reported separately from the
+development benchmark (`eval/holdout.js`), and a promotion gate with a
+hash-chained ledger for unverified knowledge (`promotionGate.js`,
+`auditLedger.js`). `npm run test:core` now gates the deploy job in
+`.github/workflows/deploy.yml`.
+
+Measured: core suite 111/111; project suite 248 pass / 3 environmental failures
+unchanged; holdout baseline recall@6 0.96, MRR 0.94, false returns 0.25.
+
+Next in this phase: exercise the promotion routes against a real database,
+decide whether `QUARANTINE_AUTOLEARN` should be enabled, and add a procedural
+store only once a repeatable workflow exists to promote into it.
+
+## Phase 2e — Examination fixes (2026-10-30)
+
+Closed the P0/P1 items from `docs/audit/ZEARN_EXAMINATION_2026-10-29.md` that do
+not need a database or a model call: one budget for the whole chat turn (F-01),
+the PostgreSQL full-text ranking query and a visible fallback (F-02), prompt text
+kept out of the fact store (F-04), `http_api` path validation with risk
+escalation after untrusted web content (F-07), the dead agent import (F-06), a CI
+gate that runs the project suite and the client build (F-10), and portable Chrome
+discovery for the browser acceptance test (F-11).
+
+Measured: core suite 130/130; project suite 252/252 with no skips; server boots
+and answers `/health` without a database.
+
+Still open from that report: F-03 (retrieval quality on a labelled production
+set), F-05 (execution feedback in the build loop), F-08 (two-account memory
+isolation), F-09 (dependency audit and upgrades), and executing the rewritten
+query against PostgreSQL.
+
 ## Phase discipline
 
 The Phase 3 database preflight is available as `cd server && npm run db:check`. It only inspects the configured PostgreSQL schema and emits missing table/column/index names; it does not print credentials or modify data/schema. Run it only in the Zearn backend environment after confirming `DATABASE_URL` is configured for the intended Zearn database. Do not point it at Agribridge.

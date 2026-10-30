@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
@@ -20,8 +21,32 @@ import { addProjectAcceptanceReport, extractProjectArchive, validateProjectFiles
 import { clearProjectPreviewsForTest, createProjectPreview, removeProjectPreview } from '../projectPreview.js';
 import { registerPatchRoutes } from '../serverPatch.js';
 
-const CHROME = process.env.ZEARN_CHROME_PATH
-  || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+// Chrome lives in a different place on each platform; probe the usual ones
+// instead of shipping a Windows-only path (F-11).
+function resolveChrome() {
+  if (process.env.ZEARN_CHROME_PATH) return process.env.ZEARN_CHROME_PATH;
+  const candidates = process.platform === 'win32'
+    ? [
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      ]
+    : process.platform === 'darwin'
+      ? [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        ]
+      : [
+          '/usr/bin/google-chrome',
+          '/usr/bin/google-chrome-stable',
+          '/usr/bin/chromium',
+          '/usr/bin/chromium-browser',
+          '/snap/bin/chromium',
+        ];
+  return candidates.find(candidate => candidate && existsSync(candidate)) || candidates[0];
+}
+
+const CHROME = resolveChrome();
 
 function dumpDomWithChrome(url, profile, width, height) {
   return new Promise((resolve, reject) => {
@@ -67,7 +92,7 @@ test('generated static project builds, previews, and works in a real browser', a
 
   const executable = spawnSync(CHROME, ['--version'], { encoding: 'utf8', timeout: 10_000 });
   if (executable.error?.code === 'ENOENT') {
-    t.skip(`Chrome was not found at ${CHROME}; set ZEARN_CHROME_PATH to a local Chrome executable`);
+    t.skip(`No Chrome/Chromium executable found at ${CHROME} (${process.platform}); set ZEARN_CHROME_PATH to a local Chrome executable`);
     return;
   }
   assert.equal(executable.status, 0, executable.stderr || executable.error?.message);

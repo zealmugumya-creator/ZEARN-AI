@@ -8,6 +8,7 @@ import pg from 'pg';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { looksLikeInstruction } from './factSafety.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { Pool } = pg;
@@ -18,6 +19,12 @@ let lastLoadTime = null;
 let autonomousInterval = null;
 let builtinFilesLoaded = false;
 let builtinSeedPromise = null;
+let lastRetrievalPath = 'none';
+
+/** Which retrieval path ran most recently: 'full-text', 'keyword-fallback' or 'none'. */
+export function getLastRetrievalPath() {
+  return lastRetrievalPath;
+}
 
 /** Normalize the repository's supported JSON shapes into safe DB facts. */
 export function normalizeFacts(parsed, filename = 'knowledge') {
@@ -331,6 +338,7 @@ export async function loadKnowledgeFiles() {
 
   let inserted = 0;
   let extracted = 0;
+  let skippedInstructions = 0;
   let processed = 0;
   let _diagLogged = 0;
   let invalidFiles = 0;
@@ -352,7 +360,12 @@ export async function loadKnowledgeFiles() {
         try { parsed = JSON.parse(fixed); } catch { continue; }
       }
 
-      const facts = normalizeFacts(parsed, filename);
+      const normalized = normalizeFacts(parsed, filename);
+      // Prompt/persona text is not a fact. Keeping it out of the store means
+      // it can never be retrieved as "evidence"; retrieval also filters rows
+      // that were stored before this check existed.
+      const facts = normalized.filter(f => !looksLikeInstruction(f.fact));
+      skippedInstructions += normalized.length - facts.length;
       extracted += facts.length;
 
       if (facts.length === 0 && raw.trim().length > 20 && _diagLogged < 5) {
@@ -401,7 +414,7 @@ export async function loadKnowledgeFiles() {
   loadedCount = inserted;
   lastLoadTime = new Date();
   builtinFilesLoaded = true;
-  console.log(`[KnowledgeLoader] 🧠 Complete: ${processed} files, ${extracted} normalized facts, ${inserted} newly inserted${extracted > inserted ? `, ${extracted - inserted} already present` : ''}${invalidFiles ? `; ${invalidFiles} invalid files skipped` : ''}`);
+  console.log(`[KnowledgeLoader] 🧠 Complete: ${processed} files, ${extracted} normalized facts, ${inserted} newly inserted${extracted > inserted ? `, ${extracted - inserted} already present` : ''}${skippedInstructions ? `, ${skippedInstructions} instruction-like entries skipped` : ''}${invalidFiles ? `; ${invalidFiles} invalid files skipped` : ''}`);
   return inserted;
 }
 
@@ -418,7 +431,10 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
   if (vectorEnabled()) {
     try {
       const vr = await vectorSearch(query, limit);
-      if (vr.length > 0) return vr;
+      if (vr.length > 0) {
+        lastRetrievalPath = 'vector';
+        return vr.filter(row => !looksLikeInstruction(row.fact));
+      }
     } catch {}
   }
 
@@ -438,20 +454,29 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
       // we then bias slightly by confidence. This is a real relevance upgrade
       // with no embedding API required (Postgres tsvector = lexical vectors).
       const tsQuery = words.map(w => w + ':*').join(' | ');
+      // The rank must be computed in a subquery: PostgreSQL only accepts an
+      // output alias as a bare ORDER BY term, not inside an expression, and
+      // `ORDER BY rank * (0.5 + confidence)` silently threw on every call.
       result = await pool.query(
-        `SELECT fact, source, category, confidence,
-                ts_rank_cd(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
-         FROM knowledge
-         WHERE COALESCE(source, '') <> 'self-reflection'
-           AND verified IS NOT FALSE
-           AND to_tsvector('english', fact) @@ to_tsquery('english', $1)
+        `SELECT fact, source, category, confidence, rank FROM (
+           SELECT fact, source, category, confidence,
+                  ts_rank_cd(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
+           FROM knowledge
+           WHERE COALESCE(source, '') <> 'self-reflection'
+             AND verified IS NOT FALSE
+             AND to_tsvector('english', fact) @@ to_tsquery('english', $1)
+         ) ranked
          ORDER BY rank * (0.5 + confidence) DESC
          LIMIT $2`,
         [tsQuery, limit]
       );
-    } catch {
+      lastRetrievalPath = 'full-text';
+    } catch (e) {
       // Fallback: rank by how many query words each fact contains (ILIKE),
-      // so multi-term matches beat single-term ones.
+      // so multi-term matches beat single-term ones. Warn rather than fail
+      // silently: this path means the relevance ranking is not running.
+      console.warn(`[KnowledgeLoader] full-text retrieval failed (${String(e.message).slice(0, 120)}); using keyword fallback`);
+      lastRetrievalPath = 'keyword-fallback';
       const scoreExpr = words.map((w, i) => `(CASE WHEN fact ILIKE $${i+1} THEN 1 ELSE 0 END)`).join(' + ');
       const conditions = words.map((w, i) => `fact ILIKE $${i+1}`).join(' OR ');
       const params = words.map(w => `%${w}%`);
@@ -462,7 +487,7 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
         params
       );
     }
-    return result.rows.slice(0, limit);
+    return result.rows.slice(0, limit).filter(row => !looksLikeInstruction(row.fact));
   } catch (e) {
     console.error('[KnowledgeLoader] RAG error:', e.message);
     return [];
@@ -522,3 +547,51 @@ export async function getKnowledgeStats() {
 }
 
 export { pool };
+
+// ── Quarantine review ────────────────────────────────────────────────────────
+// Machine-derived facts are stored with verified = false and are excluded from
+// retrieval. These functions are the only path back into the retrievable set,
+// and every decision is written to the hash-chained promotion ledger.
+
+export async function listQuarantinedFacts(limit = 50) {
+  const p = await ensurePool();
+  if (!p) return [];
+  try {
+    const r = await p.query(
+      `SELECT id, fact, source, category, confidence, created_at
+       FROM knowledge WHERE verified IS FALSE
+       ORDER BY created_at DESC LIMIT $1`,
+      [Math.max(1, Math.min(200, Number(limit) || 50))]
+    );
+    return r.rows;
+  } catch { return []; }
+}
+
+export async function getKnowledgeFactById(id) {
+  const p = await ensurePool();
+  if (!p) return null;
+  try {
+    const r = await p.query(
+      'SELECT id, fact, source, category, confidence, verified, evidence FROM knowledge WHERE id = $1',
+      [id]
+    );
+    return r.rows[0] || null;
+  } catch { return null; }
+}
+
+/** Flip verified to TRUE and keep the reviewer's note alongside the fact. */
+export async function markFactVerified(id, note = '') {
+  const p = await ensurePool();
+  if (!p) throw new Error('database unavailable');
+  const r = await p.query(
+    `UPDATE knowledge
+        SET verified = TRUE,
+            evidence = COALESCE(NULLIF(evidence, ''), '') ||
+                       CASE WHEN COALESCE(evidence, '') = '' THEN '' ELSE E'\n' END || $2
+      WHERE id = $1
+      RETURNING id, fact, source, category, confidence, verified`,
+    [id, String(note || '').slice(0, 2000)]
+  );
+  return r.rows[0] || null;
+}
+

@@ -10,6 +10,7 @@ import {
   truncateMiddle,
   budgetSections,
   composeChatPrompt,
+  composeTurnPrompt,
   trimHistory,
 } from '../promptBudget.js';
 
@@ -126,4 +127,80 @@ test('trimHistory truncates a single oversized turn from the middle', () => {
   assert.equal(out[0].content.length, 120);
   assert.ok(out[0].content.startsWith('HEAD'));
   assert.ok(out[0].content.endsWith('TAIL'));
+});
+
+// ── F-01: the whole chat turn fits one budget ──────────────────────────────
+// The provider used to cut the finished prompt at 3,200 characters, which
+// deleted memory, knowledge and web evidence appended after assembly. These
+// tests build the worst realistic turn and require every section to survive.
+
+const FACTS = [
+  'MTN MoMo collections API uses a callback URL and an X-Reference-Id per request.',
+  'USSD sessions expire after roughly 180 seconds of inactivity.',
+  'PostgreSQL autovacuum is controlled by autovacuum_vacuum_scale_factor.',
+  'OAuth PKCE replaces the implicit flow for public clients.',
+  'Redis Cluster shards the keyspace across 16,384 hash slots.',
+  'Kafka consumer groups rebalance when a member joins or leaves.',
+];
+
+function worstCaseTurn() {
+  return composeTurnPrompt({
+    agentPrompt: `IDENTITY-HEAD\n${'a'.repeat(9000)}\nIDENTITY-TAIL`,
+    blocks: [
+      { name: 'project', content: `PROJECT-BLOCK\n${'p'.repeat(7000)}` },
+      { name: 'mode', content: `MODE-BLOCK\n${'m'.repeat(3000)}` },
+      { name: 'knowledge', content: `KNOWLEDGE-BLOCK\n${FACTS.map((f, i) => `• [${i + 1}] ${f} (source: kb.json; confidence 0.75)`).join('\n')}\n${'k'.repeat(4000)}` },
+      { name: 'evidence', content: `EVIDENCE-BLOCK\n${'e'.repeat(12000)}` },
+      { name: 'memory', content: `MEMORY-BLOCK\n${'x'.repeat(4000)}\nMEMORY-TAIL` },
+      { name: 'tools', content: `TOOLS-BLOCK\n${'t'.repeat(5000)}` },
+      { name: 'style', content: `STYLE-BLOCK\n${'s'.repeat(3000)}` },
+    ],
+  });
+}
+
+test('a worst-case turn stays inside the chat budget', () => {
+  const out = worstCaseTurn();
+  assert.ok(out.totalChars <= CHAT_BUDGET.total, `prompt used ${out.totalChars} of ${CHAT_BUDGET.total}`);
+  // Below the provider safety cap, which truncates the middle of whatever it gets.
+  assert.ok(out.totalChars < 30000);
+  assert.deepEqual(out.dropped, []);
+});
+
+test('every section keeps its header under budget pressure', () => {
+  const headers = {
+    agent: 'IDENTITY-HEAD',
+    project: 'PROJECT-BLOCK',
+    mode: 'MODE-BLOCK',
+    knowledge: 'KNOWLEDGE-BLOCK',
+    evidence: 'EVIDENCE-BLOCK',
+    memory: 'MEMORY-BLOCK',
+    tools: 'TOOLS-BLOCK',
+    style: 'STYLE-BLOCK',
+  };
+  const out = worstCaseTurn();
+  for (const [name, marker] of Object.entries(headers)) {
+    assert.ok(out.prompt.includes(marker), `${name} section was lost`);
+  }
+});
+
+test('all six retrieved facts and the memory tail survive the turn budget', () => {
+  const out = worstCaseTurn();
+  const knowledge = out.sections.find(s => s.name === 'knowledge');
+  assert.ok(knowledge, 'knowledge section missing');
+  assert.equal(knowledge.truncated, false, 'knowledge must not be truncated in a realistic turn');
+  for (const fact of FACTS) assert.ok(out.prompt.includes(fact), `fact was cut: ${fact}`);
+  assert.ok(out.prompt.includes('MEMORY-TAIL'), 'memory tail was cut');
+});
+
+test('blocks sharing a name are merged, not double-allocated', () => {
+  const out = composeTurnPrompt({
+    agentPrompt: 'AGENT',
+    blocks: [
+      { name: 'evidence', content: 'FIRST-EVIDENCE' },
+      { name: 'evidence', content: 'SECOND-EVIDENCE' },
+    ],
+  });
+  assert.equal(out.sections.length, 2);
+  assert.deepEqual(out.sections.map(s => s.name).sort(), ['agent', 'evidence']);
+  assert.ok(out.prompt.includes('FIRST-EVIDENCE') && out.prompt.includes('SECOND-EVIDENCE'));
 });

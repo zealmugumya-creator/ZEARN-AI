@@ -64,7 +64,7 @@ test('the main inline browser script remains a single valid HTML script block', 
     'complete app and website requests are routed through the project builder automatically');
   assert.match(script, /const action=\/.*?complete\|create\|develop\|finish\|generate\|implement.*?write/,
     'common implementation and completion verbs route application-sized work into the builder');
-  assert.match(script, /if\(!buildMode&&\(isProjectBuildRequest\(text\)\|\|isProjectChangeRequest\(text\)\)\)toggleProjectBuild\(\)/,
+  assert.match(script, /if\(!buildMode&&!isDocumentRequest\(text\)&&\(isProjectBuildRequest\(text\)\|\|isProjectChangeRequest\(text\)\)\)toggleProjectBuild\(\)/,
     'app requests and code edits in an active project enter the project builder automatically');
   assert.match(script, /function startProjectBuild\(promptText\)/,
     'the welcome project starter activates the project workspace before sending');
@@ -94,8 +94,29 @@ test('the main inline browser script remains a single valid HTML script block', 
     'presentation preview supports moving through every slide, not just the first twelve');
   assert.match(script, /presentation-counter/,
     'presentation preview announces current slide position');
-  assert.match(script, /const requestIsProjectBuild=retryState\?\.requestUrl\?\.includes\('\/api\/agent\/build'\)\|\|buildMode/,
+  assert.match(script, /const requestIsProjectBuild=!documentRequest&&\(retryState\?\.requestUrl\?\.includes\('\/api\/agent\/build'\)\|\|buildMode\)/,
     'project retry and streaming behavior remains tied to the request even if the mode changes');
+  assert.match(script, /const documentRequest=!retryState&&isDocumentRequest\(text\)/,
+    'a new document-conversion request is routed to the chat path even while Project mode is on');
+  assert.match(script, /else if\(requestIsProjectBuild&&!rejected\)/,
+    'a rejected build request does not also claim that a duplicate build may be running');
+
+  // Behaviour of the client-side document predicate, executed in isolation.
+  const predicateStart = script.indexOf('function isDocumentRequest(');
+  assert.ok(predicateStart >= 0, 'isDocumentRequest is defined');
+  let depth = 0;
+  let predicateEnd = -1;
+  for (let i = script.indexOf('{', predicateStart); i < script.length; i++) {
+    if (script[i] === '{') depth++;
+    else if (script[i] === '}' && --depth === 0) { predicateEnd = i + 1; break; }
+  }
+  assert.ok(predicateEnd > predicateStart, 'isDocumentRequest is self-contained');
+  const isDocumentRequest = new Function(script.slice(predicateStart, predicateEnd) + '\nreturn isDocumentRequest;')();
+  assert.equal(isDocumentRequest('turn this architecture note into a document'), true);
+  assert.equal(isDocumentRequest('Convert the meeting notes to PDF'), true);
+  assert.equal(isDocumentRequest(`The service keeps three stores.\nEach turn is claimed first.\nturn this into a document`), true);
+  assert.equal(isDocumentRequest('build a document generator app'), false);
+  assert.equal(isDocumentRequest('build a sales dashboard with a login page'), false);
   assert.match(script, /if\(typeof p\.project_id==='string'&&p\.project_id\)\{\s*activeProjectId=p\.project_id/,
     'a generated project becomes the active workspace so its tasks and artifacts load immediately');
   assert.match(script, /fetch\(API\+'\/api\/artifacts'\+query/,
@@ -227,4 +248,122 @@ test('learning trigger browser scripts parse and rely on response acceptance rat
   assert.match(monitor, /d\.accepted === false/);
   const console = await readFile(path.resolve(testDir, '../../client/zearn-console.html'), 'utf8');
   assert.doesNotMatch(console, /JSON\.stringify\(\{ key: t \}\)/);
+});
+
+test('the workspace shell routes to real screens and never renders a status the API did not return', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const opening = html.indexOf('<script>');
+  const script = html.slice(opening + '<script>'.length, html.lastIndexOf('</script>'));
+
+  // The CSS hides #main unless #app carries data-view="workspace". Without the
+  // attribute in the markup itself, a page whose script never runs shows nothing.
+  assert.match(html, /<div id="app" data-view="workspace" data-pane="progress" data-density="advanced">/,
+    'the shell declares its default route in markup so the legacy workspace is visible before any script runs');
+  assert.match(html, /#screen\{flex:1;display:none[\s\S]*?#app:not\(\[data-view="workspace"\]\) #screen\{display:flex\}/,
+    'destination screens are hidden while the workspace is routed and shown for every other view');
+  assert.match(html, /#app\[data-pane="ask"\] #pane-split,#app\[data-pane="ask"\] #workpane\{display:none\}/,
+    'the Ask pane reclaims the full width without unmounting the workpane');
+
+  // Every rail control must route somewhere that exists, and every destination
+  // in the router must have a control. A dead icon fails this test.
+  const rail = html.slice(html.indexOf('<nav id="nav-rail"'), html.indexOf('</nav>', html.indexOf('<nav id="nav-rail"')));
+  const railViews = [...rail.matchAll(/data-view="([a-z]+)" onclick="go\('([a-z]+)'\)" aria-label="([^"]+)"/g)];
+  assert.equal(railViews.length, 9, 'the rail exposes nine destinations');
+  for (const [, attribute, handler, label] of railViews) {
+    assert.equal(attribute, handler, `the ${label} button's data-view and its go() target agree`);
+    assert.match(script, new RegExp(`const VIEWS=\\[[^\\]]*?'${attribute}'`),
+      `${attribute} is a routed view`);
+    if (attribute !== 'workspace') {
+      assert.match(script, new RegExp(`${attribute}\\(body\\)|async ${attribute}\\(body\\)`),
+        `${attribute} has a screen builder, not an empty panel`);
+    }
+  }
+  assert.match(rail, /aria-current="page"/, 'the active destination is announced, not only coloured');
+
+  const tabs = html.slice(html.indexOf('class="wp-tabs"'), html.indexOf('</div>', html.indexOf('class="wp-tabs"')));
+  for (const pane of ['ask', 'progress', 'files', 'preview']) {
+    assert.match(tabs, new RegExp(`id="tab-${pane}" aria-selected="(?:true|false)" aria-controls="[a-z-]+" onclick="selectPane\\('${pane}'\\)`),
+      `the ${pane} tab selects a real pane`);
+  }
+  assert.equal([...tabs.matchAll(/aria-controls="([^"]+)"/g)].filter(([, id]) => id !== 'main')
+    .every(([, id]) => html.includes(`id="${id}"`)), true,
+    'every tab references a pane element that exists');
+
+  // The evidence ledger is driven only by parsed stream payloads.
+  assert.match(script, /const p=JSON\.parse\(raw\);\s*recordEvidence\(p\);/,
+    'every server-sent event is offered to the evidence ledger');
+  assert.doesNotMatch(script, /addEvidence\('(?!planned|implemented|tested|verified)/,
+    'evidence rows only land in the four declared columns');
+  assert.match(script, /Model self-report — ZEARN did not independently confirm it\./,
+    'a model describing its own review is labelled as a self-report, not as verification');
+  assert.match(script, /if\(p\.phase==='Execution'&&p\.checks\)/,
+    'the Tested column only fills from a sandbox check result the server sent');
+
+  // Panel resizing is real: pointer drag, keyboard, and a persisted width.
+  assert.match(html, /id="pane-split" aria-label="[^"]+" aria-orientation="vertical" role="separator" tabindex="0" onpointerdown="beginSplitDrag\(event\)" onkeydown="splitKey\(event\)"/,
+    'the divider is an operable separator for pointer and keyboard');
+  assert.match(script, /localStorage\.setItem\('z_workpane_w'/, 'the pane width survives a reload');
+});
+
+test('the redesign reads only endpoints the server actually registers', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const serverSource = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+  const sourceRoutes = await readFile(path.resolve(testDir, '../projectSourceRoutes.js'), 'utf8');
+  const serverPatches = await readFile(path.resolve(testDir, '../serverPatch.js'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const shell = script.slice(script.indexOf('STAGE B/C/F/G'));
+  assert.ok(shell.length > 2000, 'the workspace shell block is present');
+
+  const registered = [
+    ["API+'/health'", 'app.get(\'/health\''],
+    ["API+'/api/mcp/approvals'", 'app.get(\'/api/mcp/approvals\''],
+    ["+'/resolve'", 'app.post(\'/api/mcp/approvals/:id/resolve\''],
+    ["+'/source'", 'app.get(\'/api/projects/:projectId/source\''],
+    ["+'/interactive-preview'", 'app.post(\'/api/projects/:projectId/interactive-preview\''],
+    ["'/api/project-previews/'", 'app.delete(\'/api/project-previews/:id\''],
+    ["API+'/api/projects'", 'app.get(\'/api/projects\''],
+    ["+'/runs'", 'app.get(\'/api/projects/:projectId/runs\''],
+    ["'/api/knowledge/stats'", 'app.get(\'/api/knowledge/stats\''],
+    ["'/api/providers'", 'app.get(\'/api/providers\''],
+    ["'/api/mcp/servers'", 'app.get(\'/api/mcp/servers\''],
+    ["+'/toggle'", 'app.patch(\'/api/mcp/servers/:name/toggle\''],
+    ["'/api/mcp/tools'", 'app.get(\'/api/mcp/tools\''],
+    ["/api/mcp/audit?limit=", 'app.get(\'/api/mcp/audit\''],
+    ["'/api/me'", 'app.get(\'/api/me\''],
+  ];
+  const serverText = [serverSource, sourceRoutes, serverPatches].join('\n');
+  for (const [needle, route] of registered) {
+    assert.ok(shell.includes(needle), 'the shell calls ' + needle);
+    assert.ok(serverText.includes(route), needle + ' is not registered on the server: ' + route);
+  }
+
+  // Nothing claims a deployment, a file write, or a model change it cannot do.
+  assert.match(shell, /ZEARN has no deployment endpoint/,
+    'Deployments states the missing endpoint instead of showing a status');
+  assert.match(shell, /ZEARN has no file-write endpoint/,
+    'Files is explicitly read-only');
+  assert.match(shell, /Read-only\. GET \/api\/providers/,
+    'Models states that no provider can be changed from this interface');
+  assert.match(shell, /administrator-only and this session is not authorised/,
+    'the audit log reports a permission boundary rather than an empty result');
+  assert.doesNotMatch(shell, /API\+'\/api\/(deploy|deployment|releases|git|files\/write)/,
+    'the shell never requests a route the backend does not have');
+
+  // Approval controls use the documented row columns and the real resolve route.
+  assert.match(shell, /a\.tool_name/, 'approvals show the tool column the server returns');
+  assert.ok(shell.includes("API+'/api/mcp/approvals/'+encodeURIComponent(a.id)+'/resolve'"),
+    'approving posts to the resolve sub-route, not to the approval id alone');
+});
+
+test('the build step cannot copy a stale page over the redesigned one', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const pairs = [['index.html', 'utf8'], ['manifest.json', 'utf8']];
+  for (const [name, encoding] of pairs) {
+    const served = await readFile(path.resolve(testDir, '../../client', name), encoding);
+    const source = await readFile(path.resolve(testDir, '../../server', name), encoding);
+    assert.equal(served, source,
+      `fix.cjs copies server/${name} over client/${name} on every deploy, so the two must be identical or the deploy silently reverts the UI`);
+  }
 });
