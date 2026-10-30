@@ -53,6 +53,10 @@ jobs:
         working-directory: server
         run: npm install
 
+      - name: Unit Tests
+        working-directory: server
+        run: npm test
+
       - name: Syntax Check — All JS Files
         working-directory: server
         run: |

@@ -256,12 +256,25 @@ export async function registerServer(sessionId, name, type, config) {
   return r.rows[0];
 }
 
+/**
+ * Config keys that must never leave the server. Derived from the registry
+ * (every field declared type:'password'), so a newly added secret field is
+ * hidden automatically instead of relying on a hand-kept denylist.
+ */
+export function secretConfigKeys(types = MCP_SERVER_TYPES) {
+  const keys = new Set();
+  for (const t of Object.values(types)) {
+    for (const f of t.configFields || []) if (f.type === 'password') keys.add(f.key);
+  }
+  return [...keys];
+}
+
 export async function listServers(sessionId) {
   const r = await pool.query(
     `SELECT id, name, type, enabled, created_at,
-            (config - 'connectionString' - 'apiKey' - 'secretKey' - 'accessKey' - 'authHeader') as config
+            (config - $2::text[]) as config
      FROM mcp_servers WHERE session_id = $1 ORDER BY created_at DESC`,
-    [sessionId]
+    [sessionId, secretConfigKeys()]
   );
   return r.rows.map(row => ({
     ...row,
@@ -679,7 +692,7 @@ export async function execHttpApi(config, tool, input) {
   if (config.authHeader) headers['Authorization'] = config.authHeader;
 
   if (tool === 'get') {
-    const r = await fetch(url.href, { headers, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(url.href, { headers, redirect: 'manual', signal: AbortSignal.timeout(15000) });
     const text = await r.text();
     try { return { status: r.status, data: JSON.parse(text) }; }
     catch { return { status: r.status, data: text.slice(0, 5000) }; }
@@ -687,6 +700,7 @@ export async function execHttpApi(config, tool, input) {
   if (tool === 'post') {
     const r = await fetch(url.href, {
       method: 'POST',
+      redirect: 'manual',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify(input.body || {}),
       signal: AbortSignal.timeout(15000),
@@ -714,20 +728,49 @@ export async function buildMCPContext(sessionId) {
   return ctx;
 }
 
-// Parse and execute MCP tool calls found in AI response
-export async function processMCPToolCalls(sessionId, aiResponse, options = {}) {
+// A model reply (or text injected into it by a web page or file) can contain
+// many tool-call blocks. Cap them so one reply cannot trigger a flood of calls.
+export const MAX_TOOL_CALLS_PER_REPLY = 5;
+
+/**
+ * Pure parser for ```mcp_tool_call blocks. Returns at most `max` well-formed
+ * calls plus a count of what was skipped, so the caller can report it.
+ */
+export function extractToolCalls(aiResponse, max = MAX_TOOL_CALLS_PER_REPLY) {
   const regex = /```mcp_tool_call\s*\n([\s\S]*?)\n```/g;
-  const results = [];
+  const calls = [];
+  const errors = [];
+  let skipped = 0;
   let match;
-  while ((match = regex.exec(aiResponse)) !== null) {
+  while ((match = regex.exec(String(aiResponse || ''))) !== null) {
+    if (calls.length + errors.length >= max) { skipped += 1; continue; }
     try {
       const call = JSON.parse(match[1]);
-      const result = await executeTool(sessionId, call.server, call.tool, call.input || {}, false, options);
-      results.push({ call, result });
+      if (!call || typeof call.server !== 'string' || typeof call.tool !== 'string'
+        || (call.input !== undefined && (typeof call.input !== 'object' || call.input === null || Array.isArray(call.input)))) {
+        errors.push({ error: 'Malformed tool call', raw: match[1].slice(0, 200) });
+        continue;
+      }
+      calls.push({ server: call.server, tool: call.tool, input: call.input || {} });
     } catch (e) {
-      results.push({ error: e.message, raw: match[1] });
+      errors.push({ error: e.message, raw: match[1].slice(0, 200) });
     }
   }
+  return { calls, errors, skipped };
+}
+
+// Parse and execute MCP tool calls found in AI response
+export async function processMCPToolCalls(sessionId, aiResponse, options = {}) {
+  const { calls, errors, skipped } = extractToolCalls(aiResponse);
+  const results = [...errors];
+  for (const call of calls) {
+    try {
+      results.push({ call, result: await executeTool(sessionId, call.server, call.tool, call.input, false, options) });
+    } catch (e) {
+      results.push({ call, error: e.message });
+    }
+  }
+  if (skipped > 0) results.push({ error: `${skipped} further tool call(s) ignored: limit is ${MAX_TOOL_CALLS_PER_REPLY} per reply.` });
   return results;
 }
 
