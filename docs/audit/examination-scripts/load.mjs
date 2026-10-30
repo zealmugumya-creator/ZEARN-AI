@@ -1,0 +1,11 @@
+import pg from '/home/claude/zearn-ai/server/node_modules/pg/lib/index.js';
+import { initKnowledgeLoader, setupKnowledgeTables, loadKnowledgeFiles, countFacts } from '/home/claude/zearn-ai/server/knowledgeLoader.js';
+const pool = new pg.Pool({ host:'/tmp/zbench-pg', port:55432, user:'postgres', database:'zbench' });
+initKnowledgeLoader(pool);
+await setupKnowledgeTables();
+const t=Date.now();
+const n = await loadKnowledgeFiles();
+console.log('inserted',n,'in',Date.now()-t,'ms; countFacts =',await countFacts());
+const r = await pool.query("select count(*) c, count(distinct source) s, round(avg(confidence)::numeric,3) avgc, sum((confidence=0.75)::int) default075 from knowledge");
+console.log(r.rows[0]);
+await pool.end();
