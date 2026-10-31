@@ -51,7 +51,7 @@
   --accent:#3bc9ff;--accent-rgb:59 201 255;--accent-strong:#1a8fd0;
   --accent-2:#3ce3b0;--accent2-rgb:60 227 176;
   --purple:#9b8cff;--purple-rgb:155 140 255;
-  --text:#e8eef6;--text2:#9db0c4;--text3:#6d8296;
+  --text:#e8eef6;--text2:#9db0c4;--text3:#7f93a6;
   --border:rgb(125 160 195 / .14);--border-hi:rgb(125 160 195 / .3);
   --ok:#4ac26b;--ok-rgb:74 194 107;--warn:#e0a33c;--warn-rgb:224 163 60;--danger:#f26d6d;--danger-rgb:242 109 109;--info:var(--accent);
   --focus:#5cc8ff;--on-accent:#04121d;--on-danger:#0a0407;
@@ -68,7 +68,7 @@
   --accent:#0b6fbd;--accent-rgb:11 111 189;--accent-strong:#085a99;
   --accent-2:#03634a;--accent2-rgb:3 99 74;
   --purple:#4f38c4;--purple-rgb:79 56 196;
-  --text:#0f1720;--text2:#4a5a6b;--text3:#5f6f80;
+  --text:#0f1720;--text2:#4a5a6b;--text3:#566472;
   --border:rgb(15 30 50 / .14);--border-hi:rgb(15 30 50 / .26);
   --ok:#1a7f37;--ok-rgb:26 127 55;--warn:#8a5a00;--warn-rgb:138 90 0;--danger:#c0343a;--danger-rgb:192 52 58;--info:var(--accent);
   --focus:#0b6fbd;--on-accent:#ffffff;--on-danger:#ffffff;
@@ -321,7 +321,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   #topbar{padding:0 10px;gap:8px}
   .tb-title{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb-build-btn{height:32px;padding:0 9px;font-size:var(--t-2xs)}
-  .tb-actions .tb-btn:not(#talk-btn){display:none}
+  .tb-actions .tb-btn:not(#talk-btn):not(#tb-more){display:none}
   #voice-sel{display:none}
   .msg-wrap{padding:8px 12px}
   .msg{max-width:92%;font-size:13px}
@@ -329,10 +329,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   .chips{gap:6px}
   .chip{font-size:11px;padding:8px 12px}
   .input-row{border-radius:16px}
+  #tb-more-menu{left:8px;right:8px;min-width:0}
+  .home-ask{font-size:16px}
   .intro-orb{width:90px;height:90px}
 }
 @media(max-width:420px){
-  .tb-actions .tb-btn:not(#talk-btn){display:none}
+  .tb-actions .tb-btn:not(#talk-btn):not(#tb-more){display:none}
   #voice-sel{display:none}
 }
 
@@ -410,12 +412,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .file-card-name{
   font-weight:700;
   font-size:13px;
-  color:var(--code-fg);
+  color:var(--text);
   word-break:break-all;
 }
 .file-card-meta{
   font-size:var(--t-2xs);
-  color:rgb(var(--accent-rgb)/.5);
+  color:var(--text3);
   margin-top:2px;
   letter-spacing:.04em;
 }
@@ -493,8 +495,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .ap-hdr-left  { display:flex; align-items:center; gap:10px; overflow:hidden; }
 .ap-hdr-right { display:flex; gap:5px; flex-shrink:0; }
 .ap-icon  { font-size:22px; }
-.ap-title { font-size:13px; font-weight:700; color:var(--code-fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
-.ap-meta  { font-size:var(--t-2xs); color:rgb(var(--accent-rgb)/.4); margin-top:2px; }
+.ap-title { font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
+.ap-meta  { font-size:var(--t-2xs); color:var(--text3); margin-top:2px; }
 .ap-ibtn  {
   width:28px; height:28px; border-radius:6px;
   background:var(--hover); border:1px solid var(--hairline);
@@ -534,11 +536,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 
 .ap-hist-item { background:var(--hover); border:1px solid var(--hairline); border-radius:6px; padding:9px 11px; cursor:pointer; margin-bottom:6px; transition:background .15s; }
 .ap-hist-item:hover { background:rgb(var(--accent-rgb)/.07); }
-.ap-hist-time { font-size:var(--t-2xs); color:rgb(var(--accent-rgb)/.4); margin-bottom:3px; }
+.ap-hist-time { font-size:var(--t-2xs); color:var(--text3); margin-bottom:3px; }
 .ap-hist-prev { font-size:11px; color:var(--text2); }
 
 .ap-foot { padding:10px 14px; border-top:1px solid rgb(var(--accent-rgb)/.1); background:var(--inset); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
-.ap-dl-info { font-size:var(--t-2xs); color:rgb(var(--accent-rgb)/.45); }
+.ap-dl-info { font-size:var(--t-2xs); color:var(--text3); }
 .ap-dl-link { display:inline-flex; align-items:center; gap:4px; background:linear-gradient(135deg,var(--accent),var(--accent-strong)); color:var(--on-accent); font-weight:700; font-size:11px; padding:7px 16px; border-radius:18px; text-decoration:none; transition:opacity .15s; }
 .ap-dl-link:hover { opacity:.85; }
 
@@ -560,10 +562,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .msg-ctx-btn {
   font-size:var(--t-2xs); padding:4px 10px;
   background:rgb(var(--accent-rgb)/.07); border:1px solid rgb(var(--accent-rgb)/.18);
-  border-radius:11px; color:rgb(var(--accent-rgb)/.75); cursor:pointer;
+  border-radius:11px; color:var(--accent-strong); cursor:pointer;
   transition:background .15s;
 }
-.msg-ctx-btn:hover { background:rgb(var(--accent-rgb)/.15); color:var(--accent); }
+.msg-ctx-btn:hover { background:rgb(var(--accent-rgb)/.15); color:var(--accent-strong); }
 /* ═══════════════════════════════════════════════════════════ */
 
 /* ══ CLAUDE-STYLE FILE CARD ═══════════════════════════════════════ */
@@ -587,10 +589,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .zfc-icon { font-size: 24px; flex-shrink: 0; }
 .zfc-info { flex: 1; overflow: hidden; }
 .zfc-name {
-  font-weight: 700; font-size: 12px; color: var(--code-fg);
+  font-weight: 700; font-size: 12px; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.zfc-meta { font-size:var(--t-2xs); color: rgb(var(--accent-rgb)/.45); margin-top: 2px; }
+.zfc-meta { font-size:var(--t-2xs); color: var(--text3); margin-top: 2px; }
 .zfc-preview-area {
   padding: 10px 14px;
   background:var(--inset);
@@ -653,9 +655,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .project-source-code,.project-source-file,.ap-src-txt,.mon-log,.file-card-preview,.zfc-preview-area{font-family:var(--mono)}
 .project-source-file.active{background:rgb(var(--accent-rgb)/.18);color:var(--accent)}
 
-/* pointer-independent focus: every control shows a ring on keyboard focus */
+/* pointer-independent focus: every control shows a ring on keyboard focus.
+   !important is load-bearing here — #inp and .auth-field input set outline:none
+   by id/class, and a specificity-matched rule would lose to them. */
 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
-  outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-sm)}
+  outline:2px solid var(--focus)!important;outline-offset:2px!important;border-radius:var(--r-sm)}
 :focus:not(:focus-visible){outline:none}
 
 /* UA button chrome (3D outset black border) leaked through any class that
@@ -775,6 +779,20 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .evi-item .ts{color:var(--text3);font-variant-numeric:tabular-nums;flex:0 0 auto}
 .evi-src{display:block;color:var(--text3);font-size:var(--t-2xs);margin-top:2px;font-family:var(--mono)}
 
+/* Run history: one persisted run per row, state derived from recorded fields */
+.evi-runs-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:var(--s-3) 0 var(--s-2)}
+.evi-runs-h h3{margin:0;font:700 var(--t-2xs)/1.2 var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--text2)}
+.evi-run{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);margin-bottom:6px}
+.evi-run>summary{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;list-style:none;font-size:var(--t-2xs);color:var(--text2)}
+.evi-run>summary::-webkit-details-marker{display:none}
+.evi-run>summary:hover{color:var(--text)}
+.evi-run>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.evi-run-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evi-run-ts{color:var(--text3);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.evi-run-facts{display:grid;grid-template-columns:minmax(100px,auto) 1fr;gap:3px 12px;margin:0;padding:8px 10px 10px;border-top:1px solid var(--hairline);font-size:var(--t-2xs);line-height:1.5}
+.evi-run-facts dt{color:var(--text3);margin:0}
+.evi-run-facts dd{margin:0;color:var(--text2);word-break:break-word}
+
 /* Files pane */
 .files-list{border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
 .files-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--hairline);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;color:var(--text2);font:400 var(--t-2xs)/1.4 var(--mono);cursor:pointer;text-align:left}
@@ -796,6 +814,45 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .seg button{padding:5px 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text3);font:600 var(--t-2xs)/1 var(--font);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--surface2);color:var(--accent)}
 
+/* ── Stage H: conversation-first Home ─────────────────────────────── */
+.home-wrap{max-width:860px;margin:0 auto;width:100%}
+.home-brand{display:flex;align-items:center;gap:7px;font:700 var(--t-sm)/1 var(--font);letter-spacing:.05em;color:var(--accent);margin-bottom:var(--s-5)}
+.home-composer{border:1px solid var(--border-hi);border-radius:var(--r-lg);background:var(--surface);padding:var(--s-4);transition:border-color var(--m-2)}
+.home-composer:focus-within{border-color:rgb(var(--accent-rgb)/.55)}
+.home-ask{display:block;width:100%;min-height:66px;background:transparent;border:0;outline:none;resize:vertical;color:var(--text);font:400 var(--t-lg)/1.5 var(--font)}
+.home-ask::placeholder{color:var(--text3)}
+.home-row-tools{display:flex;align-items:center;gap:var(--s-1);margin-top:var(--s-2);flex-wrap:wrap}
+.home-row-tools .lab{font-size:var(--t-2xs);color:var(--text3);margin-right:auto}
+.home-go{margin-left:auto}
+.home-now{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap;margin-top:var(--s-4);padding:var(--s-3) var(--s-4);border:1px solid rgb(var(--accent-rgb)/.3);border-left:3px solid var(--accent);border-radius:var(--r-sm);background:rgb(var(--accent-rgb)/.06);color:var(--text2);font-size:var(--t-sm)}
+.home-recents{display:grid;gap:var(--s-3);grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:var(--s-6)}
+.home-col{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);padding:var(--s-3) var(--s-4)}
+.home-col-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);font:700 var(--t-2xs)/1 var(--font);text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:var(--s-1)}
+.home-item{display:block;width:100%;padding:9px 0;border:0;border-top:1px solid var(--hairline);background:transparent;color:var(--text2);font:400 var(--t-sm)/1.35 var(--font);text-align:left;cursor:pointer}
+.home-item:first-of-type{border-top:0}
+.home-item:hover{color:var(--text)}
+.home-item .sub{display:block;color:var(--text3);font-size:var(--t-2xs);margin-top:3px}
+.home-none{padding:9px 0;color:var(--text3);font-size:var(--t-2xs)}
+.home-foot{margin-top:var(--s-5);font-size:var(--t-2xs);color:var(--text3);line-height:1.6}
+
+/* ── Stage H: top-bar overflow ────────────────────────────────────── */
+#topbar{position:relative}
+#tb-more-menu{position:absolute;right:12px;top:calc(100% + 6px);z-index:var(--z-panel);display:grid;gap:2px;min-width:246px;padding:var(--s-2);border:1px solid var(--border-hi);border-radius:var(--r-md);background:var(--surface);box-shadow:0 14px 34px rgb(var(--shadow-rgb)/.4)}
+#tb-more-menu[hidden]{display:none}
+.tb-more-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text2);font:500 var(--t-sm)/1.3 var(--font);text-align:left;cursor:pointer;width:100%}
+.tb-more-item:hover{background:var(--hover);color:var(--text)}
+.tb-more-item .g{width:17px;flex:0 0 auto;text-align:center}
+.tb-more-sep{height:1px;background:var(--hairline);margin:var(--s-1) 0}
+
+/* ── Stage H: advanced disclosure inside Settings ─────────────────── */
+.adv{margin-top:var(--s-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}
+.adv>summary{display:flex;align-items:center;gap:8px;padding:var(--s-3) var(--s-4);font:600 var(--t-sm)/1.3 var(--font);color:var(--text);cursor:pointer;list-style:none}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary::before{content:"▸";color:var(--text3);font-size:var(--t-2xs)}
+.adv[open]>summary::before{content:"▾"}
+.adv>summary .hint{margin-left:auto;font-weight:400;font-size:var(--t-2xs);color:var(--text3)}
+.adv-body{padding:var(--s-3) var(--s-4) var(--s-4);border-top:1px solid var(--hairline)}
+
 /* Simple density hides the secondary chrome without changing the tree */
 #app[data-density="simple"] .screen-sub,
 #app[data-density="simple"] .card-meta,
@@ -808,7 +865,8 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 }
 @media(max-width:900px){
   #nav-rail{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;flex:0 0 auto;height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:2px;padding:0 var(--s-2);border-right:0;border-top:1px solid var(--border);overflow-x:auto;z-index:120}
-  .rail-brand,.rail-sep,.rail-foot{display:none}
+  .rail-brand,.rail-sep{display:none}
+  .rail-foot{display:flex;flex-direction:row;margin-top:0;padding-top:0}
   .rail-btn{width:auto;min-width:60px;min-height:52px;flex:0 0 auto}
   #app{padding-bottom:56px}
   #pane-split{display:none}
@@ -817,6 +875,15 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   #app[data-pane="ask"] .wp-body{display:none}
   #app:not([data-pane="ask"])[data-view="workspace"] #main{display:none}
   #main{min-width:0}
+}
+/* Phones: eight destinations must fit the bottom bar without scrolling, so the
+   rail goes icon-only (aria-label still names each one) and shares the width. */
+@media(max-width:560px){
+  #nav-rail{gap:0;justify-content:space-between;overflow-x:hidden}
+  .rail-btn{flex:1 1 0;min-width:0;max-width:48px;gap:0;padding:5px 0;font-size:0}
+  .rail-btn svg{width:22px;height:22px}
+  .rail-foot{flex:1 1 0;max-width:48px}
+  .rail-foot .rail-btn{width:100%;max-width:none}
 }
 @media(max-width:700px){
   #sidebar{position:fixed;top:0;bottom:56px;left:0;z-index:130;transform:translateX(-100%);box-shadow:none}
@@ -911,7 +978,6 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
     <button type="button" class="rail-btn" data-view="knowledge" onclick="go('knowledge')" aria-label="Knowledge"><svg><use href="#i-knowledge"/></svg>Knowledge</button>
     <button type="button" class="rail-btn" data-view="models" onclick="go('models')" aria-label="Models"><svg><use href="#i-models"/></svg>Models</button>
     <button type="button" class="rail-btn" data-view="tools" onclick="go('tools')" aria-label="Tools"><svg><use href="#i-tools"/></svg>Tools</button>
-    <button type="button" class="rail-btn" data-view="deployments" onclick="go('deployments')" aria-label="Deployments"><svg><use href="#i-deploy"/></svg>Deploy</button>
     <div class="rail-foot">
       <button type="button" class="rail-btn" data-view="settings" onclick="go('settings')" aria-label="Settings"><svg><use href="#i-settings"/></svg>Settings</button>
     </div>
@@ -962,16 +1028,21 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
       <div class="tb-actions">
         <select id="voice-sel" aria-label="Voice for spoken replies"></select>
         <button class="tb-btn" id="autospeak-btn" onclick="toggleAutoSpeak()" aria-pressed="false" aria-label="Speak replies aloud">🔇</button>
-        <button class="tb-btn" onclick="openPage('/notebook.html')">📓 Notebook</button>
-        <button class="tb-btn" onclick="openPage('/zearn-home.html')" style="color:var(--ok);border-color:rgb(var(--ok-rgb)/.3)" title="ZEARN Home Dashboard">🏠 Home</button>
-        <button class="tb-btn" onclick="openPage('/vision-panel.html')" style="color:var(--warn);border-color:rgb(var(--warn-rgb)/.3)">👁 Vision</button>
         <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
-        <button class="tb-btn" onclick="openPage('/zearn-monitor.html')" title="ZEARN Command Monitor (admin)">⚙️</button>
-        <button class="tb-btn" onclick="openPage('/command-center.html')" style="color:var(--warn);border-color:rgb(var(--warn-rgb)/.25)" title="ZEARN Command Center (admin)">🌐</button>
-        <button class="tb-btn" onclick="quickSend('Setup WhatsApp security alerts for my Hikvision cameras')" style="color:var(--ok);border-color:rgb(var(--ok-rgb)/.3)" title="WhatsApp Alerts">📲</button>
-        <button class="tb-btn" onclick="showMemory()" style="color:var(--ok);border-color:rgb(var(--ok-rgb)/.3)" title="What ZEARN Remembers">🧠</button>
-        <button class="tb-btn" id="btn-install" onclick="installPWA()" style="display:none;color:var(--accent-2);border-color:rgb(var(--accent2-rgb)/.3)" title="Install ZEARN App">&#8659; Install</button>
-        <button class="tb-btn" onclick="openPage('/mcp-panel.html')" style="color:var(--purple);border-color:rgb(var(--purple-rgb)/.3)" title="MCP Tool Integration">&#128279;</button>
+        <button class="tb-btn" id="tb-more" type="button" aria-expanded="false" aria-controls="tb-more-menu" aria-label="More tools and integrations" onclick="toggleMoreMenu()">⋯ More</button>
+      </div>
+      <div id="tb-more-menu" role="group" aria-label="More tools and integrations" hidden>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/notebook.html')"><span class="g" aria-hidden="true">📓</span>Notebook</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/zearn-home.html')"><span class="g" aria-hidden="true">🏠</span>ZEARN dashboard</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/vision-panel.html')"><span class="g" aria-hidden="true">👁</span>Vision camera</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/mcp-panel.html')"><span class="g" aria-hidden="true">🔗</span>MCP integrations</button>
+        <div class="tb-more-sep" aria-hidden="true"></div>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();showMemory()"><span class="g" aria-hidden="true">🧠</span>What ZEARN remembers</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();quickSend('Setup WhatsApp security alerts for my Hikvision cameras')"><span class="g" aria-hidden="true">📲</span>WhatsApp alert setup</button>
+        <div class="tb-more-sep" aria-hidden="true"></div>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/zearn-monitor.html')"><span class="g" aria-hidden="true">⚙️</span>Command monitor (admin)</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/command-center.html')"><span class="g" aria-hidden="true">🌐</span>Command center (admin)</button>
+        <button type="button" class="tb-more-item" id="btn-install" onclick="closeMoreMenu();installPWA()" style="display:none"><span class="g" aria-hidden="true">&#8659;</span>Install ZEARN as an app</button>
       </div>
     </div>
 
@@ -1045,6 +1116,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
       <div class="wp-pane" id="pane-progress" role="tabpanel" aria-labelledby="tab-progress">
         <div class="evi-cols" id="evi-cols"></div>
         <div id="evi-approvals"></div>
+        <div id="evi-runs"></div>
         <div id="pane-progress-note" class="notice">Nothing has been reported yet. A column only fills when the server actually sends the event that proves it.</div>
       </div>
       <div class="wp-pane" id="pane-files" role="tabpanel" aria-labelledby="tab-files" hidden></div>
@@ -1407,11 +1479,30 @@ function enterApp(){
     document.getElementById('sb-av').textContent=(currentUser.displayName||currentUser.username||'?')[0].toUpperCase();
     document.getElementById('sb-av').style.background=currentUser.avatarColor||'var(--purple)';
     document.getElementById('sb-uname').textContent=currentUser.displayName||currentUser.username;
-    document.getElementById('wlc-q').textContent='What can I help you with today?';
-    document.getElementById('wlc-name').textContent='Hello, '+(currentUser.displayName||currentUser.username)+'!';
+    paintWelcomeGreeting();
   }
   loadVoices();loadHealth();loadConvs();loadProjects();
   if(authToken){try{fetch(API+'/api/me',{headers:H()}).then(r=>{if(!r.ok){authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')}}).catch(()=>{})}catch{}}
+}
+
+/* openConv() and renderConversationMessages() clear #chat, which also removes
+   #welcome from the document. Every later reader of that node assumed it was
+   still there: sending after opening a saved conversation threw before the
+   request, so the typed message was lost with no error on screen, and
+   "New Conversation" threw too. The markup is snapshotted once at boot and
+   restored from the snapshot instead of from the live node. */
+const WELCOME_MARKUP=(document.getElementById('welcome')||{innerHTML:''}).innerHTML;
+function hideWelcome(){const w=document.getElementById('welcome');if(w)w.style.display='none'}
+function showWelcome(){
+  document.getElementById('chat').innerHTML='<div id="welcome">'+WELCOME_MARKUP+'</div>';
+  const w=document.getElementById('welcome');if(w)w.style.display='';
+  paintWelcomeGreeting();
+}
+function paintWelcomeGreeting(){
+  if(!currentUser)return;
+  const q=document.getElementById('wlc-q'),name=document.getElementById('wlc-name');
+  if(q)q.textContent='What can I help you with today?';
+  if(name)name.textContent='Hello, '+(currentUser.displayName||currentUser.username)+'!';
 }
 
 // ── Sidebar ───────────────────────────────────────────────────
@@ -1440,9 +1531,10 @@ async function createProject(){
 function openProject(id){
   const project=projects.find(p=>p.id===id);if(!project)return;
   activeProjectId=project.id;activeProjectName=project.name;renderProjects();newChat();loadConvs();loadProjectTasks();loadProjectArtifacts();
+  if(activePane==='progress')renderRunHistory();
   if(buildMode)document.getElementById('inp').placeholder=`Describe the next change to ${activeProjectName}…`;
 }
-function showAllProjects(){activeProjectId=null;activeProjectName='';renderProjects();newChat();loadConvs();loadProjectArtifacts()}
+function showAllProjects(){activeProjectId=null;activeProjectName='';renderProjects();newChat();loadConvs();loadProjectArtifacts();renderRunHistory()}
 const TASK_STATUS_LABEL={todo:'To do',in_progress:'In progress',blocked:'Blocked',done:'Done'};
 async function loadProjectTasks(){
   if(!activeProjectId)return;
@@ -1489,7 +1581,7 @@ async function openConv(id,title,projectId=null){
   document.getElementById('send-btn').disabled=busy;
   if(projectId!==null){activeProjectId=projectId||null;activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects();if(activeProjectId)loadProjectTasks();loadProjectArtifacts()}
   convId=id;document.getElementById('tb-title').textContent=title||'ZEARN AI';renderConvs();
-  document.getElementById('welcome').style.display='none';
+  hideWelcome();
   const chat=document.getElementById('chat');chat.innerHTML='';
   try{
     const r=await fetch(API+'/api/conversations/'+id,{headers:H(),signal:AbortSignal.timeout(15000)});
@@ -1574,8 +1666,7 @@ function newChat(){
   convLoadGeneration++;pendingRecovery=false;
   document.getElementById('send-btn').disabled=busy;
   convId=null;document.getElementById('tb-title').textContent=activeProjectName||'ZEARN AI';
-  document.getElementById('chat').innerHTML='<div id="welcome">'+document.getElementById('welcome').innerHTML+'</div>';
-  document.getElementById('welcome').style.display='';
+  showWelcome();
   renderConvs();if(window.innerWidth<=700)closeSidebar();
 }
 function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
@@ -1778,7 +1869,7 @@ async function sendText(text,retryState=null,displayText=text){
   }
   busy=true;
   document.getElementById('send-btn').disabled=true;
-  if(!retryState)document.getElementById('welcome').style.display='none';
+  if(!retryState)hideWelcome();
 
   // User bubble
   if(text&&!retryState)addMsg('user',displayText);
@@ -2049,7 +2140,7 @@ async function sendText(text,retryState=null,displayText=text){
               card.appendChild(previewBox);
             }else if(p.preview_status==='unsupported'&&p.format==='zip'){
               const note=document.createElement('p');note.style.cssText='margin-top:8px;font-size:11px;color:var(--text2);';
-              note.textContent='Preview not started: '+String(p.preview_reason||'This project needs a runtime not available in the static preview.');
+              note.textContent='Preview not started'+(p.preview_stack?' (detected stack: '+String(p.preview_stack)+')':'')+': '+String(p.preview_reason||'ZEARN reported no reason, so no preview runtime accepted this project.');
               card.appendChild(note);
             }
             wrap.scrollIntoView({block:'end'});
@@ -2873,11 +2964,12 @@ async function zearnDownload(url, filename) {
    already exists. Where no endpoint exists (deployment, file writes,
    model configuration) the screen says so rather than pretending.
    ══════════════════════════════════════════════════════════════ */
-const VIEWS=['home','workspace','projects','agents','knowledge','models','tools','deployments','settings'];
+const VIEWS=['home','workspace','projects','agents','knowledge','models','tools','settings'];
 const PANES=['ask','progress','files','preview'];
 const EVIDENCE_STAGES=[['planned','Planned'],['implemented','Implemented'],['tested','Tested'],['verified','Verified']];
 let activeView='workspace',activePane='progress',paneWidth=460,lastContentPane='progress';
 let evidence=[],evidencePaint=0,activePreview=null,routeLock=false,paneFiles=[];
+let runHistory={projectId:null,loaded:false,loading:false,runs:[],error:''};
 
 function appEl(){return document.getElementById('app')}
 function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e}
@@ -2918,7 +3010,30 @@ function go(view){
   if(view==='workspace'){renderScreen(null)}else{renderScreen(view)}
   writeHash();
   if(window.innerWidth<=700)closeSidebar();
+  closeMoreMenu();
 }
+
+/* ── Stage H: top-bar overflow. A disclosure, not a decorative menu: every
+   item calls the same function the old top-bar button called. ──────────── */
+function toggleMoreMenu(){
+  const menu=document.getElementById('tb-more-menu'),button=document.getElementById('tb-more');
+  if(!menu||!button)return;
+  const open=menu.hidden;
+  menu.hidden=!open;button.setAttribute('aria-expanded',String(open));
+  if(open){const first=menu.querySelector('button');if(first)first.focus()}
+}
+function closeMoreMenu(){
+  const menu=document.getElementById('tb-more-menu'),button=document.getElementById('tb-more');
+  if(!menu||menu.hidden)return;
+  menu.hidden=true;if(button){button.setAttribute('aria-expanded','false');button.focus()}
+}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeMoreMenu()});
+document.addEventListener('pointerdown',ev=>{
+  const menu=document.getElementById('tb-more-menu'),button=document.getElementById('tb-more');
+  if(!menu||menu.hidden)return;
+  if((menu.contains&&menu.contains(ev.target))||(button&&button.contains&&button.contains(ev.target)))return;
+  menu.hidden=true;if(button)button.setAttribute('aria-expanded','false');
+},true);
 
 /* ── workpane tabs and resize ──────────────────────────────── */
 function markPanes(){
@@ -2982,7 +3097,7 @@ function scheduleEvidence(){
 function clockText(ts){return new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function recordEvidence(p){
   if(!p||typeof p!=='object')return;
-  if(p.phase==='Planning')addEvidence('planned','info','Plan requested','phase:Planning');
+  if(p.phase==='Planning'){invalidateRunHistory();addEvidence('planned','info','Plan requested','phase:Planning')}
   if(p.phase==='AcceptanceCriteria'){
     const n=Array.isArray(p.criteria)?p.criteria.length:0;
     addEvidence('planned',n?'info':'warn',n?`Acceptance criteria listed (${n})`:'Acceptance criteria not extracted','phase:AcceptanceCriteria',
@@ -3004,6 +3119,7 @@ function recordEvidence(p){
   if(p.cancelled)addEvidence('verified','danger','Build cancelled','cancelled',String(p.error||'').slice(0,160));
   if(p.paused)addEvidence('verified','warn','Build paused','paused',String(p.error||'').slice(0,160));
   if(p.error&&!p.cancelled&&!p.paused)addEvidence('verified','danger','Error: '+String(p.error).slice(0,180),'error');
+  if(p.phase==='Complete'||p.done||p.cancelled||p.paused||p.error)invalidateRunHistory();
   if(p.type==='file_generated')addEvidence('implemented','ok','Document generated: '+String(p.filename||p.name||'file').slice(0,80),'file_generated');
   if(p.preview_status==='available'&&typeof p.preview_url==='string'&&typeof p.preview_id==='string'){
     activePreview={url:p.preview_url,id:p.preview_id,at:Date.now()};
@@ -3035,12 +3151,13 @@ function renderEvidence(){
     }
     col.append(body);host.append(col);
   }
-  const note=document.getElementById('pane-progress-note');
-  if(note){
-    const has=evidence.length>0;
-    note.hidden=has;
-  }
+  paintProgressNote();
   renderApprovals();
+  renderRunHistory();
+}
+function paintProgressNote(){
+  const note=document.getElementById('pane-progress-note');if(!note)return;
+  note.hidden=evidence.length>0||runHistory.runs.length>0;
 }
 async function renderApprovals(){
   const host=document.getElementById('evi-approvals');if(!host)return;
@@ -3069,6 +3186,107 @@ async function renderApprovals(){
     actions.append(approve,deny);t.append(actions);row.append(t);body.append(row);
   }
   box.append(body);host.append(box);
+}
+
+/* ── Run history: the persisted execution record behind the live
+   columns. A run is labelled Verified only when the server recorded an
+   approved independent review, a passed executed check and verified
+   acceptance criteria; a model's own claim never promotes a run. ── */
+const RUN_STATE_LABELS={planned:'Planned',executing:'Executing',implemented:'Implemented',tested:'Tested',verified:'Verified',failed:'Failed',awaiting:'Awaiting approval',completed:'Completed',cancelled:'Cancelled'};
+const RUN_PHASE_LABELS={queued:'queued',planning:'planning',planned:'plan recorded',building:'building',review:'independent review',validating:'validating files',repairing:'repairing',checks_complete:'checks recorded',packaging:'packaging',completed:'completed',failed:'failed'};
+function phaseLabel(phase){return RUN_PHASE_LABELS[phase]||(phase?'phase '+String(phase):'phase not recorded')}
+function clipText(value,limit){const text=String(value==null?'':value).replace(/\s+/g,' ').trim();return text.length>limit?text.slice(0,limit-1)+'…':text}
+function stampText(value){const d=new Date(value);return Number.isNaN(d.getTime())?'time not recorded':d.toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
+function runStateOf(run){
+  const cp=(run&&run.checkpoint&&typeof run.checkpoint==='object')?run.checkpoint:{};
+  const status=typeof run?.status==='string'?run.status:'';
+  const phase=typeof cp.phase==='string'?cp.phase:'';
+  const checks=(cp.checks&&typeof cp.checks==='object')?cp.checks:null;
+  const review=(cp.review&&typeof cp.review==='object')?cp.review:null;
+  const reviewStatus=review&&typeof review.status==='string'?review.status:'not recorded';
+  const criteria=typeof cp.acceptance_criteria_status==='string'?cp.acceptance_criteria_status:'not recorded';
+  const criteriaCount=Number.isInteger(cp.acceptance_criteria_count)?cp.acceptance_criteria_count:null;
+  const checkState=checks&&typeof checks.status==='string'?checks.status:'';
+  const checkExit=checks&&Number.isInteger(checks.exit_code)?' (exit '+checks.exit_code+')':'';
+  if(status==='queued')return {state:'planned',tone:'info',why:'The run is queued; no build work has started.'};
+  if(status==='running')return {state:'executing',tone:'info',why:'The build is running at '+phaseLabel(phase)+'.'};
+  if(status==='paused')return {state:'awaiting',tone:'warn',why:'An operator paused the run at '+phaseLabel(phase)+'. Resume it to continue.'};
+  if(status==='blocked')return {state:'awaiting',tone:'warn',why:'The run is blocked at '+phaseLabel(phase)+'. A recorded dependency or approval is unresolved.'};
+  if(status==='cancelled')return {state:'cancelled',tone:'muted',why:'The run was cancelled at '+phaseLabel(phase)+'. Nothing from this run is treated as verified.'};
+  if(status==='failed')return {state:'failed',tone:'danger',why:'The run failed at '+phaseLabel(phase)+(run.failure_summary?'. Recorded failure: '+clipText(run.failure_summary,200):'. The server recorded no failure summary.')};
+  if(status!=='completed')return {state:'planned',tone:'muted',why:'The server returned no recognised run status, so ZEARN assumes nothing about this run.'};
+  if(checkState==='failed')return {state:'failed',tone:'danger',why:'The executed check command failed'+checkExit+'. The deliverable is not verified.'};
+  if(checkState!=='passed')return {state:'implemented',tone:'warn',why:checks?'Checks were recorded as "'+checkState+'"'+(checks.reason?': '+clipText(checks.reason,160):'')+'. No executed check passed, so the package is implemented, not tested.':'No check was executed for this run. The package is implemented, not tested.'};
+  if(reviewStatus==='approved'&&criteria==='verified')return {state:'verified',tone:'ok',why:'Independent review approved the build, the executed check passed, and every acceptance criterion is verified.'};
+  if(reviewStatus!=='approved')return {state:'tested',tone:'warn',why:'The executed check passed'+(checks.provider?' in '+checks.provider:'')+', but independent review is '+reviewStatus+'. That is test evidence, not verification.'};
+  const criteriaText=criteria==='unverified'?'still unverified':String(criteria).replace(/_/g,' ');
+  return {state:'completed',tone:'warn',why:'The executed check passed and independent review approved the build, but acceptance criteria are '+criteriaText+(criteriaCount?' ('+criteriaCount+' recorded)':'')+'. ZEARN labels a run Verified only when the criteria themselves are verified.'};
+}
+function invalidateRunHistory(){runHistory.loaded=false}
+async function renderRunHistory(force){
+  const host=document.getElementById('evi-runs');if(!host)return;
+  const projectId=activeProjectId;
+  if(!projectId){host.replaceChildren();runHistory={projectId:null,loaded:false,loading:false,runs:[],error:''};paintProgressNote();return}
+  if(runHistory.projectId!==projectId)runHistory={projectId,loaded:false,loading:false,runs:[],error:''};
+  if(runHistory.loading)return;
+  if(runHistory.loaded&&!force){paintRunHistory(host,projectId);return}
+  runHistory.loading=true;paintRunHistory(host,projectId);
+  try{
+    const data=await fetchJson(API+'/api/projects/'+encodeURIComponent(projectId)+'/runs');
+    if(activeProjectId!==projectId)return;
+    runHistory.runs=Array.isArray(data.runs)?data.runs:[];
+    runHistory.error='';
+  }catch(error){
+    if(activeProjectId!==projectId)return;
+    runHistory.error=error.message;
+  }finally{
+    if(activeProjectId===projectId){runHistory.loading=false;runHistory.loaded=true}
+  }
+  paintRunHistory(document.getElementById('evi-runs'),projectId);
+}
+function paintRunHistory(host,projectId){
+  if(!host||activeProjectId!==projectId)return;
+  host.replaceChildren();
+  const bar=mk('div','evi-runs-h');
+  bar.append(mk('h3',null,'Run history'));
+  const refresh=mk('button','mini-btn','Refresh');refresh.type='button';
+  refresh.disabled=runHistory.loading;
+  refresh.onclick=()=>renderRunHistory(true);
+  bar.append(refresh);host.append(bar);
+  const runs=Array.isArray(runHistory.runs)?runHistory.runs:[];
+  if(runHistory.error){
+    host.append(mk('div','notice warn','Run history unavailable: '+runHistory.error));
+  }else if(runHistory.loading&&!runHistory.loaded){
+    host.append(mk('div','notice','Loading recorded runs…'));
+  }else if(!runs.length){
+    host.append(mk('div','notice','No run has been recorded for this project yet. A run is recorded when a build starts.'));
+  }
+  for(const run of runs.slice(0,8)){
+    const state=runStateOf(run);
+    const cp=(run.checkpoint&&typeof run.checkpoint==='object')?run.checkpoint:{};
+    const row=mk('details','evi-run');
+    const summary=mk('summary');
+    summary.append(mk('span','pill '+state.tone,RUN_STATE_LABELS[state.state]||state.state));
+    summary.append(mk('span','evi-run-title',clipText(run.request_summary||'Project build',150)));
+    summary.append(mk('span','evi-run-ts',stampText(run.updated_at||run.created_at)));
+    row.append(summary);
+    const facts=mk('dl','evi-run-facts');
+    const fact=(label,value)=>{facts.append(mk('dt',null,label),mk('dd',null,value))};
+    fact('Why this state',state.why);
+    fact('Recorded status',String(run.status||'unknown')+(cp.phase?' · phase '+String(cp.phase):''));
+    fact('Deliverable',cp.artifact_id?'ZIP saved as artifact '+clipText(cp.artifact_id,12):'No artifact recorded');
+    fact('Independent review',(cp.review&&cp.review.status)?String(cp.review.status):'Not recorded');
+    const checks=(cp.checks&&typeof cp.checks==='object')?cp.checks:null;
+    fact('Executed checks',checks?[checks.status,checks.provider,checks.command,Number.isInteger(checks.exit_code)?'exit '+checks.exit_code:''].filter(Boolean).join(' · '):'None executed');
+    const criteriaCount=Number.isInteger(cp.acceptance_criteria_count)?cp.acceptance_criteria_count:null;
+    fact('Acceptance criteria',(criteriaCount===null?'':criteriaCount+(criteriaCount===1?' criterion · ':' criteria · '))+(cp.acceptance_criteria_status?String(cp.acceptance_criteria_status):'not recorded'));
+    fact('Preview',cp.preview_status?String(cp.preview_status)+(cp.preview_expires_at?' · until '+stampText(cp.preview_expires_at):''):'Not recorded');
+    if(run.failure_summary)fact('Recorded failure',clipText(run.failure_summary,400));
+    fact('Run id',String(run.id||'not recorded'));
+    row.append(facts);host.append(row);
+  }
+  if(runs.length>8)host.append(mk('div','notice','Showing the 8 most recent runs. Older runs stay stored and are available through the project run API.'));
+  paintProgressNote();
 }
 
 /* ── Files pane: read-only, because no write endpoint exists ── */
@@ -3214,15 +3432,101 @@ function toneOf(status){
   return 'muted';
 }
 
-const SCREENS={
-  async home(body){
-    const wait=loadLine('Reading GET /health from the live API…');body.append(wait);
+/* ── Stage H: Home is the conversation, not a dashboard. The composer
+   writes into the same #inp that the workspace sends from, so there is
+   exactly one send path, one retry path and one attachment state. ─────── */
+const HOME_TASKS=[
+  ['Build software','Describe the application. ZEARN plans it, writes the files, and packages a ZIP you can run.',
+    'Build a complete web app with authentication. Create project files, make core flows work, include setup and tests, and package it so I can run and iterate on it.','code'],
+  ['Design something','Layout, colour and typography for a page or a brand, as files you can open.',
+    'Design a landing page for a Kampala coffee roastery — layout, colour system and typography, written as HTML and CSS I can open in a browser.','code'],
+  ['Research and learn','Sources, a written summary, and an explicit note on what could not be confirmed.',
+    'Research what has changed in on-device AI models this year and write a short report listing only the sources you actually reached.','research'],
+  ['Automate work','Recurring reports, alerts and cleanup that run from one instruction.',
+    'Set up a weekly summary of my sales numbers that flags anything that moved more than ten percent, and tell me what access it would need.','auto'],
+];
+function homeSend(){
+  const ask=document.getElementById('home-inp');if(!ask)return;
+  const text=ask.value.trim();if(!text){ask.focus();return}
+  go('workspace');
+  const inp=document.getElementById('inp');inp.value=text;autoResize();
+  sendMsg();
+}
+async function homeInProgress(host){
+  let pending=0;
+  try{const d=await fetchJson(API+'/api/mcp/approvals');pending=Array.isArray(d.approvals)?d.approvals.length:0}catch{}
+  if(!busy&&!pending)return;
+  const box=mk('div','home-now');
+  if(busy)box.append(document.createTextNode(busyNote()));
+  else box.append(document.createTextNode(String(pending)+' tool call(s) are waiting for your approval before ZEARN can continue.'));
+  const open=mk('button','mini-btn','Open the Progress pane');open.type='button';
+  open.onclick=()=>{go('workspace');selectPane('progress')};
+  box.append(open);host.append(box);
+}
+function busyNote(){
+  const last=evidence.length?evidence[evidence.length-1]:null;
+  return 'ZEARN is working on a request right now.'+(last?' Last thing the server reported: '+String(last.text).slice(0,90)+'.':'');
+}
+async function homeRecents(host){
+  const wrap=mk('div','home-recents');
+  const projectCol=mk('div','home-col'),convCol=mk('div','home-col');
+  const head=(label,allLabel,allFn)=>{
+    const h=mk('div','home-col-h');h.append(mk('span',null,label));
+    const b=mk('button','mini-btn',allLabel);b.type='button';b.onclick=allFn;h.append(b);return h;
+  };
+  projectCol.append(head('Recent projects','All projects',()=>go('projects')));
+  convCol.append(head('Recent conversations','Open the workspace',()=>{go('workspace');selectPane('ask')}));
+  host.append(wrap);wrap.append(projectCol,convCol);
+
+  let pFail='',cFail='';
+  try{const d=await fetchJson(API+'/api/projects');projects=Array.isArray(d.projects)?d.projects:[];renderProjects()}
+  catch(error){pFail=error.message}
+  const shown=projects.slice(0,5);
+  if(pFail)projectCol.append(mk('div','home-none','Projects could not be read: '+pFail));
+  else if(!shown.length)projectCol.append(mk('div','home-none','No saved project yet. The server creates a project row when a build finishes and stores it.'));
+  for(const p of shown){
+    const row=mk('button','home-item',p.name||'(unnamed project)');row.type='button';
+    row.append(mk('span','sub',(p.conversation_count||0)+' conversation(s) · updated '+ago(p.updated_at)));
+    row.onclick=()=>{go('workspace');openProject(p.id);selectPane('ask')};
+    projectCol.append(row);
+  }
+
+  let list=[];
+  try{const d=await fetchJson(API+'/api/conversations');list=Array.isArray(d)?d:[]}
+  catch(error){cFail=error.message}
+  if(cFail)convCol.append(mk('div','home-none','Conversations could not be read: '+cFail));
+  else if(!list.length)convCol.append(mk('div','home-none','No conversation stored for this session yet.'));
+  for(const c of list.slice(0,5)){
+    const row=mk('button','home-item',(c.title||'Untitled').slice(0,60));row.type='button';
+    row.append(mk('span','sub',(c.project_id?'project conversation':'standalone')+' · updated '+ago(c.updated_at)));
+    row.onclick=()=>{go('workspace');openConv(c.id,c.title||'',c.project_id||null);selectPane('ask')};
+    convCol.append(row);
+  }
+}
+
+/* ── Stage H: an advanced section builds itself the first time it is
+   opened, so a Settings visit does not fire requests nobody is reading. ── */
+function advSection(title,hint,build){
+  const box=mk('details','adv');
+  const summary=mk('summary');
+  summary.append(mk('span',null,title),mk('span','hint',hint||''));
+  const inner=mk('div','adv-body');
+  box.append(summary,inner);
+  box.addEventListener('toggle',()=>{
+    if(box.open&&!box.dataset.built){box.dataset.built='1';Promise.resolve(build(inner)).catch(error=>inner.append(mk('div','notice danger','This section failed: '+String(error.message))))}
+  });
+  return box;
+}
+async function systemStatusSection(host){
+  const redraw=async()=>{
+    host.replaceChildren();
+    const wait=loadLine('Reading GET /health from the live API…');host.append(wait);
     let h=null,fail='';
     try{h=await fetchJson(API+'/health')}catch(error){fail=error.message}
     wait.remove();
     if(!h){
-      body.append(mk('div','notice danger','ZEARN could not reach the API: '+fail));
-      body.append(mk('div','notice','This screen shows only what an endpoint returned. Nothing here is estimated, cached from an earlier visit, or filled in as a placeholder.'));
+      host.append(mk('div','notice danger','ZEARN could not reach the API: '+fail));
+      host.append(mk('div','notice','This panel shows only what an endpoint returned. Nothing here is estimated, cached from an earlier visit, or filled in as a placeholder.'));
       return;
     }
     const grid=mk('div','grid');
@@ -3235,17 +3539,88 @@ const SCREENS={
     proof.append(mk('div','card-title','What ZEARN can prove'));
     proof.append(mk('div','card-meta','The Progress pane fills one column per event the server actually sent: Planned and Implemented from build phases, Tested from sandbox check results, Verified only from a completion, cancellation or error event. Where the only evidence is the model describing its own work, the row is labelled as a self-report.'));
     grid.append(proof);
-    const cont=mk('div','card');
-    cont.append(mk('div','card-title','Pick up where you left off'));
-    const row=mk('div','card-action');
-    row.append(miniAction('Ask',()=>selectPane('ask')));
-    row.append(miniAction('Progress',()=>selectPane('progress')));
-    row.append(miniAction('Files',()=>selectPane('files')));
-    row.append(miniAction('Preview',()=>selectPane('preview')));
-    row.append(miniAction('Open projects',()=>go('projects')));
-    cont.append(row);grid.append(cont);
-    body.append(grid);
-    if(h.db!=='ok')body.append(mk('div','notice warn','The API reports its database as unavailable, so saved projects, conversations and knowledge counts will not load until it answers.'));
+    host.append(grid);
+    if(h.db!=='ok')host.append(mk('div','notice warn','The API reports its database as unavailable, so saved projects, conversations and knowledge counts will not load until it answers.'));
+    host.append(miniAction('Re-read the live /health response',redraw));
+  };
+  await redraw();
+}
+async function providerStatusSection(host){
+  const wait=loadLine('Reading GET /api/providers…');host.append(wait);
+  let list=[],fail='';
+  try{const d=await fetchJson(API+'/api/providers');list=Array.isArray(d)?d:[]}catch(error){fail=error.message}
+  wait.remove();
+  if(fail){host.append(mk('div','notice danger','Provider status is unavailable: '+fail));return}
+  host.append(mk('div','notice warn','Read-only. GET /api/providers reports which provider keys the server loaded and its last recorded status. There is no endpoint that changes a key, selects a model or alters routing from this interface, so no control here is editable.'));
+  if(!list.length){host.append(mk('div','notice','The provider list came back empty.'));return}
+  const grid=mk('div','grid');
+  for(const p of list){
+    grid.append(statBlock(String(p.name||'unnamed provider'),
+      [[p.configured?'configured':'no key loaded',p.configured?'ok':'warn'],[String(p.status||'unreported'),toneOf(p.status)]],
+      [['last status',String(p.status||'unreported')],['key present',p.configured?'yes':'no']]));
+  }
+  host.append(grid);
+  host.append(mk('div','notice','A provider shown as configured means a key was loaded at boot. It does not mean a request succeeded — ZEARN only marks a call as successful when the provider answers, which the chat transcript shows.'));
+}
+function deploymentLinksSection(host){
+  host.append(mk('div','notice danger','Not connected. ZEARN has no deployment endpoint: the API exposes no route that reads a release, its status, its commit or its uptime. Showing a green status here would be invented, so this section shows nothing but the links you already use.'));
+  const grid=mk('div','grid');
+  const dashboards=[
+    ['Cloudflare Pages','Frontend deploys and build logs','https://dash.cloudflare.com'],
+    ['Render','Backend service deploys and logs','https://dashboard.render.com'],
+    ['Supabase','Database console (if this project uses it)','https://supabase.com/dashboard'],
+  ];
+  for(const [title,meta,url] of dashboards){
+    const c=mk('div','card');
+    c.append(mk('div','card-title',title));
+    c.append(mk('div','card-meta',meta+' — opened in a new tab. ZEARN cannot read back what it shows.'));
+    const actions=mk('div','card-action');
+    const open=mk('button','mini-btn','Open dashboard');open.type='button';
+    open.onclick=()=>window.open(url,'_blank','noopener');
+    actions.append(open);c.append(actions);grid.append(c);
+  }
+  host.append(grid);
+  const repo=mk('div','card');
+  repo.append(mk('div','card-title','What shipping actually does'));
+  repo.append(mk('div','card-meta','A push to main runs the CI pipeline: syntax check on every server file, the core test suite, the project test suite, a cross-module import audit, a live /health check, then the client build. Only if those pass does the deploy job run. The pipeline does not publish this frontend — that is a separate Cloudflare Pages build.'));
+  host.append(repo);
+}
+
+const SCREENS={
+  async home(body){
+    const wrap=mk('div','home-wrap');
+    wrap.append(mk('div','home-brand','⚡ ZEARN'));
+    const composer=mk('div','home-composer');
+    const ask=mk('textarea','home-ask');ask.id='home-inp';ask.rows=2;
+    ask.placeholder='Describe the work — build an app, design something, research a topic, automate a task…';
+    ask.setAttribute('aria-label','Tell ZEARN what to do');
+    ask.onkeydown=ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();homeSend()}};
+    const tools=mk('div','home-row-tools');
+    const attach=mk('button','icon-btn','📎');attach.type='button';
+    attach.setAttribute('aria-label','Attach a file');attach.title='Attach a file';
+    attach.onclick=()=>{go('workspace');triggerImg()};
+    const mic=mk('button','icon-btn','🎤');mic.type='button';
+    mic.setAttribute('aria-label','Speak your request');mic.title='Voice input';
+    mic.onclick=()=>{go('workspace');toggleVoiceInput()};
+    const catalogue=mk('button','icon-btn','⌕');catalogue.type='button';
+    catalogue.setAttribute('aria-label','Browse registered tools');catalogue.title='Browse registered tools';
+    catalogue.onclick=()=>go('tools');
+    const send=mk('button','send-btn','↑');send.type='button';send.id='home-send';
+    send.setAttribute('aria-label','Send this to ZEARN');send.onclick=homeSend;
+    tools.append(attach,mic,catalogue,send);
+    composer.append(ask,tools);
+    wrap.append(composer);
+    const starts=mk('div','grid');starts.style.marginTop='var(--s-4)';
+    for(const task of HOME_TASKS){
+      starts.append(navCard(task[0],task[1],()=>{ask.value=task[2];setMode(task[3]);ask.focus()}));
+    }
+    wrap.append(starts);
+    body.append(wrap);
+    await homeInProgress(body);
+    await homeRecents(body);
+    body.append(mk('div','home-foot','Sending opens the workspace, where the attachment, voice, mode and sandbox controls live. System status, provider configuration and release links are under Settings → Advanced.'));
+    const inp=document.getElementById('home-inp');
+    if(inp&&window.innerWidth>700)inp.focus();
   },
 
   async projects(body){
@@ -3284,19 +3659,35 @@ const SCREENS={
     try{const d=await fetchJson(API+'/api/projects/'+encodeURIComponent(activeProjectId)+'/runs');runs=Array.isArray(d.runs)?d.runs:[]}catch(error){fail=error.message}
     wait.remove();
     if(fail){body.append(mk('div','notice danger','Runs could not be loaded: '+fail));return}
+    const queue=mk('div','card-action');
+    queue.append(miniAction('Open the approval queue',()=>{go('workspace');selectPane('progress')}));
     body.append(mk('div','notice','Project “'+(activeProjectName||activeProjectId)+'” — '+String(runs.length)+' stored run(s). The server persists run status and checkpoints, not per-agent internal reasoning, so this screen lists what was recorded rather than a transcript of how each agent thought.'));
+    body.append(queue);
     if(!runs.length){body.append(mk('div','notice','No run has been stored for this project yet.'));return}
     const grid=mk('div','grid');
     for(const r of runs){
       const c=statBlock(String(r.status||'unreported'),[[String(r.status||'unknown'),toneOf(r.status)]],
-        [['request',String(r.request_summary||'(no summary)').slice(0,180)],
-         ['checkpoint',String(r.checkpoint||'none')],
+        [['what was asked',String(r.request_summary||'(no summary)').slice(0,180)],
          ['started',ago(r.started_at||r.created_at)],
          ['finished',r.finished_at?ago(r.finished_at):'not finished']]);
       if(r.failure_summary)c.append(mk('div','notice danger',String(r.failure_summary).slice(0,300)));
       grid.append(c);
     }
     body.append(grid);
+    body.append(advSection('Technical run details','run id · checkpoint · lease',host=>{
+      const rows=mk('div','grid');
+      for(const r of runs){
+        rows.append(statBlock('Run '+String(r.id||'(none)').slice(0,18),
+          [[String(r.status||'unreported'),toneOf(r.status)]],
+          [['checkpoint',String(r.checkpoint||'none')],
+           ['runtime profile',String(r.runtime_profile||'unreported')],
+           ['version',String(r.version||'unreported')],
+           ['lease expires',r.lease_expires_at?ago(r.lease_expires_at):'none held'],
+           ['last updated',ago(r.updated_at||r.created_at)]]));
+      }
+      host.append(mk('div','card-meta','These are the columns the server actually stores for a run. ZEARN does not record a per-agent reasoning transcript, so none is shown.'));
+      host.append(rows);
+    }));
   },
 
   async knowledge(body){
@@ -3315,24 +3706,66 @@ const SCREENS={
   },
 
   async models(body){
+    body.append(mk('div','notice','ZEARN chooses the model for each request itself. The model that answered a particular turn is labelled under that reply in the workspace. Nothing in this workspace selects a model by hand.'));
     const wait=loadLine('Reading GET /api/providers…');body.append(wait);
     let list=[],fail='';
     try{const d=await fetchJson(API+'/api/providers');list=Array.isArray(d)?d:[]}catch(error){fail=error.message}
     wait.remove();
     if(fail){body.append(mk('div','notice danger','Provider status is unavailable: '+fail));return}
-    body.append(mk('div','notice warn','Read-only. GET /api/providers reports which provider keys the server loaded and its last recorded status. There is no endpoint that changes a key, selects a model or alters routing from this interface, so no control here is editable.'));
-    if(!list.length){body.append(mk('div','notice','The provider list came back empty.'));return}
+    if(!list.length){body.append(mk('div','notice','The provider list came back empty, so ZEARN cannot name a model route for this deployment.'));return}
     const grid=mk('div','grid');
     for(const p of list){
       grid.append(statBlock(String(p.name||'unnamed provider'),
-        [[p.configured?'configured':'no key loaded',p.configured?'ok':'warn'],[String(p.status||'unreported'),toneOf(p.status)]],
-        [['last status',String(p.status||'unreported')],['key present',p.configured?'yes':'no']]));
+        [[p.configured?'a key is loaded':'no key loaded',p.configured?'ok':'warn']],
+        [['routing',p.configured?'ZEARN may answer a request from this provider':'ZEARN cannot use this provider until a key is loaded at boot']]));
     }
     body.append(grid);
-    body.append(mk('div','notice','A provider shown as configured means a key was loaded at boot. It does not mean a request succeeded — ZEARN only marks a call as successful when the provider answers, which the chat transcript shows.'));
+    body.append(mk('div','notice','Settings → Advanced → Model providers shows the status the server last recorded for each provider, and why a configured key is not proof that a call succeeded.'));
   },
 
   async tools(body){
+    const regWait=loadLine('Reading GET /api/tools/registry…');body.append(regWait);
+    let registry=[],regFail='';
+    try{const d=await fetchJson(API+'/api/tools/registry');registry=Array.isArray(d.tools)?d.tools:[]}catch(error){regFail=error.message}
+    regWait.remove();
+    if(regFail)body.append(mk('div','notice danger','Capability registry could not be read: '+regFail));
+    else if(!registry.length)body.append(mk('div','notice warn','The registry returned no capabilities at all. That is a server fault, not an empty installation.'));
+    else{
+      const usable=registry.filter(t=>t.availability&&t.availability.available).length;
+      body.append(mk('div','notice',String(registry.length)+' capabilities are declared in one registry, '+String(usable)+' usable right now. Availability is probed when this screen loads, so a capability that lost its provider stops reporting itself as working.'));
+      const regGrid=mk('div','grid');
+      const listOf=(v)=>Array.isArray(v)&&v.length?v.join(', '):'';
+      const effectsOf=(can)=>{
+        if(!can)return 'none declared';
+        const on=[['writes',can.writes],['spending',can.spends],['network',can.network],['command execution',can.runsCommands],['file changes',can.modifiesFiles]].filter(p=>p[1]).map(p=>p[0]);
+        return on.length?on.join(', '):'no writes, no spending, no network, no commands, no file changes';
+      };
+      for(const t of registry){
+        const av=t.availability||{};
+        const rows=[
+          ['id',String(t.id||'(none)')],
+          ['what it does',String(t.description||'(none)')],
+          ['provider',String(t.provider||'(none)')+(t.version&&t.version!=='unknown'?' v'+t.version:' — no version declared')],
+          ['cost',String((t.cost&&t.cost.kind)||'unknown')+(t.cost&&t.cost.notes?' — '+t.cost.notes:'')],
+          ['permissions',listOf(t.requiredPermissions)||'none beyond this session'],
+          ['depends on',listOf(t.dependencies)||'nothing outside this session'],
+          ['platforms',listOf(t.platforms)||'not declared'],
+          ['timeout',Number.isFinite(t.timeoutMs)?(t.timeoutMs/1000)+' s':'not declared'],
+          ['cancellation',t.cancellation===true?'supported — a running call can be stopped':'not supported — a started call runs to its timeout'],
+          ['audit',t.audit&&t.audit.required?'required: '+listOf(t.audit.events):'not required'],
+          ['side effects',effectsOf(t.can)],
+        ];
+        if(av.available!==true)rows.push(['why not',String(av.reason||'the probe returned no reason')]);
+        rows.push(['health',String(av.health||'unknown')]);
+        rows.push(['checked',String(av.checkedAt?ago(av.checkedAt):'never')]);
+        regGrid.append(statBlock(String(t.name||t.id),
+          [[av.available?'available':'not available',av.available?'ok':'muted'],
+           [String(t.riskLevel||'unrated'),t.riskLevel==='high'?'danger':(t.riskLevel==='medium'?'warn':'muted')],
+           [String(t.category||'uncategorised'),'info']],
+          rows));
+      }
+      body.append(regGrid);
+    }
     const wait=loadLine('Reading GET /api/mcp/servers…');body.append(wait);
     let servers=[],fail='';
     try{const d=await fetchJson(API+'/api/mcp/servers');servers=Array.isArray(d.servers)?d.servers:[]}catch(error){fail=error.message}
@@ -3370,18 +3803,16 @@ const SCREENS={
     let tools=[],toolFail='';
     try{const d=await fetchJson(API+'/api/mcp/tools');tools=Array.isArray(d.tools)?d.tools:[]}catch(error){toolFail=error.message}
     toolWait.remove();
-    if(toolFail)body.append(mk('div','notice warn','Tool list unavailable: '+toolFail));
-    else if(!tools.length)body.append(mk('div','notice','No enabled server currently exposes a tool.'));
+    if(toolFail)body.append(mk('div','notice warn','GET /api/mcp/tools could not be read: '+toolFail));
+    else if(regFail)body.append(mk('div','notice warn','The registry could not be read, so advertised tools cannot be checked against it.'));
     else{
-      const head=mk('div','card-title',String(tools.length)+' tool(s) advertised by enabled servers');
-      body.append(head);
-      const list=mk('div','grid');
-      for(const t of tools){
-        list.append(statBlock(String(t.server)+'.'+String(t.tool),
-          [[String(t.risk||'unrated'),t.risk==='high'?'danger':(t.risk==='medium'?'warn':'muted')]],
-          [['description',String(t.description||'(none)').slice(0,200)]]));
-      }
-      body.append(list);
+      // The registry above already carries every advertised MCP tool, so this live read is
+      // kept as a cross-check, not as a second copy of the same list.
+      const named=new Set(registry.map(t=>String(t.name||'')));
+      const missing=tools.filter(t=>!named.has(String(t.server)+': '+String(t.tool)));
+      if(!tools.length)body.append(mk('div','notice','No enabled server currently exposes a tool.'));
+      else if(missing.length)body.append(mk('div','notice warn',String(missing.length)+' advertised tool(s) are not declared in the registry: '+missing.map(t=>String(t.server)+'.'+String(t.tool)).join(', ')+'. ZEARN will not run a tool it cannot describe.'));
+      else body.append(mk('div','notice','GET /api/mcp/tools was re-read and its '+String(tools.length)+' advertised tool(s) all appear in the registry above, so they are not listed twice here.'));
     }
     const audit=mk('div','notice');
     audit.append(mk('strong',null,'Execution audit: '));
@@ -3401,32 +3832,6 @@ const SCREENS={
       audit.append(document.createTextNode(' GET /api/mcp/audit is administrator-only and this session is not authorised, so ZEARN cannot show what actually ran. That is a permission boundary, not a failure.'));
       body.append(audit);
     }
-  },
-
-  deployments(body){
-    body.append(mk('div','notice danger','Not connected. ZEARN has no deployment endpoint: the API exposes no route that reads a release, its status, its commit or its uptime. Showing a green status here would be invented, so this screen shows nothing but the links you already use.'));
-    const grid=mk('div','grid');
-    const dashboards=[
-      ['Cloudflare Pages','Frontend deploys and build logs','https://dash.cloudflare.com'],
-      ['Render','Backend service deploys and logs','https://dashboard.render.com'],
-      ['Supabase','Database console (if this project uses it)','https://supabase.com/dashboard'],
-    ];
-    for(const [title,meta,url] of dashboards){
-      const c=mk('div','card');
-      c.append(mk('div','card-title',title));
-      c.append(mk('div','card-meta',meta+' — opened in a new tab. ZEARN cannot read back what it shows.'));
-      const actions=mk('div','card-action');
-      const open=mk('button','mini-btn','Open dashboard');open.type='button';
-      open.onclick=()=>window.open(url,'_blank','noopener');
-      actions.append(open);c.append(actions);grid.append(c);
-    }
-    body.append(grid);
-    const repo=mk('div','card');
-    repo.append(mk('div','card-title','What shipping actually does'));
-    repo.append(mk('div','card-meta','A push to main runs the CI pipeline: syntax check on every server file, the core test suite, the project test suite, a cross-module import audit, a live /health check, then the client build. Only if those pass does the deploy job run. The pipeline does not publish this frontend — that is a separate Cloudflare Pages build.'));
-    const actions=mk('div','card-action');
-    actions.append(miniAction('Re-read the live /health response',()=>renderScreen('home')));
-    repo.append(actions);body.append(repo);
   },
 
   async settings(body){
@@ -3500,18 +3905,25 @@ const SCREENS={
     actions.append(miniAction('Install as an app',()=>installPWA()));
     storage.append(actions);body.append(storage);
 
+    const advancedCard=mk('div','card');
+    advancedCard.append(mk('div','card-title','Advanced'));
+    advancedCard.append(mk('div','card-meta','Diagnostics, model-provider configuration and the release links. These left the main navigation so the everyday screens stay about the work; nothing was deleted, and each section reads the same endpoint it read before.'));
+    advancedCard.append(advSection('System status','GET /health',host=>systemStatusSection(host)));
+    advancedCard.append(advSection('Model providers','key and status detail',host=>providerStatusSection(host)));
+    advancedCard.append(advSection('Deployments and releases','no ZEARN endpoint',host=>deploymentLinksSection(host)));
+    body.append(advancedCard);
+
     body.append(mk('div','notice','Not available anywhere in this workspace: deploying, git operations, editing files in place, and changing model routing. The API exposes no endpoint for them, so ZEARN shows them as unavailable rather than as buttons that would do nothing.'));
   },
 };
 const SCREEN_META={
-  home:['Home','Live status read from the ZEARN API on this visit, and where to pick work back up.'],
+  home:['What should ZEARN do?','Describe the work in plain words. Attach a file or speak if that is easier.'],
   projects:['Projects','The project rows the API returns for this session.'],
   agents:['Agents','Build runs the server stored for the selected project.'],
   knowledge:['Knowledge','Counts reported by GET /api/knowledge/stats.'],
-  models:['Models','Provider key and status information the server is willing to share.'],
+  models:['Models','Which providers ZEARN can route a request to, as the server reports them.'],
   tools:['Tools','MCP servers and tools registered against this session.'],
-  deployments:['Deployments','What ZEARN can and cannot tell you about releases.'],
-  settings:['Settings','Local preferences for this browser. Nothing here touches your projects.'],
+  settings:['Settings','Local preferences for this browser, plus the advanced diagnostics under a fold.'],
 };
 async function renderScreen(view){
   const host=document.getElementById('screen');
@@ -3566,8 +3978,12 @@ function bootShell(){
   paintPaneToggle();markPanes();renderEvidence();
   window.addEventListener('hashchange',()=>{applyRoute()});
   const route=readHash();
-  if(!route.pane&&window.innerWidth<=900)selectPane('ask');
+  const namedInUrl=location.hash.replace(/^#\/?/,'').split('?')[0];
+  // applyRoute first: selectPane() writes the hash, so running it before the URL is read
+  // replaces a deep link like #/tools with the boot default before anything sees it.
   applyRoute();
+  if(route.view==='workspace'&&!route.pane&&window.innerWidth<=900)selectPane('ask');
+  if(!VIEWS.includes(namedInUrl))go('home');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootShell);
 else bootShell();

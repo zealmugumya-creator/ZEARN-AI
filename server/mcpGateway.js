@@ -12,6 +12,7 @@
  */
 
 import { getPool } from './db.js';
+import { Pool } from 'pg';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -339,10 +340,12 @@ export async function resolveApproval(sessionId, approvalId, approved) {
 }
 
 // ── Tool execution ────────────────────────────────────────────
-export async function listAvailableTools(sessionId) {
+// includeDisabled keeps a disabled server's tools visible: the registry has to be able to
+// say "declared but unavailable", which is impossible if they disappear from the list.
+export async function listAvailableTools(sessionId, { includeDisabled = false } = {}) {
   const servers = await listServers(sessionId);
   const tools = [];
-  for (const server of servers.filter(s => s.enabled)) {
+  for (const server of (includeDisabled ? servers : servers.filter(s => s.enabled))) {
     const typeInfo = MCP_SERVER_TYPES[server.type];
     if (!typeInfo) continue;
     for (const [toolName, tool] of Object.entries(typeInfo.tools)) {
@@ -350,6 +353,7 @@ export async function listAvailableTools(sessionId) {
         server: server.name,
         serverType: server.type,
         serverIcon: typeInfo.icon,
+        serverEnabled: Boolean(server.enabled),
         tool: toolName,
         description: tool.description,
         risk: tool.risk,
@@ -448,7 +452,7 @@ export async function getAuditLog(sessionId, limit = 50) {
 // ── Server type executors ──────────────────────────────────────
 
 // PostgreSQL
-async function execPostgres(config, tool, input) {
+export async function execPostgres(config, tool, input) {
   const clientPool = new Pool({
     connectionString: config.connectionString,
     ssl: { rejectUnauthorized: false },

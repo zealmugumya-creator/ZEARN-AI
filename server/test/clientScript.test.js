@@ -269,7 +269,9 @@ test('the workspace shell routes to real screens and never renders a status the 
   // in the router must have a control. A dead icon fails this test.
   const rail = html.slice(html.indexOf('<nav id="nav-rail"'), html.indexOf('</nav>', html.indexOf('<nav id="nav-rail"')));
   const railViews = [...rail.matchAll(/data-view="([a-z]+)" onclick="go\('([a-z]+)'\)" aria-label="([^"]+)"/g)];
-  assert.equal(railViews.length, 9, 'the rail exposes nine destinations');
+  assert.deepEqual(railViews.map(([, view]) => view),
+    ['home', 'workspace', 'projects', 'agents', 'knowledge', 'models', 'tools', 'settings'],
+    'the rail is the eight destinations the product brief names, in that order — nothing else');
   for (const [, attribute, handler, label] of railViews) {
     assert.equal(attribute, handler, `the ${label} button's data-view and its go() target agree`);
     assert.match(script, new RegExp(`const VIEWS=\\[[^\\]]*?'${attribute}'`),
@@ -304,6 +306,59 @@ test('the workspace shell routes to real screens and never renders a status the 
   assert.match(html, /id="pane-split" aria-label="[^"]+" aria-orientation="vertical" role="separator" tabindex="0" onpointerdown="beginSplitDrag\(event\)" onkeydown="splitKey\(event\)"/,
     'the divider is an operable separator for pointer and keyboard');
   assert.match(script, /localStorage\.setItem\('z_workpane_w'/, 'the pane width survives a reload');
+});
+
+test('Home is the conversation and the diagnostics it lost are still reachable', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const home = script.slice(script.indexOf('async home(body){'), script.indexOf('async projects(body){'));
+  assert.ok(home.length > 900, 'the Home screen builder is present and substantial');
+
+  // §3 of the brief forbids these on the landing surface.
+  assert.doesNotMatch(home, /\/health/, 'Home does not read the API health endpoint');
+  assert.doesNotMatch(home, /uptime|revision|facts in store|evidence\.length/,
+    'Home shows no runtime, database or evidence telemetry');
+  assert.doesNotMatch(home, /What ZEARN can prove|active pane/,
+    'agent and pane internals are not described on Home');
+
+  // What it must show instead, wired to functions that already exist.
+  assert.match(home, /home-composer/, 'Home carries its own composer');
+  assert.match(script, /function homeSend\(\)\{[\s\S]*?go\('workspace'\)[\s\S]*?inp\.value=text[\s\S]*?sendMsg\(\)/,
+    'the Home composer sends through the same workspace path, not a second request builder');
+  assert.match(home, /triggerImg\(\)/, 'attachment on Home opens the real file input');
+  assert.match(home, /toggleVoiceInput\(\)/, 'voice on Home starts the real capture');
+  assert.match(home, /HOME_TASKS/, 'the four primary actions are declared data');
+  assert.match(script, /const HOME_TASKS=\[[\s\S]*?Build software[\s\S]*?Design something[\s\S]*?Research and learn[\s\S]*?Automate work/,
+    'the four actions the brief names, in order');
+  assert.match(script, /async function homeRecents\(host\)\{[\s\S]*?\/api\/projects[\s\S]*?\/api\/conversations/,
+    'recent projects and conversations come from the two registered list endpoints');
+  assert.match(script, /async function homeInProgress\(host\)\{[\s\S]*?if\(!busy&&!pending\)return/,
+    'the progress strip appears only while a request is running or an approval is pending');
+  assert.match(script, /const namedInUrl=[\s\S]*?if\(!VIEWS\.includes\(namedInUrl\)\)go\('home'\)/,
+    'a visit with no destination in the URL lands on Home, decided before the router rewrites the hash');
+
+  // The demoted destinations moved into Settings → Advanced rather than vanishing.
+  assert.doesNotMatch(script, /const VIEWS=\[[^\]]*'deployments'/, 'deployments is no longer a routed destination');
+  assert.match(script, /advSection\('System status','GET \/health',host=>systemStatusSection\(host\)\)/,
+    'the health panel Settings used to lack is one fold away');
+  assert.match(script, /advSection\('Model providers'[\s\S]*?providerStatusSection\(host\)\)/,
+    'provider key detail moved to the advanced area');
+  assert.match(script, /advSection\('Deployments and releases'[\s\S]*?deploymentLinksSection\(host\)\)/,
+    'the release links survived the rail change');
+  assert.match(script, /function systemStatusSection\(host\)\{[\s\S]*?API\+'\/health'/,
+    'the system status section reads the same endpoint Home used to');
+
+  // The top bar overflow is a disclosure over the same handlers, not new chrome.
+  const menuMatch = html.match(/\n      <div id="tb-more-menu"[\s\S]*?\n      <\/div>/);
+  assert.ok(menuMatch, 'the overflow panel exists as its own block');
+  const menu = menuMatch[0];
+  const names = new Set([...script.matchAll(/(?:function |async function )([A-Za-z0-9_]+)/g)].map((m) => m[1]));
+  const called = [...menu.matchAll(/onclick="closeMoreMenu\(\);([A-Za-z]+)\(/g)].map((m) => m[1]);
+  assert.equal(called.length, 9, 'every overflow item is listed');
+  for (const name of called) assert.ok(names.has(name), `overflow item calls ${name}, which the script does not define`);
+  assert.match(html, /\.tb-actions \.tb-btn:not\(#talk-btn\):not\(#tb-more\)\{display:none\}/,
+    'the More control survives the mobile rule that hides the other top-bar buttons');
 });
 
 test('the redesign reads only endpoints the server actually registers', async () => {
@@ -355,6 +410,244 @@ test('the redesign reads only endpoints the server actually registers', async ()
   assert.match(shell, /a\.tool_name/, 'approvals show the tool column the server returns');
   assert.ok(shell.includes("API+'/api/mcp/approvals/'+encodeURIComponent(a.id)+'/resolve'"),
     'approving posts to the resolve sub-route, not to the approval id alone');
+});
+
+test('F-16: opening a saved conversation does not break sending or a new chat', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+
+  // openConv()/renderConversationMessages() clear #chat, which removes #welcome
+  // with it. Until this fix every later reader assumed the node still existed,
+  // so sending after opening a conversation threw before the request was made
+  // and the typed text was discarded with nothing on screen to say so.
+  assert.doesNotMatch(script, /getElementById\('welcome'\)\.style/,
+    'no code may touch #welcome without a null check');
+  assert.doesNotMatch(script, /<div id="welcome">' \+ document\.getElementById\('welcome'\)\.innerHTML/,
+    'the welcome block is not rebuilt from the live node it just destroyed');
+  assert.match(script, /const WELCOME_MARKUP=/, 'the welcome markup is snapshotted once at boot');
+  assert.match(script, /function hideWelcome\(\)\{const w=document\.getElementById\('welcome'\);if\(w\)/,
+    'hideWelcome() tolerates the node being absent');
+  assert.match(script, /function showWelcome\(\)\{[\s\S]*?WELCOME_MARKUP[\s\S]*?paintWelcomeGreeting\(\);/,
+    'a new chat restores the snapshot and re-applies the signed-in greeting');
+  assert.match(script, /if\(!retryState\)hideWelcome\(\);/, 'the send path hides the welcome only when it is there');
+  assert.match(script, /function newChat\(\)\{[\s\S]*?showWelcome\(\);/, 'newChat rebuilds from the snapshot');
+  assert.doesNotMatch(script, /getElementById\('wlc-q'\)\.textContent/,
+    'the greeting is written through the null-safe painter, not a direct lookup');
+});
+
+test('the theme tokens keep text legible and the phone rail keeps all eight destinations', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const css = html.slice(html.indexOf('<style>') + '<style>'.length, html.indexOf('</style>'));
+
+  // --code-fg is a near-white meant for the always-dark code surface. On the
+  // artifact header it measured 1.15:1 against the light theme's chrome, so
+  // text that sits on theme-aware surfaces must use the text tokens.
+  for (const sel of ['.ap-title', '.zfc-name', '.file-card-name']) {
+    const rule = css.match(new RegExp('\\' + sel + '\\s*\\{[^}]*\\}'));
+    assert.ok(rule, sel + ' is still styled');
+    assert.doesNotMatch(rule[0], /color:\s*var\(--code-fg\)/,
+      sel + ' does not paint chrome text with the code-surface token');
+  }
+
+  // Translucent accent read as a grey wash (1.8-2.6:1) wherever it was used as a
+  // text colour; borders and fills may use it, glyphs may not.
+  assert.equal(css.match(/[{;\s]color:\s*rgb\(var\(--[a-z0-9-]+-rgb\)\s*\//g), null,
+    'no text colour is a translucent token');
+
+  // :where() carries zero specificity, so #inp and .auth-field input kept their
+  // outline:none and keyboard users saw nothing. The ring has to outrank them.
+  assert.match(css, /:where\([^)]*\):focus-visible\{[^}]*outline:2px solid var\(--focus\)!important/,
+    'the keyboard focus ring outranks the per-control outline:none resets');
+
+  // The Settings destination lives in .rail-foot; hiding that wrapper on a phone
+  // left seven rail buttons and an unreachable eighth.
+  const nine = css.indexOf('@media(max-width:900px)');
+  const five = css.indexOf('@media(max-width:560px)');
+  const mobile = css.slice(nine, five);
+  assert.ok(nine > 0 && five > nine, 'both rail breakpoints are present and ordered');
+  assert.doesNotMatch(mobile, /\.rail-brand,\.rail-sep,\.rail-foot\{display:none\}/,
+    'the bottom bar does not hide the destination that lives in .rail-foot');
+  assert.match(mobile, /\.rail-foot\{display:flex;flex-direction:row/, 'Settings joins the bottom bar');
+
+  const phone = css.slice(five, css.indexOf('@media(max-width:700px)', five));
+  assert.match(phone, /\.rail-btn\{flex:1 1 0;min-width:0;max-width:48px/,
+    'eight destinations share the phone width instead of overflowing it');
+  assert.match(phone, /\.rail-foot \.rail-btn\{width:100%/, 'the .rail-foot button grows to the same tap width');
+});
+
+test('the Tools screen shows the §4 declaration for every capability, once', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const start = script.indexOf('async tools(body){');
+  assert.ok(start > 0, 'the Tools destination exists');
+  const body = script.slice(start, script.indexOf('async settings(body){', start));
+
+  // A registry row that only prints a label is decoration: each §4 field has to reach the
+  // screen *bound to the value the server declared*, so label and source are matched together.
+  for (const [label, binding] of [
+    ['id', /'id',String\(t\.id/],
+    ['what it does', /'what it does',String\(t\.description/],
+    ['provider', /'provider',String\(t\.provider[\s\S]{0,120}?\?' v'\+t\.version:' — no version declared'/],
+    ['cost', /'cost',String\(\(t\.cost&&t\.cost\.kind\)/],
+    ['permissions', /'permissions',listOf\(t\.requiredPermissions\)/],
+    ['depends on', /'depends on',listOf\(t\.dependencies\)/],
+    ['platforms', /'platforms',listOf\(t\.platforms\)/],
+    ['timeout', /'timeout',Number\.isFinite\(t\.timeoutMs\)/],
+    ['cancellation', /'cancellation',t\.cancellation===true/],
+    ['audit', /'audit',t\.audit&&t\.audit\.required\?'required: '\+listOf\(t\.audit\.events\)/],
+    ['side effects', /'side effects',effectsOf\(t\.can\)/],
+    ['health', /'health',String\(av\.health/],
+    ['checked', /'checked',String\(av\.checkedAt/],
+  ]) {
+    assert.match(body, binding, `the registry row renders the declared ${label}, not just a label`);
+  }
+  assert.match(body, /\['cancellation',t\.cancellation===true\?'supported[^:]*:'not supported/,
+    'cancellation support and its absence are both stated, so an unsupported tool is not hidden');
+  assert.match(body, /effectsOf[\s\S]{0,400}no writes, no spending, no network/,
+    'a capability that declares no side effects says so instead of leaving the reader to assume');
+  assert.ok(body.includes("['why not'"), 'an unavailable capability has to say why');
+  assert.ok(!body.includes('see the list above'),
+    'no row may answer a declared field with a pointer to something that is not there');
+
+  // Availability is measured, so a registry read that silently produced zero rows would
+  // look like an empty installation rather than the server fault it is.
+  assert.match(body, /registry could not be read/i, 'a failed registry read is named as one');
+  assert.match(body, /returned no capabilities at all/, 'an empty registry is not presented as normal');
+
+  // The registry is read before the server list, which bails out early when no MCP server
+  // is registered — otherwise the seven built-in capabilities would vanish with the server.
+  const registryRead = body.indexOf("fetchJson(API+'/api/tools/registry')");
+  const serverRead = body.indexOf("fetchJson(API+'/api/mcp/servers')");
+  assert.ok(registryRead > 0 && registryRead < serverRead,
+    'the registry is read before the MCP server list can short-circuit the screen');
+
+  // MCP tools arrive inside the registry, so the live tool list is kept as a cross-check
+  // and must not render the same capability a second time under a second label.
+  assert.match(body, /all appear in the registry above/, 'agreement is what gets reported');
+  assert.match(body, /are not declared in the registry/, 'disagreement is reported, not swallowed');
+  assert.ok(!/list\.append\(statBlock\(String\(t\.server\)/.test(body),
+    'advertised tools are not re-rendered as a second card grid beside the registry');
+});
+
+test('a deep link reaches the destination it names', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+
+  // selectPane() writes the hash, so calling it during boot before the route is read
+  // rewrote #/tools into the workspace default and the link was lost on arrival.
+  const boot = script.slice(script.indexOf('function bootShell(){'), script.indexOf('if(document.readyState'));
+  assert.ok(boot.length > 40, 'bootShell body is readable');
+  const apply = boot.indexOf('applyRoute();');
+  const defaultPane = boot.indexOf("selectPane('ask')");
+  assert.ok(apply > 0 && defaultPane > apply, 'the URL is applied before any pane default is written');
+  assert.match(boot, /route\.view==='workspace'&&!route\.pane&&window\.innerWidth<=900/,
+    'the narrow-screen pane default only applies to the workspace, never to another destination');
+  assert.match(boot, /addEventListener\('hashchange',\(\)=>\{applyRoute\(\)\}\)/,
+    'later hash changes still route');
+});
+
+test('the Progress pane unifies live evidence, approvals and persisted runs under a strict state ladder', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+
+  const pane = html.slice(html.indexOf('id="pane-progress"'), html.indexOf('id="pane-files"'));
+  assert.match(pane, /id="evi-cols"/, 'the live evidence columns stay in the Progress pane');
+  assert.match(pane, /id="evi-approvals"/, 'the approval queue stays in the Progress pane');
+  assert.match(pane, /id="evi-runs"/, 'persisted run history joins the same surface instead of a ninth destination');
+  assert.match(script, /paintProgressNote\(\);\s*renderApprovals\(\);\s*renderRunHistory\(\);/,
+    'a Progress paint renders live evidence, approvals and run history together');
+
+  assert.match(script, /fetchJson\(API\+'\/api\/projects\/'\+encodeURIComponent\(projectId\)\+'\/runs'\)/,
+    'run history reads the registered owner-scoped run list endpoint');
+  for (const field of ['request_summary', 'failure_summary', 'updated_at', 'created_at',
+    'acceptance_criteria_count', 'acceptance_criteria_status', 'preview_expires_at']) {
+    assert.ok(script.includes(field), `run history renders the ${field} column the API returns`);
+  }
+  assert.match(script, /refresh\.onclick=\(\)=>renderRunHistory\(true\)/,
+    'Refresh re-reads the endpoint instead of being a decoration');
+  assert.match(script, /refresh\.disabled=runHistory\.loading/, 'the refresh control reports its own state');
+  assert.match(script, /if\(runHistory\.loading\)return;[\s\S]{0,120}if\(runHistory\.loaded&&!force\)\{paintRunHistory/,
+    'evidence repaints reuse the recorded runs instead of refetching on every stream event');
+  assert.match(script, /if\(p\.phase==='Planning'\)\{invalidateRunHistory\(\);/,
+    'a new build invalidates the cached history');
+  assert.match(script, /if\(p\.phase==='Complete'\|\|p\.done\|\|p\.cancelled\|\|p\.paused\|\|p\.error\)invalidateRunHistory\(\);/,
+    'a terminal event refreshes the recorded run once');
+  assert.match(script, /if\(activeProjectId!==projectId\)return;[\s\S]{0,80}runHistory\.runs=/,
+    'a response for a project that is no longer open is discarded');
+  assert.match(script, /if\(!host\|\|activeProjectId!==projectId\)return;/,
+    'a pane detached by navigation is not painted');
+  assert.match(script, /note\.hidden=evidence\.length>0\|\|runHistory\.runs\.length>0;/,
+    'the idle note disappears once live evidence or a recorded run exists');
+  assert.match(script, /runs\.slice\(0,8\)/, 'the pane bounds how many runs it renders');
+
+  const source = script.slice(script.indexOf('const RUN_STATE_LABELS='), script.indexOf('function invalidateRunHistory'));
+  assert.ok(source.length > 500, 'the state ladder is readable in isolation');
+  const { runStateOf, RUN_STATE_LABELS } = new Function(source + '\nreturn { runStateOf, RUN_STATE_LABELS };')();
+  const run = (status, checkpoint) => ({ id: 'run-1', status, request_summary: 'Build a dashboard', checkpoint });
+
+  assert.equal(runStateOf(run('queued', { phase: 'queued' })).state, 'planned');
+  assert.equal(runStateOf(run('running', { phase: 'building' })).state, 'executing');
+  assert.equal(runStateOf(run('paused', { phase: 'building' })).state, 'awaiting');
+  assert.equal(runStateOf(run('blocked', { phase: 'review' })).state, 'awaiting');
+  assert.equal(runStateOf(run('cancelled', { phase: 'packaging' })).state, 'cancelled');
+  assert.equal(runStateOf(run('failed', { phase: 'failed' })).state, 'failed');
+
+  // No executed check means the package is implemented, never tested.
+  assert.equal(runStateOf(run('completed', { phase: 'completed', review: { status: 'approved' } })).state, 'implemented');
+
+  // A passed check without an approved independent review is test evidence only.
+  const passed = { status: 'passed', provider: 'e2b', command: 'npm test', exit_code: 0 };
+  const reviewed = { status: 'approved' };
+  const unavailable = runStateOf(run('completed', {
+    phase: 'completed', checks: passed, review: { status: 'unavailable' },
+    acceptance_criteria_status: 'unverified', acceptance_criteria_count: 3,
+  }));
+  assert.equal(unavailable.state, 'tested');
+  assert.match(unavailable.why, /not verification/, 'the label says a passed check alone is not verification');
+
+  // Verified criteria are still not verification when the independent review is missing.
+  assert.equal(runStateOf(run('completed', {
+    phase: 'completed', checks: passed, review: { status: 'unavailable' },
+    acceptance_criteria_status: 'verified', acceptance_criteria_count: 3,
+  })).state, 'tested');
+
+  // Approved review plus a passed check still cannot claim Verified while criteria are unverified.
+  const partial = runStateOf(run('completed', {
+    phase: 'completed', checks: passed, review: reviewed,
+    acceptance_criteria_status: 'unverified', acceptance_criteria_count: 3,
+  }));
+  assert.notEqual(partial.state, 'verified');
+  assert.equal(partial.state, 'completed');
+  assert.match(partial.why, /Verified only when the criteria/);
+
+  // Only three server-recorded facts reach Verified.
+  const verified = runStateOf(run('completed', {
+    phase: 'completed', checks: passed, review: reviewed,
+    acceptance_criteria_status: 'verified', acceptance_criteria_count: 3,
+  }));
+  assert.equal(verified.state, 'verified');
+  assert.equal(verified.tone, 'ok');
+  assert.match(source, /reviewStatus==='approved'&&criteria==='verified'/,
+    'Verified requires server-recorded review approval and verified criteria');
+
+  // A failed check outranks a completed run, even when review and criteria claim success.
+  const failedCheck = runStateOf(run('completed', {
+    phase: 'completed', checks: { status: 'failed', exit_code: 2 }, review: reviewed,
+    acceptance_criteria_status: 'verified', acceptance_criteria_count: 3,
+  }));
+  assert.equal(failedCheck.state, 'failed');
+
+  for (const label of ['Planned', 'Executing', 'Implemented', 'Tested', 'Verified', 'Failed',
+    'Awaiting approval', 'Completed', 'Cancelled']) {
+    assert.ok(Object.values(RUN_STATE_LABELS).includes(label), `${label} is a declared state label`);
+  }
+  assert.match(script, /summary\.append\(mk\('span','pill '\+state\.tone,RUN_STATE_LABELS\[state\.state\]\|\|state\.state\)\)/,
+    'each run states its ladder position in words, next to a tone');
 });
 
 test('the build step cannot copy a stale page over the redesigned one', async () => {

@@ -537,3 +537,233 @@ the size difference goes both ways, so no mechanical comparison says which copy 
 them needs a human reading of each page's intent, which is outside this brief. They are recorded as
 finding **F-12** in `ZEARN_SYSTEM_AUDIT.md`.
 
+## 10. Stage H — conversation-first Home, eight destinations, and the accessibility pass (2026-10-30)
+
+### 10.1 What changed
+
+`client/index.html` only (mirrored byte-identically to `server/index.html` per §9.6) plus
+`server/test/clientScript.test.js`. No endpoint, table, request shape or storage key changed.
+
+**Home is now the conversation.** `home(body)` builds a composer (`#home-ask` + send), the four
+primary actions declared as data in `HOME_TASKS` (*Build software*, *Design something*, *Research
+and learn*, *Automate work*), an in-progress strip (`homeInProgress`, which renders nothing unless a
+turn is running or an approval is pending) and `homeRecents`, which lists real recent projects and
+conversations from `/api/projects` and `/api/conversations`. Sending from Home sets the workspace
+input and calls the existing `sendMsg()` — one send path, not a second one.
+
+**Diagnostics left Home.** `/health`, uptime, "facts in store", active pane and the other
+developer-only rows moved into collapsed `<details>` sections under Settings → Advanced:
+*System status* (`GET /health`), *Model providers* (`/api/providers`) and *Deployments and releases*.
+`advSection()` builds each body only on first open and writes a visible failure note if it errors, so
+nothing is fetched just to decorate the page and no section can fail silently.
+
+**Nav is exactly the eight destinations** declared in `VIEWS` (`client/index.html:2951`): Home,
+Workspace, Projects, Agents, Knowledge and Memory, Models, Tools, Settings. `deployments` is no
+longer a routed destination — it was demoted to the link section above, not deleted, and a URL
+naming a view that is not installed now falls back to Home instead of rendering an empty screen.
+
+**Top-bar overflow menu.** `#tb-more-menu` holds nine items (`toggleMoreMenu`/`closeMoreMenu`,
+`Escape` and outside-pointerdown close). Eight are wired to real functions; the ninth (Install the
+PWA) stays `display:none` unless the browser offers an install prompt, which is why measured mobile
+item counts are eight.
+
+### 10.2 Measured
+
+All V rows below are headless-Chrome measurements taken through the loopback probe described in §9.2,
+in both themes, after the fixes. Nothing here is a real-device or real-API measurement (see §10.6).
+
+| Check | How obtained | Result |
+|---|---|---|
+| Contrast, AA | Composite each element's own gradient stops over the ancestor `backgroundColor` chain, relative-luminance ratio, threshold 4.5 (3.0 for ≥24 px / ≥18.66 px bold) | 11 view/pane states × 2 themes, 16–37 element groups per state, **0 failures**. Worst dark **5.85:1** (`button.mode-btn`), worst light **4.63:1** (`span.ok.pill`, `button#all-projects.project-item`) |
+| Brand marks | Measured as their gradient stops against the parent surface (a clipped-text element has no readable own colour) | 9.72 and 11.34 dark, 5.22 and 7.27 light |
+| Accessible names | Every visible interactive element per view | 8 views, **0 unnamed**; visible counts 37 / 30 / 28 / 27 / 20 / 20 / 22 / 34 |
+| Keyboard focus | Real `press_key Tab`, then read `outline-*` on each `:focus-visible` stop | 37 visible tabbables, `focusVisibleStops:37`, `ringProblems:[]`; the live stop landed on `#send-btn` with a solid ring |
+| Phone 390 × 844 | Same-origin iframe at that size (a real media-query context; `window.open` popup was blocked) | 8 rail buttons **47 × 52**, Settings click routes to `data-view="settings"`, overflow menu 370 × 333 with 8 usable 353 × 35 items, `documentOverflowX:0` |
+| Desktop 1280 × 820 | Same iframe method | rail 68 px column, 8 labelled buttons 54 × 48 at 11 px, Settings pinned to the bottom of the rail, `documentOverflowX:0` |
+| Console | `list_console_messages` after visiting all eight views | **0 uncaught JS exceptions**; the only errors are the probe's own 404s (`/api/conversations/c2`, `/api/mcp/audit?limit=20`) |
+| `node --test test/clientScript.test.js` | run in `server/` | **14 / 14** (11 → 14) |
+| `npm run test:core` | run in `server/` | **141 / 141**, 6,784 ms |
+| `npm test` | run in `server/` | **258 / 258**, 34,594 ms |
+| `node --check` every server `.js` | shell loop in `server/` | syntax OK |
+| Non-vacuity of the new CSS assertions | `assert-css.mjs` run against `git show HEAD:client/index.html` and against the working copy | **5 / 5 fail at HEAD, 0 / 5 on the working copy** |
+
+### 10.3 Four findings, all of them measured before being fixed
+
+**F-16 — opening a saved conversation broke sending.** `newChat()` rebuilt the welcome screen from
+`document.getElementById('welcome').innerHTML`, but `openConv()` had already emptied `#chat` and
+destroyed that node, so the very next *New chat* click threw a `TypeError` inside a click handler —
+no message, nothing visibly wrong, and no way to start a turn. Fixed by snapshotting the markup once
+at boot into `WELCOME_MARKUP` and making `hideWelcome()` null-safe. Regression test asserts the old
+two expressions cannot come back.
+
+**F-17 — the phone layout hid one of the eight destinations.** At `max-width:900px` the rail rule hid
+`.rail-brand,.rail-sep,.rail-foot`, and the Settings button lives inside `.rail-foot`: 0 × 0, so on a
+phone one of the eight destinations was unreachable and Tools was clipped by horizontal overflow.
+`.rail-foot` now joins the bottom bar, and a new `@media(max-width:560px)` block makes the rail
+icon-only (each button keeps its `aria-label`) and shares the width across all eight, including the
+`.rail-foot` child at `width:100%`.
+
+**F-18 — tokens were used as text colours in a place they cannot be read in.** `.ap-title`,
+`.zfc-name` and `.file-card-name` were painted with `var(--code-fg)`, a token reserved for the
+always-dark code surface, which measured **1.15:1** in the light theme; several metadata rows used
+`rgb(var(--accent-rgb)/…)`, a translucent fill, as *text* colour (1.8–2.6:1 derived), and
+`.msg-ctx-btn` measured 4.39:1 in light. Both theme `--text3` values were retuned (`#6d8296` →
+`#7f93a6` dark, `#5f6f80` → `#566472` light) and those rules moved to `--text` / `--text3` /
+`--accent-strong`. The surfaces themselves were not hidden or removed.
+
+**F-19 — the keyboard focus ring did not exist in practice.** The Stage A rule used
+`:where(…):focus-visible`, which has zero specificity, so the pre-existing `#inp{outline:none}` and
+`.auth-field input{outline:none}` beat it; inputs showed no indicator. The rule now carries
+`!important` with a comment explaining that it is load-bearing, and a test asserts it stays.
+
+### 10.4 Two reported defects that were not defects, and the measurement bugs that caused them
+
+`.mode-btn.on` had been recorded at **3.76:1**. That number could not be reproduced once the
+compositor accounted for the chip's own `linear-gradient`; re-measured correctly it is **5.85 dark /
+6.33 light**. No code changed. Likewise the first dark-theme sweep produced ~13 failures (rail 2.35,
+`conv-item` 1.03) that were `transition:all .2s` still interpolating when the sample was taken —
+injecting `transition:none!important;animation:none!important` before measuring removed all of them.
+Three method faults found and fixed in my own harness and test: the probe cached the page at startup
+and served stale CSS (now re-reads per request and refuses to serve if the API rewrite is absent);
+hash-only navigation does not reload the document (needs a distinct query string); and a translucent
+colour regex missing its closing paren matched **zero** declarations, so it passed on broken CSS — it
+matched nothing even at HEAD, which is exactly the case the negative proof now catches.
+
+### 10.5 Not built, on purpose
+
+No capability was removed to simplify Home. Health, provider keys, run rows, checkpoints and
+deployment links all still exist behind Settings → Advanced; the Deployments *destination* was demoted
+rather than deleted, per the owner's instruction to take the recommendation that preserves function.
+
+### 10.6 Unverified after Stage H
+
+- Real device rendering. Every mobile number came from a same-origin **iframe** in a desktop browser;
+  no handset, no touch event, no browser chrome of a real phone.
+- Authenticated, real-API behaviour. The probe served shape-faithful mocks with `requireLogin:false`;
+  `/health`, `/api/providers` and the deploy links were read from mocks, so their *content* is
+  unverified — only that the code asks for them, handles failure visibly and does not put them on Home.
+- The two probe 404s above are harness gaps, not passes.
+- Voice and attachment on Home route into the existing workspace handlers; neither the microphone
+  grant nor a real upload was exercised.
+- The CI `client` build job and the service-worker update cycle remain as recorded in §9.4, unchanged
+  by this stage; `npm ci` still cannot run here (F-09 TLS interception).
+- The 13 legacy pages were not re-measured.
+
+### 10.7 Rollback
+
+`git revert` the Stage H commit: `client/index.html`, `server/index.html`, `server/test/clientScript.test.js`.
+Additive handlers only; no endpoint, table or storage key changes.
+
+
+## 11. Tools destination: one capability registry (2026-10-30)
+
+### 11.1 What changed
+
+The Tools screen previously began with `GET /api/mcp/servers` and, when no MCP server was registered,
+returned early. On a fresh session that meant the destination for "what can ZEARN do" showed one notice
+and none of the seven capabilities ZEARN actually ships. That is the interface depending exclusively on
+tools visible in it, which §4 forbids.
+
+`server/toolRegistry.js` is now the single answer to that question, and `GET /api/tools/registry` serves
+it. Each capability declares the seventeen §4 fields; availability comes from a probe that runs when the
+screen loads. MCP-advertised tools are adapted into the same list rather than shown beside it, so one
+capability appears once with one name.
+
+On the screen, every capability card now reads:
+
+`available / not available · risk · category`, then id, what it does, provider + version, cost,
+required permissions, dependencies, platforms, timeout, cancellation, audit requirement, side effects
+(writes / spending / network / command execution / file changes), *why not* whenever it is not
+available, health, and when the status was last checked.
+
+A deep-link bug was closed in the same pass because it blocked verification: `bootShell()` applied the
+narrow-viewport pane default *before* reading the route, and `selectPane()` writes the hash — so
+`#/tools` arrived as `#/workspace?pane=ask`. The URL is now applied first, and the pane default only
+ever applies to the workspace.
+
+### 11.2 Measured (V = headless browser on the loopback probe; R = static/unit)
+
+- V 9 capability cards render on `#/tools`; the notice reads "9 capabilities are declared in one
+  registry, 5 usable right now".
+- V The 4 unavailable rows each state a reason (`no AI provider is configured` and equivalents). That
+  is the probe process having no keys and no `DATABASE_URL` — honest, and it also means the "5 usable"
+  figure describes *this* process only.
+- V Contrast with transitions disabled: light 129 samples, 0 AA failures, worst 5.08:1; dark 129
+  samples, 0 failures, worst 5.87:1; notices 8.97:1 dark.
+- V Deep links: all 8 destinations land correctly at 1280 px; 6 context cases × {390, 1280} behave
+  correctly, including `#/workspace` gaining `pane=ask` only at 390 px and `#/tools` no longer being
+  rewritten at either width.
+- V No horizontal overflow on the Tools screen at 531 px; console shows only the probe's own expected
+  404 for `/api/mcp/audit`.
+- R `test/toolRegistry.test.js` 12/12, `test/clientScript.test.js` 16/16, `npm run test:core` 141/141,
+  `npm test` 286/286, `npm run check` clean, `cmp client/index.html server/index.html` identical.
+- R Non-vacuity: 20 client mutations / 20 caught, 6 route+gateway mutations / 6 caught, files restored
+  byte-identical.
+
+### 11.3 Not built, on purpose
+
+- **Registry-driven execution.** The registry declares and reports; dispatch through it waits for a
+  canonical `mcp_audit_log` (F-14). §12 requires every tool call to be auditable, so a Run button that
+  cannot be audited is not offered.
+- **Shell, git, filesystem and editor tools from §5.** Declaring them before a real, permissioned
+  backend exists would be inventing backend functionality to make the interface look complete.
+- **A `mcp_tools` table.** See §12 of the plan audit: the shape is code-derived so a row cannot outlive
+  its implementation, and the schema-authority question is still open.
+
+### 11.4 Unverified after this stage
+
+- The route's composition (`listAvailableTools({ includeDisabled: true })`) is proven by unit and
+  source assertions only — the browser ran against a mocked HTTP layer, and executing the route needs a
+  database this machine does not have.
+- No provider-backed capability has been exercised end to end from the registry.
+- `document.generate` reports ok here because the five document packages resolve in this checkout;
+  elsewhere the same probe degrades it and names what is missing.
+
+### 11.5 Rollback
+
+`git revert` the registry commit: `server/toolRegistry.js`, `server/test/toolRegistry.test.js`,
+`server/index.js`, `server/mcpGateway.js`, `client/index.html`, `server/index.html`,
+`server/test/clientScript.test.js`, `server/package.json`. One additive gateway parameter with a
+default that leaves both existing callers unchanged; no endpoint removed, no table or storage key
+touched.
+
+## 12. Run history and the unified execution surface (2026-10-31)
+
+### 12.1 What changed
+
+The Progress pane already held the live evidence columns and the approval queue. It now also holds
+**Run history** (`#evi-runs`), read from the registered `GET /api/projects/:id/runs` endpoint.
+No rail destination, router entry or request shape was added or removed; brief A's "one execution
+system" is satisfied inside the pane rather than by a ninth destination, which the first brief forbids.
+
+Each run row states one of the §K positions — Planned, Executing, Awaiting approval, Cancelled,
+Failed, Implemented, Tested, Completed, Verified — derived only from recorded fields. Expanding a row
+shows why that state was assigned, the recorded status and phase, the deliverable, the independent
+review status, the executed check, acceptance criteria, preview status, recorded failure and run id.
+`Verified` requires three server-recorded facts together (approved review, passed check, verified
+criteria); a model's own claim never produces it. Today's server always records criteria as
+`unverified`, so the best honest outcome is **Completed**, and the row says so.
+
+History is fetched once per project and again after a terminal stream event; it is not refetched on
+every evidence paint. A response that arrives after the user has opened another project is discarded.
+
+### 12.2 Measured
+
+- R `test/clientScript.test.js` executes `runStateOf` across every transition, including
+  approved+passed+unverified → Completed and failed-check → Failed.
+- R 12/12 client mutations caught; files restored byte-identical and both HTML copies re-verified.
+- R `npm test` 308/308, `npm run test:core` 141/141, `npm run check` clean.
+
+### 12.3 Unverified
+
+- The rendered layout at 1280 px and 390 px. Interactive browser automation was blocked in this
+  environment; the surface is proven by executed state logic and source assertions, not a screenshot.
+- Runs written before `review`/`checks`/`acceptance_criteria_status` existed render "Not recorded".
+- `Verified` is unreachable until a server path actually verifies acceptance criteria. That is the
+  anti-self-report rule working, not a missing view.
+
+### 12.4 Rollback
+
+`git revert` removes `#evi-runs`, the three state functions and their CSS from
+`client/index.html`/`server/index.html` and the stage-2 assertions from
+`server/test/clientScript.test.js`. No endpoint or stored field changes.

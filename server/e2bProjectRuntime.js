@@ -7,6 +7,7 @@
  */
 
 import path from 'node:path';
+import { SECRET_CONTENT, SECRET_PATH } from './projectSecretScan.js';
 
 const WORKSPACE = '/home/user/zearn-project';
 const MAX_FILES = 100;
@@ -16,8 +17,6 @@ const MAX_OUTPUT_CHARS = 12_000;
 const MAX_RUN_SECONDS = 90;
 const SANDBOX_TTL_MS = 120_000;
 const COMMANDS = new Set(['npm test', 'npm run build', 'npm run lint', 'python -m unittest']);
-const SECRET_PATH = /(^|\/)(\.env(?:\..*)?|id_(?:rsa|ed25519)|[^/]*(?:credential|secret|private[-_]?key)[^/]*)$/i;
-const SECRET_CONTENT = /(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|["']?(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)["']?\s*[:=]\s*["']?[^\s"']{8,})/i;
 let activeExecutions = 0;
 
 export function validateProjectRuntimeFiles(files) {

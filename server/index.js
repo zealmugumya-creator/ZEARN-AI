@@ -123,6 +123,9 @@ import {
   executeTool, getAuditLog, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES,
 } from './mcpGateway.js';
 
+// ── Universal tool registry (§4) ──────────────────────────────
+import { buildRegistry } from './toolRegistry.js';
+
 // ── Web Crawler ───────────────────────────────────────────────
 import {
   setupCrawlTables, fetchLivePlatformContext,
@@ -158,6 +161,8 @@ import {
 
 // ── Server Patch Routes (notebook, files, preview) ────────────
 import { createProjectPreview } from './projectPreview.js';
+import { detectProjectStack, describePreviewFailure } from './projectPreviewRouting.js';
+import { scanProjectFilesForSecrets } from './projectSecretScan.js';
 import { registerPatchRoutes } from './serverPatch.js';
 
 // ── Phase 5: Business Security OS ─────────────────────────────
@@ -1955,6 +1960,23 @@ app.get('/api/mcp/audit', requireAdmin, async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// One registry for every capability, built-in or MCP-discovered, in the same
+// seventeen fields. Availability is probed here at read time, so a tool that
+// lost its provider stops reporting itself working.
+app.get('/api/tools/registry', async (req, res) => {
+  try {
+    // One enumeration, owned by the gateway: it decides what a registered server advertises,
+    // and includeDisabled keeps a disabled server's tools declarable as unavailable rather
+    // than silently absent from the registry.
+    const advertised = await listAvailableTools(req.conversationOwnerKey, { includeDisabled: true });
+    const mcpTools = advertised.map(t => ({
+      tool: { name: t.tool, description: t.description, risk: t.risk, input_schema: t.schema },
+      server: { name: t.server, type: t.serverType, enabled: t.serverEnabled },
+    }));
+    res.json({ tools: await buildRegistry({ mcpTools }) });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 // ═══════════════════════════════════════════════════════════════
 // SEARCH ROUTES
 // ═══════════════════════════════════════════════════════════════
@@ -2868,6 +2890,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     res.write(`data: ${JSON.stringify({ phase: 'Packaging', text: `\n📦 Packaging ${projectFiles.length} validated project files...\n` })}\n\n`);
     await persistProjectRun({ checkpoint: { phase: 'packaging', file_count: projectFiles.length } });
     assertNotCancelled();
+    const secretScan = scanProjectFilesForSecrets(projectFiles);
     const archive = await docAgent.generateProjectArchive({ title: deriveDocTitle(safeTaskSummary), files: projectFiles, userId: sid });
     assertNotCancelled();
     let artifactResult;
@@ -2897,6 +2920,18 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     archive.persistent = true;
     archive.expires_at = null;
     archive.download_url = `/api/artifacts/${encodeURIComponent(artifactResult.artifact.id)}/download`;
+    archive.secret_scan = {
+      status: secretScan.clean ? 'clean' : 'findings',
+      blocking: secretScan.counts.blocking,
+      review: secretScan.counts.review,
+      files: secretScan.affectedPaths,
+      truncated: secretScan.truncated,
+    };
+    const secretSentence = secretScan.counts.blocking
+      ? `\n\n⚠ Secret scan: ${secretScan.counts.blocking} credential-shaped item(s) in ${secretScan.counts.files} file(s) (${secretScan.affectedPaths.join(', ')}). Values are never shown. ZEARN refuses a public preview of these files; remove them before sharing or deploying this package.`
+      : secretScan.counts.review
+        ? `\n\nSecret scan: no blocking credential found; ${secretScan.counts.review} encoded value(s) in ${secretScan.counts.files} file(s) are worth reviewing (${secretScan.affectedPaths.join(', ')}).`
+        : `\n\nSecret scan: no credential-shaped content in ${secretScan.scannedFiles} file(s).`;
     const validationSummary = validation.checked.join(', ');
     let preview = null;
     let previewError = null;
@@ -2906,6 +2941,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       previewError = error.message;
       console.warn('[AgentBuild] static preview unavailable:', error.message);
     }
+    const previewStack = detectProjectStack(projectFiles);
+    archive.preview_stack = previewStack.kind;
     if (preview) {
       const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
       archive.preview_id = preview.id;
@@ -2915,12 +2952,16 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       archive.preview_expires_at = preview.expiresAt;
     } else {
       archive.preview_status = 'unsupported';
-      archive.preview_reason = previewError || 'A dependency-free project with a root index.html is required for this preview runtime.';
+      archive.preview_reason = describePreviewFailure({
+        stack: previewStack,
+        staticError: previewError,
+        isolated: e2bProjectPreviewRuntime.inspect(),
+      });
     }
     const previewSummary = preview
       ? `\n\nA sandboxed static preview is ready for up to 1 hour. It does not install packages or execute backend code.`
       : `\n\nNo preview was started: ${archive.preview_reason}`;
-    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${previewSummary}`;
+    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${secretSentence}${previewSummary}`;
     const reviewSummary = projectReviewStatus === 'approved'
       ? 'Independent review approved the implementation.'
       : projectReviewStatus === 'corrected'

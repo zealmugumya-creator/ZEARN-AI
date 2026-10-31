@@ -651,3 +651,261 @@ either delete `server/fix.cjs`'s copy list or reconcile these pages one at a tim
 any authenticated session, real SSE stream or real project build; rendering on a physical device;
 the service-worker update cycle; and the 13 legacy pages.
 
+## Interface redesign Stage H and the accessibility pass (2026-10-30, seventh pass)
+
+The interface record is `docs/design/ZEARN_WORKSPACE_UX_REDESIGN.md` §10. System-level consequences
+below: one dead capability found by reading a symbol, three found only by measuring in a browser, and
+one number that turned out to be wrong.
+
+| Item | Status | Evidence |
+|---|---|---|
+| F-13 `mcpGateway.execPostgres` called `new Pool()` with no `Pool` import | **Fixed, verified by test** | `import { Pool } from 'pg'`; `tests/mcpPostgresTool.test.js` (2 tests); fails with exactly `Pool is not defined` when the import is removed |
+| F-14 two incompatible `mcp_audit_log` shapes; audit insert inside `catch {}` | **Open — blocked on read-only production schema inspection** | both `CREATE TABLE` shapes confirmed; production outcome unknown |
+| F-16 opening a saved conversation destroyed the node `newChat()` depended on | **Fixed, verified by test + browser** | `WELCOME_MARKUP` snapshot, null-safe `hideWelcome()`; `clientScript.test.js` assertion 12 |
+| F-17 the ≤900 px layout hid `.rail-foot`, which contains the Settings button | **Fixed, verified by browser at 390 px** | 8 rail buttons 47 × 52, Settings routes, `documentOverflowX:0` |
+| F-18 the code-surface token and translucent accent tokens used as text colour | **Fixed, verified by browser** | `.ap-title` 1.15:1 → 16.73 dark / 16.53 light; `--text3` retuned in both theme blocks |
+| F-19 the `:where()` focus ring had zero specificity and lost to `outline:none` | **Fixed, verified by real `Tab`** | 37 / 37 visible tabbables show a solid ring, `ringProblems:[]` |
+| §3 Home must not show diagnostics, and must keep them reachable | **Done** | Home builder contains no `/health`, uptime, "facts in store" or pane state; the same data is behind lazy `<details>` sections in Settings → Advanced |
+| §3 nav is exactly eight destinations | **Done; `deployments` demoted, not deleted** | `client/index.html:2951`; unknown view names fall back to Home |
+
+**F-13 is the one that mattered.** A `ReferenceError` inside `execPostgres` was caught and converted
+to an error *string*, so the model reported a tool failure while the code was simply undeployable —
+and because the `Pool` was constructed before the read-only guard, the guard was unreachable too. The
+whole postgres MCP capability was dead. `node --check` passes on it; only an executed call path finds
+it, which is why the new test points at a closed loopback port and asserts the failure is a connection
+refusal rather than a missing symbol.
+
+### Verification for this pass
+
+| Check | How obtained | Result |
+|---|---|---|
+| `node --test test/clientScript.test.js` | run in `server/` | **14 / 14** (11 → 14) |
+| `npm run test:core` | run in `server/` | **141 / 141**, 6,784 ms |
+| `npm test` | run in `server/` | **258 / 258**, 34,594 ms |
+| `node --check` on every server `.js` | shell loop | syntax OK |
+| `client/index.html` vs `server/index.html` | `cmp` | byte-identical (F-12 guard holds) |
+| WCAG AA sweep | headless Chrome, gradient-aware compositing over the ancestor background chain, transitions disabled during sampling | 11 view/pane states × 2 themes, **0 failures**; worst dark 5.85, worst light 4.63 |
+| Names / focus / mobile / desktop | headless Chrome, same-origin iframes at 390 × 844 and 1280 × 820 | 0 unnamed elements across 8 views; 37 / 37 focus rings; 8 rail buttons reachable at 390 px; `documentOverflowX:0` at both widths |
+| Console | `list_console_messages` | 0 uncaught exceptions; 2 probe-only 404s (`/api/conversations/c2`, `/api/mcp/audit?limit=20`) |
+| Non-vacuity of the new assertions | `assert-css.mjs` against `git show HEAD:client/index.html` | 5 / 5 fail at HEAD, 0 / 5 working copy |
+
+**Corrected during this pass:** `.mode-btn.on` had been reported at 3.76:1. That measurement ignored
+the element's own `linear-gradient`; measured correctly it is 5.85 dark / 6.33 light and **compliant**,
+so no code was changed. An earlier dark sweep's ~13 "failures" were `transition:all .2s` still
+interpolating at sample time. Both are recorded as measurement faults, not as defects or passes.
+
+**Still unverified:** production `mcp_audit_log` shape (F-14), the CI `client` build job, real
+authenticated/API/SSE/device behaviour, the service-worker update cycle, the 13 legacy page pairs from
+F-12, `npm audit` (F-09), and whether `--text3`'s new values are too light for any surface not present
+in the probe's mock payloads. Nothing was committed or pushed.
+
+## Migration runner (2026-10-30, eighth pass)
+
+Phase 6 depends on being able to change schema in a reviewed, recorded way. Until now the only paths
+were a human pasting SQL because a file header said "run manually", and CI re-applying
+`services/database/schema.sql`. This pass adds the first path; the second is left alone on purpose.
+
+| Item | Status | Evidence |
+|---|---|---|
+| §6.2 "no migration runner" | **Closed** | `server/migrations.js`, `server/migrate.js`, `npm run db:migrate`; 14 tests in `server/test/migrations.test.js` needing no database |
+| F-15 drift *detector* | **Closed** — `plan` returns a `schemaAudit` block from `compareDatabaseSchema` against live `information_schema` in the same command as the migration plan | code path; **not executed against any real database** (this machine has no local PostgreSQL and the only reachable one is production) |
+| F-15 drift *authority* (`schema.sql` vs runtime-created tables) | **Open — owner decision** | §9.4 of the plan audit; blocks F-14 |
+| **F-20** `deploy.yml:50` runs `psql $DATABASE_URL -f services/database/schema.sql` | **Documented, deliberately not changed** | grep of `schema.sql` and `schema_v4.sql` finds **0** `DROP`/`TRUNCATE`/`DELETE`/`UPDATE … SET` ⇒ it cannot destroy data, but it creates tables in the older shape first, which is the F-14 mechanism. A CI pipeline edit is shared-infrastructure work and the schema authority question is open |
+| **F-21** `20261013_003_project_run_leases.sql` rewrites existing rows | **Blocked by the runner pending explicit approval — not a defect** | the classifier reports it as `mutating`, quoting `UPDATE public.zearn_project_runs SET lease_expires_at = … WHERE status = 'running' AND lease_expires_at IS NULL` — bounded and re-runnable, so it stays behind `--allow-destructive` rather than loosening the guard |
+
+Posture taken from §15/§18 and encoded in the runner: filename contract so a `schema.sql` dropped into
+the migrations folder is reported `ignored` instead of executed; each file inside one transaction owned
+by the runner (all 10 files carried their own `BEGIN`/`COMMIT`, verified by grep — left in place, the
+inner `COMMIT` would have ended the transaction before the runner recorded anything); destructive and
+mutating statements refused by default; `apply`/`adopt` require `--yes`, and in production also
+`ZEARN_ALLOW_PROD_MIGRATION=1`; `42P07` means "no history yet", every other ledger read error rethrows
+rather than reporting an empty schema history; sha256 per file, so an edited-after-apply file shows as
+`modified` and never re-runs silently.
+
+**Measured this pass** (V unless noted): `node --test test/migrations.test.js` **14 / 14**;
+`npm run test:core` **141 / 141**, 7,759 ms; `npm test` **272 / 272**, 37,198 ms (258 → 272 is exactly
+the 14 new tests, confirming `migrations.test.js` is wired into the project suite that gates the
+deploy); `node --check` on the three new files clean; real folder
+→ 10 files discovered, 0 ignored, 9 pending, 1 blocked, all 10 idempotence-clean; CLI guard exit codes
+`2` for no-`DATABASE_URL`, unknown command, `apply` without `--yes`, `adopt` without `--yes`,
+production without the env flag, and an unreachable database (all against `127.0.0.1:1` or an empty
+URL — **production was not contacted**, per the standing restriction on the schema probe).
+Non-vacuity: **10 mutations of the runner, 10 caught** (transaction `BEGIN`, `ROLLBACK`, destructive
+block, ledger insert, error swallow, comment stripping, `transactionalBody`, continue-after-failure,
+`client.release()`, `adopt` executing), baseline 0 failures and `diff -q` clean afterwards. One
+mutation-harness bug is recorded because it produced a false "0 failures" reading: a `sed`-style pattern
+that did not match the source silently applied no mutation; the harness now compares a checksum before
+and after each patch.
+
+**R rather than V:** `ensureLedger`'s DDL, multi-statement simple-query execution and the `adopt`
+baseline have never touched a real PostgreSQL instance. That is the honest remaining gap before Phase 6
+relies on this runner.
+
+## Universal tool registry (2026-10-30, ninth pass)
+
+§4 asks for one registry in which every capability declares seventeen things, and warns that ZEARN
+"must not depend exclusively on tools visible in its interface". The previous shape of this screen read
+`GET /api/mcp/servers` and, when no MCP server was registered, returned early — so the seven
+capabilities ZEARN actually ships never appeared at all. They now come from one place.
+
+`server/toolRegistry.js` is code-derived, not a table: the declarations live beside the code that
+implements them, so a capability cannot be listed as available after its implementation was removed.
+A table was rejected on purpose — `mcp_audit_log` already has two incompatible shapes (F-14), and a
+second schema would double that class of drift.
+
+| Item | Status | Evidence |
+|---|---|---|
+| §4 seventeen fields | **Implemented** | `TOOL_FIELDS` (17 names), `validateTool` refuses any declaration missing one and names the field; 12 tests in `server/test/toolRegistry.test.js` |
+| Availability is measured, never declared | **Implemented** | no spec may carry its own `availability`; `probeAvailability` calls the probe, caches 15 s, converts a thrown probe into `unavailable` with the message quoted, and maps an unrecognised health word to `unknown` plus the verbatim value |
+| MCP tools inside the same registry | **Implemented** | `fromMcpTool` adapts them; fields an MCP server does not declare are reported as unknown (`outputSchema: {kind:'unknown'}`) instead of guessed |
+| `GET /api/tools/registry` | **Implemented** | one enumeration, owned by the gateway — see F-24 |
+| Tools screen shows the contract | **Implemented** | 14 rows per capability, verified in a browser — see the measurements below |
+| **F-22** a deep link was destroyed before it was read | **Fixed** | `bootShell()` ran the narrow-viewport default `selectPane('ask')` before `applyRoute()`; `selectPane` calls `writeHash()`, so `#/tools` became `#/workspace?pane=ask` on arrival and the destination was never rendered. `applyRoute()` now runs first and the default is gated on `route.view==='workspace'` |
+| **F-23** two §4 fields answered with a pointer, MCP tools listed twice | **Fixed** | a row read `['can','see the list above']` — a decorative string standing in for a declared field; it and every other row are now bound to the value the server declared. The advertised-tool grid rendered the same capability a second time under a second label (`Local postgres: listTables` beside `Local postgres.listTables`); that read is kept as a cross-check and reports agreement or names the disagreement |
+| **F-24** the route re-derived the gateway's enumeration | **Fixed** | the route walked `MCP_SERVER_TYPES` itself, a second copy of `listAvailableTools`'s mapping. `listAvailableTools` now takes `{includeDisabled}` (default `false`, so both existing callers at `index.js:1929` and `mcpGateway.js:704` are unchanged) and returns `serverEnabled`; a disabled server's tools stay declarable as unavailable instead of vanishing |
+| **F-25** MCP tool names broke the id contract | **Fixed, found by live output** | `listTables` violated `/^[a-z][a-z0-9]*(…)$/` and silently fell into the error path. Ids are now canonicalised (`mcp.local_postgres.listtables`) while the display name keeps the server's spelling |
+| **F-26** a nameless server could mint a phantom capability | **Fixed** | `slug(undefined)` is the non-empty string `'undefined'`, so the guard on the *output* never fired; guards now read the *input* (`server.name`, `tool.name`) and an empty slug |
+
+**Measured this pass** (V = headless-browser measurement on the loopback probe at `127.0.0.1:8733`;
+R = read/derived statically; U = unverified here):
+
+- V `#/tools` renders **9 registry cards + 1 server card**, notice reads *"9 capabilities are declared
+  in one registry, 5 usable right now"*. Row labels in order: id, what it does, provider, cost,
+  permissions, depends on, platforms, timeout, cancellation, audit, side effects, why not (only when
+  unavailable), health, checked.
+- V The four `unavailable` rows state a real reason (`no AI provider is configured`, and equivalents for
+  vision / memory / sandbox) because the probe process has no provider keys and no `DATABASE_URL`.
+  That is the registry answering honestly, not a defect — but it also means **the 5 "usable" figure is
+  only true of this process**, and no provider-backed capability has been exercised end to end here (U).
+- V Contrast, transitions disabled, composite over the ancestor background chain: light **129 samples,
+  0 AA failures**, worst **5.08:1** (`.pill` "available", 11 px/600); dark **129 samples, 0 failures**,
+  worst **5.87:1** (`.card-meta strong`, 11 px); the four notices 8.97:1 dark.
+- V Deep links: all **8 destinations** land on their own view at 1280 px (`#/home` → "Build software",
+  `#/knowledge` → Facts, `#/tools` → the registry notice …). **6 context cases × {390 px, 1280 px}**
+  behaved correctly: `#/workspace` gains `pane=ask` only at 390 px, `#/workspace?pane=files` is honoured
+  at both widths, `#/tools` is no longer rewritten at either. `#/projects?project=p1` drops the id
+  because `p1` is not in the returned list — the URL reports real state rather than echoing input.
+- V Console: one error only, the expected `404` for `/api/mcp/audit` from the probe's own mock, which
+  the screen renders as the permission-boundary notice. No horizontal overflow at 531 px.
+- V Provider wording after the fix reads `model gateway v1` and
+  `mcp:Local postgres — no version declared`; no gateway code path sets a server version, so
+  `'unknown'` is the truthful value (R).
+- R `node --test test/toolRegistry.test.js` **12 / 12**; `node --test test/clientScript.test.js`
+  **16 / 16** (14 → 16); `npm run test:core` **141 / 141**, 9,184 ms; `npm test` **286 / 286**,
+  52,286 ms. 272 → 286 = the 11 registry tests that were not in the project suite at the eighth pass,
+  +1 (the disabled-server test), +2 client tests. `npm run check` clean;
+  `cmp client/index.html server/index.html` → identical (F-12).
+- Non-vacuity: **20 client mutations, 20 caught** and **6 route/gateway mutations, 6 caught**, both
+  harnesses restoring byte-identical files. The first client round was 11 mutations with **one
+  survivor**: neutering `['cancellation', …]` to a constant still passed, because the assertion
+  grepped for the *label*. Every field assertion now binds label → declared source value, and the
+  re-run catches all 20. That survivor is recorded because "assertion exists" and "assertion bites"
+  are different claims.
+
+**Honest limits of this pass.** The probe serves the real `buildRegistry` but mocks the HTTP layer, so
+the route's new composition (F-24) is proven by unit and source assertions, **not** by a browser
+measurement — it needs a database to execute. `document.generate` reports ok here because docx,
+exceljs, pptxgenjs, pdfkit and jszip resolve in this checkout; on a machine where they do not, the same
+probe degrades it by naming the missing packages. Nothing was committed or pushed.
+
+---
+
+## Preview repair, stage 1 of the advanced brief (2026-10-31, tenth pass)
+
+Brief J asks for the preview failure to be repaired. The diagnosis (`docs/plan/ADVANCED_WORKSPACE_REQUIREMENTS_MAP.md` §2)
+found four causes; this pass closes two of them and narrows a third without touching configuration,
+credentials or spend.
+
+| Item | Status | Evidence |
+|---|---|---|
+| **F-27** the delivery message asserted a rule it never tested | **Fixed** | `server/index.js` set `preview_reason` to a hardcoded sentence about dependency-free `index.html` files while an isolated runtime object sat in the same module. The reason is now composed by `describePreviewFailure({ stack, staticError, isolated: e2bProjectPreviewRuntime.inspect() })`, and the old string exists in no source file |
+| **F-28** no framework detection existed | **Fixed for reporting, not for execution** | new `server/projectPreviewRouting.js` classifies `next / vite / python / node / static / unrecognized` from root-level markers and cites the marker it matched. No non-Vite adapter exists yet, so detection changes what ZEARN *says*, not what it can run |
+| **F-29** the isolated preview rejected projects blind to their stack | **Narrowed** | `server/e2bProjectPreview.js` still builds Vite only, but now says `…Vite projects only; ZEARN detected a Next.js application (package.json declares "next")` |
+| Six preview gates (P-3) | **Deliberately unchanged** | enabling them is paid provider usage; §18 reserves that for the owner |
+| Secret scanning of generated files before export | **Missing in this pass** | delivered in the eleventh pass, below |
+
+**Verification for this pass.**
+- R A real run against this machine's `server/.env` (values never printed) shows all six preview gates
+  absent and `inspect()` returning `{available:false, reason:"Interactive project previews are disabled
+  by the operator."}`. A representative React+Vite project now reports the detected stack, what the
+  browser-only preview does, and the exact missing gate. The same run exposed a doubled full stop when
+  a gate reason already ended in one — fixed with a `sentence()` helper and pinned by a test, in the
+  same way F-25 was only findable by looking at live output.
+- V `node --test test/projectPreviewRouting.test.js` **10 / 10**; `node --test test/e2bProjectPreview.test.js`
+  unchanged count with the new stack assertion added inside the existing rejection test;
+  `npm test` **296 / 296**, 38,455 ms (286 + 10 new tests, arithmetically accounted);
+  `npm run test:core` **141 / 141**, 7,206 ms; `npm run check` clean including the two new files;
+  `cmp client/index.html server/index.html` → identical (F-12).
+- V The local probe served the edited client: shell boots, 8 rail destinations, console carries no
+  error (only the service-worker registration log).
+- Non-vacuity: **9 preview mutations, 9 caught** — reverting the delivery composition, reordering
+  detection, stripping the gate reason, promising an auto-started sandbox, extending the sandbox
+  promise to static sites, dropping the cited marker, un-anchoring the Python manifest pattern,
+  hiding `preview_stack` in the client, and restoring the stack-blind rejection.
+- Method: the first harness run left `server/index.html` holding a mutation because it snapshotted only
+  the file it edited. The restore check caught it (`RESTORE MISMATCH: HTML copies differ`), the copies
+  were re-synced, and the harness now snapshots both before mutating. One mutation needle also failed
+  to apply silently through shell escaping; the harness now reports `MUTATION-DID-NOT-APPLY` instead
+  of letting a non-mutation count as a pass.
+
+**Honest limits of this pass.** The production deployment's environment is not readable from here, so
+whether its preview gates are set is **unverified** — the message will name whatever is actually
+missing. The new note is exercised by source and unit assertions, not by a browser render of a
+streamed project build, because no SSE build mock exists; the static-preview path itself remains
+browser-verified with real Chromium by `test/projectBrowserAcceptance.test.js`. Nothing was committed
+or pushed, and no provider was contacted.
+
+
+## Advanced brief stages 1b and 2 (2026-10-31, eleventh pass)
+
+Two increments that needed no owner decision. Stage 1b completes brief J's last line; stage 2 builds
+the unified execution surface brief A and §K require, inside the existing Progress pane.
+
+| Item | Status | Evidence |
+|---|---|---|
+| **F-30** generated files were never scanned for secrets, and some were published | **Fixed** | new `server/projectSecretScan.js`; `server/index.js` records `archive.secret_scan` and appends a factual sentence; `assertNoSecretsForHosting` is called by both preview paths before anything is served |
+| **F-31** the runtime validator and the preview kept separate credential rules | **Fixed** | `server/e2bProjectRuntime.js` imports `SECRET_PATH`/`SECRET_CONTENT` from the scanner; one enumeration governs both |
+| **F-32** persisted run history existed only as API rows; the UI showed live events and forgot them | **Fixed** | `#evi-runs` in the Progress pane reads `GET /api/projects/:id/runs`; each row expands to phase, deliverable, review, checks, criteria, preview, failure and run id |
+| **F-33** nothing stopped a partial record from being read as `Verified` | **Fixed structurally** | `runStateOf` grants `Verified` only for `review === 'approved' && checks.status === 'passed' && acceptance_criteria_status === 'verified'`. Today's server always writes criteria as `unverified`, so the best honest label is `Completed`; the branch is tested for the day the server verifies criteria |
+
+**State ladder, as implemented.** `queued → Planned`; `running → Executing`; `paused/blocked →
+Awaiting approval`; `cancelled → Cancelled`; `failed → Failed`; `completed` with no passed check →
+`Implemented`; passed check without an approved review → `Tested`; passed check + approved review +
+verified criteria → `Verified`; passed check + approved review + unverified criteria → `Completed`.
+Every row also states *why* it holds that state, from the recorded fields only.
+
+**Verification for this pass.**
+- V `npm test` **308 / 308**, 39,344 ms — 296 from the tenth pass + 10 `projectSecretScan` tests + 1
+  isolated-preview refusal test + 1 new `clientScript` test. `npm run test:core` **141 / 141**,
+  7,473 ms. `npm run check` clean, including the two new modules.
+- V `cmp client/index.html server/index.html` → identical; md5 equal (`1d9049b9…`) after the edits (F-12).
+- V The secret-scan tests assert the planted value appears in no finding, summary or refusal sentence,
+  and that a JWT — which the build normalizer does not catch — blocks hosting before the sandbox is
+  called (`fake.calls.length === 0`).
+- V The stage-2 test executes `runStateOf` in isolation across every transition, including
+  approved+passed+unverified → `Completed` (not `Verified`), verified criteria + missing review →
+  `Tested`, and a failed check outranking completion.
+- Non-vacuity: **10 secret-scan mutations caught** across two rounds, **12 stage-2 client mutations
+  caught** — dropping the criteria or review condition from `Verified`, disabling the failed-check
+  branch, mislabelling no-check runs as `Tested`, removing terminal invalidation, refetching on every
+  paint, making Refresh decorative, ignoring runs in the idle-note rule, removing the row cap, reading
+  a non-existent `/run` route, painting a previous project's response, and claiming a queued run is
+  executing. Both harnesses snapshot every touched file, report `MUTATION-DID-NOT-APPLY`, restore, and
+  verify the HTML copies again.
+- Method note: the first secret-scan mutation round reported three `MUTATION-DID-NOT-APPLY` because the
+  needles contained `\n` while the target files are CRLF; the re-run applied the same edits line-wise
+  and all three were caught.
+
+**Honest limits of this pass.**
+- The rendered run-history layout at 1280 px and 390 px is **unverified**: interactive browser
+  automation was blocked in this environment. The surface is proven by executed state logic, source
+  assertions and mutations, not a screenshot.
+- Secret detection is pattern-based; a credential that matches no rule is not detected. The ZIP is
+  still written (with a warning) — only public hosting is refused, because the owner may need to
+  inspect the package.
+- Runs recorded before `review`, `checks` and `acceptance_criteria_status` were added render
+  `Not recorded`; nothing is inferred from their absence.
+- **`Verified` is unreachable with today's server.** That is the honest outcome of the anti-self-report
+  rule, not a missing view: no server code promotes acceptance criteria to `verified`.
+- The production deployment's environment was not read, no provider was contacted, and no paid
+  sandbox was started.
