@@ -752,7 +752,8 @@ every evidence paint. A response that arrives after the user has opened another 
 - R `test/clientScript.test.js` executes `runStateOf` across every transition, including
   approved+passed+unverified → Completed and failed-check → Failed.
 - R 12/12 client mutations caught; files restored byte-identical and both HTML copies re-verified.
-- R `npm test` 308/308, `npm run test:core` 141/141, `npm run check` clean.
+- R `npm test` 502/502, `npm run test:core` 194/194, `npm run check` clean on merged `main`
+  (308/308 and 141/141 before the parallel remote work merged).
 
 ### 12.3 Unverified
 

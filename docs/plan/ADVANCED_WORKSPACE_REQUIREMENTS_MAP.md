@@ -244,5 +244,6 @@ Nothing here is guessable from the repository, and each one changes what can hon
 Preservation is verified, not promised: no endpoint, table, page or agent is removed by this plan. The
 two admin dashboards, the avatar/TALK panel, the per-message Speak button and the vision pages stay
 reachable; A's "remove permanent clutter" is implemented as *relocation into contextual and advanced
-surfaces*, exactly as the first brief's rule requires. The 308-test project suite and 141-test core
-suite are the regression baseline (measured 2026-10-31), and stage 2 did not reduce their coverage.
+surfaces*, exactly as the first brief's rule requires. The project suite (502 tests) and core suite
+(194 tests) on merged `main` are the regression baseline (measured 2026-10-31), and stage 2 did not
+reduce their coverage.

@@ -877,7 +877,9 @@ Every row also states *why* it holds that state, from the recorded fields only.
 **Verification for this pass.**
 - V `npm test` **308 / 308**, 39,344 ms — 296 from the tenth pass + 10 `projectSecretScan` tests + 1
   isolated-preview refusal test + 1 new `clientScript` test. `npm run test:core` **141 / 141**,
-  7,473 ms. `npm run check` clean, including the two new modules.
+  7,473 ms. `npm run check` clean, including the two new modules. (Measured before merging the parallel
+  remote work; on merged `main` the same suite is **502 / 502**, 56,818 ms, and `test:core`
+  **194 / 194**, 15,410 ms.)
 - V `cmp client/index.html server/index.html` → identical; md5 equal (`1d9049b9…`) after the edits (F-12).
 - V The secret-scan tests assert the planted value appears in no finding, summary or refusal sentence,
   and that a JWT — which the build normalizer does not catch — blocks hosting before the sandbox is
@@ -909,3 +911,17 @@ Every row also states *why* it holds that state, from the recorded fields only.
   rule, not a missing view: no server code promotes acceptance criteria to `verified`.
 - The production deployment's environment was not read, no provider was contacted, and no paid
   sandbox was started.
+
+**Merge and ship (2026-10-31).** `origin/main` had advanced by twelve commits of parallel work
+(credential encryption, MCP hardening, page pairs, safe deploy, a portable test runner). The merge
+kept both sides: `server/mcpGateway.js` imports the `pg` `Pool` and `secretBox.js`; `package.json`
+keeps the remote test runner plus this tree's migration, registry, preview-routing and secret-scan
+suites, and the remote `safe-deploy.mjs`; `server/index.js` merged without conflict. Two defects in the
+incoming tree surfaced only on this Windows host and were repaired rather than skipped:
+`tests/runTests.test.js` asserted POSIX separators while `path.join` emits `\` (now host-neutral), and
+`client/{admin,vision-panel,zearn-monitor}.html` differed from their server copies by one line ending
+each (client copies synced to the authoritative server copies, which `fix.cjs` would overwrite at
+deploy). Full suite after the merge: **502 / 502**, 56,818 ms; `test:core` **194 / 194**, 15,410 ms;
+`npm run check` clean; both HTML copies identical. Commits `a653fae` (increments) and `72bcdf7`
+(merge) were pushed to `origin/main`, which triggers the existing CI deployment. **Not verifiable from
+here:** the CI run, because `gh` is unauthenticated; production health was not contacted.
