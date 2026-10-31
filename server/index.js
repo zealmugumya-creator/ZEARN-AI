@@ -82,7 +82,7 @@ import {
   getKnowledgeStats,
   listQuarantinedFacts, getKnowledgeFactById, markFactVerified,
 } from './knowledgeLoader.js';
-import { mergeKnowledgeFacts } from './retrieval.js';
+import { mergeKnowledgeFacts, selectChatKnowledge, CHAT_RETRIEVAL } from './retrieval.js';
 import { rankKnowledge } from './retrievalRank.js';
 import {
   createWorkspace, addClaim, admit, claimsToFacts, admissionDetail,
@@ -91,6 +91,7 @@ import { evaluatePromotion } from './promotionGate.js';
 import { appendLedgerEntry, readLedger, verifyChain } from './auditLedger.js';
 import { estimateTokens, composeTurnPrompt } from './promptBudget.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
+import { turnBaseline } from './turnBaseline.js';
 import { groundingScore } from './grounding.js';
 import { buildSelfModel } from './selfModel.js';
 import { getModelCatalog } from './modelRegistry.js';
@@ -729,17 +730,15 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       const retrieveStartedAt = Date.now();
       const [mem, rag, audit] = await Promise.all([
         pool ? pool.query(`SELECT profile_data FROM user_profiles WHERE session_id=$1 LIMIT 1`, [sid]).catch(()=>({rows:[]})) : {rows:[]},
-        retrieveKnowledge(trimmedMsg, 6).catch(()=>[]),
+        retrieveKnowledge(trimmedMsg, CHAT_RETRIEVAL.candidatePool).catch(()=>[]),
         pool ? getLatestSelfAudit().catch(() => null) : null,
       ]);
       profile = mem.rows[0]?.profile_data || {};
       const remoteHits = Array.isArray(rag) ? rag : [];
       const localHits = remoteHits.length ? [] : localSearchFacts(trimmedMsg, 6);
-      const mergedHits = mergeKnowledgeFacts(remoteHits, localHits, 12);
-      const rankedHits = rankKnowledge(mergedHits, trimmedMsg, { limit: 10 });
-      // Vector hits may have no lexical overlap, so keep the merged order when
-      // the reranker finds no lexical evidence rather than dropping them.
-      const candidates = rankedHits.length ? rankedHits : mergedHits.slice(0, 10);
+      // A wide candidate pool is reranked; "no sufficient evidence" stays an answer.
+      const selection = selectChatKnowledge(remoteHits, localHits, trimmedMsg, { vectorActive: vectorEnabled() });
+      const candidates = selection.facts;
       workspace = createWorkspace({ taskId: requestId, goal: trimmedMsg.slice(0, 160) });
       for (const hit of candidates) {
         addClaim(workspace, {
@@ -755,7 +754,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       admittedClaims = admission.admitted;
       ragContext = claimsToFacts(admittedClaims);
       retrieveMs = Date.now() - retrieveStartedAt;
-      addStep(turnTrace, 'retrieve', retrieveMs, { candidates: mergedHits.length, facts: ragContext.length });
+      addStep(turnTrace, 'retrieve', retrieveMs, { candidates: selection.candidates, facts: ragContext.length });
       addStep(turnTrace, 'workspace', 0, admissionDetail(workspace));
       latestSelfAudit = audit;
     } catch(ragErr) {
@@ -1072,7 +1071,9 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     });
 
     res.write(`data: ${JSON.stringify({ type: 'model_metadata', model_calls: modelCalls })}\n\n`);
-    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishTurn(turnTrace, { provider: usedProvider, responseChars: fullResponse.length }) })}\n\n`);
+    const finishedTrace = finishTurn(turnTrace, { provider: usedProvider, responseChars: fullResponse.length });
+    turnBaseline.record(finishedTrace);
+    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishedTrace })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -1153,7 +1154,9 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       console.warn('[DocAgent] Auto-gen failed:', fileErr.message);
     }
 
-    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishTurn(turnTrace, { provider: 'error' }) })}\n\n`);
+    const failedTrace = finishTurn(turnTrace, { provider: 'error' });
+    turnBaseline.record(failedTrace);
+    res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: failedTrace })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
     cleanup();
@@ -1691,6 +1694,8 @@ app.get('/genesis/status', async (req, res) => {
 });
 
 // Admin knowledge management APIs used by the optional React control panel.
+app.get('/api/admin/baseline', requireAdmin, (_req, res) => res.json(turnBaseline.summary()));
+
 app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
   const result = { conversations: 0, messages: 0, knowledge: [], learningJobs: [] };
   try {

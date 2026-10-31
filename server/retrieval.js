@@ -8,6 +8,11 @@
  * them and renders one block that the prompt budget can measure.
  */
 
+import { rankKnowledge } from './retrievalRank.js';
+
+/** How the chat route retrieves: a wide candidate pool, reranked, then a short list. */
+export const CHAT_RETRIEVAL = Object.freeze({ candidatePool: 60, resultLimit: 10, minMatched: 2 });
+
 export function factKey(row) {
   const text = typeof row === 'string' ? row : row?.fact;
   return String(text || '')
@@ -67,4 +72,18 @@ export async function safeRetrieve(fn, fallback = []) {
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Turn retrieved candidates into the facts that go into the prompt.
+ *
+ * The reranker can say "no sufficient evidence" by returning []. That answer is
+ * kept, except when vector search is active: a vector hit may share no words
+ * with the question, so the unranked candidates are used instead.
+ */
+export function selectChatKnowledge(remoteHits = [], localHits = [], query = '', { vectorActive = false, config = CHAT_RETRIEVAL } = {}) {
+  const merged = mergeKnowledgeFacts(remoteHits, localHits, config.candidatePool);
+  const ranked = rankKnowledge(merged, query, { limit: config.resultLimit, minMatched: config.minMatched });
+  const facts = ranked.length || !vectorActive ? ranked : merged.slice(0, config.resultLimit);
+  return { facts, candidates: merged.length, rankedCount: ranked.length };
 }
