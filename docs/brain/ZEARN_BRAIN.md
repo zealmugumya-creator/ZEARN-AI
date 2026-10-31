@@ -55,3 +55,19 @@ Set on Render: `ZEARN_BRAIN_ENABLED=true`, plus the existing `ZEARN_PROJECT_EXEC
 - The Workspace UI "Run agent" button is not built; the endpoint streams events ready for it.
 - No live preview URL yet; `preview_url` from the original package was never populated there either.
 - Episodic memory is in-process only (lost on restart).
+
+## Self-knowledge and learning (`server/cognition/`)
+
+What this is: *functional* self-knowledge that can be measured and falsified. What it is not: evidence of consciousness. ZEARN's answer to that question is fixed and honest (`CONSCIOUSNESS_STATEMENT`): it does not know, and nothing it can measure would settle it. Nothing in this layer should be described to users as awareness or sentience.
+
+| Piece | Behaviour |
+|---|---|
+| `outcomeLog.js` | Records verifier-derived success/failure per capability, plus ZEARN's own forecast made *before* the attempt. Rejects non-boolean "success". |
+| `capabilityLedger.js` | Per capability: attempts, success rate, 95% Wilson interval. `unproven` (<5 attempts) / `demonstrated` (lower bound ≥ 0.6) / `weak` / `inconclusive`. Small samples can never be called capable or incapable. |
+| `selfReport.js` | Grounded text generated from the ledger, plus **self-prediction accuracy** (Brier score vs. a constant guess, calibration error). `GET /api/brain/self`. |
+| `learningLoop.js` | Turns verified successes into router training rows. Retrained model is promoted only if the 95% lower bound of accuracy on an untouched test set beats the keyword, majority-class and current-model baselines. |
+
+Bug caught while building it: the first gate scored the model on the same set used for early stopping and promoted a model trained on random labels. A test now guards against that.
+
+Privacy: outcome task text is stored only if `ZEARN_BRAIN_LOG_TASKS=true` (in memory, lost on restart). Without it, capability stats still work but the router cannot be retrained from them.
+Limits: needs real runs to mean anything; with zero history the report says so. Persistence of the outcome log to the database is not done.
