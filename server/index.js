@@ -55,6 +55,11 @@ import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, rec
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
+import { registerBrainRoutes } from './brainRoutes.js';
+import { createE2BSandbox } from './brain/sandbox.js';
+import { createLlmCall } from './brain/llmBridge.js';
+import { createNeuralRouter, loadRouterModel } from './neural/router.js';
+import { createEpisodicMemory } from './neural/episodicMemory.js';
 import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
@@ -1585,6 +1590,22 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
+
+// ZEARN brain: opt-in (ZEARN_BRAIN_ENABLED=true). Generated code runs only in an isolated E2B sandbox.
+let brainRouter = null;
+try {
+  const routerFile = process.env.ZEARN_ROUTER_MODEL || new URL('./neural/data/router-model.json', import.meta.url);
+  const saved = JSON.parse(fs.readFileSync(routerFile, 'utf8'));
+  const loaded = loadRouterModel(saved);
+  brainRouter = createNeuralRouter({ experts: saved.experts.map(name => ({ name })), model: loaded.model });
+} catch { brainRouter = createNeuralRouter({}); } // no trained model: router reports fallback explicitly
+registerBrainRoutes(app, {
+  resolveIdentity: resolveConversationIdentity,
+  createSandbox: () => createE2BSandbox({ env: process.env }),
+  llmCall: createLlmCall({ callAI }),
+  router: brainRouter,
+  memory: createEpisodicMemory(),
+});
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
   previewRuntime: e2bProjectPreviewRuntime,
