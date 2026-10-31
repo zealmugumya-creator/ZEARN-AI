@@ -1,0 +1,161 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ * ZEARN command HUD: animated core, lock/unlock, gesture input, live brain status.
+ */
+import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js';
+import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
+
+const API = 'https://zearn-backend.onrender.com';
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = $('core'), ctx = canvas.getContext('2d');
+const lerp = (a, b, t) => a + (b - a) * t;
+const BLUE = [47, 168, 255], ORANGE = [255, 138, 42];
+const mix = t => BLUE.map((c, i) => Math.round(lerp(c, ORANGE[i], t)));
+
+let unlocked = false, openT = 0, lockProgress = 0, last = performance.now();
+const pull = createPullApartUnlock(), hold = createHoldUnlock();
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = innerWidth * d; canvas.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+const particles = Array.from({ length: 70 }, () => ({ a: Math.random() * 6.283, r: 0.35 + Math.random() * 0.9, s: 0.0002 + Math.random() * 0.0006, z: Math.random() }));
+
+function draw(now) {
+  const dt = Math.min(64, now - last); last = now;
+  openT = unlocked ? Math.min(1, openT + dt / 1400) : Math.max(0, openT - dt / 600);
+  const [r, g, b] = mix(openT), col = a => `rgba(${r},${g},${b},${a})`;
+  const w = innerWidth, h = innerHeight, cx = w / 2;
+  const lockedR = Math.min(w, h) * 0.2, openR = Math.min(64, Math.max(40, Math.min(w, h) * 0.1));
+  const cy = lerp(h * 0.42, 128, openT), R = lerp(lockedR, openR, openT); // settles above the panels
+  ctx.clearRect(0, 0, w, h);
+  const t = reduceMotion ? 0 : now / 1000;
+
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 2.6);
+  glow.addColorStop(0, col(0.28 + 0.2 * openT)); glow.addColorStop(1, col(0));
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+
+  for (const p of particles) {
+    p.a += p.s * dt * (reduceMotion ? 0 : 1);
+    const rr = R * (1.1 + p.r), x = cx + Math.cos(p.a) * rr, y = cy + Math.sin(p.a) * rr * 0.9;
+    ctx.fillStyle = col(0.15 + 0.5 * p.z); ctx.fillRect(x, y, 1.5 + p.z, 1.5 + p.z);
+  }
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 4; i++) {                 // rotating segmented rings
+    const rad = R * (0.55 + i * 0.28), dir = i % 2 ? -1 : 1, segs = 3 + i;
+    ctx.strokeStyle = col(0.9 - i * 0.15); ctx.lineWidth = i === 1 ? 3 : 1.5;
+    for (let s = 0; s < segs; s++) {
+      const a0 = t * 0.5 * dir * (1 + i * 0.3) + (s / segs) * 6.283;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, a0, a0 + 6.283 / segs * 0.62); ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = col(0.5); ctx.lineWidth = 1;   // tick ring
+  for (let k = 0; k < 72; k++) {
+    const a = (k / 72) * 6.283 + t * 0.1, inner = R * 1.55, outer = inner + (k % 6 === 0 ? 10 : 5);
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner); ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer); ctx.stroke();
+  }
+  const pulse = 1 + (reduceMotion ? 0 : Math.sin(t * 2.2) * 0.06);   // core
+  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.5 * pulse);
+  core.addColorStop(0, `rgba(255,255,255,${0.5 + 0.4 * openT})`); core.addColorStop(0.5, col(0.8)); core.addColorStop(1, col(0));
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cx, cy, R * 0.5 * pulse, 0, 6.283); ctx.fill();
+
+  if (!unlocked && lockProgress > 0) {            // unlock progress arc
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, -1.5708, -1.5708 + 6.283 * lockProgress); ctx.stroke();
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+function setUnlocked(v) {
+  unlocked = v; document.body.classList.toggle('unlocked', v);
+  $('state').textContent = v ? 'SYSTEM UNLOCKED' : 'SYSTEM LOCKED';
+  if (v) { loadStatus(); controller?.stop(); stopCamera(); } else { pull.reset(); hold.reset(); lockProgress = 0; }
+}
+
+/* ── fallback: press and hold ── */
+let holdTimer = 0, holdStart = 0;
+const holdBtn = $('hold');
+function holdTick() {
+  const p = Math.min(1, (performance.now() - holdStart) / 1500);
+  lockProgress = p; $('holdbar').style.width = `${p * 100}%`;
+  if (p >= 1) { endHold(); setUnlocked(true); } else holdTimer = requestAnimationFrame(holdTick);
+}
+function startHold(e) { e.preventDefault(); holdStart = performance.now(); cancelAnimationFrame(holdTimer); holdTimer = requestAnimationFrame(holdTick); }
+function endHold() { cancelAnimationFrame(holdTimer); lockProgress = 0; $('holdbar').style.width = '0'; }
+holdBtn.addEventListener('pointerdown', startHold);
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) holdBtn.addEventListener(ev, endHold);
+holdBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHold(e); });
+holdBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endHold(); });
+
+/* ── camera + gestures (on-device) ── */
+const video = $('video'), handsCanvas = $('hands');
+let stream = null;
+const controller = createGestureController({
+  onStatus: s => { $('hint').textContent = s.message; },
+  onResult: r => {
+    if (unlocked) return;
+    drawHands(r.hands);
+    const now = performance.now();
+    const a = pull.observe(r.hands, now), b = hold.observe(r.gesture, now);
+    lockProgress = Math.max(a.state === 'armed' ? 0.15 + 0.85 * a.progress : 0, b.progress);
+    if (a.unlocked || b.unlocked) setUnlocked(true);
+  },
+});
+function drawHands(hands) {
+  const c = handsCanvas, g = c.getContext('2d');
+  c.width = c.clientWidth; c.height = c.clientHeight; g.clearRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#2fa8ff'; g.fillStyle = '#fff'; g.lineWidth = 2;
+  for (const hand of hands || []) {
+    for (const [i, j] of HAND_CONNECTIONS) { g.beginPath(); g.moveTo(hand[i].x * c.width, hand[i].y * c.height); g.lineTo(hand[j].x * c.width, hand[j].y * c.height); g.stroke(); }
+    for (const p of hand) g.fillRect(p.x * c.width - 1.5, p.y * c.height - 1.5, 3, 3);
+  }
+}
+function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $('pip').classList.remove('on'); $('cam').textContent = 'ENABLE CAMERA'; }
+$('cam').addEventListener('click', async () => {
+  if (stream) { controller.stop(); stopCamera(); $('hint').textContent = 'Camera off.'; return; }
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera needs HTTPS and a supported browser (Chrome or Edge).');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    $('pip').classList.add('on'); $('cam').textContent = 'CAMERA OFF';
+    await new Promise(r => (video.readyState >= 2 && video.videoWidth ? r() : video.addEventListener('loadeddata', r, { once: true })));
+    await controller.start(video, handsCanvas);
+    $('hint').textContent = 'Tracking. Pinch with both hands then pull apart, or hold an open palm.';
+  } catch (e) {
+    stopCamera();
+    $('hint').textContent = `Gesture unlock unavailable: ${e.message} Use the hold button instead.`;
+  }
+});
+$('relock').addEventListener('click', () => setUnlocked(false));
+addEventListener('pagehide', () => { controller.stop(); stopCamera(); });
+
+/* ── live status (read-only; shares the Workspace login if present) ── */
+function authHeaders() {
+  const h = {};
+  try {
+    const t = localStorage.getItem('z_token'), s = localStorage.getItem('z_sid');
+    if (t) h.Authorization = `Bearer ${t}`;
+    if (/^g_[a-f0-9]{48}$/.test(s || '')) h['x-session-id'] = s;
+  } catch { /* storage unavailable */ }
+  return h;
+}
+async function getJson(path) {
+  const res = await fetch(`${API}${path}`, { headers: authHeaders(), signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(res.status === 401 ? 'open the Workspace and sign in or start a guest session first' : `HTTP ${res.status}`);
+  return res.json();
+}
+async function loadStatus() {
+  try {
+    const s = await getJson('/api/brain/status');
+    $('brain').textContent = `${s.enabled ? 'ENABLED' : 'DISABLED (opt-in)'}\nsandbox: ${s.sandboxConfigured ? 'configured' : 'not configured'}\nrouter model: ${s.routerLoaded ? 'loaded' : 'none (explicit fallback)'}\nactive runs: ${s.activeRuns}/${s.maxConcurrent}`;
+  } catch (e) { $('brain').textContent = `unavailable — ${e.message}`; }
+  try {
+    const r = await getJson('/api/brain/self');
+    const p = r.selfPrediction;
+    $('self').textContent = `${r.summary}\n\nself-forecast: ${p.verdict}\n\n${r.consciousness}`;
+  } catch (e) { $('self').textContent = `unavailable — ${e.message}`; }
+}
