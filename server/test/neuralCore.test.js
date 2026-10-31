@@ -170,10 +170,37 @@ test('training rebuilds features from stored goals and refuses a thin dataset', 
     query: async (sql, params) => (String(sql).startsWith('INSERT') ? (saved.push(params), { rowCount: 1, rows: [{ trained_steps: 8 }] }) : { rows, rowCount: rows.length }),
     ownerKey: 'me', experts: EXPERTS, inputDim: ENCODER_DIM, epochs: 6, minExamples: 10,
   });
-  assert.equal(trained.ok, true);
-  assert.equal(trained.saved, true);
-  assert.equal(trained.checkpoint, undefined);
+  // Three held-out rows cannot clear a bar of 0.667 (two of them carry the same label), so the fit is real
+  // but not promotable: the checkpoint must not be written and the stored gate must stay as it was.
+  assert.equal(trained.ok, false);
+  assert.equal(trained.promoted, false);
+  assert.equal(trained.saved, false);
+  assert.equal(saved.length, 0, 'a gate that did not beat its bar must not overwrite the stored checkpoint');
+  assert.match(trained.reason, /does not clear the bar/);
   assert.ok(trained.metrics.examples >= 10);
-  assert.equal(saved[0][3].includes('"version":"moe-gate-v1"'), true);
-  assert.ok(!JSON.stringify(saved).includes('build a dashboard'), 'stored checkpoint must not contain goal text');
+  assert.equal(trained.checkpoint, undefined);
+});
+
+test('a fitted gate is stored only when held-out accuracy beats chance and the majority label', async () => {
+  const rows = [];
+  for (let i = 0; i < 25; i++) {
+    rows.push({ goal: `build a dashboard ${i}`, task_type: 'coding', expert: 'fast', outcome: 'verified' });
+    rows.push({ goal: `prove a theorem ${i}`, task_type: 'reasoning', expert: 'smart', outcome: 'verified' });
+  }
+  const inserts = [];
+  const trained = await trainGateFromOutcomes({
+    query: async (sql, params) => (String(sql).startsWith('INSERT') ? (inserts.push(params), { rowCount: 1, rows: [{ trained_steps: 40 }] }) : { rows, rowCount: rows.length }),
+    ownerKey: 'me', experts: EXPERTS, inputDim: ENCODER_DIM, epochs: 40, minExamples: 10,
+  });
+  assert.equal(trained.dataset.holdout, 10, 'every fifth row is held out, interleaved across both experts');
+  assert.equal(trained.bar.majority, '0.500');
+  assert.equal(trained.bar.chance, '0.500');
+  assert.equal(trained.ok, true, trained.reason);
+  assert.equal(trained.promoted, true);
+  assert.equal(trained.saved, true);
+  assert.equal(trained.metrics.holdout.count, 10);
+  assert.ok(Number(trained.bar.lowerBound) > 0.5, `95% lower bound ${trained.bar.lowerBound} must clear the 0.500 bar`);
+  assert.equal(inserts.length, 1);
+  assert.equal(inserts[0][3].includes('"version":"moe-gate-v1"'), true);
+  assert.ok(!JSON.stringify(inserts).includes('build a dashboard'), 'stored checkpoint must not contain goal text');
 });

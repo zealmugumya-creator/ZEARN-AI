@@ -16,6 +16,7 @@ import {
   ensureNeuralTables, listNeuralOutcomes, loadGateCheckpoint, neuralLearningEnabled,
   summariseNeuralOutcomes, trainGateFromOutcomes,
 } from './neuralOutcomes.js';
+import { buildSelfReport } from './cognition/selfReport.js';
 
 const MAX_GOAL_CHARS = 8000;
 
@@ -32,26 +33,43 @@ function readGoal(value) {
 
 export function registerBrainRoutes(app, {
   query, resolveIdentity, createBrain, runtime, env = process.env, logger = console,
+  selfKnowledge = null, maxConcurrent = 1,
 } = {}) {
   if (!app || typeof app.get !== 'function' || typeof app.post !== 'function') throw new TypeError('Brain routes need an Express app.');
   if (typeof resolveIdentity !== 'function') throw new TypeError('Brain routes need identity middleware.');
   if (typeof createBrain !== 'function') throw new TypeError('Brain routes need a brain factory.');
   if (!runtime || typeof runtime.status !== 'function') throw new TypeError('Brain routes need the sandbox runtime.');
 
+  // A run holds a slot for as long as its sandbox call is open, so one Render process cannot be asked to
+  // supervise an unbounded number of them. Raise ZEARN_BRAIN_MAX_CONCURRENT deliberately, never by accident.
+  const maxSlots = Math.max(1, Math.trunc(Number(env.ZEARN_BRAIN_MAX_CONCURRENT) || Number(maxConcurrent) || 1));
+  let activeRuns = 0;
+
   app.get('/api/brain/status', resolveIdentity, async (_req, res) => {
     const learning = neuralLearningEnabled(env);
+    const execution = runtime.status();
     let outcomes = { rows: 0, latest: null, byExpert: [] };
+    let gateLoaded = false;
     if (learning) {
       try {
         await ensureNeuralTables(query);
         outcomes = await summariseNeuralOutcomes({ query, ownerKey: _req.conversationOwnerKey });
+        gateLoaded = Boolean(await loadGateCheckpoint({ query, ownerKey: _req.conversationOwnerKey }));
       } catch (error) {
         logger.warn('[Brain] outcome summary unavailable:', String(error?.message || error).slice(0, 200));
       }
     }
     return res.json({
       version: GATE_VERSION,
-      execution: runtime.status(),
+      // The four fields above this line are what the Brain pane reads. These last five describe the same
+      // facts in the flatter shape client/ultron/hud.js prints, so that screen cannot show a stale "off".
+      enabled: execution.executionEnabled === true,
+      sandboxConfigured: Object.values(execution.adaptersPresent ?? {}).some(Boolean),
+      routerLoaded: gateLoaded,
+      activeRuns,
+      maxConcurrent: maxSlots,
+      note: 'Generated code runs only inside the reviewed project sandbox, never in this process. A run is called complete only when a check exited 0.',
+      execution,
       learning: {
         enabled: learning,
         reason: learning ? 'Outcome recording is enabled; goal text is stored redacted for this owner only.'
@@ -60,7 +78,7 @@ export function registerBrainRoutes(app, {
         latestOutcomeAt: outcomes.latest,
         trainingMinimum: 12,
       },
-      routing: { experts: buildExpertRoster(), encoderDim: ENCODER_DIM, advisoryOnly: true },
+      routing: { experts: buildExpertRoster(), encoderDim: ENCODER_DIM, advisoryOnly: true, gateLoaded },
       limits: BRAIN_LIMITS,
       guarantees: [
         'Generated code runs only in an opt-in isolated sandbox, never in this process.',
@@ -70,16 +88,35 @@ export function registerBrainRoutes(app, {
     });
   });
 
+  // Measured self-knowledge: every sentence is generated from verified check results this process has
+  // recorded, and the forecast each row carries was written down before the attempt, not after.
+  app.get('/api/brain/self', resolveIdentity, async (_req, res) => {
+    const rows = typeof selfKnowledge?.all === 'function' ? selfKnowledge.all() : [];
+    return res.json({
+      ...buildSelfReport(rows),
+      scope: 'Only verified and failed check results from brain runs in this process. It resets on restart and holds no goal text.',
+      recording: typeof selfKnowledge?.all === 'function' ? 'attached' : 'not attached — no ledger was wired at startup',
+      gateVersion: GATE_VERSION,
+    });
+  });
+
   app.post('/api/brain/runs', resolveIdentity, async (req, res) => {
     const goal = readGoal(req.body?.goal);
     if (goal.error) return badRequest(res, goal.error);
     if (req.body?.files !== undefined && !Array.isArray(req.body.files)) return badRequest(res, 'files must be an array when supplied.');
     const projectId = typeof req.body?.projectId === 'string' && req.body.projectId.trim() ? req.body.projectId.trim().slice(0, 100) : null;
 
+    if (activeRuns >= maxSlots) {
+      return res.status(429).json({
+        error: `${activeRuns} of ${maxSlots} allowed brain run(s) are already open in this process. Wait for one to finish, or raise ZEARN_BRAIN_MAX_CONCURRENT.`,
+      });
+    }
+    activeRuns += 1;
     let brain;
     try {
       brain = await createBrain({ ownerKey: req.conversationOwnerKey, projectId });
     } catch (error) {
+      activeRuns -= 1;
       logger.warn('[Brain] run could not start:', String(error?.message || error).slice(0, 300));
       return res.status(503).json({ error: `The brain could not start: ${String(error?.message || error).slice(0, 300)}` });
     }
@@ -110,6 +147,7 @@ export function registerBrainRoutes(app, {
       if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'error', reason })}\n\n`);
     } finally {
       clearInterval(heartbeat);
+      activeRuns -= 1;
       if (!res.writableEnded) res.end();
     }
     return undefined;

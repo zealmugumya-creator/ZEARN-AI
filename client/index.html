@@ -3443,7 +3443,7 @@ async function renderPreviewPane(){
    stopped is reported as stopped.                                            */
 let brainStatus=null,brainStatusError='',brainStatusLoading=false,brainRun=null;
 let brainEvents=[],brainSummary=null,brainOutcomes=null,brainOutcomesError='';
-let brainTrainResult='',brainGoal='';
+let brainTrainResult='',brainGoal='',brainSelf=null,brainSelfError='',brainSelfLoading=false;
 const BRAIN_EVENT_CAP=200;
 
 function brainPill(text,tone){return mk('span','pill '+(tone||'muted'),text)}
@@ -3503,6 +3503,9 @@ function brainStatusBar(){
     bar.append(brainPill(((s.learning&&s.learning.recordedOutcomes)||0)+' outcome(s)',((s.learning&&s.learning.recordedOutcomes)||0)>=((s.learning&&s.learning.trainingMinimum)||12)?'ok':'muted'));
     bar.append(brainPill(((s.routing&&s.routing.experts)||[]).length+' routing experts','muted'));
     bar.append(brainPill('Advisory only','info'));
+    if(Number.isInteger(s.activeRuns)&&Number.isInteger(s.maxConcurrent)){
+      bar.append(brainPill(s.activeRuns+' / '+s.maxConcurrent+' run slots',s.activeRuns>=s.maxConcurrent?'warn':'muted'));
+    }
   }
   const refresh=mk('button','mini-btn','Refresh status');refresh.type='button';
   refresh.onclick=()=>loadBrainStatus();bar.append(refresh);
@@ -3574,6 +3577,45 @@ function brainTools(){
   }
   return card;
 }
+async function loadBrainSelf(){
+  brainSelfLoading=true;renderIfBrainActive();
+  try{
+    const d=await fetchJson(API+'/api/brain/self');
+    if(!d||!Array.isArray(d.ledger)||!d.selfPrediction||typeof d.summary!=='string'){
+      brainSelf=null;
+      brainSelfError='GET /api/brain/self answered 200 without a ledger or a selfPrediction, so no self-report is shown — that is not a reading of "no capability".';
+    }else{brainSelf=d;brainSelfError=''}
+  }catch(error){brainSelf=null;brainSelfError=String(error&&error.message||error).slice(0,240)}
+  brainSelfLoading=false;renderIfBrainActive();
+}
+function brainSelfCard(){
+  const card=mk('div','card');
+  card.append(mk('h3','card-title','What ZEARN can prove about itself'));
+  card.append(mk('p','card-meta','Counted from real check results in the running backend — never from a model saying it went well. A capability stays "unproven" until enough verified attempts exist, and the forecast in each row was written down before the attempt.'));
+  const actions=mk('div','card-action');
+  const read=mk('button','mini-btn','Read the self report');read.type='button';
+  read.onclick=()=>loadBrainSelf();
+  actions.append(read);card.append(actions);
+  if(brainSelfLoading)card.append(loadLine('Reading the self report…'));
+  if(brainSelfError)card.append(brainRow('danger','Self report unavailable',brainSelfError));
+  if(brainSelf){
+    const p=brainSelf.selfPrediction||{};
+    const digits=(value,digits)=>typeof value==='number'?value.toFixed(digits):'?';
+    card.append(brainRow('info',(brainSelf.totalAttempts||0)+' verified or failed check result(s)',
+      String(brainSelf.summary||'No verified attempts recorded yet, so I cannot claim any measured capability.').replace(/\n+/g,' · ').slice(0,1500),
+      'its own forecast: '+String(p.verdict||'unknown')+(p.n?' over '+p.n+' forecast(s)':'')
+        +' · brier '+digits(p.brier,3)+' vs no-skill '+digits(p.noSkillBrier,3)
+        +(brainSelf.scope?' · '+String(brainSelf.scope):'')));
+    brainSelf.ledger.forEach(row=>{
+      card.append(brainRow(row.status==='demonstrated'?'ok':(row.status==='weak'?'danger':'warn'),String(row.capability),
+        String(row.status)+' — '+row.successes+'/'+row.attempts+' verified',
+        '95% interval '+digits(row.ci95&&row.ci95[0],2)+'–'+digits(row.ci95&&row.ci95[1],2)
+        +(typeof row.meanRepairs==='number'?' · '+digits(row.meanRepairs,2)+' repair round(s) on average':'')));
+    });
+    if(brainSelf.consciousness)card.append(brainRow('info','On what it claims to be',String(brainSelf.consciousness)));
+  }
+  return card;
+}
 function brainGuarantees(){
   const box=mk('div','brain-log');
   (brainStatus&&Array.isArray(brainStatus.guarantees)?brainStatus.guarantees:[]).forEach(text=>{
@@ -3594,7 +3636,7 @@ function brainLogHost(){
 function renderBrainPane(){
   const host=document.getElementById('pane-brain');if(!host)return;
   host.replaceChildren();
-  host.append(brainStatusBar(),brainComposer(),brainTools(),brainGuarantees());
+  host.append(brainStatusBar(),brainComposer(),brainTools(),brainSelfCard(),brainGuarantees());
   const log=brainLogHost();log.replaceChildren();
   brainEvents.forEach(ev=>{const row=brainEventRow(ev);if(row)log.append(row)});
   host.append(log);
@@ -3651,14 +3693,22 @@ async function loadBrainOutcomes(){
 async function postBrainJson(path,body){
   const r=await fetch(apiUrl(path),{method:'POST',headers:H(),body:JSON.stringify(body||{}),signal:AbortSignal.timeout(120000)});
   const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error((d&&(d.error||d.message||d.reason))||('Request failed ('+r.status+')'));
+  if(!r.ok){
+    const error=new Error((d&&(d.error||d.message||d.reason))||('Request failed ('+r.status+')'));
+    error.body=d;
+    throw error;
+  }
   return d;
 }
 async function trainBrainGate(resume){
   brainTrainResult='Training…';renderIfBrainActive();
   try{
     const d=await postBrainJson('/api/brain/train',resume?{resume:true}:{});
-    if(!d.ok){brainTrainResult='Not trained: '+String(d.reason||'the server returned no reason.');renderIfBrainActive();return}
+    if(!d.ok){
+      brainTrainResult=(d.promoted===false?'Gate fitted, but not promoted: ':'Not trained: ')
+        +String(d.reason||'the server returned no reason.');
+      renderIfBrainActive();return;
+    }
     if(!d.metrics||typeof d.metrics!=='object'){brainTrainResult='The server reported ok:true but sent no metrics, so no training numbers are shown.';renderIfBrainActive();return}
     const m=d.metrics||{},ds=d.dataset||{};
     const experts=((brainStatus&&brainStatus.routing&&brainStatus.routing.experts)||[]).length;
@@ -3671,7 +3721,11 @@ async function trainBrainGate(resume){
     if(d.saved===false)parts.push('The checkpoint could not be stored: '+String(d.saveError||'unknown')+'.');
     if(holdout!=null&&chance!=null&&holdout<=chance)parts.push('That is no better than the '+chance.toFixed(2)+' chance level for '+experts+' experts, so this gate is not proven to generalise — routing stays advisory.');
     brainTrainResult=parts.join(' ');
-  }catch(error){brainTrainResult='Refused: '+String(error&&error.message||error).slice(0,260)}
+  }catch(error){
+    const b=error&&error.body;
+    if(b&&b.promoted===false)brainTrainResult='Gate fitted, but not promoted: '+String(b.reason||'the measured holdout did not clear its bar.');
+    else brainTrainResult='Refused: '+String(error&&error.message||error).slice(0,260);
+  }
   renderIfBrainActive();
 }
 async function startBrainRun(goal){

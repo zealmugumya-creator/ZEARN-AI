@@ -1,0 +1,80 @@
+{"task":"Build a React restaurant ordering app with a cart and checkout","expert":"code"}
+{"task":"My Express route returns 500 when the body is empty, fix it","expert":"code"}
+{"task":"Write unit tests for the parseInvoice function and run them","expert":"code"}
+{"task":"Refactor this module to remove duplicated validation logic","expert":"code"}
+{"task":"Why does my useEffect fire twice in the dev build","expert":"code"}
+{"task":"Add pagination to the products endpoint and update the SQL query","expert":"code"}
+{"task":"The npm build fails with a TypeScript error on line 42","expert":"code"}
+{"task":"Convert this callback based file reader to async await","expert":"code"}
+{"task":"Create a REST API in FastAPI with JWT login","expert":"code"}
+{"task":"Fix the cart total, it shows NaN when quantity changes","expert":"code"}
+{"task":"Set up eslint and prettier for this repository","expert":"code"}
+{"task":"Implement debounce in the search input component","expert":"code"}
+{"task":"Make a Dockerfile for my node server and explain each line","expert":"code"}
+{"task":"pytest says fixture not found, here is the traceback","expert":"code"}
+{"task":"Generate a responsive navbar in Tailwind with a mobile drawer","expert":"code"}
+{"task":"Write a script that renames files in a folder by date","expert":"code"}
+{"task":"Add a dark mode toggle to the settings page of the app","expert":"code"}
+{"task":"Implement a binary search tree class in python with tests","expert":"code"}
+{"task":"Migrate the database schema to add an orders table","expert":"code"}
+{"task":"The git merge left conflict markers in index.js, resolve them","expert":"code"}
+{"task":"Compare the trade-offs between microservices and a modular monolith for a small team","expert":"reasoning"}
+{"task":"Prove that the sum of two even numbers is even","expert":"reasoning"}
+{"task":"Plan a six month roadmap to launch a campus bike sharing service","expert":"reasoning"}
+{"task":"Derive the expected value of a game where I flip a coin until heads","expert":"reasoning"}
+{"task":"Analyze why our customer churn rose after the price change","expert":"reasoning"}
+{"task":"Should we use PostgreSQL or a document database for this workload, and why","expert":"reasoning"}
+{"task":"Calculate the break even point if rent is 2 million and margin is 35 percent","expert":"reasoning"}
+{"task":"Design the architecture for a system that handles ten thousand orders a minute","expert":"reasoning"}
+{"task":"What would happen to latency if we doubled the cache size, reason it through","expert":"reasoning"}
+{"task":"Optimize the delivery routes for five motorcycles across Kampala","expert":"reasoning"}
+{"task":"Evaluate the risks of moving all our data to a single cloud provider","expert":"reasoning"}
+{"task":"Solve this system of equations and show each step","expert":"reasoning"}
+{"task":"Explain step by step how to decide between renting and buying equipment","expert":"reasoning"}
+{"task":"Think through the pros and cons of letting users upload any file type","expert":"reasoning"}
+{"task":"Create a strategy to grow from 100 to 10000 users with a tiny budget","expert":"reasoning"}
+{"task":"Work out the probability that two of thirty students share a birthday","expert":"reasoning"}
+{"task":"Critique my business model and find the weakest assumption","expert":"reasoning"}
+{"task":"Decide the order of tasks in this project given the dependencies","expert":"reasoning"}
+{"task":"How should we structure pricing tiers to maximize revenue","expert":"reasoning"}
+{"task":"Assess whether our caching strategy could cause stale reads","expert":"reasoning"}
+{"task":"What are the latest developments in solar mini grids in East Africa","expert":"research"}
+{"task":"Find recent news about mobile money regulation in Uganda","expert":"research"}
+{"task":"Look up current exchange rate trends for the Ugandan shilling","expert":"research"}
+{"task":"Research the top competitors of food delivery apps in Nairobi and cite sources","expert":"research"}
+{"task":"What is the newest version of Node and what changed","expert":"research"}
+{"task":"Search for studies on spaced repetition and exam performance","expert":"research"}
+{"task":"Summarize what is being reported this week about the fuel prices","expert":"research"}
+{"task":"Find sources comparing Supabase and Firebase pricing right now","expert":"research"}
+{"task":"Who currently leads the Makerere University Business School council","expert":"research"}
+{"task":"Look for recent papers on retrieval augmented generation evaluation","expert":"research"}
+{"task":"What do reviews say about the new Huawei router firmware","expert":"research"}
+{"task":"Gather statistics on smartphone adoption in Uganda with references","expert":"research"}
+{"task":"Check the latest release notes for Cloudflare Workers","expert":"research"}
+{"task":"Find up to date information on coffee export prices","expert":"research"}
+{"task":"Which universities in Kampala announced new programs this year","expert":"research"}
+{"task":"Research how other startups price their student plans and link them","expert":"research"}
+{"task":"What happened at the latest ICT ministry announcement","expert":"research"}
+{"task":"Look up the current requirements for registering a company in Uganda","expert":"research"}
+{"task":"Find recent benchmarks of small open source language models","expert":"research"}
+{"task":"Search the web for the newest scholarship deadlines for 2027","expert":"research"}
+{"task":"hi","expert":"fast"}
+{"task":"hello there","expert":"fast"}
+{"task":"thanks a lot","expert":"fast"}
+{"task":"good morning","expert":"fast"}
+{"task":"what is your name","expert":"fast"}
+{"task":"are you there","expert":"fast"}
+{"task":"ok cool","expert":"fast"}
+{"task":"how are you today","expert":"fast"}
+{"task":"tell me a joke","expert":"fast"}
+{"task":"say that again shorter","expert":"fast"}
+{"task":"thank you so much","expert":"fast"}
+{"task":"what time is it in Kampala","expert":"fast"}
+{"task":"yes please","expert":"fast"}
+{"task":"no that is fine","expert":"fast"}
+{"task":"can you hear me","expert":"fast"}
+{"task":"nice one","expert":"fast"}
+{"task":"hey what's up","expert":"fast"}
+{"task":"translate hello to Luganda","expert":"fast"}
+{"task":"give me one word for happy","expert":"fast"}
+{"task":"who made you","expert":"fast"}

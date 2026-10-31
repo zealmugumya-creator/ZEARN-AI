@@ -11,6 +11,7 @@ import { createBrainRuntime, APPROVED_CHECK_COMMANDS } from '../brainRuntime.js'
 import { verifyBrainCheck, parseCheckOutput, scanProjectForStubs } from '../brainVerifier.js';
 import { createBrainOrchestrator } from '../brainOrchestrator.js';
 import { registerBrainRoutes } from '../brainRoutes.js';
+import { createOutcomeLog } from '../cognition/outcomeLog.js';
 import { summariseBrainRun } from '../brainState.js';
 
 const silent = { warn() {}, error() {} };
@@ -264,4 +265,73 @@ test('brain routes are identity-protected, honest about learning, and stream rea
   assert.equal(trainRes.code, 409);
   assert.match(trainPayload.reason, /Learning is disabled/);
   assert.equal(summariseBrainRun({ checks: [], evidence: [], limits: { maxEvidenceRecords: 5 }, startedAt: Date.now() }).checksVerified, 0);
+});
+
+test('the self report measures real verdicts and a second run is refused past the slot limit', async () => {
+  const routes = new Map();
+  const app = {
+    get(path, middleware, handler) { routes.set(`GET ${path}`, { middleware, handler }); },
+    post(path, middleware, handler) { routes.set(`POST ${path}`, { middleware, handler }); },
+  };
+  const identity = (req, _res, next) => { req.conversationOwnerKey = 'owner-1'; next?.(); };
+  const ledger = createOutcomeLog();
+  for (let i = 0; i < 7; i++) ledger.record({ capability: 'coding', expert: 'fast', task: '', success: true, forecast: 0.5, repairs: 0 });
+  ledger.record({ capability: 'research', expert: 'slow', task: '', success: false, forecast: 0.5, repairs: 1 });
+
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  registerBrainRoutes(app, {
+    query: async () => ({ rows: [], rowCount: 0 }),
+    resolveIdentity: identity,
+    env: { ...EXEC_ENV },
+    selfKnowledge: ledger,
+    maxConcurrent: 1,
+    runtime: createBrainRuntime({ env: EXEC_ENV, adapters: { e2b: { run: async () => ({ exitCode: 0, output: '# pass 1' }) } }, logger: silent }),
+    createBrain: async () => ({
+      async *run() {
+        yield { type: 'intake', goal: 'held open' };
+        await held;
+        yield { type: 'summary', summary: { status: 'completed', claim: 'done' } };
+      },
+    }),
+    logger: silent,
+  });
+
+  let self;
+  const selfRes = { json(value) { self = value; return this; } };
+  await routes.get('GET /api/brain/self').handler({ conversationOwnerKey: 'owner-1' }, selfRes);
+  assert.equal(routes.get('GET /api/brain/self').middleware, identity, 'self must require identity');
+  assert.equal(self.totalAttempts, 8);
+  assert.match(self.summary, /coding: demonstrated/);
+  assert.match(self.summary, /research: unproven \(1 verified attempt; not enough to say\)/);
+  assert.equal(self.selfPrediction.n, 8);
+  assert.match(self.selfPrediction.verdict, /insufficient data \(<20 forecasts\)/);
+  assert.equal(self.recording, 'attached');
+  assert.ok(!JSON.stringify(self).includes('held open'), 'the self report must not echo goal text');
+
+  const openStream = { writableEnded: false, setHeader() {}, flushHeaders() {}, write() {}, end() { this.writableEnded = true; } };
+  const first = routes.get('POST /api/brain/runs').handler({ body: { goal: 'hold the only slot' }, conversationOwnerKey: 'owner-1', on() {} }, openStream);
+  try {
+    let refused;
+    const refusedRes = { status(code) { this.code = code; return this; }, json(value) { refused = value; return this; } };
+    await routes.get('POST /api/brain/runs').handler({ body: { goal: 'second run' }, conversationOwnerKey: 'owner-1', on() {} }, refusedRes);
+    assert.equal(refusedRes.code, 429);
+    assert.match(refused.error, /1 of 1 allowed brain run\(s\) are already open/);
+
+    let duringRun;
+    await routes.get('GET /api/brain/status').handler({ conversationOwnerKey: 'owner-1' }, { json(value) { duringRun = value; return this } });
+    assert.equal(duringRun.activeRuns, 1);
+    assert.equal(duringRun.maxConcurrent, 1);
+    assert.equal(duringRun.enabled, true, 'the flatter fields client/ultron/hud.js reads must describe this brain');
+    assert.equal(duringRun.sandboxConfigured, true);
+    assert.equal(duringRun.routerLoaded, false);
+    assert.match(duringRun.note, /never in this process/);
+  } finally {
+    release();
+  }
+  await first;
+  let afterRun;
+  await routes.get('GET /api/brain/status').handler({ conversationOwnerKey: 'owner-1' }, { json(value) { afterRun = value; return this } });
+  assert.equal(afterRun.activeRuns, 0, 'the slot must be released when the stream ends');
+  assert.equal(openStream.writableEnded, true);
 });

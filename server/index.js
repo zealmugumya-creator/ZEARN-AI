@@ -55,6 +55,8 @@ import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, rec
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
+import { createOutcomeLog } from './cognition/outcomeLog.js';
+import { forecastFor } from './cognition/capabilityLedger.js';
 import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
@@ -222,6 +224,13 @@ const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProject
 const brainRuntime = createBrainRuntime({ env: process.env, adapters: projectRuntimeAdapters, logger: console });
 
 /**
+ * Process-local ledger of what this brain has verifiably achieved. `/api/brain/self` reports from it, and each
+ * row carries the success probability ZEARN predicted *before* the attempt, so its own accuracy can be scored.
+ * Goal text is never stored — only the capability, the expert, the verdict and the repair count.
+ */
+const brainSelfKnowledge = createOutcomeLog({ capacity: 5000 });
+
+/**
  * One brain per request, so the learned gate and the outcome log are always
  * scoped to the verified owner. Routing is advisory: it names a preferred model
  * and ZEARN's existing provider chain still decides what actually answers.
@@ -254,18 +263,36 @@ async function createBrain({ ownerKey, projectId = null }) {
     executor: createBrainExecutor({ callModel }),
     runtime: brainRuntime,
     router,
-    onOutcome: learning ? async (payload) => recordNeuralOutcome({
-      query,
-      ownerKey,
-      runId: payload.run?.id ?? null,
-      projectId,
-      goal: payload.run?.goal ?? payload.goal,
-      taskType: payload.run?.routing?.taskType ?? 'general',
-      expert: payload.model ?? 'unknown',
-      outcome: payload.verdict,
-      exitCode: payload.exitCode ?? null,
-      latencyMs: payload.latencyMs ?? null,
-    }) : null,
+    onOutcome: async (payload) => {
+      const goal = payload.run?.goal ?? payload.goal ?? '';
+      const capability = classifyTask(goal) || 'general';
+      // An `unverified` verdict means no check earned a real exit code, so it is not evidence either way and
+      // is left out of the ledger rather than counted as a failure.
+      if (payload.verdict === 'verified' || payload.verdict === 'failed') {
+        const rows = brainSelfKnowledge.all();
+        brainSelfKnowledge.record({
+          capability,
+          expert: payload.model ?? null,
+          task: '',
+          success: payload.verdict === 'verified',
+          forecast: forecastFor(rows, capability),
+          repairs: payload.run?.repairRounds ?? 0,
+        });
+      }
+      if (!learning) return { stored: false, reason: 'ZEARN_NEURAL_LEARNING_ENABLED is not true, so no owner-scoped outcome row was written.' };
+      return recordNeuralOutcome({
+        query,
+        ownerKey,
+        runId: payload.run?.id ?? null,
+        projectId,
+        goal,
+        taskType: payload.run?.routing?.taskType ?? capability,
+        expert: payload.model ?? 'unknown',
+        outcome: payload.verdict,
+        exitCode: payload.exitCode ?? null,
+        latencyMs: payload.latencyMs ?? null,
+      });
+    },
   });
 }
 const app = express();
@@ -1646,12 +1673,17 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
+
+// One brain surface: /api/brain/* is served by server/brainRoutes.js, which reaches the sandbox only through
+// the audited selectProjectRuntime gate. The second loop that arrived on main (server/brain/*) stays available
+// and tested, but is not registered, so no endpoint is claimed twice.
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
   previewRuntime: e2bProjectPreviewRuntime,
 });
 registerBrainRoutes(app, {
   query, resolveIdentity: resolveConversationIdentity, createBrain, runtime: brainRuntime, env: process.env, logger: console,
+  selfKnowledge: brainSelfKnowledge,
 });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {

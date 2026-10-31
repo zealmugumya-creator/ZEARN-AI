@@ -72,7 +72,7 @@ No existing behaviour was rewired.
 | `brainExecutor.js` | Writes into an in-memory file set only. No `fs`, no `child_process` — admission uses the sandbox's own validator |
 | `brainVerifier.js` | `verified` / `failed` / `unverified` from the exit code, parsed counts, and the existing secret scan |
 | `brainOrchestrator.js` | The loop: route, plan, generate, check, verify, bounded repair, streamed events |
-| `brainRoutes.js` | `GET /api/brain/status`, `POST /api/brain/runs` (SSE), `GET /api/brain/outcomes`, `POST /api/brain/train`, all behind `resolveIdentity` |
+| `brainRoutes.js` | `GET /api/brain/status`, `POST /api/brain/runs` (SSE), `GET /api/brain/outcomes`, `POST /api/brain/train`, `GET /api/brain/self`, all behind `resolveIdentity`, with one in-process run slot (§6b) |
 
 ## 4. The three rules the implementation is built around
 
@@ -181,6 +181,88 @@ design, and the measured 0/5 transfer is why. A wrong expert can only change
 which model writes the code; the run's verdict still comes from a real sandbox
 check, never from the gate's confidence.
 
+## 6b. The second brain that arrived on `main`, and how the two were merged
+
+While this work was uncommitted, `origin/main` took PRs #6–#8, which brought a
+second, independently written brain: `server/brain/*` (orchestrator, planner,
+executor, sandbox, tools, state, verifier, llmBridge), `server/neural/*`
+(encoder, mlp, router, train, episodicMemory + `router-seed.jsonl`),
+`server/cognition/*` (stats, outcomeLog, capabilityLedger, selfReport,
+learningLoop), a second `server/brainRoutes.js`, and a separate HUD page
+(`client/ultron.html` + `client/ultron/{hud,unlock}.js`). Both surfaces claimed
+`GET /api/brain/status` and `POST /api/brain/runs`, and the naive merge produced
+an `index.js` with two `registerBrainRoutes` calls and two `createNeuralRouter`
+import bindings — an ESM `SyntaxError`, so the backend would not have booted.
+
+The owner's instruction was to merge strengths rather than pick a winner. What
+that resolved to, with the evidence for each claim:
+
+- **One HTTP surface.** `/api/brain/*` is served by `server/brainRoutes.js`
+  (mine). Their router moved to `server/brain/routes.js` and is **not
+  registered**; its header says so, `npm run check` still syntax-checks it, and
+  all 43 of their tests (`server/tests/*`) still pass against it. So no endpoint
+  is claimed twice, and no working code was deleted.
+- **Their measured self-knowledge layer was folded in.** `server/index.js` now
+  owns one `createOutcomeLog({ capacity: 5000 })` and passes it to the routes as
+  `selfKnowledge`; `GET /api/brain/self` (new) renders it through
+  `buildSelfReport`. The forecast in each attempt is taken from the ledger
+  snapshot **before** that attempt (`forecastFor(rows, capability)`), so the
+  Brier/ECE numbers are pre-registered rather than fitted afterwards. `unverified`
+  verdicts are excluded instead of counted as failures. `onOutcome` no longer
+  becomes `null` when learning is off — the ledger still records, and the
+  owner-scoped store decline is returned as a reason.
+- **Their concurrency bound was folded in.** `POST /api/brain/runs` refuses with
+  `429` past `ZEARN_BRAIN_MAX_CONCURRENT` (default 1) and the slot is released in
+  the stream's `finally` and in the factory's `catch`, so a failed run cannot
+  leak the slot. Verified by the test
+  `the self report measures real verdicts and a second run is refused past the
+  slot limit` in `test/brainRun.test.js`, which holds one run open, asserts the
+  second is refused with `1 of 1 allowed brain run(s) are already open`, and
+  asserts `activeRuns` returns to 0 afterwards inside a `try/finally` so a failed
+  assertion cannot wedge the runner.
+- **Their promotion rule was applied to my gate — this fixed a real weakness in
+  my own code.** `trainGateFromOutcomes` previously saved whatever it fitted. It
+  now refuses to overwrite the stored checkpoint unless the held-out accuracy's
+  Wilson 95% **lower bound** exceeds `max(chance, majority label, prior
+  checkpoint accuracy)`; the test `training rebuilds features from stored goals
+  and refuses a thin dataset` asserts the refusal path (no INSERT issued,
+  `promoted:false`) and the test added for this merge,
+  `a fitted gate is stored only when held-out accuracy beats chance and the
+  majority label`, asserts the promotion path on 50 separable rows
+  (`promoted:true`, one INSERT,
+  `lowerBound > 0.5`, and the stored JSON contains no goal text). Read that as
+  "the gate no longer lies about itself", not as "the gate is accurate": the
+  measured 0/5 transfer in §6 is exactly the case the new gate now refuses to
+  promote.
+- **Their HUD keeps working against my routes.** `GET /api/brain/status` also
+  returns the flat fields `hud.js` reads (`enabled`, `sandboxConfigured`,
+  `routerLoaded`, `activeRuns`, `maxConcurrent`, `note`). `sandboxConfigured` is
+  derived from `adaptersPresent` (the `configured` map is an object, and
+  comparing it to `true` was a bug that hung the test runner until the slot was
+  released).
+- **Brain-pane defects found in the browser over the merged code, both fixed:**
+  a `409` non-promotion was flattened into `Refused: …` because
+  `postBrainJson` threw before the pane could see `promoted:false` — it now
+  attaches the parsed body to the error, and the pane prints
+  `Gate fitted, but not promoted: ` followed by the server's own measured
+  sentence; and the self report's multi-capability summary collapsed onto one
+  run-on line, now separated by ` · `. Re-measured in the browser against a
+  harness on `127.0.0.1:8124` that mounts the **real** routes with a stub
+  adapter: pills `Sandbox execution on · Learning on · 0 outcome(s) · 7 routing
+  experts · Advisory only · 0 / 1 run slots`, and a full run streamed
+  `GOAL → PLAN → STEP inspect → INSPECT → STEP write → WRITTEN server.js,
+  test.js → STEP check → CHECK npm test → verified (exit 0) · e2b · 412 ms →
+  COMPLETED Claimed complete because a check above produced verified evidence.`
+  The `412 ms` and the exit code come from a 400 ms stub, not a sandbox; the
+  ledger rows shown beside them come from a synthetic `createOutcomeLog`, and the
+  training sentence from a canned `409` — they demonstrate wording and plumbing,
+  not real capability.
+
+Suite numbers after the merge, run locally on the owner's laptop (Node 20.19.0),
+with every adapter and database injected as a fake — no sandbox created, no paid
+usage, no production write: `npm test` → `# tests 574 / # pass 574 / # fail 0`,
+`duration_ms 116787.66`. That is my 529 plus their 43 plus the 2 new merge tests.
+
 ## 7. What is still not verified
 
 - **No real sandbox run.** Every test injects a fake adapter. No E2B or Daytona
@@ -196,10 +278,29 @@ check, never from the gate's confidence.
   and nothing is substituted; they do not prove a valid plan is a *good* plan.
 - **The client console was exercised against a harness, not against production
   sandboxes.** `client/index.html` now has a Brain pane that drives
-  `/api/brain/status`, `/runs`, `/outcomes` and `/train` (§6 "Brain pane"). What
+  `/api/brain/status`, `/runs`, `/outcomes`, `/train` and `/self` (§6 "Brain
+  pane", §6b). What
   is proven is that every server sentence reaches the screen and that fabricated
   states are refused; what is not proven is a real model-planned run in a real
   sandbox, because that costs money and needs `ZEARN_PROJECT_EXECUTION_ENABLED`.
+- **`GET /api/brain/self` is one process's memory, not the system's record.** The
+  ledger it reads lives in the Render process and resets on restart or redeploy;
+  a second instance would report its own attempts only. It is honest about that
+  (`scope` and `recording` fields say so), but it is not a durable audit trail,
+  and nothing in it has been exercised against the deployed backend.
+- **The merge itself is verified locally only.** The single-surface resolution in
+  §6b is proven by the 574-test suite on this machine and by a browser run
+  against a harness that mounts the real routes. Neither has been observed on
+  Render: the deployed build before this merge answered `GET /api/brain/status`
+  with `200 {}`, so the shape guards above are the reason that read as "Status
+  unavailable" rather than as an "off" state.
+- **Their engine is present but unreachable in production.** `server/brain/*`,
+  `server/neural/*` and `server/brain/routes.js` still pass their own 43 tests
+  and stay in the tree, but `server/index.js` never calls their registrar — so
+  even with `ZEARN_BRAIN_ENABLED=true` their endpoints do not exist in the app,
+  and no claim is made that they work when deployed. `client/ultron.html` and its
+  HUD are still served as files and now read the flat fields of the live
+  `/api/brain/status` (§6b).
 - **No live sandbox run has happened on the deployed backend.** The pane can only
   start a run once the Render process has an execution adapter; until then
   `/api/brain/status` reports `executionEnabled: false` and the pane shows that.

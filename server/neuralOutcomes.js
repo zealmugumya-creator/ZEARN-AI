@@ -16,6 +16,7 @@
 import { redactProjectRunText } from './projectRunStore.js';
 import { ENCODER_NAME, encodeText } from './neuralEncoder.js';
 import { GATE_VERSION, createMoEGate } from './neuralGate.js';
+import { wilson } from './cognition/stats.js';
 
 const MAX_GOAL_CHARS = 8000;
 const MAX_EXPERT_CHARS = 200;
@@ -184,12 +185,44 @@ export async function trainGateFromOutcomes({
   const gate = createMoEGate({ inputDim, hiddenDim, experts: roster, checkpoint });
   const result = gate.train(dataset.training, { epochs, lr, holdout: dataset.holdout });
   if (!result.ok) return { ok: false, reason: result.reason };
+
+  // Promotion gate. A fitted gate is installed only when its held-out accuracy clears the better of chance,
+  // the majority label and the gate already in force — measured on rows it never trained on. Training that can
+  // silently swap in a worse router is not training, so anything else leaves the stored checkpoint alone.
+  const three = (value) => (Number.isFinite(value) ? Number(value).toFixed(3) : 'n/a');
+  const holdout = result.metrics.holdout;
+  const chance = 1 / roster.length;
+  const tally = new Map();
+  dataset.holdout.forEach(example => tally.set(example.label, (tally.get(example.label) ?? 0) + 1));
+  const majority = dataset.holdout.length ? Math.max(...tally.values()) / dataset.holdout.length : 0;
+  const prior = Number(checkpoint?.metrics?.holdout?.accuracy);
+  const bar = Math.max(chance, majority, Number.isFinite(prior) ? prior : 0);
+  const interval = holdout && holdout.count ? wilson(Math.round(holdout.accuracy * holdout.count), holdout.count) : null;
+  const datasetShape = { available: dataset.available, training: dataset.training.length, holdout: dataset.holdout.length, skipped: dataset.skipped };
+
+  if (!interval) {
+    return {
+      ok: false, promoted: false, saved: false,
+      reason: `The fit finished but ${dataset.holdout.length} held-out row(s) were available, so there is no measurement to promote it on. The stored gate is unchanged.`,
+      metrics: result.metrics, dataset: datasetShape, bar: { chance: three(chance), majority: three(majority), prior: Number.isFinite(prior) ? three(prior) : null },
+    };
+  }
+  if (!(interval.low > bar)) {
+    return {
+      ok: false, promoted: false, saved: false,
+      reason: `Held-out accuracy ${three(holdout.accuracy)} over ${holdout.count} row(s) has a 95% lower bound of ${three(interval.low)}, which does not clear the bar of ${three(bar)} (chance ${three(chance)}, majority ${three(majority)}${Number.isFinite(prior) ? `, gate in force ${three(prior)}` : ''}). The stored gate is unchanged.`,
+      metrics: result.metrics, dataset: datasetShape, bar: { chance: three(chance), majority: three(majority), prior: Number.isFinite(prior) ? three(prior) : null, needs: three(bar), lowerBound: three(interval.low) },
+    };
+  }
+
   const saved = await saveGateCheckpoint({ query, ownerKey, checkpoint: result.checkpoint });
   return {
     ok: true,
+    promoted: true,
     saved: saved.ok,
     saveError: saved.error ?? null,
     metrics: result.metrics,
-    dataset: { available: dataset.available, training: dataset.training.length, holdout: dataset.holdout.length, skipped: dataset.skipped },
+    dataset: datasetShape,
+    bar: { chance: three(chance), majority: three(majority), prior: Number.isFinite(prior) ? three(prior) : null, lowerBound: three(interval.low) },
   };
 }
