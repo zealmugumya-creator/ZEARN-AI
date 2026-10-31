@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-10-31
 **Current phase:** Phase 1 implemented and gate measured; Phase 2 not started.
-**Release:** local working tree only. No commit, push or deploy.
+**Release:** `4b39a22` pushed to `main` on 2026-10-31; backend and frontend production both serve the new shell.
 
 ## Phase status
 
@@ -146,4 +146,4 @@ No backend module, database table, provider key, workflow or paid service was ch
 
 ## Next action
 
-Write the Phase 1 gate outcome to the owner, then begin Phase 2 only after the owner approves the additive schema for `project_files` / `project_file_revisions`. No commit or deploy until explicitly authorized.
+Phase 1 has shipped. Begin Phase 2 after the owner approves the additive schema for `project_files` / `project_file_revisions`; no database change is made before that approval.

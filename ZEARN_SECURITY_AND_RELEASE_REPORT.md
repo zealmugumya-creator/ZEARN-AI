@@ -1,8 +1,8 @@
 # ZEARN Security and Release Report
 
 **Date:** 2026-10-31
-**Release state:** **NOT RELEASED.** No commit, push, deploy or production change was made for the work in this report. Every statement below describes the local working tree on top of `7fdf563`.
-**Evidence labels:** [CODE] source inspection, [TEST] automated runner, [MEASURED] browser, [NOT RUN] untested, [BLOCKED] cannot be verified from this environment.
+**Release state:** **RELEASED** to production on 2026-10-31 as commit `4b39a22`, pushed to `main` with explicit owner authorization. CI/CD runs on push; its job-level status cannot be read from this machine (`gh` unauthenticated; the repository API returns 404 unauthenticated). Production was verified directly instead: `https://zearn-backend.onrender.com/` and `https://zearn-frontend.pages.dev/` both return 200 and serve the new shell markers (`interactive-widget=resizes-content`, `viewport-fit=cover`, `syncAppViewport`).
+**Evidence labels:** [CODE] source inspection, [TEST] automated runner, [MEASURED] browser, [PROD] live production response, [NOT RUN] untested, [BLOCKED] cannot be verified from this environment.
 
 ## 1. Security baseline (verified present)
 
@@ -49,12 +49,12 @@ No new critical or high finding was introduced by the work reported here.
 
 | Item | State |
 |---|---|
-| Commit created for Phase 1 | **No** — user authorization not given |
-| Push to `main` | **No** |
-| Deploy triggered | **No** — pushing `main` would auto-deploy via GitHub Actions; deliberately avoided |
+| Commit created for Phase 1 | **Yes** — `4b39a22`, on `main` |
+| Push to `main` | **Yes** — `7fdf563..4b39a22` |
+| Deploy triggered | **Yes** — push to `main` runs the CI/CD pipeline; both production surfaces serve the new shell [PROD] |
 | Production database touched | **No** |
 | Paid sandbox started | **No** |
-| CI run confirmed | **No** — `gh` is unauthenticated [BLOCKED] |
+| CI job status confirmed | **No** — `gh` is unauthenticated and the private repository API returns 404 [BLOCKED]; production content is the direct evidence instead |
 
 The deploy workflow refuses to run from non-main branches and gates on the core suite; that is existing behaviour and was not modified.
 
@@ -67,18 +67,20 @@ Completed:
 - [x] Client/server HTML mirror verified. [TEST]
 - [x] Responsive layout matrix measured at 11 widths. [MEASURED]
 - [x] Phase 1 security impact reviewed; no new surface. [CODE]
+- [x] Diff reviewed for credentials before staging; none found. [CODE]
+- [x] Owner authorized commit, push and deploy.
+- [x] Pushed `4b39a22` to `main`; both production surfaces serve the new shell. [PROD]
 
-Outstanding before any release:
+Outstanding after release:
 
-- [ ] Owner authorizes commit/push/deploy.
-- [ ] CI run observed green for the release commit (needs `gh` auth or dashboard access).
+- [ ] CI job status observed green (needs `gh` auth or dashboard access); production content is the current evidence.
 - [ ] Real-device keyboard/safe-area check.
-- [ ] F-14 resolved if audit logging is in the release scope.
+- [ ] F-14 resolved if audit logging is in the next phase's scope.
 - [ ] PAT rotated and remote URL cleaned.
 - [ ] `npm audit --omit=dev` run and reviewed.
 - [ ] Cloudflare rules confirmed against real traffic.
-- [ ] No secret appears in the diff (`git diff` review before commit).
+- [ ] Local `client` build could not be run (Vite is not installed in this checkout and registry installs fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`); CI performs `npm ci` and the build, and production serves the built page.
 
 ## 6. Authorization boundary
 
-The brief and standing instructions require explicit authorization before push, deploy, destructive data changes or paid usage. None was requested or granted for this work; the release therefore stops at a verified local tree and these reports. When authorization is given, the sequence is: review diff for secrets → commit on `main` only after the suite → push → observe CI → verify the deployed shell at 390 and 1280 before announcing.
+The brief and standing instructions require explicit authorization before push, deploy, destructive data changes or paid usage. Authorization was given for this release ("commit and deploy"). The sequence actually followed was: review diff for secrets → commit on `main` → push → wait for the pipeline → verify the production pages serve the new shell. No database, sandbox or paid service was touched.

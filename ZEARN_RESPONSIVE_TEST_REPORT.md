@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-31
 **Scope:** Phase 1 responsive foundation (`ZEARN_IMPLEMENTATION_ROADMAP.md`).
-**Commit under test:** working tree on top of `7fdf563` (uncommitted).
+**Commit under test:** `4b39a22` (`main`), released on 2026-10-31. Production serves the same shell [PROD].
 **Verdict:** layout gate **PASSED** in Chromium. Real-device keyboard and safe-area behaviour remains **UNVERIFIED**.
 
 Every number below is labelled by how it was obtained:
