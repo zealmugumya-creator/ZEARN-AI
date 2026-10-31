@@ -12,6 +12,7 @@
  */
 
 import { getPool } from './db.js';
+import { protectConfig, revealConfig, hasPlaintextSecrets } from './secretBox.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -251,7 +252,7 @@ export async function registerServer(sessionId, name, type, config) {
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (session_id, name) DO UPDATE SET config = $4, type = $3, enabled = TRUE
      RETURNING id`,
-    [sessionId, name, type, JSON.stringify(config)]
+    [sessionId, name, type, JSON.stringify(protectConfig(config, secretConfigKeys(), process.env.ZEARN_SECRET_KEY))]
   );
   return r.rows[0];
 }
@@ -296,7 +297,17 @@ async function getServer(sessionId, name) {
     'SELECT * FROM mcp_servers WHERE session_id=$1 AND name=$2 AND enabled=TRUE',
     [sessionId, name]
   );
-  return r.rows[0];
+  const row = r.rows[0];
+  if (!row) return row;
+  const keys = secretConfigKeys();
+  const secret = process.env.ZEARN_SECRET_KEY;
+  // Upgrade a legacy plaintext row in place once a key is configured.
+  if (secret && hasPlaintextSecrets(row.config, keys)) {
+    pool.query('UPDATE mcp_servers SET config = $3 WHERE session_id=$1 AND name=$2',
+      [sessionId, name, JSON.stringify(protectConfig(row.config, keys, secret))])
+      .catch(e => console.warn('[MCP] credential upgrade failed:', e.message));
+  }
+  return { ...row, config: revealConfig(row.config, keys, secret) };
 }
 
 // ── Permission management ────────────────────────────────────

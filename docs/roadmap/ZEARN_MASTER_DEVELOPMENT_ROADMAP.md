@@ -1,5 +1,8 @@
 # ZEARN — Master Development Roadmap
 
+> **Superseded (2026-10-31):** the authoritative plan is now [`docs/blueprint/ZEARN_MASTER_DEVELOPMENT_BLUEPRINT.md`](../blueprint/ZEARN_MASTER_DEVELOPMENT_BLUEPRINT.md) with its task register. This earlier roadmap is kept for history; several of its statuses are out of date.
+
+
 **Status date:** 2026-10-30 · **Author:** Claude, for Mugumya Zeal · **Basis:** repository `main@9eb5ce9` plus branch `claude/hardening-on-main@2bb2329`.
 
 This document turns the 14-part roadmap into a tracked work plan. It describes **target work, not existing capability**. Every status below is tied to evidence, and where evidence is old or missing it says so.

@@ -44,6 +44,14 @@ files.forEach(([src, dst]) => {
   const dp = path.join(__dirname, dst);
   if (fs.existsSync(sp)) {
     fs.mkdirSync(path.dirname(dp), { recursive: true });
+    // Warn loudly when this copy would shrink a client page by more than 5% (a stale server copy
+    // would replace newer content). Behaviour is unchanged; `npm run pages:check` gives the full report.
+    if (fs.existsSync(dp)) {
+      const before = fs.statSync(dp).size, after = fs.statSync(sp).size;
+      if (before > 0 && (before - after) / before > 0.05) {
+        console.log(`⚠  OVERWRITING A LARGER PAGE: ${dst} is ${before} bytes, ${src} is ${after}. Check the server copy is the newer one.`);
+      }
+    }
     fs.copyFileSync(sp, dp);
     console.log('✅', src, '->', dst, `(${fs.statSync(sp).size} bytes)`);
     ok++;
