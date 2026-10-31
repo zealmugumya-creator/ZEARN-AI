@@ -14,6 +14,8 @@ Append-only. Each entry records what changed and the evidence. Do not edit past 
 | 2026-10-30 | Turn baseline + admin endpoint (branch) | FND-010 | 3 tests + route guard test | In memory, no cost data |
 | 2026-10-31 | MCP secret-field hiding from registry; tool-call validation and cap (branch) | TOOL-006, TOOL-007 | 9 tests; SQL on Postgres 16 | Secrets still unencrypted at rest |
 | 2026-10-31 | Merge of main into the branch; kept main's validator, removed my duplicate | TOOL-005 | `npm test` green after merge | PR #3 pending owner |
+| 2026-10-31 | Encrypted tool credentials at rest (AES-256-GCM), opt-in via ZEARN_SECRET_KEY | SEC-008 | 10 unit tests; Postgres 16 check: no plaintext in raw row, legacy row upgraded, no-key and missing-key paths behave as designed | Not enabled in production; no key rotation |
+| 2026-10-31 | Page-pair report (`npm run pages:check`), comparison module, fix.cjs overwrite warning | FND-011 | 6 tests; report shows 3 identical, 8 differ, 2 high risk (admin, vision-panel) | Reconciliation needs owner decision |
 | 2026-10-31 | Portable test runner; duplicate CI step removed; this blueprint | FND-006, FND-005, FND-004 | `npm test` 420 pass / 1 skip; `test:core` 166 pass; `node --test tests/` fails on Node 22 (reproduced), runner fixes it | Not run on Windows or Node 20 |
 
 ## Corrections

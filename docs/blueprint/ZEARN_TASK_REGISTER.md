@@ -18,9 +18,9 @@ Filenames starting with `proposed:` do not exist yet.
 | Status | Tasks |
 |---|---|
 | Verified | 13 |
-| In progress | 65 |
+| In progress | 66 |
 | Broken | 1 |
-| Not started | 67 |
+| Not started | 66 |
 | Research | 15 |
 | Blocked | 6 |
 | **Total** | **167** |
@@ -237,9 +237,9 @@ Filenames starting with `proposed:` do not exist yet.
 - **Phase:** Part 1 · Foundation and existing-system audit
 - **Description:** fix.cjs copies server/*.html over client/ on deploy; stale server copies would revert the live UI.
 - **Current status:** Broken
-- **Existing evidence:** [V-now] `cmp` on the 11 pairs fix.cjs copies: 3 identical (index, mcp-panel, zearn-living), 8 differ: admin (server 14.9 KB vs client 24.3 KB), vision-panel (35.1 vs 53.4 KB), zearn-home, command-center, network, notebook, zearn-console, zearn-monitor. In admin and vision-panel the client copy is much larger, so a deploy would replace it with the smaller server copy. index.html was fixed and is test-guarded on main c8fc950.
+- **Existing evidence:** [V-now] `cmp` on the 11 pairs fix.cjs copies: 3 identical (index, mcp-panel, zearn-living), 8 differ: admin (server 14.9 KB vs client 24.3 KB), vision-panel (35.1 vs 53.4 KB), zearn-home, command-center, network, notebook, zearn-console, zearn-monitor. In admin and vision-panel the client copy is much larger, so a deploy would replace it with the smaller server copy. index.html was fixed and is test-guarded on main c8fc950. [V-now] added `npm run pages:check` (read-only report), pagePairs.js with 6 tests, and a warning in fix.cjs before it overwrites a client page that is >5% larger. The reconciliation itself still needs the owner to decide which copy is newer for each pair.
 - **Dependencies:** FND-005
-- **Implementation:** Decide per pair: which copy is newer; make client/ the source or delete the pair.
+- **Implementation:** Run `npm run pages:check`; for each differing pair decide which copy is newer (admin.html and vision-panel.html first), copy it to both places, then re-run until clean.
 - **Affected components:** server/*.html, client/*.html, server/fix.cjs
 - **Permissions:** Repository read/write on non-main branches. Merging to main triggers a production deploy, so it needs the owner.
 - **Tests:** tests/clientScript.test.js extended to every pair.
@@ -2715,7 +2715,7 @@ Filenames starting with `proposed:` do not exist yet.
 | SEC-005 | Stronger confirmation for destructive or financial actions | Not started | High | S | SEC-004 |
 | SEC-006 | Permission revocation | In progress | Medium | S | SEC-001 |
 | SEC-007 | Secure device pairing | Not started | High | L | SEC-001 |
-| SEC-008 | Encrypt stored credentials at rest | Not started | High | M | - |
+| SEC-008 | Encrypt stored credentials at rest | In progress | High | S | - |
 | SEC-009 | Isolate project execution | In progress | Critical | L | - |
 | SEC-010 | Audit log coverage | In progress | High | M | - |
 | SEC-011 | Camera and microphone activity indicators | Not started | High | S | - |
@@ -2860,20 +2860,20 @@ Filenames starting with `proposed:` do not exist yet.
 ### SEC-008 — Encrypt stored credentials at rest
 
 - **Phase:** Part 13 · Security, permissions and governance
-- **Description:** Tool credentials are plain JSONB.
-- **Current status:** Not started
-- **Existing evidence:** [Code] config JSONB "encrypted-ready" comment; no encryption [V-now: secrets are only hidden from listings].
+- **Description:** Tool credentials were plain JSONB.
+- **Current status:** In progress
+- **Existing evidence:** [V-now] secretBox.js (AES-256-GCM, random IV, authenticated) wired into registerServer/getServer; 10 unit tests; on Postgres 16 the raw row held only enc:v1:… with no plaintext, a legacy plaintext row upgraded itself on first read, no key set = stored as before, encrypted row without key = clear error. Inactive until ZEARN_SECRET_KEY is set on Render (owner action). No key rotation. Protects a DB dump, not a compromised server. Not enabled in production yet.
 - **Dependencies:** -
-- **Implementation:** Envelope encryption with a key from env.
-- **Affected components:** server/mcpGateway.js
+- **Implementation:** Owner sets ZEARN_SECRET_KEY (64 random hex chars) on Render; later add key rotation.
+- **Affected components:** server/secretBox.js, server/mcpGateway.js
 - **Permissions:** Security configuration (Cloudflare) is owner-only.
-- **Tests:** Test: DB dump has no plaintext.
-- **Acceptance criteria:** Plaintext absent.
+- **Tests:** tests/secretBox.test.js + [V-now] DB check
+- **Acceptance criteria:** With the key set, no credential appears in plaintext in the database.
 - **Cost/resources:** Mostly free tiers; WAF/bot features may need a paid Cloudflare plan.
 - **Evidence (completion):** None yet. Record commits, test output and screenshots here when the task completes.
 - **Rollback:** Security rules deploy in log-only mode first; each rule has a one-click disable.
 - **Priority:** High
-- **Estimated effort:** M (estimate)
+- **Estimated effort:** S (estimate)
 
 ### SEC-009 — Isolate project execution
 
