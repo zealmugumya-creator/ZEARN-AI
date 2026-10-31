@@ -1,7 +1,7 @@
 # ZEARN Security and Release Report
 
 **Date:** 2026-10-31
-**Release state:** revision 1 (`4b39a22`) and revision 2 (side rail, phone default and service-worker stamping) are committed and pushed to `main` on 2026-10-31 under the owner's authorization. Production verification of revision 2 is recorded in §4 after the deploy. CI/CD runs on push; its job-level status cannot be read from this machine (`gh` unauthenticated; the repository API returns 404 unauthenticated).
+**Release state:** revision 2 (`ba1a978`, side rail, phone default and service-worker stamping) is **RELEASED** to production on 2026-10-31, pushed to `main` with explicit owner authorization; revision 1 was `4b39a22`. Both production surfaces serve revision 2 (verification in §7). CI/CD runs on push; its job-level status cannot be read from this machine (`gh` unauthenticated; the repository API returns 404 unauthenticated), so production content is the direct evidence.
 **Evidence labels:** [CODE] source inspection, [TEST] automated runner, [MEASURED] browser, [PROD] live production response, [NOT RUN] untested, [BLOCKED] cannot be verified from this environment.
 
 ## 1. Security baseline (verified present)
@@ -52,10 +52,10 @@ No new critical or high finding was introduced by the work reported here.
 |---|---|
 | Commit created for Phase 1 revision 1 | **Yes** — `4b39a22`, on `main` |
 | Push to `main` (revision 1) | **Yes** — `7fdf563..4b39a22` |
-| Commit created for revision 2 | **Yes** — on `main`, after `4b39a22`; hash recorded in the post-deploy update |
-| Push to `main` (revision 2) | **Yes** |
+| Commit created for revision 2 | **Yes** — `ba1a978`, on `main` |
+| Push to `main` (revision 2) | **Yes** — `0d1304a..ba1a978` |
 | Deploy triggered | **Yes** — push to `main` runs the CI/CD pipeline |
-| Production serves revision 2 | Verified after deploy; see the update at the end of this report |
+| Production serves revision 2 | **Yes** — both surfaces return 200 and serve HTML hash-identical to the committed files; `/health` reports revision `ba1a978b…` (§7) [PROD] |
 | Production database touched | **No** |
 | Paid sandbox started | **No** |
 | CI job status confirmed | **No** — `gh` is unauthenticated and the private repository API returns 404 [BLOCKED]; production content is the direct evidence instead |
@@ -76,7 +76,7 @@ Completed:
 - [x] Diff reviewed for credentials before staging; none found. [CODE]
 - [x] Owner authorized commit, push and deploy.
 - [x] Revision 1 `4b39a22` released; production served the new shell. [PROD]
-- [x] Revision 2 committed and pushed to `main`.
+- [x] Revision 2 committed and pushed as `ba1a978`; both production surfaces serve it, `/health` reports the same revision. [PROD]
 
 Outstanding after release:
 
@@ -94,4 +94,16 @@ The brief and standing instructions require explicit authorization before push, 
 
 ## 7. Revision 2 verification (post-deploy)
 
-_To be completed after the deploy completes: commit hash, production HTTP status, presence of the side-rail CSS (`--rail-w:60px`, `#nav-rail{position:static`), and a `zearn-v5-…` service-worker version on both surfaces. Until then, revision 2 is code-complete and measured but not claimed live._
+Verified on 2026-10-31 after pushing `ba1a978` (`0d1304a..ba1a978`):
+
+| Check | Result | Evidence |
+|---|---|---|
+| `https://zearn-frontend.pages.dev/` | 200, 275,288 bytes; LF-normalized SHA-256 `65fdda89…` equals committed `client/index.html`; 8 `rail-btn` elements; side-rail rule and phone-default boot rule present | [PROD] |
+| `https://zearn-backend.onrender.com/` | 200; same LF-normalized SHA-256 as committed `server/index.html` | [PROD] |
+| `https://zearn-backend.onrender.com/health` | 200, `{"status":"healthy","db":"ok","facts":14805,"requireLogin":true,"version":"4.0.0","revision":"ba1a978b…",…}` | [PROD] |
+| `https://zearn-frontend.pages.dev/sw.js` | `SW_VERSION = 'zearn-v5-phoneside1'` (previously `zearn-v4-mrkhaa6w`) | [PROD] |
+| `https://zearn-backend.onrender.com/sw.js` | `SW_VERSION = 'zearn-v5-phoneside1'` | [PROD] |
+
+One `/health` request made immediately after the push returned 502; the next poll returned 200 with uptime 177 s, consistent with the service restarting for the deploy. No persistent error is claimed or observed.
+
+**Build note — where the cache bust actually comes from:** the Pages deployment serves `client/` as static source. The served HTML contains no `/assets/` references and the served `sw.js` carries the committed string rather than a build-stamped one, so the Vite stamp in `client/vite.config.js` did not run on this host. In production the cache bust comes from the committed `client/sw.js` bump; the `vite.config.js` stamp covers the CI client build and any build-based host. Practical rule for future releases: bump `SW_VERSION` in `client/sw.js` whenever the client changes.

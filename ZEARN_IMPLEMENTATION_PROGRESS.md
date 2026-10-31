@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-10-31
 **Current phase:** Phase 1 implemented and gate measured; Phase 2 not started.
-**Release:** revision 1 `4b39a22` was released on 2026-10-31. Revision 2 (side rail, mobile Ask default, service-worker stamping) is committed and pushed after the phone feedback; see §Revision 2 and `ZEARN_SECURITY_AND_RELEASE_REPORT.md` for the production check.
+**Release:** revision 1 `4b39a22` and revision 2 `ba1a978` are released; both production surfaces serve revision 2, and `/health` reports `revision: ba1a978b…`. See `ZEARN_SECURITY_AND_RELEASE_REPORT.md` §7 for the marker check.
 
 ## Phase status
 
@@ -162,4 +162,4 @@ No backend module, database table, provider key, workflow or paid service was ch
 
 ## Next action
 
-Revision 2 is committed and pushed; confirm production serves the side-rail CSS and a `zearn-v5-…` service worker, then begin Phase 2 after the owner approves the additive schema for `project_files` / `project_file_revisions`; no database change is made before that approval.
+Revision 2 is live. Phase 2 begins after the owner approves the additive schema for `project_files` / `project_file_revisions`; no database change is made before that approval.

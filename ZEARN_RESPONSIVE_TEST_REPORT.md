@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-31
 **Scope:** Phase 1 responsive foundation (`ZEARN_IMPLEMENTATION_ROADMAP.md`).
-**Commit under test:** revision 2 on top of `4b39a22` (`main`). Revision 1 (bottom bar, `4b39a22`) shipped and was rejected in use because the destinations belonged on the side and a persisted `pane=progress` opened the panel on every phone load. Both are fixed here.
+**Commit under test:** revision 2, `ba1a978` on `main`, shared by both production surfaces (HTML hash-identical to the repository; see `ZEARN_SECURITY_AND_RELEASE_REPORT.md` §7). Revision 1 (bottom bar, `4b39a22`) shipped and was rejected in use because the destinations belonged on the side and a persisted `pane=progress` opened the panel on every phone load. Both are fixed here.
 **Verdict:** layout gate **PASSED** in Chromium. Real-device keyboard and safe-area behaviour remains **UNVERIFIED**.
 
 Every number below is labelled by how it was obtained:
