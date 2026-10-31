@@ -11,7 +11,7 @@
 | Version | 1.0 |
 | Date | 2026-10-31 (Africa/Kampala) |
 | Repository | `https://github.com/zealmugumya-creator/ZEARN-AI` |
-| Code basis | origin/main c8fc950 merged into branch claude/build-part1 (merge commit 4a2c2e5) plus this commit |
+| Code basis | origin/main c8fc950 merged into branch claude/build-part1 (merge commit 4a2c2e5) plus this commit; PR #3 merged to main at 65f76e9; later work is on branch `claude/part1-followups` |
 | Owner | Mugumya Zeal |
 | Prepared by | Claude (AI assistant), at the owner's request |
 | Supersedes | `docs/roadmap/ZEARN_MASTER_DEVELOPMENT_ROADMAP.md` (earlier, P-numbered; kept for history) |
@@ -20,7 +20,7 @@
 ### 1.1 What was and was not inspected
 
 **Inspected:** the repository source, tests, CI workflow, existing documents, and the git history of `main`.
-**Executed in this work (tagged `[V-now]`):** the full backend test suite (`npm test`: 436 passed, 0 failed, 1 skipped because it needs Chrome; `npm run test:core`: 182 passed) against a throwaway PostgreSQL 16 with the CI environment variables and project schema; syntax checks; the real-corpus retrieval benchmark; `npm audit`.
+**Executed in this work (tagged `[V-now]`):** the full backend test suite (`npm test`: 446 passed, 0 failed, 1 skipped because it needs Chrome; `npm run test:core`: 192 passed) against a throwaway PostgreSQL 16 with the CI environment variables and project schema; syntax checks; the real-corpus retrieval benchmark; `npm audit`.
 **Not inspected:** Render, Cloudflare, the production database, GitHub Actions runs, live AI providers, any physical device, the client `npm ci`/build in CI. These appear as **Blocked** tasks, not as guesses.
 
 ## 2. Executive summary
@@ -29,10 +29,10 @@ ZEARN is today a **text-chat platform with a knowledge base, project generation,
 
 **What is solid (Verified):** project ZIP/artifact handling, prompt budgeting as one budget per turn, `http_api` path validation, credential hiding in tool listings, tool-call validation and cap, document-request routing, a frozen retrieval holdout, a deterministic grounding check, a promotion gate for machine-derived facts, and a tamper-evident audit ledger.
 **What is partial (In progress):** the workspace UI (checked headlessly against a mock API only), sandboxed execution (mock-tested), memory, the permission model (inside the tool gateway only), CI gating (never observed running).
-**What is broken:** 8 of the 11 `client/`–`server/` page pairs differ (checked with `cmp`), and the deploy step copies `server/` over `client/`. For `admin.html` and `vision-panel.html` the client copy is far larger, so a deploy would likely replace it with an older, smaller page (FND-011).
+**What was broken and is now partly fixed:** the deploy step copies `server/` over `client/`, and 8 of 11 page pairs differed. The three that mattered most (`admin.html`, `vision-panel.html`, `zearn-monitor.html`) are reconciled and guarded by a test; 5 small differences remain for owner review (FND-011).
 **What is blocked on you:** Cloudflare rate limits and WAF, backups, production verification, real-device voice tests, and a real-user question set. I cannot reach those from here.
 
-Task totals (167): 13 Verified, 66 In progress, 1 Broken, 66 Not started, 15 Research, 6 Blocked.
+Task totals (167): 13 Verified, 67 In progress, 0 Broken, 66 Not started, 15 Research, 6 Blocked.
 
 **Top recommendations**
 1. Make CI trustworthy first (FND-005, FND-011, FND-008). Everything else depends on a deploy that cannot silently regress.
@@ -171,7 +171,7 @@ Evidence tags are explained in the task register. "Decision" follows the rule to
 | Authentication | JWT sessions, admin guard, public registration with limiter | Verified | [V-prior] authorization tests | Retain; MFA 501 (SEC-022) |
 | Rate limiting | in-process (login 8 per 10 min per IP) | In progress | [Code] resets on restart | Redesign (SEC-014/021) |
 | Workspace UI | nav rail, workpane, evidence ledger | In progress | main c8fc950 headless checks on a mock | Retain |
-| Legacy pages | 13 other client pages | Broken (sync) | [V-now] `cmp`: 8 of 11 copied pairs differ | Consolidate (FND-011, UI-011) |
+| Legacy pages | 13 other client pages | In progress (sync) | [V-now] `pages:check`: 6 of 11 copied pairs identical and test-guarded, 5 differ slightly | Consolidate (FND-011, UI-011) |
 | Voice page | Web Speech API | In progress | [Code] no tests | Retain; audit (VOI-001) |
 | Gestures | MediaPipe via CDN | In progress | [Code] unit test only | Retain |
 | Still-image vision | `/api/vision/analyze`, local OCR | In progress | [V-prior] live round trip unverified | Retain |
@@ -179,7 +179,7 @@ Evidence tags are explained in the task register. "Decision" follows the rule to
 | Device control | plan-only control agent | Not started | [Code] | Build later |
 | Multi-agent | 15 prompt agents, router unused in chat | In progress | [Code] | Redesign (AGT-001) |
 | CI/CD | tests, client build, deploy `needs` both | In progress | [Code]; never observed running | Repair (FND-005) |
-| Deploy script | `npm run deploy` | Broken on main (pushes main), fixed on branch | [Code], [V-now] | Replace with safe version (FND-008) |
+| Deploy script | `npm run deploy` | In progress | [V-now] safe version (refuses main, dirty trees, secret-looking files) is on main via PR #3 | Retain (FND-008) |
 | Observability | traces, baseline, diagnostics, `/health` | In progress | [V-now] tests | Retain |
 
 ## 8. Target architecture and subsystem specifications
@@ -229,7 +229,7 @@ Perception (voice, vision, gestures, sensors) produces **observations with sourc
 **Entry criteria:** Repository access.
 **Exit criteria:** All FND tasks Verified or explicitly accepted; CI blocks deploy on failing tests; vulnerability register has no open critical item.
 **Deliverables:** Inventory, architecture/dependency maps, bug and vulnerability register, feature-status register, test baseline, performance and cost baseline, prioritized repair plan.
-**Status mix:** 2 verified, 8 in progress, 1 broken, 2 not started, 1 blocked.
+**Status mix:** 2 verified, 9 in progress, 2 not started, 1 blocked.
 
 | Task | Feature | Status | Priority |
 |---|---|---|---|
@@ -243,7 +243,7 @@ Perception (voice, vision, gestures, sensors) produces **observations with sourc
 | FND-008 | Safe deploy script | In progress | Critical |
 | FND-009 | Dependency vulnerabilities | In progress | High |
 | FND-010 | Performance and cost baseline | In progress | High |
-| FND-011 | Client/server page pairs in sync | Broken | Critical |
+| FND-011 | Client/server page pairs in sync | In progress | Critical |
 | FND-012 | One-off scripts review | Not started | Low |
 | FND-013 | Versioned database migrations | Not started | High |
 | FND-014 | Production state verification | Blocked | High |
@@ -603,7 +603,7 @@ All 167 tasks, each with the 17 required fields, are in [`ZEARN_TASK_REGISTER.md
 
 | Part | Phase | Tasks | Verified | In progress | Broken | Not started | Research | Blocked |
 |---|---|---|---|---|---|---|---|---|
-| 1 | FND — Foundation and existing-system audit | 14 | 2 | 8 | 1 | 2 | 0 | 1 |
+| 1 | FND — Foundation and existing-system audit | 14 | 2 | 9 | 0 | 2 | 0 | 1 |
 | 2 | UI — ZEARN interface and workspace redesign | 13 | 1 | 9 | 0 | 3 | 0 | 0 |
 | 3 | ENG — Generative coding and autonomous engineering | 14 | 1 | 7 | 0 | 6 | 0 | 0 |
 | 4 | TOOL — Tool ecosystem and external software integration | 14 | 3 | 2 | 0 | 8 | 1 | 0 |
@@ -617,13 +617,13 @@ All 167 tasks, each with the 17 required fields, are in [`ZEARN_TASK_REGISTER.md
 | 12 | LRN — Learning, memory and self-improvement | 18 | 5 | 6 | 0 | 4 | 2 | 1 |
 | 13 | SEC — Security, permissions and governance | 22 | 1 | 11 | 0 | 8 | 0 | 2 |
 | 14 | OPS — Deployment, scalability and operational reliability | 12 | 0 | 8 | 0 | 3 | 0 | 1 |
-| | **Total** | **167** | **13** | **66** | **1** | **66** | **15** | **6** |
+| | **Total** | **167** | **13** | **67** | **0** | **66** | **15** | **6** |
 
 ## 13. Testing and verification strategy
 
 | Level | What it proves | Exists today | Gap |
 |---|---|---|---|
-| Unit | pure logic (budget, ranking, validators, ledger) | Yes, 436 + 182 tests | — |
+| Unit | pure logic (budget, ranking, validators, ledger) | Yes, 446 + 192 tests | — |
 | Integration / API | routes with a real Postgres | Partial; CI-style run [V-now] | Route-wide inventory (SEC-019) |
 | Database and migration | schema applies from scratch and from old | Schema applies [V-now] | Versioned migrations (FND-013) |
 | Authentication and authorization | owner scoping | Yes [V-prior] | Adversarial cross-account (SEC-019, LRN-001) |
@@ -692,13 +692,12 @@ Authentication and session security [V-prior]; least privilege (SEC-001/002); se
 ## 16. Progress tracking system
 
 ### 16.1 Overall status
-167 tasks: **13** Verified, **66** In progress, **1** Broken, **66** Not started, **15** Research, **6** Blocked.
+167 tasks: **13** Verified, **67** In progress, **0** Broken, **66** Not started, **15** Research, **6** Blocked.
 
 ```mermaid
 pie showData title Task status (167 tasks)
   "Verified" : 13
-  "In progress" : 66
-  "Broken" : 1
+  "In progress" : 67
   "Not started" : 66
   "Research" : 15
   "Blocked" : 6
@@ -707,7 +706,7 @@ pie showData title Task status (167 tasks)
 ### 16.2 Phase-by-phase
 | Part | Phase | Tasks | Verified | In progress | Broken | Not started | Research | Blocked |
 |---|---|---|---|---|---|---|---|---|
-| 1 | FND — Foundation and existing-system audit | 14 | 2 | 8 | 1 | 2 | 0 | 1 |
+| 1 | FND — Foundation and existing-system audit | 14 | 2 | 9 | 0 | 2 | 0 | 1 |
 | 2 | UI — ZEARN interface and workspace redesign | 13 | 1 | 9 | 0 | 3 | 0 | 0 |
 | 3 | ENG — Generative coding and autonomous engineering | 14 | 1 | 7 | 0 | 6 | 0 | 0 |
 | 4 | TOOL — Tool ecosystem and external software integration | 14 | 3 | 2 | 0 | 8 | 1 | 0 |
@@ -721,7 +720,7 @@ pie showData title Task status (167 tasks)
 | 12 | LRN — Learning, memory and self-improvement | 18 | 5 | 6 | 0 | 4 | 2 | 1 |
 | 13 | SEC — Security, permissions and governance | 22 | 1 | 11 | 0 | 8 | 0 | 2 |
 | 14 | OPS — Deployment, scalability and operational reliability | 12 | 0 | 8 | 0 | 3 | 0 | 1 |
-| | **Total** | **167** | **13** | **66** | **1** | **66** | **15** | **6** |
+| | **Total** | **167** | **13** | **67** | **0** | **66** | **15** | **6** |
 
 ### 16.3 Blocked tasks
 - **FND-014** Production state verification — No access to Render, Cloudflare, GitHub Actions or the production DB in any session so far.
@@ -732,7 +731,7 @@ pie showData title Task status (167 tasks)
 - **OPS-003** Backup and restore drill — No DB access.
 
 ### 16.4 Broken functionality
-- **FND-011** Client/server page pairs in sync — [V-now] `cmp` on the 11 pairs fix.cjs copies: 3 identical (index, mcp-panel, zearn-living), 8 differ: admin (server 14.9 KB vs client 24.3 KB), vision-panel (35.1 vs 53.4 KB), zearn-home, command-center, network, notebook, zearn-console, zearn-monitor. In admin and vision-panel the client copy is much larger, so a deploy would replace it with the smaller server copy. index.html was fixed and is test-guarded on main c8fc950. [V-now] added `npm run pages:check` (read-only report), pagePairs.js with 6 tests, and a warning in fix.cjs before it overwrites a client page that is >5% larger. The reconciliation itself still needs the owner to decide which copy is newer for each pair.
+- None.
 
 ### 16.5 Pending research
 - **TOOL-012** Adobe and creative tools
@@ -755,7 +754,7 @@ pie showData title Task status (167 tasks)
 FND-005 → FND-011 → UI-001; SEC-001 → SEC-004 → TOOL/DEV; SEC-009 → ENG-003; LRN-017 → LRN-018; owner access → SEC-014, OPS-003, FND-014.
 
 ### 16.7 Test results (latest)
-- `[V-now]` `npm test`: **436 pass, 0 fail, 1 skipped** (browser test needs Chrome). `npm run test:core`: **182 pass**. Both on Node 22 against PostgreSQL 16 with the CI environment variables and schema.
+- `[V-now]` `npm test`: **446 pass, 0 fail, 1 skipped** (browser test needs Chrome). `npm run test:core`: **192 pass**. Both on Node 22 against PostgreSQL 16 with the CI environment variables and schema.
 - `[V-now]` Retrieval on the real corpus (author-written questions, vector search off): dev recall@6 0.90 / MRR 0.71; held-out recall@6 0.86 / MRR 0.69; 6 of 12 no-evidence questions still return facts; mean 78–94 ms.
 - On main (from commit messages, not re-run): headless Chrome 61/61 desktop and 58/58 mobile checks on a mock API.
 - Not run: Windows, Node 20, GitHub Actions, the client build, any live provider.
@@ -771,7 +770,7 @@ See section 15. Effort per task is in the register (S/M/L/XL).
 
 ### 16.10 Next recommended tasks
 1. **FND-005** — CI gates deploy on tests (In progress). Resolve PR conflicts, watch first run, fix whatever fails. Duplicate "Unit Tests" step removed in this commit.
-2. **FND-011** — Client/server page pairs in sync (Broken). Run `npm run pages:check`; for each differing pair decide which copy is newer (admin.html and vision-panel.html first), copy it to both places, then re-run until clean.
+2. **FND-011** — Client/server page pairs in sync (In progress). Run `npm run pages:check`; for each differing pair decide which copy is newer (admin.html and vision-panel.html first), copy it to both places, then re-run until clean.
 3. **FND-008** — Safe deploy script (In progress). Keep the branch version when merging.
 4. **LRN-017** — Real-user question set (>=200) (Blocked). Collect, label, split into dev and frozen.
 5. **SEC-013** — Prompt-injection red-team set (Not started). Fixtures and a runner.
@@ -816,7 +815,7 @@ A phase is **complete** only when all of these hold:
 ## 19. Next implementation actions
 
 1. **FND-005** — CI gates deploy on tests (In progress). Resolve PR conflicts, watch first run, fix whatever fails. Duplicate "Unit Tests" step removed in this commit.
-2. **FND-011** — Client/server page pairs in sync (Broken). Run `npm run pages:check`; for each differing pair decide which copy is newer (admin.html and vision-panel.html first), copy it to both places, then re-run until clean.
+2. **FND-011** — Client/server page pairs in sync (In progress). Run `npm run pages:check`; for each differing pair decide which copy is newer (admin.html and vision-panel.html first), copy it to both places, then re-run until clean.
 3. **FND-008** — Safe deploy script (In progress). Keep the branch version when merging.
 4. **LRN-017** — Real-user question set (>=200) (Blocked). Collect, label, split into dev and frozen.
 5. **SEC-013** — Prompt-injection red-team set (Not started). Fixtures and a runner.

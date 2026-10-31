@@ -18,8 +18,8 @@ Filenames starting with `proposed:` do not exist yet.
 | Status | Tasks |
 |---|---|
 | Verified | 13 |
-| In progress | 66 |
-| Broken | 1 |
+| In progress | 67 |
+| Broken | 0 |
 | Not started | 66 |
 | Research | 15 |
 | Blocked | 6 |
@@ -47,7 +47,7 @@ Filenames starting with `proposed:` do not exist yet.
 | FND-008 | Safe deploy script | In progress | Critical | S | FND-005 |
 | FND-009 | Dependency vulnerabilities | In progress | High | M | - |
 | FND-010 | Performance and cost baseline | In progress | High | M | FND-005 |
-| FND-011 | Client/server page pairs in sync | Broken | Critical | M | FND-005 |
+| FND-011 | Client/server page pairs in sync | In progress | Critical | M | FND-005 |
 | FND-012 | One-off scripts review | Not started | Low | S | - |
 | FND-013 | Versioned database migrations | Not started | High | M | - |
 | FND-014 | Production state verification | Blocked | High | S | owner access |
@@ -236,14 +236,14 @@ Filenames starting with `proposed:` do not exist yet.
 
 - **Phase:** Part 1 · Foundation and existing-system audit
 - **Description:** fix.cjs copies server/*.html over client/ on deploy; stale server copies would revert the live UI.
-- **Current status:** Broken
-- **Existing evidence:** [V-now] `cmp` on the 11 pairs fix.cjs copies: 3 identical (index, mcp-panel, zearn-living), 8 differ: admin (server 14.9 KB vs client 24.3 KB), vision-panel (35.1 vs 53.4 KB), zearn-home, command-center, network, notebook, zearn-console, zearn-monitor. In admin and vision-panel the client copy is much larger, so a deploy would replace it with the smaller server copy. index.html was fixed and is test-guarded on main c8fc950. [V-now] added `npm run pages:check` (read-only report), pagePairs.js with 6 tests, and a warning in fix.cjs before it overwrites a client page that is >5% larger. The reconciliation itself still needs the owner to decide which copy is newer for each pair.
+- **Current status:** In progress
+- **Existing evidence:** [V-now] `cmp` on the 11 pairs fix.cjs copies: 3 identical (index, mcp-panel, zearn-living), 8 differ: admin (server 14.9 KB vs client 24.3 KB), vision-panel (35.1 vs 53.4 KB), zearn-home, command-center, network, notebook, zearn-console, zearn-monitor. In admin and vision-panel the client copy is much larger, so a deploy would replace it with the smaller server copy. index.html was fixed and is test-guarded on main c8fc950. [V-now] added `npm run pages:check` (read-only report), pagePairs.js with 6 tests, and a warning in fix.cjs before it overwrites a client page that is >5% larger. 2026-10-31 [V-now]: reconciled admin.html and vision-panel.html (client copies held the diagnostics, gesture and OCR features; client is what the live site serves) and zearn-monitor.html (client only adds one line); tests/pageSync.test.js now keeps 6 pairs byte-identical and fails on any new drift. 5 pairs still differ and need owner review: network.html and notebook.html (server has one extra line each), command-center.html, zearn-console.html, zearn-home.html (both sides have unique lines).
 - **Dependencies:** FND-005
 - **Implementation:** Run `npm run pages:check`; for each differing pair decide which copy is newer (admin.html and vision-panel.html first), copy it to both places, then re-run until clean.
 - **Affected components:** server/*.html, client/*.html, server/fix.cjs
 - **Permissions:** Repository read/write on non-main branches. Merging to main triggers a production deploy, so it needs the owner.
 - **Tests:** tests/clientScript.test.js extended to every pair.
-- **Acceptance criteria:** Zero differing pairs or documented intentional ones.
+- **Acceptance criteria:** Zero differing pairs or documented intentional ones; the known-drift list in tests/pageSync.test.js is empty.
 - **Cost/resources:** Developer time; free CI minutes; throwaway local Postgres.
 - **Evidence (completion):** None yet. Record commits, test output and screenshots here when the task completes.
 - **Rollback:** Revert the commit or PR; each task lands as a small commit.

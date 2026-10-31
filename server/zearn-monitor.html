@@ -850,6 +850,7 @@ async function triggerLearn(topic = 'latest AI developments 2026') {
       body: JSON.stringify({ topic })
     });
     const d = await r.json();
+    if (!r.ok || d.accepted === false) throw new Error(d.error || d.status || `HTTP ${r.status}`);
     finishOrchTask(orchId, true);
     tlog('✅ ' + (d.message || 'Learning cycle started'), 'success');
   } catch(e) {
