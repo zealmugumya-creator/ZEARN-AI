@@ -60,6 +60,13 @@ import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
 import { createE2BProjectPreview } from './e2bProjectPreview.js';
+import { createBrainRuntime } from './brainRuntime.js';
+import { createBrainPlanner } from './brainPlanner.js';
+import { createBrainExecutor } from './brainExecutor.js';
+import { createBrainOrchestrator } from './brainOrchestrator.js';
+import { registerBrainRoutes } from './brainRoutes.js';
+import { createNeuralRouter } from './neuralRouter.js';
+import { ensureNeuralTables, loadGateCheckpoint, neuralLearningEnabled, recordNeuralOutcome } from './neuralOutcomes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -212,6 +219,55 @@ const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
 const e2bProjectRuntime = createE2BProjectRuntime({ logger: console });
 const e2bProjectPreviewRuntime = createE2BProjectPreview({ logger: console });
 const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime };
+const brainRuntime = createBrainRuntime({ env: process.env, adapters: projectRuntimeAdapters, logger: console });
+
+/**
+ * One brain per request, so the learned gate and the outcome log are always
+ * scoped to the verified owner. Routing is advisory: it names a preferred model
+ * and ZEARN's existing provider chain still decides what actually answers.
+ */
+async function createBrain({ ownerKey, projectId = null }) {
+  const learning = neuralLearningEnabled(process.env);
+  let checkpoint = null;
+  if (learning) {
+    try {
+      await ensureNeuralTables(query);
+      checkpoint = (await loadGateCheckpoint({ query, ownerKey }))?.checkpoint ?? null;
+    } catch (error) {
+      console.warn('[Brain] stored gate checkpoint unavailable; routing stays on the existing order:', error.message);
+    }
+  }
+  const router = createNeuralRouter({ checkpoint, env: process.env, logger: console });
+  const callModel = ({ messages, signal, purpose }) => callAI(
+    messages.filter(message => message.role === 'system').map(message => message.content).join('\n'),
+    [...messages].reverse().find(message => message.role === 'user')?.content ?? '',
+    messages.filter(message => message.role === 'assistant').map(message => ({ role: 'assistant', content: message.content })),
+    {
+      taskType: purpose === 'brain-plan' ? 'planning' : 'coding',
+      sessionId: `${ownerKey}:brain:${purpose}`,
+      temperature: purpose === 'brain-plan' ? 0.2 : 0.1,
+      signal,
+    }
+  );
+  return createBrainOrchestrator({
+    planner: createBrainPlanner({ callModel, logger: console }),
+    executor: createBrainExecutor({ callModel }),
+    runtime: brainRuntime,
+    router,
+    onOutcome: learning ? async (payload) => recordNeuralOutcome({
+      query,
+      ownerKey,
+      runId: payload.run?.id ?? null,
+      projectId,
+      goal: payload.run?.goal ?? payload.goal,
+      taskType: payload.run?.routing?.taskType ?? 'general',
+      expert: payload.model ?? 'unknown',
+      outcome: payload.verdict,
+      exitCode: payload.exitCode ?? null,
+      latencyMs: payload.latencyMs ?? null,
+    }) : null,
+  });
+}
 const app = express();
 
 app.use(cors({
@@ -1593,6 +1649,9 @@ registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIde
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
   previewRuntime: e2bProjectPreviewRuntime,
+});
+registerBrainRoutes(app, {
+  query, resolveIdentity: resolveConversationIdentity, createBrain, runtime: brainRuntime, env: process.env, logger: console,
 });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {

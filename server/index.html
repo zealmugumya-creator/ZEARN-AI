@@ -816,6 +816,17 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 /* Preview pane */
 .pv-frame{display:block;width:100%;height:min(58vh,620px);min-height:320px;border:1px solid var(--border);border-radius:var(--r-md);background:#fff}
 .pv-bar{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;margin-bottom:var(--s-2)}
+.brain-ask{display:block;width:100%;min-height:74px;padding:var(--s-3);background:var(--inset);border:1px solid var(--border-hi);border-radius:var(--r-sm);color:var(--text);font:400 var(--t-sm)/1.5 var(--font);resize:vertical}
+.brain-ask:focus{outline:none;border-color:rgb(var(--accent-rgb)/.45)}
+.brain-log{display:flex;flex-direction:column;gap:var(--s-2);margin-top:var(--s-3)}
+.brain-row{padding:var(--s-2) var(--s-3);border:1px solid var(--border);border-left:3px solid var(--hairline);border-radius:var(--r-sm);background:var(--surface)}
+.brain-row.ok{border-left-color:var(--ok)}
+.brain-row.warn{border-left-color:var(--warn)}
+.brain-row.danger{border-left-color:var(--danger)}
+.brain-row.info{border-left-color:var(--info)}
+.brain-row b{display:block;font-size:var(--t-2xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text3)}
+.brain-row span{display:block;font-size:var(--t-sm);line-height:1.5;color:var(--text2)}
+.brain-meta{font-family:var(--mono);font-size:var(--t-2xs);color:var(--text3);margin-top:3px;word-break:break-word}
 
 /* Settings rows */
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4);padding:var(--s-3) 0;border-bottom:1px solid var(--hairline)}
@@ -965,6 +976,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   <symbol id="i-files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h7l5 5v13H6zM13 3v5h5"/></symbol>
   <symbol id="i-preview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 6.5h.01M11 6.5h.01"/></symbol>
   <symbol id="i-ask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M12 7.7v4.1M10.2 13.1 7 15.9M13.8 13.1l3.2 2.8"/></symbol>
 </svg>
 
 <canvas id="bg"></canvas>
@@ -1152,6 +1164,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
       <button type="button" class="wp-tab" role="tab" id="tab-progress" aria-selected="true" aria-controls="pane-progress" onclick="selectPane('progress')"><svg><use href="#i-progress"/></svg>Progress</button>
       <button type="button" class="wp-tab" role="tab" id="tab-files" aria-selected="false" aria-controls="pane-files" onclick="selectPane('files')"><svg><use href="#i-files"/></svg>Files</button>
       <button type="button" class="wp-tab" role="tab" id="tab-preview" aria-selected="false" aria-controls="pane-preview" onclick="selectPane('preview')"><svg><use href="#i-preview"/></svg>Preview</button>
+      <button type="button" class="wp-tab" role="tab" id="tab-brain" aria-selected="false" aria-controls="pane-brain" onclick="selectPane('brain')"><svg><use href="#i-brain"/></svg>Brain</button>
     </div>
     <div class="wp-body">
       <div class="wp-pane" id="pane-progress" role="tabpanel" aria-labelledby="tab-progress">
@@ -1162,6 +1175,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
       </div>
       <div class="wp-pane" id="pane-files" role="tabpanel" aria-labelledby="tab-files" hidden></div>
       <div class="wp-pane" id="pane-preview" role="tabpanel" aria-labelledby="tab-preview" hidden></div>
+      <div class="wp-pane" id="pane-brain" role="tabpanel" aria-labelledby="tab-brain" hidden></div>
     </div>
   </aside>
 
@@ -3006,7 +3020,7 @@ async function zearnDownload(url, filename) {
    model configuration) the screen says so rather than pretending.
    ══════════════════════════════════════════════════════════════ */
 const VIEWS=['home','workspace','projects','agents','knowledge','models','tools','settings'];
-const PANES=['ask','progress','files','preview'];
+const PANES=['ask','progress','files','preview','brain'];
 const EVIDENCE_STAGES=[['planned','Planned'],['implemented','Implemented'],['tested','Tested'],['verified','Verified']];
 let activeView='workspace',activePane='progress',paneWidth=460,lastContentPane='progress';
 let evidence=[],evidencePaint=0,activePreview=null,routeLock=false,paneFiles=[];
@@ -3079,7 +3093,7 @@ document.addEventListener('pointerdown',ev=>{
 /* ── workpane tabs and resize ──────────────────────────────── */
 function markPanes(){
   PANES.forEach(n=>{const t=document.getElementById('tab-'+n);if(t)t.setAttribute('aria-selected',String(n===activePane))});
-  ['progress','files','preview'].forEach(n=>{const p=document.getElementById('pane-'+n);if(p)p.hidden=(n!==activePane)});
+  ['progress','files','preview','brain'].forEach(n=>{const p=document.getElementById('pane-'+n);if(p)p.hidden=(n!==activePane)});
 }
 function selectPane(name){
   if(!PANES.includes(name))return;
@@ -3093,6 +3107,7 @@ function selectPane(name){
   if(name==='progress')renderEvidence();
   if(name==='files')loadFilesPane();
   if(name==='preview')renderPreviewPane();
+  if(name==='brain')renderBrainPane();
   writeHash();
 }
 function toggleWorkpane(){
@@ -3420,6 +3435,283 @@ async function renderPreviewPane(){
     }catch(error){stop.disabled=false;stop.textContent='Retry stop';stop.title=String(error.message)}
   };
   host.append(frame);
+}
+
+/* ── Brain pane: drives /api/brain/* and prints only what the server sent ──
+   Every verdict, refusal and reason below is text the backend produced. No
+   branch here renders a success a check did not earn, and a run that is
+   stopped is reported as stopped.                                            */
+let brainStatus=null,brainStatusError='',brainStatusLoading=false,brainRun=null;
+let brainEvents=[],brainSummary=null,brainOutcomes=null,brainOutcomesError='';
+let brainTrainResult='',brainGoal='';
+const BRAIN_EVENT_CAP=200;
+
+function brainPill(text,tone){return mk('span','pill '+(tone||'muted'),text)}
+function brainList(value){
+  if(value==null)return '';
+  if(!Array.isArray(value))return String(value);
+  return value.map(item=>{
+    if(item==null)return '';
+    if(typeof item==='string')return item;
+    return String(item.path||item.id||item.command||item.name||JSON.stringify(item));
+  }).filter(Boolean).join(', ');
+}
+function brainRow(tone,label,text,meta){
+  const row=mk('div','brain-row'+(tone?' '+tone:''));
+  row.append(mk('b',null,label),mk('span',null,text||'—'));
+  if(meta)row.append(mk('div','brain-meta',meta));
+  return row;
+}
+function brainEventRow(ev){
+  const meta=ev.runId?('#'+String(ev.runId).slice(0,8)+' · '+ev.phase+' · '+(ev.elapsedMs||0)+' ms'):'';
+  switch(ev.type){
+    case 'intake':return brainRow('info','Goal',String(ev.goal||'').slice(0,400),(ev.filesAtStart||0)+' project file(s) supplied at the start');
+    case 'routing':return brainRow('info','Routing',String(ev.reason||'').slice(0,300),
+      String(ev.policy||'unknown')+' · model: '+(ev.model||'none chosen')+(ev.confidence==null?'':' · confidence '+ev.confidence));
+    case 'plan':return brainRow('info','Plan',String(ev.title||'').slice(0,200),
+      (ev.steps||0)+' step(s) · source: '+(ev.source||'unknown')+(ev.rationale?' · '+String(ev.rationale).slice(0,160):''));
+    case 'plan-rejected':return brainRow('danger','Plan refused',String(ev.reason||'').slice(0,500),((ev.attempts||[]).length)+' model attempt(s) — nothing was run');
+    case 'step':return brainRow('','Step',String(ev.intent||'').slice(0,260),String(ev.action||'')+' · '+String(ev.id||''));
+    case 'inspect':return brainRow('','Inspect',brainList(ev.findings).slice(0,400)||'No findings reported.',
+      (ev.missing&&ev.missing.length)?'missing: '+brainList(ev.missing):'nothing missing');
+    case 'write-rejected':return brainRow('danger','Write refused',String(ev.reason||'').slice(0,500),'step '+String(ev.id||''));
+    case 'written':return brainRow((ev.unexpected&&ev.unexpected.length)?'warn':'ok','Written',
+      brainList(ev.changed).slice(0,300)||(ev.notes?String(ev.notes).slice(0,200):'No files changed.'),
+      (ev.unexpected&&ev.unexpected.length)?'outside the plan: '+brainList(ev.unexpected):'all inside the planned paths');
+    case 'check':return brainRow(ev.verdict==='verified'?'ok':(ev.verdict==='failed'?'danger':'warn'),'Check',
+      String(ev.command||'')+' → '+(ev.verdict||'unknown')+' (exit '+(ev.exitCode==null?'none':ev.exitCode)+')',
+      ((ev.reasons&&ev.reasons.length)?brainList(ev.reasons).slice(0,300)+' · ':'')+(ev.provider||'no provider')+' · '+(ev.latencyMs||0)+' ms');
+    case 'repair':return brainRow('warn','Repair round '+(ev.round||''),'Attempted '+brainList(ev.changed).slice(0,220),String(ev.id||''));
+    case 'error':return brainRow('danger','Stream error',String(ev.reason||'').slice(0,500),'');
+    case 'phase':return ['completed','failed','blocked','cancelled'].includes(ev.phase)
+      ?brainRow(ev.phase==='completed'?'ok':(ev.phase==='cancelled'?'warn':'danger'),ev.phase.toUpperCase(),
+        String(ev.reason||'').slice(0,400)||(ev.phase==='completed'?'Claimed complete because a check above produced verified evidence.':'The run ended '+ev.phase+'.'),'')
+      :null;
+    default:return null;
+  }
+}
+function brainStatusBar(){
+  const bar=mk('div','pv-bar');
+  const s=brainStatus;
+  if(brainStatusLoading)bar.append(brainPill('Checking the brain…','info'));
+  else if(brainStatusError)bar.append(brainPill('Status unavailable','danger'));
+  else if(!s)bar.append(brainPill('Status not loaded','muted'));
+  else{
+    const ex=s.execution||{};
+    bar.append(brainPill(ex.executionEnabled?'Sandbox execution on':'Sandbox execution off',ex.executionEnabled?'ok':'warn'));
+    bar.append(brainPill(s.learning&&s.learning.enabled?'Learning on':'Learning off',s.learning&&s.learning.enabled?'ok':'warn'));
+    bar.append(brainPill(((s.learning&&s.learning.recordedOutcomes)||0)+' outcome(s)',((s.learning&&s.learning.recordedOutcomes)||0)>=((s.learning&&s.learning.trainingMinimum)||12)?'ok':'muted'));
+    bar.append(brainPill(((s.routing&&s.routing.experts)||[]).length+' routing experts','muted'));
+    bar.append(brainPill('Advisory only','info'));
+  }
+  const refresh=mk('button','mini-btn','Refresh status');refresh.type='button';
+  refresh.onclick=()=>loadBrainStatus();bar.append(refresh);
+  return bar;
+}
+function brainComposer(){
+  const card=mk('div','card');
+  card.append(mk('h3','card-title','Run the brain'));
+  card.append(mk('p','card-meta','Plans, writes files, then runs the plan\'s approved checks inside the isolated sandbox — never in this backend. A run is called completed only when a check exits 0.'));
+  const area=document.createElement('textarea');
+  area.className='brain-ask';area.rows=3;area.id='brain-goal';
+  area.setAttribute('aria-label','Goal for the brain run');
+  area.placeholder='e.g. Add a /health JSON endpoint and make npm test pass';
+  area.value=brainGoal;
+  area.oninput=()=>{brainGoal=area.value};
+  card.append(area);
+  const actions=mk('div','card-action');
+  const run=mk('button','mini-btn','Run');run.type='button';run.id='brain-run';
+  run.onclick=()=>startBrainRun(area.value);
+  const stop=mk('button','mini-btn','Stop');stop.type='button';stop.id='brain-stop';stop.hidden=true;
+  stop.onclick=()=>stopBrainRun();
+  actions.append(run,stop);
+  if(brainSummary){
+    const claim=brainSummary.claim||'';
+    const verdict=mk('div','notice'+(brainSummary.status==='completed'?' ok':(brainSummary.status==='failed'?' danger':' warn')));
+    verdict.append(mk('strong',null,'Last run: '+String(brainSummary.status)),document.createTextNode(' '+claim));
+    const detail=[];
+    if(brainSummary.planSteps!=null)detail.push(brainSummary.planSteps+' planned step(s)');
+    detail.push((brainSummary.checksRun||0)+' check(s), '+(brainSummary.checksVerified||0)+' verified');
+    if(brainSummary.repairRounds)detail.push(brainSummary.repairRounds+' repair round(s)');
+    detail.push(((brainSummary.elapsedMs||0)/1000).toFixed(1)+' s');
+    verdict.append(mk('div','brain-meta',detail.join(' · ')+(brainSummary.failureReason?' · '+String(brainSummary.failureReason).slice(0,240):'')));
+    card.append(verdict,actions);
+    return card;
+  }
+  card.append(actions);
+  return card;
+}
+function brainTools(){
+  const card=mk('div','card');
+  card.append(mk('h3','card-title','Recorded outcomes and the learned gate'));
+  card.append(mk('p','card-meta','Outcome rows are stored per owner with the goal redacted. Training only fits the gate that prefers a configured model — it never unlocks a provider.'));
+  const actions=mk('div','card-action');
+  const outcomes=mk('button','mini-btn','Load my outcomes');outcomes.type='button';
+  outcomes.onclick=()=>loadBrainOutcomes();
+  const train=mk('button','mini-btn','Train the gate');train.type='button';
+  train.onclick=()=>trainBrainGate();
+  const resume=mk('button','mini-btn','Train continuing the saved gate');resume.type='button';
+  resume.onclick=()=>trainBrainGate(true);
+  actions.append(outcomes,train,resume);
+  card.append(actions);
+  if(brainTrainResult)card.append(brainRow('info','Last training result',brainTrainResult));
+  if(brainOutcomesError)card.append(brainRow('danger','Outcomes could not be read',brainOutcomesError));
+  if(brainOutcomes){
+    if(!brainOutcomes.enabled){
+      card.append(brainRow('warn','Recording is off',String(brainOutcomes.reason||'No outcomes are recorded.')));
+    }else if(!brainOutcomes.outcomes.length){
+      card.append(brainRow('warn','No rows yet','This owner has no recorded outcomes. Run the brain with learning enabled first.'));
+    }else{
+      card.append(brainRow('','Outcomes',brainOutcomes.outcomes.length+' recorded row(s) for this owner, newest first'+(brainOutcomes.gateVersion?' · gate '+brainOutcomes.gateVersion:'')));
+      brainOutcomes.outcomes.slice(0,12).forEach(row=>{
+        card.append(brainRow(row.outcome==='verified'?'ok':(row.outcome==='failed'?'danger':'warn'),
+          String(row.expert||'unknown expert')+' · '+String(row.outcome),
+          String(row.goal||'(no goal text)').slice(0,180),
+          String(row.task_type||'?')+' · exit '+(row.exit_code==null?'none':row.exit_code)
+            +(row.latency_ms!=null?' · '+row.latency_ms+' ms':'')+' · '+ago(row.created_at)));
+      });
+    }
+  }
+  return card;
+}
+function brainGuarantees(){
+  const box=mk('div','brain-log');
+  (brainStatus&&Array.isArray(brainStatus.guarantees)?brainStatus.guarantees:[]).forEach(text=>{
+    box.append(brainRow('info','Guarantee',String(text)));
+  });
+  if(brainStatusError)box.append(brainRow('danger','Status request failed',brainStatusError));
+  if(brainStatus){
+    const lim=brainStatus.limits||{};
+    box.append(brainRow('','Limits in force','plan '+ (lim.maxPlanSteps||'?')+' steps · repair '+(lim.maxRepairRounds||'?')+' rounds · evidence '+(lim.maxEvidenceRecords||'?')+' records · wall clock '+Math.round((lim.maxWallClockMs||0)/60000)+' min · checks allowed: '+((brainStatus.execution&&brainStatus.execution.allowedCommands)||[]).join(', ')));
+  }
+  return box;
+}
+function brainLogHost(){
+  let host=document.getElementById('brain-log');
+  if(!host){host=mk('div','brain-log');host.id='brain-log';}
+  return host;
+}
+function renderBrainPane(){
+  const host=document.getElementById('pane-brain');if(!host)return;
+  host.replaceChildren();
+  host.append(brainStatusBar(),brainComposer(),brainTools(),brainGuarantees());
+  const log=brainLogHost();log.replaceChildren();
+  brainEvents.forEach(ev=>{const row=brainEventRow(ev);if(row)log.append(row)});
+  host.append(log);
+  paintBrainRunState();
+  if(!brainStatus&&!brainStatusError&&!brainStatusLoading)loadBrainStatus();
+}
+function appendBrainEvent(ev){
+  brainEvents.push(ev);
+  if(brainEvents.length>BRAIN_EVENT_CAP)brainEvents.splice(0,brainEvents.length-BRAIN_EVENT_CAP);
+  if(ev&&ev.type==='summary')brainSummary=ev.summary;
+  const host=document.getElementById('brain-log');
+  if(host&&activePane==='brain'){const row=brainEventRow(ev);if(row)host.append(row);host.parentElement.scrollTop=host.parentElement.scrollHeight;}
+}
+function paintBrainRunState(){
+  const run=document.getElementById('brain-run'),stop=document.getElementById('brain-stop');
+  if(run)run.disabled=!!brainRun;
+  if(stop){stop.hidden=!brainRun;if(run)run.textContent=brainRun?'Running…':'Run';}
+}
+function stopBrainRun(){
+  if(!brainRun)return;
+  brainRun.abort();
+}
+async function loadBrainStatus(){
+  brainStatusLoading=true;renderIfBrainActive();
+  try{
+    const d=await fetchJson(API+'/api/brain/status');
+    // An empty 200 body would otherwise render as confident "off / 0 experts" pills.
+    if(!d||typeof d!=='object'||!d.execution||!d.learning||!d.routing||!d.limits){
+      brainStatus=null;
+      brainStatusError='GET /api/brain/status answered 200 but without the execution/learning/routing/limits fields this pane reads, '+
+        'so no status is shown. The route may belong to an older deploy, or its response shape changed — nothing here is a real "off" reading.';
+    }else{
+      brainStatus=d;brainStatusError='';
+    }
+  }catch(error){
+    brainStatus=null;
+    brainStatusError='GET /api/brain/status failed: '+String(error&&error.message||error).slice(0,220)
+      +' — if this build is not deployed yet the route simply does not exist, and no run was started.';
+  }
+  brainStatusLoading=false;renderIfBrainActive();
+}
+function renderIfBrainActive(){if(activePane==='brain'&&document.getElementById('pane-brain'))renderBrainPane()}
+async function loadBrainOutcomes(){
+  brainOutcomes=null;brainOutcomesError='';renderIfBrainActive();
+  try{
+    const d=await fetchJson(API+'/api/brain/outcomes');
+    if(!d||typeof d!=='object'||typeof d.enabled!=='boolean'||!Array.isArray(d.outcomes)){
+      brainOutcomesError='GET /api/brain/outcomes answered 200 but without the enabled flag or an outcomes array, '+
+        'so nothing is shown — this is not a reading of "no outcomes recorded".';
+    }else brainOutcomes=d;
+  }catch(error){brainOutcomesError=String(error&&error.message||error).slice(0,240)}
+  renderIfBrainActive();
+}
+async function postBrainJson(path,body){
+  const r=await fetch(apiUrl(path),{method:'POST',headers:H(),body:JSON.stringify(body||{}),signal:AbortSignal.timeout(120000)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((d&&(d.error||d.message||d.reason))||('Request failed ('+r.status+')'));
+  return d;
+}
+async function trainBrainGate(resume){
+  brainTrainResult='Training…';renderIfBrainActive();
+  try{
+    const d=await postBrainJson('/api/brain/train',resume?{resume:true}:{});
+    if(!d.ok){brainTrainResult='Not trained: '+String(d.reason||'the server returned no reason.');renderIfBrainActive();return}
+    if(!d.metrics||typeof d.metrics!=='object'){brainTrainResult='The server reported ok:true but sent no metrics, so no training numbers are shown.';renderIfBrainActive();return}
+    const m=d.metrics||{},ds=d.dataset||{};
+    const experts=((brainStatus&&brainStatus.routing&&brainStatus.routing.experts)||[]).length;
+    const chance=experts?1/experts:null;
+    const holdout=m.holdout&&m.holdout.accuracy!=null?m.holdout.accuracy:null;
+    const parts=['Gate fitted on '+(m.examples||ds.training||0)+' example(s): train loss '+(m.loss==null?'?':m.loss)
+      +', holdout accuracy '+(holdout==null?'not measured':holdout)
+      +(ds.holdout?' over '+ds.holdout+' held-out row(s)':'')+'.'];
+    if(ds.skipped)parts.push(ds.skipped+' outcome row(s) were skipped because their expert is not in the roster or the row is unverified.');
+    if(d.saved===false)parts.push('The checkpoint could not be stored: '+String(d.saveError||'unknown')+'.');
+    if(holdout!=null&&chance!=null&&holdout<=chance)parts.push('That is no better than the '+chance.toFixed(2)+' chance level for '+experts+' experts, so this gate is not proven to generalise — routing stays advisory.');
+    brainTrainResult=parts.join(' ');
+  }catch(error){brainTrainResult='Refused: '+String(error&&error.message||error).slice(0,260)}
+  renderIfBrainActive();
+}
+async function startBrainRun(goal){
+  const text=String(goal||'').trim();
+  if(!text){appendBrainEvent({type:'error',reason:'Type a goal first — nothing was sent to the server.'});return}
+  if(text.length>8000){appendBrainEvent({type:'error',reason:'The goal is longer than 8000 characters, so the server would refuse it. Nothing was sent.'});return}
+  if(brainRun)return;
+  brainEvents=[];brainSummary=null;
+  renderIfBrainActive();
+  const controller=new AbortController();brainRun=controller;paintBrainRunState();
+  try{
+    const res=await fetch(apiUrl('/api/brain/runs'),{method:'POST',headers:H(),
+      body:JSON.stringify({goal:text,projectId:activeProjectId||undefined}),signal:controller.signal});
+    if(!res.ok||!res.body){
+      const d=await res.json().catch(()=>({}));
+      appendBrainEvent({type:'error',reason:(d&&(d.error||d.message))||('Request failed ('+res.status+')')});
+    }else{
+      const reader=res.body.getReader(),dec=new TextDecoder();
+      let buf='';
+      for(;;){
+        const{value,done}=await reader.read();if(done)break;
+        buf+=dec.decode(value,{stream:true});
+        const blocks=buf.split('\n\n');buf=blocks.pop()||'';
+        for(const blk of blocks){
+          if(blk.startsWith(':'))continue;
+          if(!blk.startsWith('data:'))continue;
+          const raw=blk.slice(5).trim();if(!raw||raw==='[DONE]')continue;
+          try{
+            appendBrainEvent(JSON.parse(raw));
+          }catch(_){}
+        }
+      }
+    }
+  }catch(error){
+    if(controller.signal.aborted)appendBrainEvent({type:'phase',phase:'cancelled',reason:'You stopped this run from the browser, so no check result was earned. The server closes the sandbox request when the connection drops.',runId:(brainEvents[0]||{}).runId,elapsedMs:0});
+    else appendBrainEvent({type:'error',reason:String(error&&error.message||error).slice(0,240)});
+  }finally{
+    brainRun=null;paintBrainRunState();
+    if(activePane==='brain')renderBrainPane();
+  }
 }
 
 /* ── Stage F/G: destination screens ───────────────────────────────────

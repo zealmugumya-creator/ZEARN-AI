@@ -1,0 +1,152 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
+ * The brain's HTTP surface. Everything is owner-scoped behind the same identity
+ * middleware the rest of the API uses, streams real events, and refuses to
+ * summarise a run as anything other than what its checks earned.
+ */
+
+import { BRAIN_LIMITS } from './brainState.js';
+import { buildExpertRoster } from './neuralRouter.js';
+import { ENCODER_DIM, ENCODER_NAME } from './neuralEncoder.js';
+import { GATE_VERSION } from './neuralGate.js';
+import {
+  ensureNeuralTables, listNeuralOutcomes, loadGateCheckpoint, neuralLearningEnabled,
+  summariseNeuralOutcomes, trainGateFromOutcomes,
+} from './neuralOutcomes.js';
+
+const MAX_GOAL_CHARS = 8000;
+
+function badRequest(res, message) {
+  return res.status(400).json({ error: message });
+}
+
+function readGoal(value) {
+  const goal = typeof value === 'string' ? value.trim() : '';
+  if (!goal) return { error: 'A goal is required.' };
+  if (goal.length > MAX_GOAL_CHARS) return { error: `The goal must be ${MAX_GOAL_CHARS} characters or fewer.` };
+  return { goal };
+}
+
+export function registerBrainRoutes(app, {
+  query, resolveIdentity, createBrain, runtime, env = process.env, logger = console,
+} = {}) {
+  if (!app || typeof app.get !== 'function' || typeof app.post !== 'function') throw new TypeError('Brain routes need an Express app.');
+  if (typeof resolveIdentity !== 'function') throw new TypeError('Brain routes need identity middleware.');
+  if (typeof createBrain !== 'function') throw new TypeError('Brain routes need a brain factory.');
+  if (!runtime || typeof runtime.status !== 'function') throw new TypeError('Brain routes need the sandbox runtime.');
+
+  app.get('/api/brain/status', resolveIdentity, async (_req, res) => {
+    const learning = neuralLearningEnabled(env);
+    let outcomes = { rows: 0, latest: null, byExpert: [] };
+    if (learning) {
+      try {
+        await ensureNeuralTables(query);
+        outcomes = await summariseNeuralOutcomes({ query, ownerKey: _req.conversationOwnerKey });
+      } catch (error) {
+        logger.warn('[Brain] outcome summary unavailable:', String(error?.message || error).slice(0, 200));
+      }
+    }
+    return res.json({
+      version: GATE_VERSION,
+      execution: runtime.status(),
+      learning: {
+        enabled: learning,
+        reason: learning ? 'Outcome recording is enabled; goal text is stored redacted for this owner only.'
+          : 'ZEARN_NEURAL_LEARNING_ENABLED is not set to true, so no outcomes are recorded and the gate cannot learn yet.',
+        recordedOutcomes: outcomes.rows,
+        latestOutcomeAt: outcomes.latest,
+        trainingMinimum: 12,
+      },
+      routing: { experts: buildExpertRoster(), encoderDim: ENCODER_DIM, advisoryOnly: true },
+      limits: BRAIN_LIMITS,
+      guarantees: [
+        'Generated code runs only in an opt-in isolated sandbox, never in this process.',
+        'A run is called completed only when a check exited 0; anything else is blocked, failed or unverified with its reason.',
+        'The learned gate can only choose providers that are configured and healthy right now.',
+      ],
+    });
+  });
+
+  app.post('/api/brain/runs', resolveIdentity, async (req, res) => {
+    const goal = readGoal(req.body?.goal);
+    if (goal.error) return badRequest(res, goal.error);
+    if (req.body?.files !== undefined && !Array.isArray(req.body.files)) return badRequest(res, 'files must be an array when supplied.');
+    const projectId = typeof req.body?.projectId === 'string' && req.body.projectId.trim() ? req.body.projectId.trim().slice(0, 100) : null;
+
+    let brain;
+    try {
+      brain = await createBrain({ ownerKey: req.conversationOwnerKey, projectId });
+    } catch (error) {
+      logger.warn('[Brain] run could not start:', String(error?.message || error).slice(0, 300));
+      return res.status(503).json({ error: `The brain could not start: ${String(error?.message || error).slice(0, 300)}` });
+    }
+
+    const controller = new AbortController();
+    req.on('close', () => controller.abort());
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(': hb\n\n'); }, 15000);
+
+    try {
+      for await (const event of brain.run({
+        goal: goal.goal,
+        projectId,
+        files: Array.isArray(req.body?.files) ? req.body.files.slice(0, 100) : [],
+        requestedProvider: typeof req.body?.provider === 'string' ? req.body.provider : 'auto',
+        signal: controller.signal,
+      })) {
+        if (res.writableEnded) break;
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
+      }
+    } catch (error) {
+      const reason = String(error?.message || error).slice(0, 500);
+      logger.warn('[Brain] run stream failed:', reason);
+      if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'error', reason })}\n\n`);
+    } finally {
+      clearInterval(heartbeat);
+      if (!res.writableEnded) res.end();
+    }
+    return undefined;
+  });
+
+  app.get('/api/brain/outcomes', resolveIdentity, async (_req, res) => {
+    if (!neuralLearningEnabled(env)) {
+      return res.json({ enabled: false, outcomes: [], reason: 'ZEARN_NEURAL_LEARNING_ENABLED is not true, so no outcomes exist.' });
+    }
+    try {
+      await ensureNeuralTables(query);
+      const outcomes = await listNeuralOutcomes({ query, ownerKey: _req.conversationOwnerKey, limit: 100 });
+      return res.json({ enabled: true, outcomes, gateVersion: GATE_VERSION });
+    } catch (error) {
+      return res.status(500).json({ enabled: true, outcomes: [], error: `Outcomes could not be read: ${String(error?.message || error).slice(0, 200)}` });
+    }
+  });
+
+  app.post('/api/brain/train', resolveIdentity, async (req, res) => {
+    if (!neuralLearningEnabled(env)) {
+      return res.status(409).json({ ok: false, reason: 'Learning is disabled, so there is nothing to train on. Set ZEARN_NEURAL_LEARNING_ENABLED=true to start recording outcomes.' });
+    }
+    try {
+      await ensureNeuralTables(query);
+      const ownerKey = req.conversationOwnerKey;
+      const resume = req.body?.resume === true;
+      const previous = resume ? await loadGateCheckpoint({ query, ownerKey }) : null;
+      const result = await trainGateFromOutcomes({
+        query,
+        ownerKey,
+        experts: buildExpertRoster(),
+        inputDim: ENCODER_DIM,
+        checkpoint: previous?.checkpoint ?? null,
+      });
+      return res.status(result.ok ? 200 : 409).json({ ...result, gateVersion: GATE_VERSION, encoder: ENCODER_NAME });
+    } catch (error) {
+      return res.status(500).json({ ok: false, reason: `Training failed: ${String(error?.message || error).slice(0, 300)}` });
+    }
+  });
+}

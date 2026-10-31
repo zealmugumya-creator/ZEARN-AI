@@ -9,7 +9,7 @@
 // SW_VERSION is rewritten on every build — by vite.config.js in the client
 // publish job and by fix.cjs in the server job — so a new shell is never
 // served from an old cache.
-const SW_VERSION = 'zearn-v5-phoneside1';
+const SW_VERSION = 'zearn-v5-brain1';
 const CACHE_NAME = SW_VERSION;
 
 // ── Install: skip waiting immediately so new SW activates right away ──
