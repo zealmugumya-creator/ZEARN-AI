@@ -42,13 +42,16 @@ export function keywordBaseline(task, experts) {
   return experts.includes('fast') ? 'fast' : experts[0];
 }
 
-export function trainRouter(rows, { experts = DEFAULT_EXPERTS, encoder = createHashingEncoder(), hiddenDim = 64, epochs = 120, lr = 0.01, seed = 1337, valFraction = 0.25 } = {}) {
+export function trainRouter(rows, { experts = DEFAULT_EXPERTS, encoder = createHashingEncoder(), hiddenDim = 64, epochs = 120, lr = 0.01, seed = 1337, valFraction = 0.25, testFraction = 0 } = {}) {
   const names = experts.map(e => e.name);
   const unknown = [...new Set(rows.map(r => r.expert))].filter(n => !names.includes(n));
   if (unknown.length) throw new Error(`Dataset has unknown experts: ${unknown.join(', ')}`);
   if (rows.length < names.length * 4) throw new Error('Too few training examples (need at least 4 per expert).');
 
-  const { train, val } = stratifiedSplit(rows, valFraction);
+  // Optional untouched test set: early stopping selects on `val`, so only `test` gives an unbiased estimate.
+  const outer = testFraction > 0 ? stratifiedSplit(rows, testFraction, seed + 1) : { train: rows, val: [] };
+  const test = outer.val;
+  const { train, val } = stratifiedSplit(outer.train, valFraction);
   const enc = set => set.map(r => encoder.encode(r.task));
   const lab = set => set.map(r => names.indexOf(r.expert));
   const model = new MLP({ inputDim: encoder.dim, hiddenDim, outputDim: names.length, seed });
@@ -64,5 +67,11 @@ export function trainRouter(rows, { experts = DEFAULT_EXPERTS, encoder = createH
     baselines: { majorityClass: acc(val, () => majority), keywordHeuristic: acc(val, t => keywordBaseline(t, names)) },
     epochsRun: fit.history.length,
   };
+  if (test.length) {
+    const correct = test.filter(r => names[argmax(model.predict(encoder.encode(r.task)))] === r.expert).length;
+    metrics.test = { size: test.length, correct, accuracy: correct / test.length, majorityClass: acc(test, () => majority), keywordHeuristic: acc(test, t => keywordBaseline(t, names)) };
+  }
   return { model, metrics, artifact: { version: 1, encoder: encoder.name, experts: names, trainedAt: new Date().toISOString(), metrics, model: model.toJSON() } };
 }
+
+function argmax(p) { let a = 0; for (let k = 1; k < p.length; k++) if (p[k] > p[a]) a = k; return a; }

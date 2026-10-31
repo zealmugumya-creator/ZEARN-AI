@@ -9,11 +9,15 @@
  */
 import { createBrain } from './brain/orchestrator.js';
 import { validateProjectRuntimeFiles } from './e2bProjectRuntime.js';
+import { classifyTask } from './taskRouter.js';
+import { createOutcomeLog } from './cognition/outcomeLog.js';
+import { forecastFor } from './cognition/capabilityLedger.js';
+import { buildSelfReport } from './cognition/selfReport.js';
 
 const MAX_TASK_CHARS = 4000;
 
 export function registerBrainRoutes(app, {
-  resolveIdentity, env = process.env, createSandbox, llmCall, router = null, memory = null, maxConcurrent = 1,
+  resolveIdentity, env = process.env, createSandbox, llmCall, router = null, memory = null, maxConcurrent = 1, outcomes = createOutcomeLog(),
 } = {}) {
   if (!app || typeof resolveIdentity !== 'function') throw new TypeError('Brain routes require an app and identity middleware.');
   let active = 0;
@@ -27,6 +31,9 @@ export function registerBrainRoutes(app, {
     maxConcurrent,
     note: 'Generated code runs only inside an isolated sandbox; completion requires passing build/test evidence.',
   }));
+
+  // Read-only self-knowledge: measured capabilities and forecast accuracy. No task text is returned.
+  app.get('/api/brain/self', resolveIdentity, (_req, res) => res.json(buildSelfReport(outcomes.all())));
 
   app.post('/api/brain/runs', resolveIdentity, async (req, res) => {
     if (!enabled()) return res.status(503).json({ error: 'The ZEARN brain is disabled. Set ZEARN_BRAIN_ENABLED=true to opt in.' });
@@ -47,7 +54,13 @@ export function registerBrainRoutes(app, {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     try {
       const routing = router ? router.route(task) : null;
-      const brain = createBrain({ llmCall, sandbox: createSandbox(), memory, seedFiles });
+      const capability = classifyTask(task);
+      const all = outcomes.all();
+      const forecast = forecastFor(all, capability); // recorded BEFORE the attempt so it can be scored honestly
+      const brain = createBrain({
+        llmCall, sandbox: createSandbox(), memory, seedFiles,
+        onOutcome: ({ success, repairs }) => outcomes.record({ capability, expert: routing?.selected ?? null, task: env.ZEARN_BRAIN_LOG_TASKS === 'true' ? task : '', success, forecast, repairs }),
+      });
       for await (const event of brain.run(task, { signal: abort.signal, routing })) {
         if (res.writableEnded) break;
         res.write(`data: ${JSON.stringify(event)}\n\n`);

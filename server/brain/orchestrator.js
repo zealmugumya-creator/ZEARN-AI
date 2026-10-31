@@ -13,7 +13,7 @@ import { verify, failureSignature } from './verifier.js';
 
 const CHECK_KINDS = new Set(['install', 'build', 'test']);
 
-export function createBrain({ llmCall, sandbox, approve = null, memory = null, limits = {}, seedFiles = [] } = {}) {
+export function createBrain({ llmCall, sandbox, approve = null, memory = null, limits = {}, seedFiles = [], onOutcome = null } = {}) {
   if (typeof llmCall !== 'function') throw new TypeError('llmCall is required.');
   if (!sandbox) throw new TypeError('sandbox is required.');
 
@@ -80,10 +80,12 @@ export function createBrain({ llmCall, sandbox, approve = null, memory = null, l
         state.phase = Phase.DONE;
         state.report = buildReport(state);
         memory?.record({ task: state.task, outcome: 'passed', repairs: state.repairAttempts });
+        onOutcome?.({ success: true, repairs: state.repairAttempts });
         yield emit('completed', { report: state.report, changedFiles: changedFiles(state), routing: state.routing, llmCalls: state.llmCalls });
       } else {
         state.phase = Phase.FAILED;
         memory?.record({ task: state.task, outcome: 'failed', failure: evidence.failures[0], repairs: state.repairAttempts });
+        onOutcome?.({ success: false, repairs: state.repairAttempts });
         yield emit('failed', {
           reason: overDeadline() ? 'deadline exceeded' : state.repairAttempts >= state.limits.maxRepairAttempts ? 'repair budget exhausted' : 'unrecoverable verification failure',
           failures: evidence.failures, changedFiles: changedFiles(state), llmCalls: state.llmCalls,
