@@ -321,3 +321,26 @@ chance level for the live roster.
 Until `ZEARN_PROJECT_EXECUTION_ENABLED` is set, the Brain pane still loads
 status, guarantees and limits and still refuses a run with the server's own
 reason; it does not pretend a run happened.
+
+## 9. What shipped, and how it was read back [measured on the deployment]
+
+Merge commit `bbaf0ed` (parents `c8c9ecd` and `f3880fe`) was pushed to `main`,
+which is what deploys. Read back from the running services, not inferred:
+
+- `GET https://zearn-backend.onrender.com/health` →
+  `revision: "bbaf0ed598b6260347f99d8481ec3d9e44a00776"`, `status: healthy`,
+  `db: ok`, `node: v20.20.2`. So the deployed backend process is this merge.
+- `GET https://zearn-frontend.pages.dev/` → 296,904 bytes whose md5
+  (`cc60614328f547d37d8d81f992537457`) equals the md5 of the local
+  `client/index.html`, and `/sw.js` reports `SW_VERSION = 'zearn-v5-brainmerge1'`.
+  The pane shipped, and it is the same bytes that were exercised in the browser
+  against the harness in §6b.
+- Not proven by these reads: an authenticated call to `/api/brain/*` on
+  production. Every `/api/*` path on the deployed backend currently answers
+  `401 {"error":"Login required"}` — including a path that does not exist — so
+  401 confirms the guard, not the route. The brain endpoints are proven to exist
+  by the suite and by the harness that mounts the same `registerBrainRoutes`; a
+  signed-in production reading is still owed.
+- GitHub Actions status could not be read from this machine (`gh` is not
+  authenticated here), so the CI verdict is unobserved; the Render `revision`
+  field is the authoritative evidence that the merge is what is running.
