@@ -292,7 +292,7 @@ function renderAIProviders(data){
   if(rows.some(p=>p.id===selected&&p.configured))aiProviderSelect.value=selected;
   const body=document.getElementById('ai-providers');
   body.replaceChildren();
-  if(!rows.length){body.innerHTML='<tr><td colspan="6">No providers configured.</td></tr>';return;}
+  if(!rows.length)body.innerHTML='<tr><td colspan="6">No providers configured.</td></tr>';
   for(const p of rows){
     const test=p.lastTest;
     const stateLabels={
@@ -313,6 +313,13 @@ function renderAIProviders(data){
       const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
     }
     body.appendChild(tr);
+  }
+  const unsupported=Array.isArray(data.unsupportedCredentials)?data.unsupportedCredentials:[];
+  for(const item of unsupported){
+    const tr=document.createElement('tr');
+    const td=document.createElement('td');td.colSpan=6;
+    td.textContent=`${item.name} key detected (${item.env}) but unavailable for chat: ${item.reason}`;
+    tr.appendChild(td);body.appendChild(tr);
   }
 }
 async function loadAIDiagnostics(){

@@ -21,7 +21,7 @@ Add at least one provider on Render → `zearn-backend` → Environment. Names r
 | Groq | `GROQ_API_KEY` or `GROQ_API_KEY_1` … `GROQ_API_KEY_4` |
 | OpenAI | `OPENAI_API_KEY` |
 | Anthropic | `ANTHROPIC_API_KEY` |
-| Grok | `GROK_API_KEY` |
+| Grok | `GROK_API_KEY` or `XAI_API_KEY` (xAI documents the latter name) |
 | Mistral | `MISTRAL_API_KEY` |
 | Together | `TOGETHER_API_KEY` |
 | Cohere | `COHERE_API_KEY` |
@@ -29,6 +29,8 @@ Add at least one provider on Render → `zearn-backend` → Environment. Names r
 | Local Ollama gateway | `LOCAL_LLM_URL`, `LOCAL_LLM_MODEL`; `LOCAL_LLM_KEY` when the gateway requires bearer auth |
 
 Model identifiers may be overridden with the corresponding `<PROVIDER>_MODEL` or task-specific variables shown in `server/.env.example`. A key being present is not proof of usable inference; run one provider-pinned check in Admin → AI Provider Diagnostics and inspect its safe category. Hosted-provider checks can be billable. Do not share the admin token or provider values.
+
+Cursor is not a model provider. The backend detects `CURSOR_API_KEY` only so Admin diagnostics can report it: Cursor's public APIs are team/admin, analytics, Bugbot and Cloud Agents APIs, and Cursor documents that they are not a standalone model-inference or chat-completions API. ZEARN does not route chat to Cursor and does not invent an endpoint.
 
 For a deployed backend, `LOCAL_LLM_URL=http://localhost:11434/v1` points back to Render, not the owner's PC. A PC model needs a protected reachable endpoint. Never expose Ollama's port 11434 directly.
 

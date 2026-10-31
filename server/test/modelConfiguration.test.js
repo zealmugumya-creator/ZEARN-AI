@@ -3,14 +3,14 @@
 /** @test-environment node */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callAI, getProviderStatus, getProviderConfigurationError } from '../aiProviders.js';
+import { callAI, getProviderStatus, getProviderConfigurationError, getUnsupportedCredentials } from '../aiProviders.js';
 
 const providerEnvNames = [
   'LOCAL_LLM_URL', 'LOCAL_LLM_MODEL', 'LOCAL_LLM_KEY', 'LOCAL_VISION_MODEL',
   'CUSTOM_LLM_BASE_URL', 'CUSTOM_LLM_KEY', 'CUSTOM_LLM_MODEL', 'CUSTOM_LLM_MODEL_VISION',
-  'OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GROK_API_KEY',
+  'OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GROK_API_KEY', 'XAI_API_KEY',
   'MISTRAL_API_KEY', 'TOGETHER_API_KEY', 'COHERE_API_KEY', 'GROQ_API_KEY',
-  'GEMINI_API_KEY', 'AI_ROUTING_STRATEGY',
+  'GEMINI_API_KEY', 'AI_ROUTING_STRATEGY', 'CURSOR_API_KEY',
   ...Array.from({ length: 4 }, (_, i) => `GROQ_API_KEY_${i + 1}`),
   ...Array.from({ length: 7 }, (_, i) => `GEMINI_API_KEY_${i + 1}`),
 ];
@@ -88,5 +88,35 @@ test('provider defaults use the current Gemini Flash endpoint without calling a 
     const provider = getProviderStatus().find(item => item.id === 'gemini');
     assert.equal(provider?.configured, true);
     assert.equal(provider?.model, 'gemini-3.6-flash');
+  });
+});
+
+test('the xAI credential is accepted under either documented variable name', async () => {
+  const sentinel = 'xai-secret-must-not-be-returned';
+  for (const env of [{ XAI_API_KEY: sentinel }, { GROK_API_KEY: sentinel }]) {
+    await withProviderEnv(env, async () => {
+      const provider = getProviderStatus().find(item => item.id === 'grok');
+      assert.equal(provider?.configured, true);
+      assert.ok(provider.requiredEnv.includes('XAI_API_KEY'));
+      assert.equal(JSON.stringify(provider).includes(sentinel), false);
+    });
+  }
+});
+
+test('a Cursor key is reported as detected but never routed as a chat provider', async () => {
+  await withProviderEnv({}, async () => {
+    assert.deepEqual(getUnsupportedCredentials(), []);
+    assert.equal(getProviderStatus().some(item => item.id === 'cursor'), false);
+  });
+  const sentinel = 'cursor-secret-must-not-be-returned';
+  await withProviderEnv({ CURSOR_API_KEY: sentinel }, async () => {
+    const notes = getUnsupportedCredentials();
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].env, 'CURSOR_API_KEY');
+    assert.equal(notes[0].configured, true);
+    assert.equal(notes[0].usableForChat, false);
+    assert.match(notes[0].reason, /not a standalone model-inference or chat-completions API/i);
+    assert.equal(JSON.stringify(notes).includes(sentinel), false);
+    assert.equal(getProviderStatus().some(item => item.id === 'cursor'), false);
   });
 });
