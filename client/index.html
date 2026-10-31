@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"/>
 <meta name="theme-color" content="#070c14"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="ZEARN AI"/>
@@ -113,7 +113,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 @keyframes fade-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 
 /* ── MAIN APP ── */
-#app{position:fixed;inset:0;z-index:10;display:flex;opacity:0;transition:opacity .5s;pointer-events:none}
+/* --app-h is kept in sync with visualViewport by syncAppViewport(). On iOS the
+   layout viewport ignores the software keyboard, so anchoring the shell to 100%
+   put the composer underneath it. dvh covers the no-JS case. */
+#app{position:fixed;inset:0;height:var(--app-h,100dvh);z-index:10;display:flex;opacity:0;transition:opacity .5s;pointer-events:none}
 #app.show{opacity:1;pointer-events:all}
 
 /* ── SIDEBAR ── */
@@ -149,7 +152,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 #main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
 
 /* ── TOPBAR ── */
-#topbar{height:52px;padding:0 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--chrome);backdrop-filter:blur(12px)}
+#topbar{height:calc(52px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 14px 0;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--chrome);backdrop-filter:blur(12px)}
 .menu-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border-hi);background:transparent;color:var(--text2);font-size:18px;cursor:pointer;display:none;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
 .menu-btn:hover{background:rgb(var(--accent-rgb)/.08);color:var(--cyan)}
 .tb-title{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cyan);flex:1;letter-spacing:.04em}
@@ -255,7 +258,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 @keyframes tdot{0%,60%,100%{transform:scale(1);opacity:.4}30%{transform:scale(1.4);opacity:1}}
 
 /* ── INPUT BAR ── */
-#inputbar{padding:10px 12px;border-top:1px solid var(--border);background:var(--chrome);backdrop-filter:blur(12px);flex-shrink:0}
+#inputbar{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--chrome);backdrop-filter:blur(12px);flex-shrink:0}
 .input-row{display:flex;gap:8px;align-items:flex-end;background:var(--surface2);border:1px solid var(--border-hi);border-radius:20px;padding:8px 10px;transition:border .2s;max-width:760px;margin:0 auto}
 .input-row:focus-within{border-color:rgb(var(--accent-rgb)/.35)}
 .input-extra{display:flex;gap:4px;align-items:center;flex-shrink:0}
@@ -311,13 +314,18 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .mon-resp{font-size:12px;color:var(--text2);line-height:1.6;min-height:40px;background:var(--inset);border-radius:8px;padding:10px;margin-top:4px}
 .mon-chat-row{display:flex;gap:6px}
 
-/* ── MOBILE ── */
-@media(max-width:700px){
-  #sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);width:80vw;max-width:280px}
+/* ── MOBILE / TABLET ── */
+/* Below 900px the conversation gets the full width and the project list moves
+   into the drawer. A 260px sidebar beside a portrait tablet left too little
+   room for the top bar's own controls. */
+@media(max-width:900px){
+  #sidebar{position:fixed;top:0;left:0;bottom:var(--rail-h,56px);transform:translateX(-100%);width:80vw;max-width:280px}
   #sidebar.open{transform:none}
   #sidebar-overlay.show{display:block}
   .sb-close{display:flex}
   .menu-btn{display:flex}
+}
+@media(max-width:700px){
   #topbar{padding:0 10px;gap:8px}
   .tb-title{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb-build-btn{height:32px;padding:0 9px;font-size:var(--t-2xs)}
@@ -716,6 +724,10 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .wp-tabs{display:flex;gap:2px;padding:var(--s-2);border-bottom:1px solid var(--border);background:var(--chrome);flex-shrink:0}
 .wp-tab{flex:1;min-height:32px;padding:6px 4px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text3);font:600 var(--t-2xs)/1.2 var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
 .wp-tab svg{width:14px;height:14px}
+/* Below 900px the pane covers the screen, so it carries its own navigation
+   button; it is hidden on desktop where the rail is already visible. */
+.wp-menu{display:none;flex:0 0 auto;min-width:44px;min-height:44px;align-items:center;justify-content:center;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text2);font-size:18px;cursor:pointer}
+.wp-menu:hover{background:var(--hover);color:var(--text)}
 .wp-tab:hover{background:var(--hover);color:var(--text2)}
 .wp-tab[aria-selected="true"]{background:rgb(var(--accent-rgb)/.12);color:var(--accent)}
 /* The selected item sits on a tinted chip, so the lighter theme needs the
@@ -864,32 +876,66 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   #app{--workpane-w:360px}
 }
 @media(max-width:900px){
-  #nav-rail{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;flex:0 0 auto;height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:2px;padding:0 var(--s-2);border-right:0;border-top:1px solid var(--border);overflow-x:auto;z-index:120}
+  /* One full-height surface at a time. The bottom rail is the destination
+     navigation; the workspace pane is selected by its own tab strip and takes
+     the whole canvas, instead of floating over the composer as a 62% sheet. */
+  #app{--rail-h:calc(56px + env(safe-area-inset-bottom,0px));padding-bottom:var(--rail-h)}
+  #nav-rail{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;flex:0 0 auto;height:var(--rail-h);flex-direction:row;align-items:center;justify-content:flex-start;gap:2px;padding:0 var(--s-2) env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--border);overflow-x:auto;z-index:120}
   .rail-brand,.rail-sep{display:none}
   .rail-foot{display:flex;flex-direction:row;margin-top:0;padding-top:0}
   .rail-btn{width:auto;min-width:60px;min-height:52px;flex:0 0 auto}
-  #app{padding-bottom:56px}
   #pane-split{display:none}
-  #workpane{position:fixed;inset:auto 0 56px 0;width:auto;flex:none;height:min(62%,480px);z-index:119;border-left:0;border-top:1px solid var(--border)}
-  #app[data-pane="ask"] #workpane{display:flex}
-  #app[data-pane="ask"] .wp-body{display:none}
+  #workpane{position:fixed;inset:0 0 var(--rail-h) 0;width:auto;flex:none;height:auto;z-index:119;border-left:0}
+  #app:not([data-pane="ask"])[data-view="workspace"] #workpane{display:flex}
   #app:not([data-pane="ask"])[data-view="workspace"] #main{display:none}
   #main{min-width:0}
+  .wp-tabs{padding-top:calc(var(--s-2) + env(safe-area-inset-top,0px))}
+  .wp-body{padding-bottom:calc(var(--s-3) + env(safe-area-inset-bottom,0px))}
+  .wp-menu{display:flex}
+  .screen-head{padding-top:calc(var(--s-4) + env(safe-area-inset-top,0px))}
+  /* While the software keyboard is open the rail sits behind it. Give its
+     56px back to the composer and pane instead of leaving a dead band. */
+  html.kb-open #app{padding-bottom:0}
+  html.kb-open #nav-rail{display:none}
+  html.kb-open #workpane{inset:0 0 0 0}
 }
 /* Phones: eight destinations must fit the bottom bar without scrolling, so the
    rail goes icon-only (aria-label still names each one) and shares the width. */
 @media(max-width:560px){
-  #nav-rail{gap:0;justify-content:space-between;overflow-x:hidden}
-  .rail-btn{flex:1 1 0;min-width:0;max-width:48px;gap:0;padding:5px 0;font-size:0}
+  /* Eight destinations across 320px: 40px per target once the rail's side
+     padding is removed. Hiding destinations would break the eight-destination
+     rule, so 40px is the honest floor at the narrowest supported width. */
+  #nav-rail{gap:0;justify-content:space-between;overflow-x:hidden;padding:0 0 env(safe-area-inset-bottom,0px)}
+  .rail-btn{flex:1 1 0;min-width:40px;max-width:48px;gap:0;padding:5px 0;font-size:0}
   .rail-btn svg{width:22px;height:22px}
   .rail-foot{flex:1 1 0;max-width:48px}
   .rail-foot .rail-btn{width:100%;max-width:none}
 }
 @media(max-width:700px){
-  #sidebar{position:fixed;top:0;bottom:56px;left:0;z-index:130;transform:translateX(-100%);box-shadow:none}
+  #sidebar{position:fixed;top:0;bottom:var(--rail-h,56px);left:0;z-index:130;transform:translateX(-100%);box-shadow:none}
   #sidebar.open{transform:translateX(0)}
   .screen-head{padding:var(--s-4) var(--s-4) var(--s-2)}
   .screen-body{padding:var(--s-4) var(--s-4) var(--s-8)}
+}
+/* Touch devices need a 44px floor; the desktop shell was sized for a mouse. */
+@media (pointer:coarse){
+  .wp-tab{min-height:44px}
+  .send-btn{width:44px;height:44px}
+  .icon-btn{width:44px;height:44px}
+  .tb-btn{min-height:40px}
+  .tb-build-btn{min-height:40px}
+}
+@media(max-width:560px){
+  #pane-toggle{width:40px;padding:0;font-size:0;justify-content:center}
+  #pane-toggle::before{content:"▤";font-size:15px}
+}
+/* At 320–380px the top bar cannot hold the build, pane and more controls with
+   readable labels. The build action stays available on Home and in the pane. */
+@media(max-width:380px){
+  .tb-build-btn{display:none}
+}
+@media(max-height:560px) and (max-width:900px){
+  .av-inner{max-height:calc(var(--app-h,100dvh) - 16px);overflow:auto;padding:18px}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
@@ -1107,6 +1153,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 
   <aside id="workpane" aria-label="Project workspace">
     <div class="wp-tabs" role="tablist" aria-label="Workspace views">
+      <button type="button" class="wp-menu" aria-label="Open conversations and projects" onclick="openSidebar()">☰</button>
       <button type="button" class="wp-tab" role="tab" id="tab-ask" aria-selected="false" aria-controls="main" onclick="selectPane('ask')"><svg><use href="#i-ask"/></svg>Ask</button>
       <button type="button" class="wp-tab" role="tab" id="tab-progress" aria-selected="true" aria-controls="pane-progress" onclick="selectPane('progress')"><svg><use href="#i-progress"/></svg>Progress</button>
       <button type="button" class="wp-tab" role="tab" id="tab-files" aria-selected="false" aria-controls="pane-files" onclick="selectPane('files')"><svg><use href="#i-files"/></svg>Files</button>
@@ -2996,7 +3043,7 @@ function writeHash(){
   if(activeProjectId)q.set('project',activeProjectId);
   if(activeView==='workspace'){
     if(convId)q.set('conversation',convId);
-    if(activePane!=='progress')q.set('pane',activePane);
+    if(activePane)q.set('pane',activePane);
   }
   const s=q.toString(),next='#/'+activeView+(s?'?'+s:'');
   if(next!==location.hash)history.replaceState(null,'',next);
@@ -3969,8 +4016,28 @@ async function applyRoute(){
   syncContext();
 }
 
+/* iOS does not resize the layout viewport for the on-screen keyboard. Mirror the
+   visual viewport into --app-h so #app shrinks and the composer stays reachable.
+   Browsers that never fire visualViewport keep the CSS 100dvh value. */
+function syncAppViewport(){
+  const vv=window.visualViewport;
+  const height=Math.round(vv?vv.height:window.innerHeight);
+  if(height>0)document.documentElement.style.setProperty('--app-h',height+'px');
+  // A >120px difference is the keyboard, not a small window resize. The rail
+  // would be behind it, so the shell reclaims its height for the composer.
+  const keyboardOpen=!!vv&&window.innerHeight-height>120;
+  document.documentElement.classList.toggle('kb-open',keyboardOpen);
+}
+
 function bootShell(){
   const app=appEl();if(!app)return;
+  syncAppViewport();
+  window.addEventListener('resize',syncAppViewport);
+  window.addEventListener('orientationchange',()=>setTimeout(syncAppViewport,150));
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',syncAppViewport);
+    window.visualViewport.addEventListener('scroll',syncAppViewport);
+  }
   const savedDensity=localStorage.getItem('z_density');
   if(savedDensity==='simple'||savedDensity==='advanced')app.dataset.density=savedDensity;
   const savedWidth=parseInt(localStorage.getItem('z_workpane_w'),10);

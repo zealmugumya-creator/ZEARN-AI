@@ -472,8 +472,10 @@ test('the theme tokens keep text legible and the phone rail keeps all eight dest
   assert.match(mobile, /\.rail-foot\{display:flex;flex-direction:row/, 'Settings joins the bottom bar');
 
   const phone = css.slice(five, css.indexOf('@media(max-width:700px)', five));
-  assert.match(phone, /\.rail-btn\{flex:1 1 0;min-width:0;max-width:48px/,
-    'eight destinations share the phone width instead of overflowing it');
+  assert.match(phone, /#nav-rail\{gap:0;justify-content:space-between;overflow-x:hidden;padding:0 0 env\(safe-area-inset-bottom,0px\)\}/,
+    'the phone rail drops its side padding so the eight targets get the full width');
+  assert.match(phone, /\.rail-btn\{flex:1 1 0;min-width:40px;max-width:48px/,
+    'eight destinations share the phone width without dropping below the 40px floor at 320px');
   assert.match(phone, /\.rail-foot \.rail-btn\{width:100%/, 'the .rail-foot button grows to the same tap width');
 });
 
@@ -659,4 +661,33 @@ test('the build step cannot copy a stale page over the redesigned one', async ()
     assert.equal(served, source,
       `fix.cjs copies server/${name} over client/${name} on every deploy, so the two must be identical or the deploy silently reverts the UI`);
   }
+});
+
+test('the mobile shell keeps the composer above the keyboard and never floats an empty pane over it', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  assert.match(html, /<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"\/>/,
+    'the viewport opts into safe-area insets and keyboard-driven resizing');
+  assert.match(html, /#app\{position:fixed;inset:0;height:var\(--app-h,100dvh\)/,
+    'the shell is sized by --app-h instead of the layout viewport');
+  assert.match(html, /function syncAppViewport\(\)/,
+    'the visual viewport is mirrored into --app-h');
+  assert.match(html, /window\.visualViewport\.addEventListener\('resize',syncAppViewport\)/,
+    'opening and closing the keyboard resizes the shell');
+  assert.match(html, /keyboardOpen=!!vv&&window\.innerHeight-height>120/,
+    'a keyboard-sized viewport change is recognised');
+  assert.match(html, /html\.kb-open #nav-rail\{display:none\}/,
+    'the rail yields its height to the composer while typing');
+  assert.match(html, /#app\{--rail-h:calc\(56px \+ env\(safe-area-inset-bottom,0px\)\);padding-bottom:var\(--rail-h\)\}/,
+    'the rail and app reserve the home-indicator inset');
+  assert.match(html, /#workpane\{position:fixed;inset:0 0 var\(--rail-h\) 0;width:auto;flex:none;height:auto/,
+    'a data pane fills the canvas above the rail instead of covering the composer');
+  assert.doesNotMatch(html, /#app\[data-pane="ask"\] \.wp-body\{display:none\}/,
+    'Ask no longer mounts an empty pane body');
+  assert.doesNotMatch(html, /min\(62%,480px\)/,
+    'the old floating 62% sheet is removed');
+  assert.match(html, /class="wp-menu"/,
+    'the full-screen pane carries its own navigation button');
+  assert.match(html, /@media \(pointer:coarse\)\{[\s\S]*?\.wp-tab\{min-height:44px\}/,
+    'touch targets have a 44px floor');
 });
