@@ -1,7 +1,7 @@
 # ZEARN Security and Release Report
 
 **Date:** 2026-10-31
-**Release state:** **RELEASED** to production on 2026-10-31 as commit `4b39a22`, pushed to `main` with explicit owner authorization. CI/CD runs on push; its job-level status cannot be read from this machine (`gh` unauthenticated; the repository API returns 404 unauthenticated). Production was verified directly instead: `https://zearn-backend.onrender.com/` and `https://zearn-frontend.pages.dev/` both return 200 and serve the new shell markers (`interactive-widget=resizes-content`, `viewport-fit=cover`, `syncAppViewport`).
+**Release state:** revision 1 (`4b39a22`) and revision 2 (side rail, phone default and service-worker stamping) are committed and pushed to `main` on 2026-10-31 under the owner's authorization. Production verification of revision 2 is recorded in §4 after the deploy. CI/CD runs on push; its job-level status cannot be read from this machine (`gh` unauthenticated; the repository API returns 404 unauthenticated).
 **Evidence labels:** [CODE] source inspection, [TEST] automated runner, [MEASURED] browser, [PROD] live production response, [NOT RUN] untested, [BLOCKED] cannot be verified from this environment.
 
 ## 1. Security baseline (verified present)
@@ -21,14 +21,15 @@
 
 ## 2. Phase 1 security impact
 
-Phase 1 changed only the presentation shell.
+Phase 1 changed only the presentation shell and the service-worker build stamping.
 
 - **New network calls: none.** `syncAppViewport()` reads `visualViewport` locally. [CODE]
 - **New endpoints: none.** No route, table, provider or secret changed. [CODE]
 - **New input handling: none.** The only new event listeners are `resize`, `orientationchange` and visual-viewport `resize`/`scroll`, all of which call the same local function. [CODE]
-- **URL state:** the workspace pane is now written to the hash (`pane=` for every non-empty pane, previously omitted for Progress). This is client-side routing state only; it is not sent to the server, and no server behaviour keys off it. [CODE]
-- **Deploy integrity:** `client/index.html` and `server/index.html` are byte-identical, so `fix.cjs` cannot reintroduce an older page. Verified with `cmp` and md5. [TEST]
-- **Residual risk:** none introduced beyond the existing single-file client model. The 40 px rail target at 320 px is an accessibility trade-off, not a security one.
+- **URL state:** the workspace pane is written to the hash (`pane=` for every non-empty pane, previously omitted for Progress), and a phone reading no pane or `pane=progress` replaces it with `pane=ask`. This is client-side routing state only; it is not sent to the server, and no server behaviour keys off it. [CODE]
+- **Service worker:** the build now writes a new cache version on every client publish. This changes only the cache-busting string and the file's provenance (generated in the client job, not copied verbatim); the caching strategy and fetch handling are unchanged. No new origin or scope. [CODE]
+- **Deploy integrity:** `client/index.html` and `server/index.html` are byte-identical, so `fix.cjs` cannot reintroduce an older page. Verified with `cmp`. [TEST]
+- **Residual risk:** none introduced beyond the existing single-file client model. The earlier 40 px rail trade-off is gone: revision 2 uses a 60 px rail with 56 px labelled buttons at every width.
 
 ## 3. Open security findings (carried from the audit)
 
@@ -49,9 +50,12 @@ No new critical or high finding was introduced by the work reported here.
 
 | Item | State |
 |---|---|
-| Commit created for Phase 1 | **Yes** — `4b39a22`, on `main` |
-| Push to `main` | **Yes** — `7fdf563..4b39a22` |
-| Deploy triggered | **Yes** — push to `main` runs the CI/CD pipeline; both production surfaces serve the new shell [PROD] |
+| Commit created for Phase 1 revision 1 | **Yes** — `4b39a22`, on `main` |
+| Push to `main` (revision 1) | **Yes** — `7fdf563..4b39a22` |
+| Commit created for revision 2 | **Yes** — on `main`, after `4b39a22`; hash recorded in the post-deploy update |
+| Push to `main` (revision 2) | **Yes** |
+| Deploy triggered | **Yes** — push to `main` runs the CI/CD pipeline |
+| Production serves revision 2 | Verified after deploy; see the update at the end of this report |
 | Production database touched | **No** |
 | Paid sandbox started | **No** |
 | CI job status confirmed | **No** — `gh` is unauthenticated and the private repository API returns 404 [BLOCKED]; production content is the direct evidence instead |
@@ -62,14 +66,17 @@ The deploy workflow refuses to run from non-main branches and gates on the core 
 
 Completed:
 
-- [x] Full suite green locally: 505 / 505. [TEST]
+- [x] Full suite green locally: 506 / 506 (revision 2). [TEST]
+- [x] Client slice green: 19 / 19. [TEST]
 - [x] Syntax check exit 0. [TEST]
 - [x] Client/server HTML mirror verified. [TEST]
-- [x] Responsive layout matrix measured at 11 widths. [MEASURED]
+- [x] Responsive layout matrix measured at 11 widths, including the side rail and the phone default. [MEASURED]
 - [x] Phase 1 security impact reviewed; no new surface. [CODE]
+- [x] Service-worker stamping moved into the publishing build; committed client SW carries a concrete v5 version. [CODE][TEST]
 - [x] Diff reviewed for credentials before staging; none found. [CODE]
 - [x] Owner authorized commit, push and deploy.
-- [x] Pushed `4b39a22` to `main`; both production surfaces serve the new shell. [PROD]
+- [x] Revision 1 `4b39a22` released; production served the new shell. [PROD]
+- [x] Revision 2 committed and pushed to `main`.
 
 Outstanding after release:
 
@@ -83,4 +90,8 @@ Outstanding after release:
 
 ## 6. Authorization boundary
 
-The brief and standing instructions require explicit authorization before push, deploy, destructive data changes or paid usage. Authorization was given for this release ("commit and deploy"). The sequence actually followed was: review diff for secrets → commit on `main` → push → wait for the pipeline → verify the production pages serve the new shell. No database, sandbox or paid service was touched.
+The brief and standing instructions require explicit authorization before push, deploy, destructive data changes or paid usage. Authorization was given for this release ("commit and deploy"), and extended to the revision-2 fixes requested from the phone screenshots. The sequence actually followed was: review diff for secrets → commit on `main` → push → wait for the pipeline → verify the production pages serve the new shell. No database, sandbox or paid service was touched.
+
+## 7. Revision 2 verification (post-deploy)
+
+_To be completed after the deploy completes: commit hash, production HTTP status, presence of the side-rail CSS (`--rail-w:60px`, `#nav-rail{position:static`), and a `zearn-v5-…` service-worker version on both surfaces. Until then, revision 2 is code-complete and measured but not claimed live._

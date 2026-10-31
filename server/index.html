@@ -319,7 +319,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
    into the drawer. A 260px sidebar beside a portrait tablet left too little
    room for the top bar's own controls. */
 @media(max-width:900px){
-  #sidebar{position:fixed;top:0;left:0;bottom:var(--rail-h,56px);transform:translateX(-100%);width:80vw;max-width:280px}
+  #sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);width:80vw;max-width:280px}
   #sidebar.open{transform:none}
   #sidebar-overlay.show{display:block}
   .sb-close{display:flex}
@@ -876,16 +876,17 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   #app{--workpane-w:360px}
 }
 @media(max-width:900px){
-  /* One full-height surface at a time. The bottom rail is the destination
-     navigation; the workspace pane is selected by its own tab strip and takes
-     the whole canvas, instead of floating over the composer as a 62% sheet. */
-  #app{--rail-h:calc(56px + env(safe-area-inset-bottom,0px));padding-bottom:var(--rail-h)}
-  #nav-rail{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;flex:0 0 auto;height:var(--rail-h);flex-direction:row;align-items:center;justify-content:flex-start;gap:2px;padding:0 var(--s-2) env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--border);overflow-x:auto;z-index:120}
+  /* The destinations stay on the side, as on the desktop, instead of moving to a
+     bottom bar that hid Tools and Settings behind a horizontal scroll. The rail
+     is narrower and scrolls vertically on short screens. */
+  #app{--rail-w:60px}
+  #nav-rail{position:static;width:var(--rail-w);flex:0 0 var(--rail-w);height:100%;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:calc(var(--s-2) + env(safe-area-inset-top,0px)) 0 calc(var(--s-2) + env(safe-area-inset-bottom,0px));border-right:1px solid var(--border);border-top:0;overflow-x:hidden;overflow-y:auto;z-index:120}
   .rail-brand,.rail-sep{display:none}
-  .rail-foot{display:flex;flex-direction:row;margin-top:0;padding-top:0}
-  .rail-btn{width:auto;min-width:60px;min-height:52px;flex:0 0 auto}
+  .rail-foot{display:flex;flex-direction:column;margin-top:auto;padding-top:0}
+  .rail-btn{width:56px;min-width:0;min-height:48px;flex:0 0 auto;gap:3px}
+  .rail-btn svg{width:20px;height:20px}
   #pane-split{display:none}
-  #workpane{position:fixed;inset:0 0 var(--rail-h) 0;width:auto;flex:none;height:auto;z-index:119;border-left:0}
+  #workpane{position:fixed;inset:0;width:auto;flex:none;height:auto;z-index:119;border-left:0}
   #app:not([data-pane="ask"])[data-view="workspace"] #workpane{display:flex}
   #app:not([data-pane="ask"])[data-view="workspace"] #main{display:none}
   #main{min-width:0}
@@ -893,26 +894,17 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   .wp-body{padding-bottom:calc(var(--s-3) + env(safe-area-inset-bottom,0px))}
   .wp-menu{display:flex}
   .screen-head{padding-top:calc(var(--s-4) + env(safe-area-inset-top,0px))}
-  /* While the software keyboard is open the rail sits behind it. Give its
-     56px back to the composer and pane instead of leaving a dead band. */
-  html.kb-open #app{padding-bottom:0}
-  html.kb-open #nav-rail{display:none}
-  html.kb-open #workpane{inset:0 0 0 0}
 }
 /* Phones: eight destinations must fit the bottom bar without scrolling, so the
    rail goes icon-only (aria-label still names each one) and shares the width. */
 @media(max-width:560px){
-  /* Eight destinations across 320px: 40px per target once the rail's side
-     padding is removed. Hiding destinations would break the eight-destination
-     rule, so 40px is the honest floor at the narrowest supported width. */
-  #nav-rail{gap:0;justify-content:space-between;overflow-x:hidden;padding:0 0 env(safe-area-inset-bottom,0px)}
-  .rail-btn{flex:1 1 0;min-width:40px;max-width:48px;gap:0;padding:5px 0;font-size:0}
-  .rail-btn svg{width:22px;height:22px}
-  .rail-foot{flex:1 1 0;max-width:48px}
-  .rail-foot .rail-btn{width:100%;max-width:none}
+  /* All eight destinations stay visible in the side rail as icons with their
+     labels; the rail scrolls only if the screen is shorter than the list. */
+  #nav-rail{gap:1px;padding-top:calc(var(--s-1) + env(safe-area-inset-top,0px))}
+  .rail-btn{width:56px;min-height:46px;padding:4px 1px}
 }
 @media(max-width:700px){
-  #sidebar{position:fixed;top:0;bottom:var(--rail-h,56px);left:0;z-index:130;transform:translateX(-100%);box-shadow:none}
+  #sidebar{position:fixed;top:0;bottom:0;left:0;z-index:130;transform:translateX(-100%);box-shadow:none}
   #sidebar.open{transform:translateX(0)}
   .screen-head{padding:var(--s-4) var(--s-4) var(--s-2)}
   .screen-body{padding:var(--s-4) var(--s-4) var(--s-8)}
@@ -935,6 +927,8 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   .tb-build-btn{display:none}
 }
 @media(max-height:560px) and (max-width:900px){
+  .rail-btn{min-height:38px;font-size:0;gap:0}
+  .rail-btn svg{width:22px;height:22px}
   .av-inner{max-height:calc(var(--app-h,100dvh) - 16px);overflow:auto;padding:18px}
 }
 @media (prefers-reduced-motion: reduce){
@@ -4049,7 +4043,12 @@ function bootShell(){
   // applyRoute first: selectPane() writes the hash, so running it before the URL is read
   // replaces a deep link like #/tools with the boot default before anything sees it.
   applyRoute();
-  if(route.view==='workspace'&&!route.pane&&window.innerWidth<=900)selectPane('ask');
+  // On a phone the Progress pane is the desktop default, not a destination the
+  // user chose. If it arrived through the URL, start on the conversation; Files
+  // and Preview deep links still open. Focus is not moved so the keyboard stays down.
+  if(route.view==='workspace'&&window.innerWidth<=900&&(!route.pane||route.pane==='progress')){
+    activePane='ask';app.dataset.pane='ask';markPanes();paintPaneToggle();writeHash();
+  }
   if(!VIEWS.includes(namedInUrl))go('home');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootShell);

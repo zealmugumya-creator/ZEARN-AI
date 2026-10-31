@@ -10,7 +10,7 @@
 | Phase | Objective | Status | Gate evidence |
 |---|---|---|---|
 | 0 | Audit, baseline, checkpoint | **Complete** | Audit document; 504/504 suite at baseline |
-| 1 | Responsive foundation | **Implemented, gate measured; three verification items outstanding** | `ZEARN_RESPONSIVE_TEST_REPORT.md`; 505/505 suite |
+| 1 | Responsive foundation | **Implemented, gate measured; two verification items outstanding** | `ZEARN_RESPONSIVE_TEST_REPORT.md`; 506/506 suite |
 | 2 | Coding workspace (files + editor) | Not started | — |
 | 3 | Execution and live preview | Not started | — |
 | 4 | Autonomous engineering | Not started | — |
@@ -35,34 +35,35 @@ No phase is marked complete unless its gate has recorded evidence. Phase 1 is de
 - Shell height tracking `visualViewport`.
 - Mobile full-height workspace pane replacing the floating 62% sheet.
 - Ask = conversation; pane selected by its own tab strip; Ask returns to the composer.
+- Destinations stay in a vertical side rail at every width; all eight remain labelled.
+- Phone boot opens Ask unless the URL names Files or Preview.
 - Tablet navigation moves to the drawer below 900 px.
 - Safe-area padding on rail, panes, top bar and composer.
 - Touch sizing floor on coarse pointers.
 - Dialog height constraints for short landscape screens.
 - Workspace pane in the URL survives reload.
 
-**Files:** `client/index.html`, `server/index.html` (byte-identical copy), `server/test/clientScript.test.js`.
+**Files:** `client/index.html`, `server/index.html` (byte-identical copy), `client/vite.config.js` (SW stamping), `client/sw.js`, `server/sw.js`, `server/test/clientScript.test.js`.
 
 **Gate**
 1. Widths 320/360/375/390/430/768/1024/1280/1440/1920, portrait and landscape where applicable.
 2. `scrollWidth <= clientWidth` for every destination, in Ask and pane modes.
-3. Composer bottom equals rail top on phones; composer visible in Ask after leaving a pane.
+3. Composer bottom equals viewport height on phones (the rail is vertical and takes no composer space); composer visible in Ask after leaving a pane.
 4. Pane reachable and dismissible at every width; no control outside the viewport.
-5. Regression tests for the new invariants.
+5. Regression tests for the new invariants, including the phone default and SW stamping.
 
-**Result:** measured with a same-origin iframe harness in Chromium; zero horizontal overflow at all widths and destinations; pane and drawer behave as intended; composer reachable; keyboard simulation passes. See `ZEARN_RESPONSIVE_TEST_REPORT.md`.
+**Result:** measured with a same-origin iframe harness in Chromium; zero horizontal overflow at all widths and destinations; side rail 60 px with 8/8 labelled buttons; pane fills the frame ≤ 900; a phone loading `pane=progress` starts on Ask; keyboard simulation passes; the published client stamps a fresh `zearn-v5-…` service worker. See `ZEARN_RESPONSIVE_TEST_REPORT.md`.
 
 **Outstanding verification**
 - Real iOS Safari keyboard and safe-area insets (requires a physical device).
 - Coarse-pointer `@media` branch is asserted in source but not emulated.
 - Real Android keyboard modes (resize vs overlay) are unverified.
-- Owner review of the 40 px rail target at 320 px (all eight destinations retained).
 
 Dialog content was measured with the panel shown at every width; see the test report §9.
 
 **Reports:** `ZEARN_RESPONSIVE_TEST_REPORT.md`, `ZEARN_IMPLEMENTATION_PROGRESS.md`.
 
-**Rollback:** one commit touching the client shell and one test file; revert restores the previous layout.
+**Rollback:** revert the revision-2 commit to restore the previous rail; the shell is one file plus its mirror, and the SW stamping change is isolated in `client/vite.config.js`.
 
 ## Phase 2 — Coding workspace
 

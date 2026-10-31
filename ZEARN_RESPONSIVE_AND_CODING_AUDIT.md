@@ -6,6 +6,8 @@
 **Scope:** responsive interface, coding workspace, execution and preview, agent workflow, delivery artifacts, model reporting, security boundaries.
 **Companion documents:** `ZEARN_IMPLEMENTATION_ROADMAP.md`, `ZEARN_IMPLEMENTATION_PROGRESS.md`, `docs/audit/ZEARN_CAPABILITY_MATRIX.md`, `docs/architecture/PROJECT_RUNTIME_DECISION.md`.
 
+> **Status note (2026-10-31):** this document is the baseline audit at `7fdf563` and is kept as written. The shell findings R-01…R-14 were addressed in Phase 1 revision 1 (`4b39a22`) and revision 2 (side rail, phone default, service-worker stamping); the current measured state is in `ZEARN_RESPONSIVE_TEST_REPORT.md`, not here. Coding-workspace, execution, delivery and provider findings below remain current unless the progress document says otherwise.
+
 ## How findings were established
 
 | Label | Meaning |

@@ -1,7 +1,7 @@
 # ZEARN Coding Capability Test Report
 
 **Date:** 2026-10-31
-**Baseline:** `4b39a22` on `main` (released 2026-10-31).
+**Baseline:** `4b39a22` on `main` (released 2026-10-31), plus the revision-2 shell fixes committed the same day. The coding-capability findings are unaffected by the shell revision: no coding endpoint, runner, preview path or file store changed.
 **Scope:** what the coding engine can actually do, tested or not, with evidence labels: [CODE] source inspection, [TEST] automated runner, [MEASURED] browser observation, [NOT RUN] no claim made.
 
 **Headline:** the coding engine is a **project generator with guarded, opt-in execution and static preview**. It is **not yet** a multi-file editor or a general runner. Test Projects A–D from the brief were **not executed**; each is blocked by a specific missing capability documented below, not by lack of effort.
@@ -10,8 +10,8 @@
 
 | Command | Result | Evidence |
 |---|---|---|
-| `cd server && npm test` | **505 / 505 pass**, 0 fail, 76.0 s | [TEST] full run on the final Phase 1 tree |
-| `node --test test/clientScript.test.js` | 18 / 18 pass | [TEST] |
+| `cd server && npm test` | **506 / 506 pass**, 0 fail, 80.8 s | [TEST] full run on the revision-2 tree |
+| `node --test test/clientScript.test.js` | 19 / 19 pass | [TEST] |
 | `npm run check` | exit 0 | [TEST] syntax check across server modules |
 
 Project-related coverage (test counts read from the files):

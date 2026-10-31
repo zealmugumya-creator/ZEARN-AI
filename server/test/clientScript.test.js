@@ -461,22 +461,26 @@ test('the theme tokens keep text legible and the phone rail keeps all eight dest
   assert.match(css, /:where\([^)]*\):focus-visible\{[^}]*outline:2px solid var\(--focus\)!important/,
     'the keyboard focus ring outranks the per-control outline:none resets');
 
-  // The Settings destination lives in .rail-foot; hiding that wrapper on a phone
-  // left seven rail buttons and an unreachable eighth.
+  // The Settings destination lives in .rail-foot; the rail must keep all eight
+  // destinations and stay on the side, as it is on desktop.
   const nine = css.indexOf('@media(max-width:900px)');
   const five = css.indexOf('@media(max-width:560px)');
   const mobile = css.slice(nine, five);
   assert.ok(nine > 0 && five > nine, 'both rail breakpoints are present and ordered');
   assert.doesNotMatch(mobile, /\.rail-brand,\.rail-sep,\.rail-foot\{display:none\}/,
-    'the bottom bar does not hide the destination that lives in .rail-foot');
-  assert.match(mobile, /\.rail-foot\{display:flex;flex-direction:row/, 'Settings joins the bottom bar');
+    'the mobile rail does not hide the destination that lives in .rail-foot');
+  assert.match(mobile, /#nav-rail\{position:static;width:var\(--rail-w\);flex:0 0 var\(--rail-w\);height:100%;flex-direction:column/,
+    'the destinations stay in a vertical side rail instead of moving to the bottom');
+  assert.match(mobile, /\.rail-foot\{display:flex;flex-direction:column;margin-top:auto/,
+    'Settings stays in the side rail, pinned to its foot');
+  assert.doesNotMatch(mobile, /bottom:0;top:auto|height:var\(--rail-h\)/,
+    'no bottom-bar geometry remains at the mobile breakpoint');
 
   const phone = css.slice(five, css.indexOf('@media(max-width:700px)', five));
-  assert.match(phone, /#nav-rail\{gap:0;justify-content:space-between;overflow-x:hidden;padding:0 0 env\(safe-area-inset-bottom,0px\)\}/,
-    'the phone rail drops its side padding so the eight targets get the full width');
-  assert.match(phone, /\.rail-btn\{flex:1 1 0;min-width:40px;max-width:48px/,
-    'eight destinations share the phone width without dropping below the 40px floor at 320px');
-  assert.match(phone, /\.rail-foot \.rail-btn\{width:100%/, 'the .rail-foot button grows to the same tap width');
+  assert.match(phone, /#nav-rail\{gap:1px;padding-top:calc\(var\(--s-1\) \+ env\(safe-area-inset-top,0px\)\)\}/,
+    'the phone rail keeps a safe-area top inset');
+  assert.match(phone, /\.rail-btn\{width:56px;min-height:46px;padding:4px 1px\}/,
+    'the eight side-rail targets keep their labels readable at 320px');
 });
 
 test('the Tools screen shows the §4 declaration for every capability, once', async () => {
@@ -539,15 +543,17 @@ test('a deep link reaches the destination it names', async () => {
   const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
   const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
-  // selectPane() writes the hash, so calling it during boot before the route is read
-  // rewrote #/tools into the workspace default and the link was lost on arrival.
+  // The pane default writes state and the hash, so it must run after the route is read
+  // or a deep link like #/tools is rewritten to the workspace default on arrival.
   const boot = script.slice(script.indexOf('function bootShell(){'), script.indexOf('if(document.readyState'));
   assert.ok(boot.length > 40, 'bootShell body is readable');
   const apply = boot.indexOf('applyRoute();');
-  const defaultPane = boot.indexOf("selectPane('ask')");
+  const defaultPane = boot.indexOf("activePane='ask';app.dataset.pane='ask'");
   assert.ok(apply > 0 && defaultPane > apply, 'the URL is applied before any pane default is written');
-  assert.match(boot, /route\.view==='workspace'&&!route\.pane&&window\.innerWidth<=900/,
-    'the narrow-screen pane default only applies to the workspace, never to another destination');
+  assert.match(boot, /route\.view==='workspace'&&window\.innerWidth<=900&&\(!route\.pane\|\|route\.pane==='progress'\)/,
+    'the narrow-screen default applies to Workspace, and Progress is treated as the default rather than a destination');
+  assert.ok(!boot.slice(apply).includes("selectPane('ask')"),
+    'the boot default does not call selectPane(), whose focus() would raise the keyboard');
   assert.match(boot, /addEventListener\('hashchange',\(\)=>\{applyRoute\(\)\}\)/,
     'later hash changes still route');
 });
@@ -676,12 +682,12 @@ test('the mobile shell keeps the composer above the keyboard and never floats an
     'opening and closing the keyboard resizes the shell');
   assert.match(html, /keyboardOpen=!!vv&&window\.innerHeight-height>120/,
     'a keyboard-sized viewport change is recognised');
-  assert.match(html, /html\.kb-open #nav-rail\{display:none\}/,
-    'the rail yields its height to the composer while typing');
-  assert.match(html, /#app\{--rail-h:calc\(56px \+ env\(safe-area-inset-bottom,0px\)\);padding-bottom:var\(--rail-h\)\}/,
-    'the rail and app reserve the home-indicator inset');
-  assert.match(html, /#workpane\{position:fixed;inset:0 0 var\(--rail-h\) 0;width:auto;flex:none;height:auto/,
-    'a data pane fills the canvas above the rail instead of covering the composer');
+  assert.match(html, /#workpane\{position:fixed;inset:0;width:auto;flex:none;height:auto/,
+    'a data pane fills the canvas instead of leaving a dead band for a bottom bar');
+  assert.doesNotMatch(html, /inset:0 0 var\(--rail-h\) 0/,
+    'the pane no longer reserves height for a bottom navigation bar');
+  assert.match(html, /route\.view==='workspace'&&window\.innerWidth<=900&&\(!route\.pane\|\|route\.pane==='progress'\)/,
+    'a phone opens on the conversation even when Progress is the desktop default in the URL');
   assert.doesNotMatch(html, /#app\[data-pane="ask"\] \.wp-body\{display:none\}/,
     'Ask no longer mounts an empty pane body');
   assert.doesNotMatch(html, /min\(62%,480px\)/,
@@ -690,4 +696,21 @@ test('the mobile shell keeps the composer above the keyboard and never floats an
     'the full-screen pane carries its own navigation button');
   assert.match(html, /@media \(pointer:coarse\)\{[\s\S]*?\.wp-tab\{min-height:44px\}/,
     'touch targets have a 44px floor');
+});
+
+test('the client build stamps a fresh service worker version', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const config = await readFile(path.resolve(testDir, '../../client/vite.config.js'), 'utf8');
+  assert.match(config, /zearn-v\d+-\$\{Date\.now\(\)\.toString\(36\)\}/,
+    'the version is generated inside the client build');
+  assert.match(config, /writeFileSync\(resolve\(outDir, 'sw\.js'\), sw\)/,
+    'the stamped service worker is what lands in dist');
+  assert.doesNotMatch(config, /\['manifest\.json', 'sw\.js', '_headers', '_redirects'\]/,
+    'sw.js is no longer copied verbatim next to the stamped copy');
+
+  // A committed client/sw.js is still shipped when Pages publishes the folder
+  // directly, so it must be a real version, not an unstamped template.
+  const sw = await readFile(path.resolve(testDir, '../../client/sw.js'), 'utf8');
+  assert.match(sw, /const SW_VERSION = 'zearn-v\d+-[^']+'/, 'the committed worker has a concrete version');
+  assert.doesNotMatch(sw, /__BUILD__/, 'the committed worker is not a template the static host cannot stamp');
 });

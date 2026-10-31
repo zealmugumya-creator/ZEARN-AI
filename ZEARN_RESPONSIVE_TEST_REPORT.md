@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-31
 **Scope:** Phase 1 responsive foundation (`ZEARN_IMPLEMENTATION_ROADMAP.md`).
-**Commit under test:** `4b39a22` (`main`), released on 2026-10-31. Production serves the same shell [PROD].
+**Commit under test:** revision 2 on top of `4b39a22` (`main`). Revision 1 (bottom bar, `4b39a22`) shipped and was rejected in use because the destinations belonged on the side and a persisted `pane=progress` opened the panel on every phone load. Both are fixed here.
 **Verdict:** layout gate **PASSED** in Chromium. Real-device keyboard and safe-area behaviour remains **UNVERIFIED**.
 
 Every number below is labelled by how it was obtained:
@@ -50,29 +50,31 @@ Measurements were taken with `evaluate_script` against each frame's `contentDocu
 
 No horizontal scrollbar appeared at any width. This is the hard Part 2 requirement.
 
-### 2. Composer above the rail (phones)
+### 2. Composer reaches the viewport bottom (phones)
 
-**[MEASURED]** In Ask mode on phones, the composer's bottom edge equals the rail's top edge (no gap, no overlap):
+**[MEASURED]** With the side rail there is no bottom bar, so the composer's bottom edge equals the viewport bottom (safe-area padding is inside the composer):
 
-| Width | Composer bottom | Rail top |
+| Width | Composer bottom | Viewport height |
 |---|---|---|
-| 320 | 512 | 512 |
-| 360 | 584 | 584 |
-| 375 | 611 | 611 |
-| 390 | 788 | 788 |
-| 430 | 876 | 876 |
+| 320 | 568 | 568 |
+| 360 | 640 | 640 |
+| 375 | 667 | 667 |
+| 390 | 844 | 844 |
+| 430 | 932 | 932 |
+
+**[MEASURED]** On first load at ≤ 900 px the app opens in Ask even when the URL says `pane=progress` (the desktop default): the pane is `display:none` and `#main` is visible. Files and Preview deep links still open. This was the "panel is always up" defect: `writeHash()` persists the previous pane, so a phone reload landed on Progress. **[MEASURED / CODE]**
 
 **[MEASURED]** After opening a pane (e.g. Files) and tapping Ask in the tab strip, `#main` is visible again, the composer is present, and the pane is hidden — the old behaviour where Ask left an empty 62% sheet over the conversation is gone. Asserted in source as well: the old `#app[data-pane="ask"] #workpane{display:flex}` rule and `min(62%,480px)` height are absent. **[CODE]**
 
 ### 3. Top bar containment
 
-**[MEASURED]** The right-most top-bar control never exceeded the frame width:
+**[MEASURED]** The right-most top-bar control never exceeded the frame; with the 60 px side rail the bar still fills the remaining width rather than overflowing:
 
-| Width | Max control right | Frame width |
-|---|---|---|
-| 320 | 310 | 320 |
-| 768 | 754 | 768 |
-| 1024 | 1010 | 1024 |
+| Width | Top-bar right | Frame width | Main column x |
+|---|---|---|---|
+| 320 | 320 | 320 | 60 |
+| 768 | 768 | 768 | 60 |
+| 1024 | 1024 | 1024 | 328 (68 px rail + 260 px sidebar) |
 
 At 320–380 px the build button is hidden by design (`@media(max-width:380px){.tb-build-btn{display:none}}`), because the remaining controls could not be laid out with readable labels. Build remains reachable from Home and inside the pane. **[CODE]**
 
@@ -82,26 +84,27 @@ At 320–380 px the build button is hidden by design (`@media(max-width:380px){.
 
 | Width | Pane rect | `#main` |
 |---|---|---|
-| ≤ 900 | `{x:0, y:0, w:viewportW, h:viewportH − 56}` | hidden while a non-Ask pane is open |
+| ≤ 900 | `{x:0, y:0, w:viewportW, h:viewportH}` | hidden while a non-Ask pane is open |
 | 1024 | `{x:664, y:0, w:360}` | visible |
 | 1280 | `{x:820, y:0, w:460}` | visible |
 
-- Pane tab strip top = 0 on phones (safe-area padding applied). **[MEASURED]**
+- Pane tab strip top = 0 on phones (safe-area padding applied), and `scrollWidth == clientWidth` at 320: Ask, Progress, Files and Preview fit without clipping. **[MEASURED]**
 - The `.wp-menu` drawer button is 44 × 44 px and visible only ≤ 900 px. **[MEASURED]**
 - Selecting Ask from the tab strip restores conversation and composer at every width. **[MEASURED]**
 
-### 5. Bottom rail
+### 5. Side rail
 
-Eight destinations must remain reachable; they are never hidden.
+The owner rejected the bottom-bar placement: on desktop the destinations are on the side, so on a phone they stay on the side too. All eight destinations remain visible, with labels.
 
-| Width | Rail button width | Layout |
-|---|---|---|
-| 320 | 40 px × 8 | icon-only, `justify-content:space-between` |
-| 360 | 45 px | icon-only |
-| 375 | 47 px | icon-only |
-| 390 / 430 | 48 px | icon-only |
+| Width | Rail width | Button width | Last button bottom / viewport |
+|---|---|---|---|
+| 320 | 60 px | 56 px | 560 / 568 |
+| 360 | 60 px | 56 px | 632 / 640 |
+| 390 | 60 px | 56 px | 836 / 844 |
+| 844 × 390 | 60 px | 56 px, 38 px icon-only in short landscape | 382 / 390 |
+| 768 × 1024 | 60 px | 56 px | 1016 / 1024 |
 
-**[MEASURED]** 40 px at 320 is the honest floor: keeping all eight destinations and removing both side paddings. It is below the 44 px touch guideline; the trade-off is documented in the source comment at the rail rule and in `ZEARN_RESPONSIVE_AND_CODING_AUDIT.md`. At 360 px and above the floor is met or nearly met. Labels are retained as `aria-label` / `title`, and labels reappear above 560 px. **[CODE]**
+**[MEASURED]** No label is clipped (`scrollWidth == clientWidth` for every button after the rail was widened from 56 to 60 px). On short landscape screens labels are hidden and targets shrink to 38 px so Settings stays on screen without scrolling. The rail itself scrolls if a future destination pushes it past the viewport. **[MEASURED / CODE]**
 
 ### 6. Sidebar drawer
 
@@ -109,19 +112,19 @@ Eight destinations must remain reachable; they are never hidden.
 
 - Menu button opens the drawer. After the 280 ms transition the drawer is at `x = 0`, width 260 px.
 - `scrollWidth − clientWidth` with the drawer open = **0**.
-- The drawer's bottom is `var(--rail-h, 56px)`, so the rail and Settings stay tappable; safe-area inset is included in `--rail-h`. **[CODE]**
+- The drawer is full height (`bottom:0`) and sits above the side rail; it no longer reserves space for a bottom bar. **[CODE]**
 - The drawer is exposed ≤ 900 px, which fixed a real 768 px regression: with a 260 px inline sidebar, the top bar's own controls reached x = 792 in a 768 px frame. **[MEASURED before/after]**
 
 ### 7. Keyboard simulation
 
 The harness forced the visual-viewport height to 400 px in the 390 × 844 frame and dispatched resize events; `syncAppViewport()` reads `visualViewport.height` and toggles `html.kb-open` when `innerHeight − height > 120`.
 
-| State | `--app-h` | Composer bottom | Rail | Overflow X |
+| State | `--app-h` | Composer bottom | Side rail | Overflow X |
 |---|---|---|---|---|
-| Keyboard open (simulated) | 400 | 400 | `display:none` | 0 |
-| Keyboard closed | 844 | 788 | `display:flex` | 0 |
+| Keyboard open (simulated) | 400 | 400 | visible, scrolls | 0 |
+| Keyboard closed | 844 | 844 | visible | 0 |
 
-**[MEASURED]** With the keyboard open, the app shell shrinks to the visual viewport, the rail yields its 56 px to the composer, and the composer's bottom sits exactly at the keyboard edge. **[MEASURED]**
+**[MEASURED]** With the keyboard open the shell shrinks to the visual viewport and the composer's bottom sits exactly at the keyboard edge. The side rail does not claim height from the composer, so no dead band appears. **[MEASURED]**
 
 ### 8. Landscape phone
 
@@ -142,24 +145,42 @@ No horizontal overflow appeared with the panel open at any width. The panel's vo
 
 ## Automated regression tests
 
-New test in `server/test/clientScript.test.js` — *"the mobile shell keeps the composer above the keyboard and never floats an empty pane over it"*:
+The client test file now has 19 tests. The shell-related ones are:
+
+*"the mobile shell keeps the composer above the keyboard and never floats an empty pane over it"*:
 
 - viewport meta contains `viewport-fit=cover` and `interactive-widget=resizes-content` **[TEST]**
 - `#app` height is `var(--app-h,100dvh)` **[TEST]**
 - `syncAppViewport` exists, listens to `visualViewport` resize/scroll, computes `innerHeight − height > 120` **[TEST]**
-- `html.kb-open #nav-rail{display:none}` and `#workpane{inset:0 0 0 0}` **[TEST]**
+- `#workpane{position:fixed;inset:0;width:auto;flex:none;height:auto`; no `inset:0 0 var(--rail-h) 0` remains **[TEST]**
 - the removed 62% sheet rule stays removed **[TEST]**
 - `.wp-menu` exists with a 44 px minimum **[TEST]**
 - coarse-pointer 44 px floor present **[TEST]**
 
-Updated rail test expects the icon-only phone layout and the 40 px floor.
+*"the side rail keeps every destination visible on a phone"*:
+
+- mobile rail is `position:static;width:var(--rail-w);flex:0 0 var(--rail-w);height:100%;flex-direction:column` **[TEST]**
+- `.rail-foot` pins Settings at the rail foot **[TEST]**
+- no bottom-bar geometry (`bottom:0;top:auto` / `height:var(--rail-h)`) at the mobile breakpoint **[TEST]**
+- phone rail gap/padding and 56 px buttons **[TEST]**
+
+*"a deep link reaches the destination it names"*:
+
+- `applyRoute()` runs before any pane default **[TEST]**
+- the default triggers only on the workspace with no pane or `pane=progress` at ≤ 900 **[TEST]**
+- the boot default does not call `selectPane()` (whose focus would raise the keyboard) **[TEST]**
+
+*"the client build stamps a fresh service worker version"*:
+
+- `client/vite.config.js` rewrites `zearn-v…` and `__BUILD__`, writes `sw.js` into the output, and no longer copies it verbatim **[TEST]**
+- committed `client/sw.js` has a concrete `zearn-v5-…` version and no `__BUILD__` **[TEST]**
 
 Results:
 
-- `node --test test/clientScript.test.js` → **18 / 18 pass**, 0 fail. **[TEST]**
-- `cd server && npm test` (full custom runner) → **505 / 505 pass**, 0 fail, 76.0 s. **[TEST]**
+- `node --test test/clientScript.test.js` → **19 / 19 pass**, 0 fail. **[TEST]**
+- `cd server && npm test` (full custom runner) → **506 / 506 pass**, 0 fail, 80.8 s. **[TEST]**
 - `npm run check` → exit 0. **[TEST]**
-- `client/index.html` and `server/index.html` byte-identical (`cmp` and `md5 b9dec5c8caef70c35c116fdc2cc9e7be` after the final sidebar edit). **[TEST]**
+- `client/index.html` and `server/index.html` byte-identical (`cmp` after the final rail edit). **[TEST]**
 
 ## What was not tested
 
@@ -175,9 +196,11 @@ Results:
 
 ## Evidence artifacts (scratch, not in the repo)
 
-- `C:\Users\HP\AppData\Local\Temp\qoder-zearn-rwd\phone-ask-390.png` — Ask at 390, full page.
-- `...\phone-ask-390-rail.png` — rail and composer at 390.
-- `...\phone-ask-390-bottom.png` — composer/rail junction at 390.
+- `C:\Users\HP\AppData\Local\Temp\qoder-zearn-rwd\phone-ask-390.png` — Ask at 390, full page (revision 1).
+- `...\phone-ask-390-rail.png` — bottom rail and composer at 390 (revision 1, superseded).
+- `...\phone-ask-390-bottom.png` — composer/rail junction at 390 (revision 1, superseded).
+- `...\side-rail-harness.png` — revision 2 side rail across the harness widths.
+- `...\side-rail-390.png` — revision 2 side rail and composer at 390.
 - `...\phone-pane-390.png` — Files pane full-height at 390.
 - `...\server.cjs` — the harness server (11 iframes).
 
@@ -187,12 +210,14 @@ The harness lives outside the repository deliberately: it is a measurement tool,
 
 | File | Change |
 |---|---|
-| `client/index.html` | viewport meta; `--app-h` shell height; `syncAppViewport()`; full-height mobile pane; tab-strip drawer button; drawer ≤ 900; safe-area padding; rail icon layout ≤ 560; touch floors; short-landscape dialog constraint; pane survives reload in the URL; sidebar stops above the rail. |
+| `client/index.html` | viewport meta; `--app-h` shell height; `syncAppViewport()`; full-screen mobile pane; tab-strip drawer button; drawer ≤ 900; safe-area padding; side rail with 56 px labelled buttons ≤ 900; phone default = Ask; touch floors; short-landscape dialog constraint; pane survives reload in the URL. |
 | `server/index.html` | byte-identical mirror (deploy `fix.cjs` invariant). |
-| `server/test/clientScript.test.js` | new keyboard/pane regression test; rail assertions updated to the icon-only phone layout. |
+| `client/vite.config.js` | stamps a fresh `zearn-v5-…` version into the emitted `sw.js` at build time. |
+| `client/sw.js` | committed cache version bumped to `zearn-v5-phoneside1`. |
+| `server/sw.js` | `__BUILD__` template bumped to v5 for the server-side `fix.cjs` stamp. |
+| `server/test/clientScript.test.js` | keyboard/pane, side-rail, deep-link and service-worker build regression tests (19 total). |
 
 ## Outstanding before Phase 1 can be called complete
 
 1. Real iPhone and Android keyboard/safe-area verification.
 2. Coarse-pointer emulation (Chrome DevTools or a real touch device).
-3. Owner review of the 40 px rail target at 320 px — the alternative is dropping a destination from the bar, which the brief forbids.
