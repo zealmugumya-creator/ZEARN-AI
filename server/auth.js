@@ -32,7 +32,8 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 
 // ── Setup auth tables ─────────────────────────────────────────
 export async function setupAuthTables() {
-  await pool.query(`
+  try {
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS auth_users (
       id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       email         TEXT UNIQUE,
@@ -53,8 +54,12 @@ export async function setupAuthTables() {
       created_at    TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token);
-  `).catch(e => console.error('[Auth] Table setup:', e.message));
-  console.log('✅ Auth tables ready');
+  `);
+    console.log('✅ Auth tables ready');
+  } catch (e) {
+    console.error('[Auth] Table setup failed — registration and sessions cannot work:', e.message);
+    throw e;
+  }
 }
 
 // ── JWT helpers ───────────────────────────────────────────────

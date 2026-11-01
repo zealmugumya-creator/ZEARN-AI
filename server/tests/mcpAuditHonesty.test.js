@@ -64,8 +64,8 @@ test('the success line cannot run before the DDL resolves', () => {
     source.indexOf('// ── Built-in tool catalog'));
   const guardAt = setup.indexOf('} catch');
   assert.ok(guardAt > -1, 'the setup catches, so where the ready line sits is the whole question');
-  assert.doesNotMatch(setup, /pool\.query\([^]*?\)\.catch\(/,
-    'catching the DDL inline is what let the ready line lie');
+  assert.doesNotMatch(setup, /`\s*\)\s*\.catch\(/,
+    'closing the DDL string straight into a catch is what let the ready line lie');
   assert.match(setup.slice(0, guardAt), /schemaState\.status = 'ready';[\s\S]*console\.log\('✅ MCP tables ready'\)/,
     'the ready line sits with a resolved setup, never after the failure path');
   assert.match(setup.slice(guardAt), /schemaState\.status = 'failed'/,

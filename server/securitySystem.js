@@ -23,7 +23,8 @@ const pool = getPool();
 
 // ── Setup security tables ─────────────────────────────────────
 export async function setupSecurityTables() {
-  await pool.query(`
+  try {
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS zearn_users (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       email TEXT UNIQUE,
@@ -123,8 +124,12 @@ export async function setupSecurityTables() {
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON zearn_sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_security_events_user ON zearn_security_events(user_id);
     CREATE INDEX IF NOT EXISTS idx_device_fingerprint ON zearn_device_registry(fingerprint);
-  `).catch(e => console.error('[Security] Table setup:', e.message));
-  console.log('✅ Security tables ready');
+  `);
+    console.log('✅ Security tables ready');
+  } catch (e) {
+    console.error('[Security] Table setup failed — login, sessions and security events cannot be stored:', e.message);
+    throw e;
+  }
 }
 
 // ── Password hashing ──────────────────────────────────────────

@@ -19,7 +19,8 @@ import { getPool } from './db.js';
 const pool = getPool();
 
 export async function setupNetworkTables() {
-  await pool.query(`
+  try {
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS network_nodes (
       id SERIAL PRIMARY KEY,
       org_id TEXT DEFAULT 'default',
@@ -87,8 +88,12 @@ export async function setupNetworkTables() {
     CREATE INDEX IF NOT EXISTS idx_ping_log_node ON network_ping_log(node_id);
     CREATE INDEX IF NOT EXISTS idx_ping_log_created ON network_ping_log(created_at);
     CREATE INDEX IF NOT EXISTS idx_net_alerts_node ON network_alerts(node_id, resolved);
-  `).catch(e => console.error('[Network] Setup:', e.message));
-  console.log('✅ Network monitor tables ready');
+  `);
+    console.log('✅ Network monitor tables ready');
+  } catch (e) {
+    console.error('[Network] Table setup failed — node history cannot be stored:', e.message);
+    throw e;
+  }
 }
 
 // ── Ping device ───────────────────────────────────────────────

@@ -1109,3 +1109,48 @@ V Read back after the deploy window:
 - Not exercised: no MCP tool was executed against production, so the production writer counters were never
   read (the endpoint is admin-gated and no authenticated production call was made). A docs-only follow-up push
   will move `/health`'s revision to a commit that changes no server code.
+
+## The same lie in four more startup logs (2026-11-01, fourteenth pass)
+
+After fixing F-43 the pattern itself was grepped across `server/`, because a defect class is more useful than
+one defect. Four more startup functions carried the identical shape — swallow the DDL error into
+`console.error`, then print a green line on the next line regardless:
+
+| id | module | the pair that could not fail |
+|---|---|---|
+| F-47 | `analyticsEngine.js:77-78` | `).catch(e => console.error('[Analytics] Setup:'…))` then `✅ Analytics tables ready` |
+| F-48 | `auth.js:56-57` | `).catch(…[Auth] Table setup…)` then `✅ Auth tables ready` |
+| F-49 | `networkMonitor.js:90-91` | `).catch(…[Network] Setup…)` then `✅ Network monitor tables ready` |
+| F-50 | `securitySystem.js:126-127` | `).catch(…[Security] Table setup…)` then `✅ Security tables ready` |
+
+Each now runs its DDL inside `try`, logs the green line only after it resolves, names the consequence on
+failure (`login, sessions and security events cannot be stored`, etc.) and **rethrows**, so the existing
+`Promise.allSettled` handler in `index.js:631-635` reports it as it already does for the other setups.
+`webCrawler.js`, `memorySystem.js`, `curiosityEngine.js` and `zearnVision.js` were read and were already
+honest: they await the DDL directly, so a failure rejects and their ✅ only runs on success.
+
+V New `tests/startupHonesty.test.js`, **3 / 3**, run in a process with no `DATABASE_URL` (so `getPool()` is
+  null and `pool.query` throws for real):
+- V Test 1 imports and calls all **five** setup functions — analytics, auth, network, security and MCP —
+  captures `console.log`, and asserts each one rejects, carries a non-empty reason, and prints **no** ✅ line
+  while rejecting. This is behavioural, not a string match: the old code printed its ready line here.
+- V Test 2 scans `server/` plus `brain`, `cognition`, `neural`, `scripts`, `test` and `tests` for the
+  anti-pattern and asserts the offender list is empty; it also asserts the scan reached more than 40 files
+  (it read 100+), so an empty list cannot come from scanning nothing.
+- V Test 3 pins the two invariants per module: the setup rethrows, and its DDL string is not closed straight
+  into a `.catch(`. The first version of that regex was lazy-but-unbounded and matched an unrelated
+  `setImmediate(…).catch(…)` 70 lines later, so it was tightened to require the closing backtick — and then
+  checked against `git show HEAD:server/<module>.js`: **4 / 4 of the committed pre-fix sources match the
+  guard**, which is what proves the assertion describes the old behaviour rather than a string I invented.
+- V Full suite **598 / 598** (68,803 ms) — 595 plus the three above; `npm run check` exit 0. No page changed,
+  so `client/` was not re-mirrored and `SW_VERSION` stays `zearn-v5-mcpaudit1`.
+
+**Reported, deliberately not changed.**
+- S `setupAuthTables` (`auth.js:34`) has **no caller anywhere** in the repository — the startup list never
+  invokes it, so `auth_users` / `auth_sessions` are created by some other path. Wiring it in would add a
+  `CREATE TABLE` to production boot, so it is left as a finding for the owner rather than a silent fix.
+- S `analyticsEngine.js:105-108` keeps two fire-and-forget `setImmediate(…).catch(() => {})` metric writes.
+  No status is claimed from them, so they are outside this defect class and were left alone.
+- S No database was contacted. Every rejection observed here is the null-pool `TypeError`, not a real DDL
+  failure against Neon/Supabase; on production the DDL succeeds and the ✅ line is then earned. The Render
+  startup log for these four modules was not read.
