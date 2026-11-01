@@ -1154,3 +1154,11 @@ V New `tests/startupHonesty.test.js`, **3 / 3**, run in a process with no `DATAB
 - S No database was contacted. Every rejection observed here is the null-pool `TypeError`, not a real DDL
   failure against Neon/Supabase; on production the DDL succeeds and the ✅ line is then earned. The Render
   startup log for these four modules was not read.
+
+**Ship (2026-11-01).** `c3a8623` ("fix: four more startup logs claimed ready tables they never created"),
+6 files, pushed as a fast-forward `5d6188d..c3a8623` after a fetch that showed no incoming commits.
+V Read back: `GET /health` → `{"status":"healthy","db":"ok","facts":14843,"revision":"c3a86232b0a35ec8b394fc6547d7fe99f327d5a4","uptime":14}` — the first poll ~30 s earlier still reported `9b06681`. The backend
+is running this commit and still answers `db: ok`, so the reworked DDL path succeeds against the real
+database rather than only rejecting in tests.
+S The Render startup log itself was not read, so the four green lines appearing (or not) on production boot is
+still an inference from `/health`, not an observation.
