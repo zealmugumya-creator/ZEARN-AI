@@ -28,6 +28,17 @@ if (import.meta.url === new URL(process.argv[1], 'file:').href || process.argv[1
   let files;
   try { files = expandTestTargets(targets); } catch (e) { console.error(e.message); process.exit(2); }
   if (!files.length) { console.error('No test files found.'); process.exit(2); }
-  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], {
+    encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['inherit', 'pipe', 'inherit'],
+  });
+  process.stdout.write(r.stdout || '');
+  // End with the names of failing tests so a flaky CI run is diagnosable without digging through the log.
+  const failed = (r.stdout || '').split('\n').filter(line => /^\s*not ok \d+ - /.test(line));
+  if ((r.status ?? 1) !== 0) {
+    console.error('\n===== FAILED TESTS =====');
+    for (const line of failed) console.error(line.trim());
+    if (!failed.length) console.error('(no "not ok" line found; the runner itself exited non-zero, e.g. a crash or timeout)');
+    console.error('========================');
+  }
   process.exit(r.status ?? 1);
 }
