@@ -59,7 +59,6 @@
     "@supabase/supabase-js": "^2.39.0",
     "archiver": "^8.0.0",
     "axios": "^1.6.0",
-    "express-rate-limit": "^7.4.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "docx": "^8.5.0",
@@ -67,6 +66,7 @@
     "e2b": "2.55.0",
     "exceljs": "^4.4.0",
     "express": "^4.18.2",
+    "express-rate-limit": "^7.4.1",
     "jsonwebtoken": "^9.0.2",
     "jszip": "3.10.1",
     "mammoth": "^1.6.0",
@@ -77,7 +77,6 @@
     "pdfkit": "^0.19.1",
     "pg": "^8.11.3",
     "pptxgenjs": "^3.12.0",
-    "sharp": "^0.33.0",
     "uuid": "^9.0.1"
   },
   "keywords": [
