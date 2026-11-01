@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: tool schemas, path validation and command policy.
  *
  * SECURITY MODEL: the sandbox is the security boundary, not this file. The command policy below is a

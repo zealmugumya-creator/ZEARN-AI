@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Small trainable neural network in pure JavaScript: input → ReLU hidden → softmax, with real
  * backpropagation, Adam, L2 weight decay, dropout-free early stopping and a seeded PRNG so training is
  * reproducible. Exists so ZEARN can learn its own routing without PyTorch on a free-tier server.

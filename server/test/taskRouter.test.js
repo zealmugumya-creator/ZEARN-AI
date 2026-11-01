@@ -93,7 +93,7 @@ test('provider credentials supported by the runtime are documented in the server
     'TOGETHER_API_KEY', 'COHERE_API_KEY',
     'GROQ_API_KEY_1', 'GROQ_API_KEY_2', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4',
     'GEMINI_API_KEY_1', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4',
-    'GEMINI_API_KEY_5', 'GEMINI_API_KEY_6', 'GEMINI_API_KEY_7',
+    'GEMINI_API_KEY_5', 'GEMINI_API_KEY_6', 'GEMINI_API_KEY_7', 'XAI_API_KEY',
   ]) assert.match(example, new RegExp(`^${key}=`, 'm'), `${key} should be documented`);
 });
 

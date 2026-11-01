@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Append-only record of what ZEARN attempted and what verifiably happened. This is the ground truth the rest
  * of the self-knowledge layer learns from. `success` must come from the verifier (real exit codes), never from
  * a model's opinion. `forecast` is ZEARN's own predicted success probability, recorded BEFORE the attempt.

@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Learning loop: turns verified outcomes into router training data and decides — with a gate — whether a
  * retrained model may replace the current one. A candidate is promoted only if, on held-out data, it beats
  * BOTH the keyword baseline and the currently deployed model. Otherwise nothing changes and the reason is

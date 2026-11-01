@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: sandbox contract and adapters.
  *
  * Contract (all methods async):

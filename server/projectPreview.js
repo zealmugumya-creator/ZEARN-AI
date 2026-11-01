@@ -7,6 +7,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { normalizeProjectFiles, normalizeProjectPath } from './projectBuilder.js';
+import { assertNoSecretsForHosting } from './projectSecretScan.js';
 
 export const PROJECT_PREVIEW_TTL_MS = 60 * 60 * 1000;
 export const PROJECT_PREVIEW_MAX_FILES = 50;
@@ -54,6 +55,7 @@ export function createProjectPreview({ files, ownerKey, projectId = null, now = 
   }
   if (!previewFiles.has('index.html')) return null;
   if (previewFiles.size > PROJECT_PREVIEW_MAX_FILES) throw new Error('Static preview exceeds the 50-file limit');
+  assertNoSecretsForHosting([...previewFiles].map(([path, content]) => ({ path, content })));
 
   const ownerCount = [...previewSessions.values()].filter(session => session.ownerKey === ownerKey).length;
   if (previewSessions.size >= PROJECT_PREVIEW_MAX_SESSIONS || ownerCount >= PROJECT_PREVIEW_MAX_PER_OWNER) {

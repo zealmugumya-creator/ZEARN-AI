@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Episodic run memory: remembers how earlier similar tasks ended and turns that into short planner hints
  * ("a similar task failed at X"). It is plain embedding similarity over stored episodes — no pretend
  * neural compression. A learned sequence model is only worth adding once there is a training signal

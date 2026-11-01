@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 /** Small, dependency-free statistics used by the self-knowledge layer. */
 export function wilson(successes, n, z = 1.96) {
   if (!n) return { low: 0, high: 1, mean: null };

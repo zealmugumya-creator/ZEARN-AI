@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: shared run state. Plain data + tiny helpers so every node reads/writes one object
  * and a run can be serialised, logged and replayed.
  */

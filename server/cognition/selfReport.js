@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Grounded self-description. Every capability sentence is generated from the ledger, so ZEARN cannot claim
  * more than it has demonstrated. It also reports how well its own predictions about itself have held up
  * (Brier score vs. a no-skill baseline), which is a measurable, falsifiable form of self-knowledge.

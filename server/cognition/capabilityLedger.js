@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Measured capability record. A capability is only "demonstrated" with enough verified attempts and a
  * confidence interval whose lower bound clears the bar; otherwise it is "unproven" (not "unable").
  */

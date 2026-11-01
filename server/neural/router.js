@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Learned task → expert router. A small MLP over hashed text features picks which configured expert
  * (provider/model) should handle a task. It never hides what it did:
  *   - unavailable experts are masked out and probabilities renormalised;

@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 // Train the neural task router from a JSONL dataset of {"task","expert"} rows.
 // Usage: node scripts/train-router.mjs [dataset.jsonl] [out.json]
 // Prints held-out accuracy next to a majority-class and keyword baseline. Writes a JSON artifact.

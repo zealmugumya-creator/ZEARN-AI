@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: deterministic verifier. Success is derived ONLY from real exit codes and the ordering of
  * events — never from model assertions. Rules:
  *  1. At least one build or test command must have run, otherwise there is no evidence (not "passed").

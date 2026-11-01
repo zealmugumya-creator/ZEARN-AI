@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Feature-hashing text encoder (unigrams + bigrams, signed buckets, L2-normalised).
  * Deterministic, dependency-free, ~microseconds per query. Lower quality than a sentence-transformer
  * but always available on a free Render instance. Swap in a dense encoder later via the same interface:

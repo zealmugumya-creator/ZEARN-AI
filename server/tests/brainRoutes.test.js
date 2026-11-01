@@ -1,7 +1,11 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { registerBrainRoutes } from '../brainRoutes.js';
+import { registerBrainRoutes } from '../brain/routes.js';
 import { MemorySandbox } from '../brain/sandbox.js';
 
 async function serve(opts) {

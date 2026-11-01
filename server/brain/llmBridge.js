@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: adapter to the existing model chain (aiProviders.callAI). This is the only file that knows
  * about providers. callAI reports total failure as a normal response with provider === 'offline', so the
  * bridge converts that into a thrown error — otherwise the planner would try to parse an error message.

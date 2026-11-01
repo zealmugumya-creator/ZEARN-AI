@@ -1,76 +1,190 @@
 /**
  * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
- *
- * POST /api/brain/runs   — start a bounded engineering run, streamed as server-sent events
- * GET  /api/brain/status — whether the brain is enabled and which sandbox/router are configured
- *
- * Opt-in: nothing runs unless ZEARN_BRAIN_ENABLED=true AND an isolated sandbox is configured. Generated
- * code never executes in this process.
  */
-import { createBrain } from './brain/orchestrator.js';
-import { validateProjectRuntimeFiles } from './e2bProjectRuntime.js';
-import { classifyTask } from './taskRouter.js';
-import { createOutcomeLog } from './cognition/outcomeLog.js';
-import { forecastFor } from './cognition/capabilityLedger.js';
+
+/**
+ * The brain's HTTP surface. Everything is owner-scoped behind the same identity
+ * middleware the rest of the API uses, streams real events, and refuses to
+ * summarise a run as anything other than what its checks earned.
+ */
+
+import { BRAIN_LIMITS } from './brainState.js';
+import { buildExpertRoster } from './neuralRouter.js';
+import { ENCODER_DIM, ENCODER_NAME } from './neuralEncoder.js';
+import { GATE_VERSION } from './neuralGate.js';
+import {
+  ensureNeuralTables, listNeuralOutcomes, loadGateCheckpoint, neuralLearningEnabled,
+  summariseNeuralOutcomes, trainGateFromOutcomes,
+} from './neuralOutcomes.js';
 import { buildSelfReport } from './cognition/selfReport.js';
 
-const MAX_TASK_CHARS = 4000;
+const MAX_GOAL_CHARS = 8000;
+
+function badRequest(res, message) {
+  return res.status(400).json({ error: message });
+}
+
+function readGoal(value) {
+  const goal = typeof value === 'string' ? value.trim() : '';
+  if (!goal) return { error: 'A goal is required.' };
+  if (goal.length > MAX_GOAL_CHARS) return { error: `The goal must be ${MAX_GOAL_CHARS} characters or fewer.` };
+  return { goal };
+}
 
 export function registerBrainRoutes(app, {
-  resolveIdentity, env = process.env, createSandbox, llmCall, router = null, memory = null, maxConcurrent = 1, outcomes = createOutcomeLog(),
+  query, resolveIdentity, createBrain, runtime, env = process.env, logger = console,
+  selfKnowledge = null, maxConcurrent = 1,
 } = {}) {
-  if (!app || typeof resolveIdentity !== 'function') throw new TypeError('Brain routes require an app and identity middleware.');
-  let active = 0;
-  const enabled = () => env.ZEARN_BRAIN_ENABLED === 'true';
+  if (!app || typeof app.get !== 'function' || typeof app.post !== 'function') throw new TypeError('Brain routes need an Express app.');
+  if (typeof resolveIdentity !== 'function') throw new TypeError('Brain routes need identity middleware.');
+  if (typeof createBrain !== 'function') throw new TypeError('Brain routes need a brain factory.');
+  if (!runtime || typeof runtime.status !== 'function') throw new TypeError('Brain routes need the sandbox runtime.');
 
-  app.get('/api/brain/status', resolveIdentity, (_req, res) => res.json({
-    enabled: enabled(),
-    sandboxConfigured: typeof createSandbox === 'function',
-    routerLoaded: !!router?.hasModel,
-    activeRuns: active,
-    maxConcurrent,
-    note: 'Generated code runs only inside an isolated sandbox; completion requires passing build/test evidence.',
-  }));
+  // A run holds a slot for as long as its sandbox call is open, so one Render process cannot be asked to
+  // supervise an unbounded number of them. Raise ZEARN_BRAIN_MAX_CONCURRENT deliberately, never by accident.
+  const maxSlots = Math.max(1, Math.trunc(Number(env.ZEARN_BRAIN_MAX_CONCURRENT) || Number(maxConcurrent) || 1));
+  let activeRuns = 0;
 
-  // Read-only self-knowledge: measured capabilities and forecast accuracy. No task text is returned.
-  app.get('/api/brain/self', resolveIdentity, (_req, res) => res.json(buildSelfReport(outcomes.all())));
+  app.get('/api/brain/status', resolveIdentity, async (_req, res) => {
+    const learning = neuralLearningEnabled(env);
+    const execution = runtime.status();
+    let outcomes = { rows: 0, latest: null, byExpert: [] };
+    let gateLoaded = false;
+    if (learning) {
+      try {
+        await ensureNeuralTables(query);
+        outcomes = await summariseNeuralOutcomes({ query, ownerKey: _req.conversationOwnerKey });
+        gateLoaded = Boolean(await loadGateCheckpoint({ query, ownerKey: _req.conversationOwnerKey }));
+      } catch (error) {
+        logger.warn('[Brain] outcome summary unavailable:', String(error?.message || error).slice(0, 200));
+      }
+    }
+    return res.json({
+      version: GATE_VERSION,
+      // The four fields above this line are what the Brain pane reads. These last five describe the same
+      // facts in the flatter shape client/ultron/hud.js prints, so that screen cannot show a stale "off".
+      enabled: execution.executionEnabled === true,
+      sandboxConfigured: Object.values(execution.adaptersPresent ?? {}).some(Boolean),
+      routerLoaded: gateLoaded,
+      activeRuns,
+      maxConcurrent: maxSlots,
+      note: 'Generated code runs only inside the reviewed project sandbox, never in this process. A run is called complete only when a check exited 0.',
+      execution,
+      learning: {
+        enabled: learning,
+        reason: learning ? 'Outcome recording is enabled; goal text is stored redacted for this owner only.'
+          : 'ZEARN_NEURAL_LEARNING_ENABLED is not set to true, so no outcomes are recorded and the gate cannot learn yet.',
+        recordedOutcomes: outcomes.rows,
+        latestOutcomeAt: outcomes.latest,
+        trainingMinimum: 12,
+      },
+      routing: { experts: buildExpertRoster(), encoderDim: ENCODER_DIM, advisoryOnly: true, gateLoaded },
+      limits: BRAIN_LIMITS,
+      guarantees: [
+        'Generated code runs only in an opt-in isolated sandbox, never in this process.',
+        'A run is called completed only when a check exited 0; anything else is blocked, failed or unverified with its reason.',
+        'The learned gate can only choose providers that are configured and healthy right now.',
+      ],
+    });
+  });
+
+  // Measured self-knowledge: every sentence is generated from verified check results this process has
+  // recorded, and the forecast each row carries was written down before the attempt, not after.
+  app.get('/api/brain/self', resolveIdentity, async (_req, res) => {
+    const rows = typeof selfKnowledge?.all === 'function' ? selfKnowledge.all() : [];
+    return res.json({
+      ...buildSelfReport(rows),
+      scope: 'Only verified and failed check results from brain runs in this process. It resets on restart and holds no goal text.',
+      recording: typeof selfKnowledge?.all === 'function' ? 'attached' : 'not attached — no ledger was wired at startup',
+      gateVersion: GATE_VERSION,
+    });
+  });
 
   app.post('/api/brain/runs', resolveIdentity, async (req, res) => {
-    if (!enabled()) return res.status(503).json({ error: 'The ZEARN brain is disabled. Set ZEARN_BRAIN_ENABLED=true to opt in.' });
-    if (typeof createSandbox !== 'function' || typeof llmCall !== 'function') return res.status(503).json({ error: 'The brain is not wired to a sandbox and model chain.' });
+    const goal = readGoal(req.body?.goal);
+    if (goal.error) return badRequest(res, goal.error);
+    if (req.body?.files !== undefined && !Array.isArray(req.body.files)) return badRequest(res, 'files must be an array when supplied.');
+    const projectId = typeof req.body?.projectId === 'string' && req.body.projectId.trim() ? req.body.projectId.trim().slice(0, 100) : null;
 
-    const task = req.body?.task;
-    if (typeof task !== 'string' || !task.trim() || task.length > MAX_TASK_CHARS) {
-      return res.status(400).json({ error: `task must be a non-empty string up to ${MAX_TASK_CHARS} characters.` });
-    }
-    let seedFiles = [];
-    try { if (req.body?.files !== undefined) seedFiles = validateProjectRuntimeFiles(req.body.files); }
-    catch (e) { return res.status(400).json({ error: e.message }); }
-    if (active >= maxConcurrent) return res.status(429).json({ error: 'The brain is at its concurrency limit. Try again shortly.' });
-
-    active += 1;
-    const abort = new AbortController();
-    res.on('close', () => abort.abort());
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-    try {
-      const routing = router ? router.route(task) : null;
-      const capability = classifyTask(task);
-      const all = outcomes.all();
-      const forecast = forecastFor(all, capability); // recorded BEFORE the attempt so it can be scored honestly
-      const brain = createBrain({
-        llmCall, sandbox: createSandbox(), memory, seedFiles,
-        onOutcome: ({ success, repairs }) => outcomes.record({ capability, expert: routing?.selected ?? null, task: env.ZEARN_BRAIN_LOG_TASKS === 'true' ? task : '', success, forecast, repairs }),
+    if (activeRuns >= maxSlots) {
+      return res.status(429).json({
+        error: `${activeRuns} of ${maxSlots} allowed brain run(s) are already open in this process. Wait for one to finish, or raise ZEARN_BRAIN_MAX_CONCURRENT.`,
       });
-      for await (const event of brain.run(task, { signal: abort.signal, routing })) {
+    }
+    activeRuns += 1;
+    let brain;
+    try {
+      brain = await createBrain({ ownerKey: req.conversationOwnerKey, projectId });
+    } catch (error) {
+      activeRuns -= 1;
+      logger.warn('[Brain] run could not start:', String(error?.message || error).slice(0, 300));
+      return res.status(503).json({ error: `The brain could not start: ${String(error?.message || error).slice(0, 300)}` });
+    }
+
+    const controller = new AbortController();
+    req.on('close', () => controller.abort());
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(': hb\n\n'); }, 15000);
+
+    try {
+      for await (const event of brain.run({
+        goal: goal.goal,
+        projectId,
+        files: Array.isArray(req.body?.files) ? req.body.files.slice(0, 100) : [],
+        requestedProvider: typeof req.body?.provider === 'string' ? req.body.provider : 'auto',
+        signal: controller.signal,
+      })) {
         if (res.writableEnded) break;
         res.write(`data: ${JSON.stringify(event)}\n\n`);
       }
     } catch (error) {
-      if (!res.writableEnded) res.write(`data: ${JSON.stringify({ event: 'error', message: 'The run could not be completed.' })}\n\n`);
-      console.error('[brain] run error:', error.message);
+      const reason = String(error?.message || error).slice(0, 500);
+      logger.warn('[Brain] run stream failed:', reason);
+      if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'error', reason })}\n\n`);
     } finally {
-      active -= 1;
+      clearInterval(heartbeat);
+      activeRuns -= 1;
       if (!res.writableEnded) res.end();
+    }
+    return undefined;
+  });
+
+  app.get('/api/brain/outcomes', resolveIdentity, async (_req, res) => {
+    if (!neuralLearningEnabled(env)) {
+      return res.json({ enabled: false, outcomes: [], reason: 'ZEARN_NEURAL_LEARNING_ENABLED is not true, so no outcomes exist.' });
+    }
+    try {
+      await ensureNeuralTables(query);
+      const outcomes = await listNeuralOutcomes({ query, ownerKey: _req.conversationOwnerKey, limit: 100 });
+      return res.json({ enabled: true, outcomes, gateVersion: GATE_VERSION });
+    } catch (error) {
+      return res.status(500).json({ enabled: true, outcomes: [], error: `Outcomes could not be read: ${String(error?.message || error).slice(0, 200)}` });
+    }
+  });
+
+  app.post('/api/brain/train', resolveIdentity, async (req, res) => {
+    if (!neuralLearningEnabled(env)) {
+      return res.status(409).json({ ok: false, reason: 'Learning is disabled, so there is nothing to train on. Set ZEARN_NEURAL_LEARNING_ENABLED=true to start recording outcomes.' });
+    }
+    try {
+      await ensureNeuralTables(query);
+      const ownerKey = req.conversationOwnerKey;
+      const resume = req.body?.resume === true;
+      const previous = resume ? await loadGateCheckpoint({ query, ownerKey }) : null;
+      const result = await trainGateFromOutcomes({
+        query,
+        ownerKey,
+        experts: buildExpertRoster(),
+        inputDim: ENCODER_DIM,
+        checkpoint: previous?.checkpoint ?? null,
+      });
+      return res.status(result.ok ? 200 : 409).json({ ...result, gateVersion: GATE_VERSION, encoder: ENCODER_NAME });
+    } catch (error) {
+      return res.status(500).json({ ok: false, reason: `Training failed: ${String(error?.message || error).slice(0, 300)}` });
     }
   });
 }

@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: executor. Runs exactly one validated step and records the REAL result in state.
  * Nothing here decides success; that is the verifier's job.
  */

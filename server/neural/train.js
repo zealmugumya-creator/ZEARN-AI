@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * Router training + honest evaluation. Labels are expert NAMES (not indices) so reordering the registry
  * cannot silently corrupt a dataset. Reports held-out accuracy next to two baselines (majority class and a
  * keyword heuristic) so "the neural net helped" is something you can check, not assume.

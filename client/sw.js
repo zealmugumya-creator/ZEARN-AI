@@ -6,8 +6,10 @@
  * The version string is updated on every deploy via fix.cjs.
  */
 
-// SW_VERSION is injected by fix.cjs on every build — forces SW update
-const SW_VERSION = 'zearn-v4-mrkhaa6w';
+// SW_VERSION is rewritten on every build — by vite.config.js in the client
+// publish job and by fix.cjs in the server job — so a new shell is never
+// served from an old cache.
+const SW_VERSION = 'zearn-v5-brainmerge1';
 const CACHE_NAME = SW_VERSION;
 
 // ── Install: skip waiting immediately so new SW activates right away ──

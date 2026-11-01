@@ -55,16 +55,20 @@ import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, rec
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
-import { registerBrainRoutes } from './brainRoutes.js';
-import { createE2BSandbox } from './brain/sandbox.js';
-import { createLlmCall } from './brain/llmBridge.js';
-import { createNeuralRouter, loadRouterModel } from './neural/router.js';
-import { createEpisodicMemory } from './neural/episodicMemory.js';
+import { createOutcomeLog } from './cognition/outcomeLog.js';
+import { forecastFor } from './cognition/capabilityLedger.js';
 import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
 import { createE2BProjectPreview } from './e2bProjectPreview.js';
+import { createBrainRuntime } from './brainRuntime.js';
+import { createBrainPlanner } from './brainPlanner.js';
+import { createBrainExecutor } from './brainExecutor.js';
+import { createBrainOrchestrator } from './brainOrchestrator.js';
+import { registerBrainRoutes } from './brainRoutes.js';
+import { createNeuralRouter } from './neuralRouter.js';
+import { ensureNeuralTables, loadGateCheckpoint, neuralLearningEnabled, recordNeuralOutcome } from './neuralOutcomes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
 import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
@@ -74,7 +78,7 @@ import {
 } from './localStore.js';
 
 // ── AI Providers ──────────────────────────────────────────────
-import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError } from './aiProviders.js';
+import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError, getUnsupportedCredentials } from './aiProviders.js';
 import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
 import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
@@ -129,6 +133,9 @@ import {
   executeTool, getAuditLog, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES,
 } from './mcpGateway.js';
 
+// ── Universal tool registry (§4) ──────────────────────────────
+import { buildRegistry } from './toolRegistry.js';
+
 // ── Web Crawler ───────────────────────────────────────────────
 import {
   setupCrawlTables, fetchLivePlatformContext,
@@ -164,6 +171,8 @@ import {
 
 // ── Server Patch Routes (notebook, files, preview) ────────────
 import { createProjectPreview } from './projectPreview.js';
+import { detectProjectStack, describePreviewFailure } from './projectPreviewRouting.js';
+import { scanProjectFilesForSecrets } from './projectSecretScan.js';
 import { registerPatchRoutes } from './serverPatch.js';
 
 // ── Phase 5: Business Security OS ─────────────────────────────
@@ -212,6 +221,80 @@ const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
 const e2bProjectRuntime = createE2BProjectRuntime({ logger: console });
 const e2bProjectPreviewRuntime = createE2BProjectPreview({ logger: console });
 const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime };
+const brainRuntime = createBrainRuntime({ env: process.env, adapters: projectRuntimeAdapters, logger: console });
+
+/**
+ * Process-local ledger of what this brain has verifiably achieved. `/api/brain/self` reports from it, and each
+ * row carries the success probability ZEARN predicted *before* the attempt, so its own accuracy can be scored.
+ * Goal text is never stored — only the capability, the expert, the verdict and the repair count.
+ */
+const brainSelfKnowledge = createOutcomeLog({ capacity: 5000 });
+
+/**
+ * One brain per request, so the learned gate and the outcome log are always
+ * scoped to the verified owner. Routing is advisory: it names a preferred model
+ * and ZEARN's existing provider chain still decides what actually answers.
+ */
+async function createBrain({ ownerKey, projectId = null }) {
+  const learning = neuralLearningEnabled(process.env);
+  let checkpoint = null;
+  if (learning) {
+    try {
+      await ensureNeuralTables(query);
+      checkpoint = (await loadGateCheckpoint({ query, ownerKey }))?.checkpoint ?? null;
+    } catch (error) {
+      console.warn('[Brain] stored gate checkpoint unavailable; routing stays on the existing order:', error.message);
+    }
+  }
+  const router = createNeuralRouter({ checkpoint, env: process.env, logger: console });
+  const callModel = ({ messages, signal, purpose }) => callAI(
+    messages.filter(message => message.role === 'system').map(message => message.content).join('\n'),
+    [...messages].reverse().find(message => message.role === 'user')?.content ?? '',
+    messages.filter(message => message.role === 'assistant').map(message => ({ role: 'assistant', content: message.content })),
+    {
+      taskType: purpose === 'brain-plan' ? 'planning' : 'coding',
+      sessionId: `${ownerKey}:brain:${purpose}`,
+      temperature: purpose === 'brain-plan' ? 0.2 : 0.1,
+      signal,
+    }
+  );
+  return createBrainOrchestrator({
+    planner: createBrainPlanner({ callModel, logger: console }),
+    executor: createBrainExecutor({ callModel }),
+    runtime: brainRuntime,
+    router,
+    onOutcome: async (payload) => {
+      const goal = payload.run?.goal ?? payload.goal ?? '';
+      const capability = classifyTask(goal) || 'general';
+      // An `unverified` verdict means no check earned a real exit code, so it is not evidence either way and
+      // is left out of the ledger rather than counted as a failure.
+      if (payload.verdict === 'verified' || payload.verdict === 'failed') {
+        const rows = brainSelfKnowledge.all();
+        brainSelfKnowledge.record({
+          capability,
+          expert: payload.model ?? null,
+          task: '',
+          success: payload.verdict === 'verified',
+          forecast: forecastFor(rows, capability),
+          repairs: payload.run?.repairRounds ?? 0,
+        });
+      }
+      if (!learning) return { stored: false, reason: 'ZEARN_NEURAL_LEARNING_ENABLED is not true, so no owner-scoped outcome row was written.' };
+      return recordNeuralOutcome({
+        query,
+        ownerKey,
+        runId: payload.run?.id ?? null,
+        projectId,
+        goal,
+        taskType: payload.run?.routing?.taskType ?? capability,
+        expert: payload.model ?? 'unknown',
+        outcome: payload.verdict,
+        exitCode: payload.exitCode ?? null,
+        latencyMs: payload.latencyMs ?? null,
+      });
+    },
+  });
+}
 const app = express();
 
 app.use(cors({
@@ -1591,24 +1674,16 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
 
-// ZEARN brain: opt-in (ZEARN_BRAIN_ENABLED=true). Generated code runs only in an isolated E2B sandbox.
-let brainRouter = null;
-try {
-  const routerFile = process.env.ZEARN_ROUTER_MODEL || new URL('./neural/data/router-model.json', import.meta.url);
-  const saved = JSON.parse(fs.readFileSync(routerFile, 'utf8'));
-  const loaded = loadRouterModel(saved);
-  brainRouter = createNeuralRouter({ experts: saved.experts.map(name => ({ name })), model: loaded.model });
-} catch { brainRouter = createNeuralRouter({}); } // no trained model: router reports fallback explicitly
-registerBrainRoutes(app, {
-  resolveIdentity: resolveConversationIdentity,
-  createSandbox: () => createE2BSandbox({ env: process.env }),
-  llmCall: createLlmCall({ callAI }),
-  router: brainRouter,
-  memory: createEpisodicMemory(),
-});
+// One brain surface: /api/brain/* is served by server/brainRoutes.js, which reaches the sandbox only through
+// the audited selectProjectRuntime gate. The second loop that arrived on main (server/brain/*) stays available
+// and tested, but is not registered, so no endpoint is claimed twice.
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
   previewRuntime: e2bProjectPreviewRuntime,
+});
+registerBrainRoutes(app, {
+  query, resolveIdentity: resolveConversationIdentity, createBrain, runtime: brainRuntime, env: process.env, logger: console,
+  selfKnowledge: brainSelfKnowledge,
 });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
@@ -1981,6 +2056,23 @@ app.get('/api/mcp/audit', requireAdmin, async (req, res) => {
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// One registry for every capability, built-in or MCP-discovered, in the same
+// seventeen fields. Availability is probed here at read time, so a tool that
+// lost its provider stops reporting itself working.
+app.get('/api/tools/registry', async (req, res) => {
+  try {
+    // One enumeration, owned by the gateway: it decides what a registered server advertises,
+    // and includeDisabled keeps a disabled server's tools declarable as unavailable rather
+    // than silently absent from the registry.
+    const advertised = await listAvailableTools(req.conversationOwnerKey, { includeDisabled: true });
+    const mcpTools = advertised.map(t => ({
+      tool: { name: t.tool, description: t.description, risk: t.risk, input_schema: t.schema },
+      server: { name: t.server, type: t.serverType, enabled: t.serverEnabled },
+    }));
+    res.json({ tools: await buildRegistry({ mcpTools }) });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 // ═══════════════════════════════════════════════════════════════
 // SEARCH ROUTES
 // ═══════════════════════════════════════════════════════════════
@@ -2186,6 +2278,7 @@ app.get('/api/admin/ai/diagnostics', requireAdmin, (_req, res) => {
       }),
     })),
     routingStrategy: process.env.AI_ROUTING_STRATEGY || 'priority',
+    unsupportedCredentials: getUnsupportedCredentials(),
     recentRequests: getRecentAIRequestTraces(50),
     testedAt: new Date().toISOString(),
   });
@@ -2894,6 +2987,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     res.write(`data: ${JSON.stringify({ phase: 'Packaging', text: `\n📦 Packaging ${projectFiles.length} validated project files...\n` })}\n\n`);
     await persistProjectRun({ checkpoint: { phase: 'packaging', file_count: projectFiles.length } });
     assertNotCancelled();
+    const secretScan = scanProjectFilesForSecrets(projectFiles);
     const archive = await docAgent.generateProjectArchive({ title: deriveDocTitle(safeTaskSummary), files: projectFiles, userId: sid });
     assertNotCancelled();
     let artifactResult;
@@ -2923,6 +3017,18 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     archive.persistent = true;
     archive.expires_at = null;
     archive.download_url = `/api/artifacts/${encodeURIComponent(artifactResult.artifact.id)}/download`;
+    archive.secret_scan = {
+      status: secretScan.clean ? 'clean' : 'findings',
+      blocking: secretScan.counts.blocking,
+      review: secretScan.counts.review,
+      files: secretScan.affectedPaths,
+      truncated: secretScan.truncated,
+    };
+    const secretSentence = secretScan.counts.blocking
+      ? `\n\n⚠ Secret scan: ${secretScan.counts.blocking} credential-shaped item(s) in ${secretScan.counts.files} file(s) (${secretScan.affectedPaths.join(', ')}). Values are never shown. ZEARN refuses a public preview of these files; remove them before sharing or deploying this package.`
+      : secretScan.counts.review
+        ? `\n\nSecret scan: no blocking credential found; ${secretScan.counts.review} encoded value(s) in ${secretScan.counts.files} file(s) are worth reviewing (${secretScan.affectedPaths.join(', ')}).`
+        : `\n\nSecret scan: no credential-shaped content in ${secretScan.scannedFiles} file(s).`;
     const validationSummary = validation.checked.join(', ');
     let preview = null;
     let previewError = null;
@@ -2932,6 +3038,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       previewError = error.message;
       console.warn('[AgentBuild] static preview unavailable:', error.message);
     }
+    const previewStack = detectProjectStack(projectFiles);
+    archive.preview_stack = previewStack.kind;
     if (preview) {
       const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
       archive.preview_id = preview.id;
@@ -2941,12 +3049,16 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       archive.preview_expires_at = preview.expiresAt;
     } else {
       archive.preview_status = 'unsupported';
-      archive.preview_reason = previewError || 'A dependency-free project with a root index.html is required for this preview runtime.';
+      archive.preview_reason = describePreviewFailure({
+        stack: previewStack,
+        staticError: previewError,
+        isolated: e2bProjectPreviewRuntime.inspect(),
+      });
     }
     const previewSummary = preview
       ? `\n\nA sandboxed static preview is ready for up to 1 hour. It does not install packages or execute backend code.`
       : `\n\nNo preview was started: ${archive.preview_reason}`;
-    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${previewSummary}`;
+    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${secretSentence}${previewSummary}`;
     const reviewSummary = projectReviewStatus === 'approved'
       ? 'Independent review approved the implementation.'
       : projectReviewStatus === 'corrected'

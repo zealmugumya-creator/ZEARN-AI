@@ -1,4 +1,8 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN brain: planner. The plan is structured, validated JSON — never prose — so it can be replayed,
  * audited and refused when unsafe. If the model returns garbage we fall back to a deterministic plan
  * derived from what is actually in the project, and we say so.

@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 // Portable test runner: expands directories to *.test.js files itself, so it behaves the same on
 // Node 20/22, Linux/macOS/Windows (cmd does not expand globs; Node <21 has no --test glob support).
 // Usage: node scripts/run-tests.mjs <dir-or-file> [...]
