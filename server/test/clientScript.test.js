@@ -76,14 +76,19 @@ test('the main inline browser script remains a single valid HTML script block', 
     'generated project cards show a bounded file manifest instead of only a ZIP link');
   assert.match(script, /acceptance criteria unverified.*ZEARN_ACCEPTANCE\.md/,
     'generated project cards expose pending acceptance verification and link users to the checklist in the ZIP');
-  assert.match(script, /function openProjectSourceWorkspace\(projectId,projectName\)/,
-    'generated applications open in a navigable in-app source workspace');
+  assert.match(script, /function openArtifact\(data\)[\s\S]*?openBuild\(item,'preview'\)/,
+    'generated applications open in the one workspace panel rather than a second surface');
   assert.match(script, /\/api\/projects\/.*\/source/,
-    'the source workspace fetches only the active project source endpoint');
-  assert.match(script, /code\.textContent=String\(file\.content\?\?''\)/,
+    'the panel reads project source only from the active project source endpoint');
+  assert.match(script, /code\.textContent=String\(\(file&&file\.content\)\|\|''\)/,
     'project source is displayed as text rather than interpreted HTML');
-  assert.match(script, /sourceButton\.textContent='Open source workspace'/,
-    'project artifact cards provide an explicit source-workspace action');
+  assert.match(script, /textContent='Open saved source in the panel'/,
+    'project artifact cards carry one action that loads the saved source into the panel');
+  // The Claude-style panel absorbed a slide-over drawer and a source modal. If either
+  // comes back, the workspace has two places to look at the same build again.
+  for (const retired of ['openProjectSourceWorkspace', 'apSetContent', 'artifactDownload', '<aside id="ap"']) {
+    assert.ok(!html.includes(retired), `the retired ${retired} surface did not come back`);
+  }
   assert.match(script, /p\.format==='pptx'&&Array\.isArray\(p\.presentation_outline\)/,
     'PowerPoint downloads show a slide-by-slide outline preview and speaker-note counts');
   assert.match(script, /presentation-slide-points/,
@@ -284,10 +289,42 @@ test('the workspace shell routes to real screens and never renders a status the 
   assert.match(rail, /aria-current="page"/, 'the active destination is announced, not only coloured');
 
   const tabs = html.slice(html.indexOf('class="wp-tabs"'), html.indexOf('</div>', html.indexOf('class="wp-tabs"')));
-  for (const pane of ['ask', 'progress', 'files', 'preview']) {
+  for (const pane of ['progress', 'files', 'brain']) {
     assert.match(tabs, new RegExp(`id="tab-${pane}" aria-selected="(?:true|false)" aria-controls="[a-z-]+" onclick="selectPane\\('${pane}'\\)`),
       `the ${pane} tab selects a real pane`);
   }
+  // Ask and Preview are not tabs any more: the panel closes back to the conversation
+  // and tapping an artifact opens the preview. Each still needs a control to press.
+  assert.match(html, /id="wp-close" aria-label="[^"]+" title="[^"]+" onclick="selectPane\('ask'\)"/,
+    'the panel close button returns the workspace to the conversation');
+  assert.match(script, /function setBuildMode\(mode\)[\s\S]*?else selectPane\('preview'\)/,
+    'opening an artifact lands on the preview pane instead of leaving the conversation');
+  for (const mode of ['preview', 'code']) {
+    assert.match(html, new RegExp(`id="wp-mode-${mode}" aria-pressed="false" title="[^"]+" onclick="setBuildMode\\('${mode}'\\)`),
+      `the ${mode} control is a real toggle in the panel header`);
+  }
+  // Generated markdown runs through md(), which leaves raw HTML in place, so a README
+  // carrying markup would gain this site's origin if it were painted into this document.
+  // It renders in a scriptless, cross-origin frame instead.
+  const mdStart = script.indexOf('function renderBuildMarkdown(host){');
+  const mdBody = script.slice(mdStart, script.indexOf('\nfunction ', mdStart));
+  assert.ok(mdBody.length > 40, 'renderBuildMarkdown body is readable');
+  assert.doesNotMatch(mdBody, /innerHTML/, 'generated markdown is never painted into this document');
+  assert.match(mdBody, /setAttribute\('sandbox','allow-forms'\)/, 'the markdown frame runs no scripts');
+  assert.match(mdBody, /frame\.srcdoc=/, 'the markdown frame renders the file, not this origin');
+
+  // The header has to name what the pane actually shows, so it asks the same kind test.
+  const headStart = script.indexOf('function panelHeadInfo(){');
+  const headBody = script.slice(headStart, script.indexOf('\nfunction ', headStart));
+  assert.match(headBody, /buildKind\(file\.path\)/, 'the panel header reuses the pane own kind test');
+  assert.match(headBody, /'Source of'/, 'a file with no visual reading is called Source, not a static render');
+  assert.match(headBody, /const verb=kind==='html'\?'Static render of':kind==='md'\?'Formatted render of':/,
+    'the header chooses its wording from the file kind, not from the mode alone');
+
+  // Byte counts must not round away: one decimal printed "0.0 KB" for a 45-byte file.
+  assert.match(script, /function artSize\(bytes\)[\s\S]*?return n\+' B';/, 'sizes under 1 KB are counted in bytes');
+  assert.doesNotMatch(script, /\/1024\)\.toFixed\(1\)\+' k[Bb]'/, 'no byte count rounds to one decimal KB');
+
   assert.equal([...tabs.matchAll(/aria-controls="([^"]+)"/g)].filter(([, id]) => id !== 'main')
     .every(([, id]) => html.includes(`id="${id}"`)), true,
     'every tab references a pane element that exists');
@@ -444,7 +481,7 @@ test('the theme tokens keep text legible and the phone rail keeps all eight dest
   // --code-fg is a near-white meant for the always-dark code surface. On the
   // artifact header it measured 1.15:1 against the light theme's chrome, so
   // text that sits on theme-aware surfaces must use the text tokens.
-  for (const sel of ['.ap-title', '.zfc-name', '.file-card-name']) {
+  for (const sel of ['.art-name', '.art-meta', '.wp-title', '.wp-sub', '.file-card-name']) {
     const rule = css.match(new RegExp('\\' + sel + '\\s*\\{[^}]*\\}'));
     assert.ok(rule, sel + ' is still styled');
     assert.doesNotMatch(rule[0], /color:\s*var\(--code-fg\)/,

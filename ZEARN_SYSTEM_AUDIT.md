@@ -925,3 +925,88 @@ deploy). Full suite after the merge: **502 / 502**, 56,818 ms; `test:core` **194
 `npm run check` clean; both HTML copies identical. Commits `a653fae` (increments) and `72bcdf7`
 (merge) were pushed to `origin/main`, which triggers the existing CI deployment. **Not verifiable from
 here:** the CI run, because `gh` is unauthenticated; production health was not contacted.
+
+## Work presentation and one panel (2026-11-01, twelfth pass)
+
+The owner supplied screenshots of the target: an answer finishes with a short summary and a file card, the download
+control appears when the cursor comes near it, and tapping the card opens one flexible panel on the right carrying
+✕, Copy, Expand, an eye for the finished preview and a code toggle. ZEARN had three surfaces competing for that job.
+This pass keeps one and deletes two.
+
+| Item | Status | Evidence |
+|---|---|---|
+| **F-34** one build, three surfaces: the 5-tab workpane, a right slide-over drawer (`#ap`) and a `<dialog>` source modal | **Merged into one panel** | the drawer's 176-line script block plus its markup, and the modal's function, `<dialog>` and CSS, are gone; `.wp-tabs` is now Progress / Files / Brain, Ask is the closed state reached from `#wp-close` (`server/index.html:1058`), and Preview is opened by the card itself |
+| **F-35** every answer holding a fenced code block offered two dead buttons | **Fixed** | one called `openArtifact()` with no argument, the other `artifactDownload()`, which exists nowhere in the page; both replaced by `codeBlockSpec` and a real card (`server/index.html:3051`), and the suggestion row now opens the panel or saves the file |
+| **F-36** generated HTML was previewed with `allow-same-origin`, so a srcdoc frame could reach this app's origin | **Fixed** | `renderStaticBuild` frames `sandbox="allow-scripts allow-forms"` only (`server/index.html:2976`), and the notice states ZEARN built, installed and served nothing |
+| **F-37** the file switcher vanished whenever the panel was in Preview mode | **Fixed** | `renderBuildPreview` calls `buildSwitcher(host)` (`server/index.html:3010`), guarded so a repaint cannot stack a second bar |
+| **F-38** download was a permanent control, so each card read as a toolbar | **Fixed** | `.art-dl` starts at `opacity:0` and reveals on hover or `:focus-within` (`server/index.html:606-607`); keyboard reachability survives because the button is a sibling of the row rather than nested inside it |
+| **F-39** the new panel state collided with an existing top-level `let buildMode` | **Caught before any browser ran it** | a duplicate `let` in a classic script is a whole-page SyntaxError; the panel's copy is now `panelMode` (`server/index.html:2808`) |
+| **F-40** the panel painted generated markdown into this document, so a README carrying markup would gain this site's origin | **Fixed** | `renderBuildMarkdown` (`server/index.html:2985`) renders in a frame with `sandbox="allow-forms"` — no scripts at all — through `srcdoc`, so the frame is cross-origin. Proven live: `contentWindow.location` throws `SecurityError`, `contentDocument` throws `TypeError`, `window.__pwned` stayed `undefined`, and no `img`/`script` appeared in the app document |
+| **F-41** the panel header claimed "Static render of X" for a file the pane was showing as source | **Fixed** | the header now asks the same `buildKind(file.path)` test the pane uses (`server/index.html:2826`) and reads `Static render of` / `Formatted render of` / `Table of` / `Source of … no visual preview for jsx, so this is the source` — measured per kind in the browser |
+| **F-42** byte counts rounded to one decimal, so a 45-byte file read "0.0 KB" | **Fixed** | one `artSize` helper (`server/index.html:3070`) serves the card meta and the old `fileBytes`; measured `0 B / 45 B / 8 B / 1.2 KB / 48 KB`, and `fileBytes` now calls it instead of keeping a second formatter |
+
+**Guard tests retargeted, not silenced.** Four assertions in `server/test/clientScript.test.js` pinned the retired
+surfaces — `openProjectSourceWorkspace`, the `.ap-title` legibility rule, the `tab-ask`/`tab-preview` markup, and a
+boot-body text scan that tripped on the new Escape handler. They now assert the new contract: `openArtifact` →
+`openBuild(item,'preview')`, the ✕ control, both Preview/Code toggles, and the same `--code-fg`-on-chrome rule
+re-applied to the surviving text classes (`.art-name`, `.art-meta`, `.wp-title`, `.wp-sub`, `.file-card-name`). A new
+guard fails if any retired name returns to the page. The Escape handler moved out of `bootShell` into
+`bindPanelChrome` (`server/index.html:2894`) so the "boot must not call selectPane" guard still means what it says:
+the listener is registered at boot, but nothing runs it until the user presses a key.
+
+**Verification for this pass.**
+- V `npm test` **574 / 574**, 114,238 ms on the final tree (574 / 574 in 113,077 ms at the first mirror);
+  `npm run test:core` **237 / 237**, 42,805 ms; `npm run check` clean. All ran on this host against the existing
+  `node_modules`; nothing was installed, because `npm ci` deletes the tree first and the npm registry is
+  TLS-intercepted here.
+- V `cmp server/index.html client/index.html` → identical. `client/sw.js` `SW_VERSION` moved from
+  `zearn-v5-brainmerge1` to `zearn-v5-claudepanel1`, because Pages serves `client/` raw and the stamp is the only
+  cache invalidation.
+- V `git diff --numstat`: the page itself is **477 insertions / 500 deletions — a net −23 lines**, two surfaces
+  removed against one card and one panel added; `server/test/clientScript.test.js` is +45/−8 for the retargeted and
+  new guards. Whole changeset, including this record: 1,083 / 1,009 across 5 files.
+- V Browser automation (browser-use MCP against a local static server) confirmed in the panel: tap-to-open, ✕ close
+  with the header tools disabling and the head text stating what is open, reopen, Preview ↔ Code, the per-kind
+  readings (html in a static frame, markdown, CSV, and the honest "no visual preview for js" fallback), the file and
+  Recent switchers, the deep link `#/workspace?pane=preview&file=…`, Expand/shrink writing `data-wp="wide"` and
+  `z_wp_wide`, Escape returning to Ask, and Copy refusing with the browser's own reason.
+- V Desktop wide mode was then **measured at desktop width** by loading the page inside a 1100 × 700 frame, whose
+  media queries resolve against its own viewport. Before expanding: `#main` is `flex`, the panel is 460 px. After
+  `setPanelWide(true)`: `#main`, `#sidebar` and `#pane-split` are all `none`, the panel measures 1032 px, the button
+  reads `Shrink` and `z_wp_wide` is `1`. Shrinking restores `flex` and 460 px, and writes `0`.
+- V A fresh boot with `z_wp_wide=1` restores the expanded panel — `data-wp="wide"`, label `Shrink`, stored value still
+  `1`. An earlier probe seemed to show no restore; that was my own script racing its own `reload()` and reading the new
+  document before it had booted. The clean re-test is what is recorded here.
+- V The download path was exercised with the anchor click intercepted: `saveTextFile` produced a live `blob:` href with
+  `download="zearn-062356.jsx"`, the card button moved `Download → Downloaded`, stayed enabled and restored its title,
+  and `saveTextFile('')` refused with "There was no text in this file to save."
+- V The phone header was measured at 389 px: `.wp-head` wraps (`flex-wrap: wrap`, 102 px tall), the ☰ control is
+  `display:flex`, the tool row sits at 14 px with the title and sub-line wrapped below it at 60 px, Expand is disabled
+  with the honest title "The panel already fills this screen", and the file switcher lists both open files.
+- V Three guard assertions were added for F-40 to F-42 and each was checked by mutation, failing with the intended
+  message: painting markdown with `innerHTML` → *"generated markdown is never painted into this document"*; pinning the
+  header verb to `Static render of` → *"a file with no visual reading is called Source, not a static render"*;
+  reinstating the one-decimal formatter → *"no byte count rounds to one decimal KB"*. The first mutation round for the
+  last two was thrown out because the edits broke the script and only the `new Function` guard failed; the re-run
+  applied whole-expression mutations that still parse.
+- S Hover-reveal is still a CSSOM reading, not a photograph: the rule `.art-card:hover .art-dl,
+  .art-card:focus-within .art-dl` is present and top-level, and the transition reports
+  `CSSTransition:opacity:running:0` in an unfocused tab — the same unfocused state is why Copy reported
+  `Document is not focused.` instead of writing the clipboard.
+- S No screenshot exists for any of the above: the in-app browser refused a visible surface
+  (`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`), so every layout claim in this pass is measured geometry and computed
+  style, not an image.
+
+**Honest limits of this pass.**
+- The download was proven up to the browser's own handling: the anchor carries a live `blob:` href and the right
+  filename, but the click was intercepted, so **the write to the user's disk was not observed**.
+- No `file_generated` card was exercised against the live backend; that needs a running server and a provider call,
+  so it was not touched. The card it renders is the same `artifactCard` the code-block path was tested with.
+- Real-device touch and the on-screen keyboard remain **unverified**. The 389 px header was measured inside a frame,
+  not on a handset, and no photograph of any state exists (see the S bullet above).
+- A desktop `z_wp_wide=1` is rewritten to `0` when the next visit starts narrower than 700 px, because
+  `setPanelWide` re-tests the width and reports the result. So the expanded reading state does not survive a phone
+  visit. Self-healing (Expand is one tap away), but not preserved — **reasoned from the code path, not measured.**
+- Only the three new F-40 to F-42 guards were mutation-tested. The four retargeted assertions are proven to match the
+  shipped page (every anchor grepped in place), not proven to catch every future regression.
+- `gh` is still unauthenticated, so the CI run cannot be read from here.

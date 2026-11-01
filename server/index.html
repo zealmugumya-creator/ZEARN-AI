@@ -181,17 +181,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .project-workbench-file{max-width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--inset);color:var(--text2);font:var(--t-2xs) var(--mono);overflow-wrap:anywhere}
 .project-workbench-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .project-workbench-actions .zfc-dl,.project-workbench-actions .zfc-sec{min-height:34px}
-.project-source-dialog{width:min(1100px,96vw);height:min(82vh,820px);padding:0;border:1px solid var(--border-hi);border-radius:16px;background:var(--surface2);color:var(--text);box-shadow:0 24px 90px rgb(var(--shadow-rgb)/65)}
-.project-source-dialog::backdrop{background:var(--scrim);backdrop-filter:blur(5px)}
-.project-source-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border)}
-.project-source-head h2{margin:0;font-size:16px}.project-source-status{color:var(--text2);font-size:12px}
-.project-source-layout{height:calc(100% - 118px);min-height:0;display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr)}
-.project-source-list{overflow:auto;border-right:1px solid var(--border);padding:8px}
-.project-source-file{width:100%;display:block;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--text2);font:12px var(--mono);overflow-wrap:anywhere;cursor:pointer}
-.project-source-file:hover,.project-source-file.active{background:rgb(var(--accent-rgb)/.12);color:var(--cyan)}
-.project-source-code{margin:0;padding:16px;overflow:auto;white-space:pre;tab-size:2;font:12px/1.6 var(--mono);color:var(--text);background:var(--code-bg)}
-.project-source-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--text2)}
-@media(max-width:620px){.project-source-dialog{width:100vw;height:90dvh;max-height:90dvh;margin:auto 0 0;border-radius:16px 16px 0 0}.project-source-layout{grid-template-columns:125px minmax(0,1fr);height:calc(100% - 140px)}.project-source-file{font-size:var(--t-2xs);padding:8px 6px}.project-source-code{font-size:var(--t-2xs);padding:10px}.project-source-foot{align-items:flex-start;flex-direction:column}}
 .presentation-workbench{margin-top:12px;padding:14px;border:1px solid rgb(var(--purple-rgb)/.28);border-radius:14px;background:linear-gradient(135deg,rgb(var(--purple-rgb)/.075),rgb(var(--accent-rgb)/.035))}
 .presentation-workbench-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .presentation-workbench-title{font-size:14px;font-weight:700;color:var(--text)}
@@ -468,161 +457,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 
 
 
-/* ═══════════════════════════════════════════════════════════
-   ARTIFACT WORKSPACE PANEL
-   ═══════════════════════════════════════════════════════════ */
-.ap-panel {
-  position: fixed;
-  top: 0; right: 0; bottom: 0;
-  width: min(480px, 100vw);
-  background: var(--surface);
-  border-left: 1px solid rgb(var(--accent-rgb)/.15);
-  display: flex; flex-direction: column;
-  z-index: 500;
-  transform: translateX(100%);
-  transition: transform .28s cubic-bezier(.4,0,.2,1);
-  box-shadow: -4px 0 24px rgb(var(--shadow-rgb)/6);
-}
-.ap-panel.open { transform: translateX(0); }
-.ap-overlay {
-  position: fixed; inset: 0;
-  background:var(--inset);
-  z-index: 499;
-  display: none;
-  backdrop-filter: blur(2px);
-}
-.ap-overlay.show { display: block; }
 
-.ap-hdr {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 14px; flex-shrink: 0;
-  border-bottom: 1px solid rgb(var(--accent-rgb)/.1);
-  background:var(--inset);
-  min-height: 58px;
-}
-.ap-hdr-left  { display:flex; align-items:center; gap:10px; overflow:hidden; }
-.ap-hdr-right { display:flex; gap:5px; flex-shrink:0; }
-.ap-icon  { font-size:22px; }
-.ap-title { font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
-.ap-meta  { font-size:var(--t-2xs); color:var(--text3); margin-top:2px; }
-.ap-ibtn  {
-  width:28px; height:28px; border-radius:6px;
-  background:var(--hover); border:1px solid var(--hairline);
-  color:var(--text2); font-size:13px; cursor:pointer;
-  display:flex; align-items:center; justify-content:center;
-  transition:background .15s,color .15s;
-}
-.ap-ibtn:hover { background:rgb(var(--accent-rgb)/.12); color:var(--accent); border-color:rgb(var(--accent-rgb)/.3); }
-
-.ap-tabs { display:flex; border-bottom:1px solid rgb(var(--accent-rgb)/.1); flex-shrink:0; }
-.ap-tab  {
-  flex:1; padding:8px; background:none; border:none;
-  color:var(--text3); font-size:11px; letter-spacing:.06em;
-  cursor:pointer; border-bottom:2px solid transparent; text-transform:uppercase;
-  transition:color .15s,border-color .15s;
-}
-.ap-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
-
-.ap-pane  { flex:1; overflow:auto; padding:14px; color:var(--text); font-size:13px; line-height:1.7; }
-.ap-src-txt {
-  width:100%; height:100%; min-height:300px; flex:1;
-  background:var(--inset); border:1px solid rgb(var(--accent-rgb)/.15);
-  border-radius:6px; padding:12px; color:var(--code-fg);
-  font-family:var(--mono); font-size:12px; line-height:1.6;
-  resize:none; outline:none;
-}
-.ap-src-txt:focus { border-color:rgb(var(--accent-rgb)/.4); }
-
-/* Preview content styles */
-.ap-pane h1,.ap-pane h2,.ap-pane h3 { color:var(--accent); margin:10px 0 5px; }
-.ap-pane code { background:rgb(var(--accent-rgb)/.08); padding:2px 5px; border-radius:3px; font-family:var(--mono); font-size:12px; color:var(--accent-2); }
-.ap-pane pre  { background:var(--inset); border:1px solid rgb(var(--accent-rgb)/.12); border-radius:6px; padding:12px; overflow:auto; margin:8px 0; }
-.ap-pane pre code { background:none; padding:0; color:var(--code-fg); }
-.ap-pane table { width:100%; border-collapse:collapse; font-size:12px; margin:8px 0; }
-.ap-pane th { background:rgb(var(--accent-rgb)/.1); color:var(--accent); padding:6px 8px; text-align:left; border-bottom:1px solid rgb(var(--accent-rgb)/.2); }
-.ap-pane td { padding:5px 8px; border-bottom:1px solid var(--hairline); }
-
-.ap-hist-item { background:var(--hover); border:1px solid var(--hairline); border-radius:6px; padding:9px 11px; cursor:pointer; margin-bottom:6px; transition:background .15s; }
-.ap-hist-item:hover { background:rgb(var(--accent-rgb)/.07); }
-.ap-hist-time { font-size:var(--t-2xs); color:var(--text3); margin-bottom:3px; }
-.ap-hist-prev { font-size:11px; color:var(--text2); }
-
-.ap-foot { padding:10px 14px; border-top:1px solid rgb(var(--accent-rgb)/.1); background:var(--inset); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
-.ap-dl-info { font-size:var(--t-2xs); color:var(--text3); }
-.ap-dl-link { display:inline-flex; align-items:center; gap:4px; background:linear-gradient(135deg,var(--accent),var(--accent-strong)); color:var(--on-accent); font-weight:700; font-size:11px; padding:7px 16px; border-radius:18px; text-decoration:none; transition:opacity .15s; }
-.ap-dl-link:hover { opacity:.85; }
-
-/* Notification badge */
-.ap-badge {
-  position:fixed; bottom:76px; right:14px; z-index:501;
-  background:linear-gradient(135deg,var(--purple),var(--accent));
-  color:var(--on-accent); font-size:11px; font-weight:700;
-  padding:8px 14px; border-radius:18px; cursor:pointer;
-  box-shadow:0 4px 16px rgb(var(--shadow-rgb)/4);
-  display:none; align-items:center; gap:6px;
-  animation:apSlide .3s ease;
-}
-.ap-badge.show { display:flex; }
-@keyframes apSlide { from{transform:translateY(12px);opacity:0} to{transform:translateY(0);opacity:1} }
-
-/* Context action buttons on messages */
-.msg-ctx { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
-.msg-ctx-btn {
-  font-size:var(--t-2xs); padding:4px 10px;
-  background:rgb(var(--accent-rgb)/.07); border:1px solid rgb(var(--accent-rgb)/.18);
-  border-radius:11px; color:var(--accent-strong); cursor:pointer;
-  transition:background .15s;
-}
-.msg-ctx-btn:hover { background:rgb(var(--accent-rgb)/.15); color:var(--accent-strong); }
-/* ═══════════════════════════════════════════════════════════ */
-
-/* ══ CLAUDE-STYLE FILE CARD ═══════════════════════════════════════ */
-.zearn-file-card {
-  background: rgb(var(--accent-rgb)/.05);
-  border: 1px solid rgb(var(--accent-rgb)/.18);
-  border-radius: 12px;
-  overflow: hidden;
-  margin-top: 12px;
-  max-width: 480px;
-  box-shadow: 0 2px 12px rgb(var(--shadow-rgb)/3);
-}
-.zfc-topbar {
-  background:var(--inset);
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-bottom: 1px solid rgb(var(--accent-rgb)/.1);
-}
-.zfc-icon { font-size: 24px; flex-shrink: 0; }
-.zfc-info { flex: 1; overflow: hidden; }
-.zfc-name {
-  font-weight: 700; font-size: 12px; color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.zfc-meta { font-size:var(--t-2xs); color: var(--text3); margin-top: 2px; }
-.zfc-preview-area {
-  padding: 10px 14px;
-  background:var(--inset);
-  border-bottom: 1px solid rgb(var(--accent-rgb)/.06);
-  max-height: 120px;
-  overflow: hidden;
-  font-size: 11px;
-  color:var(--text2);
-  font-family:var(--mono);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  transition: max-height .3s;
-}
-.zfc-preview-area.expanded { max-height: 280px; overflow: auto; }
-.zfc-preview-area.hidden { display: none; }
-.zfc-actions {
-  display: flex;
-  gap: 8px;
-  padding: 10px 14px;
-  flex-wrap: wrap;
-  align-items: center;
-}
+/* ══ FILE CARD BUTTONS ════════════════════════════════════════════ */
 .zfc-dl {
   background: linear-gradient(135deg, var(--accent), var(--accent-strong));
   color:var(--on-accent); font-weight: 700; font-size: 11px;
@@ -641,7 +477,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   cursor: pointer; transition: background .15s;
 }
 .zfc-sec:hover { background:var(--hover-hi); color:var(--on-accent); }
-/* ══ END CLAUDE-STYLE FILE CARD ════════════════════════════════════ */
+/* ══ END FILE CARD BUTTONS ═════════════════════════════════════════ */
 
 
 
@@ -651,17 +487,12 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 :root{--elev-1:0 1px 2px rgb(var(--shadow-rgb)/.16);--elev-2:0 8px 24px rgb(var(--shadow-rgb)/.22);--elev-3:0 24px 60px rgb(var(--shadow-rgb)/.4)}
 
 /* code and transcripts keep one dark surface in both themes */
-.msg code,.msg pre,.project-source-dialog,.project-source-code,.project-source-list,
-.project-source-file,.ap-src-txt,.ap-pane pre,.mon-log,.file-card-preview,.zfc-preview-area,
-.project-workbench-file{background:var(--code-bg);color:var(--code-fg)}
+.msg code,.msg pre,.mon-log,.file-card-preview,.project-workbench-file{background:var(--code-bg);color:var(--code-fg)}
 #img-preview button{color:var(--on-danger)}
 .zfc-sec:hover{color:var(--text)}
-.ap-hist-item:hover{background:var(--hover-hi)}
 .msg pre code{background:transparent;color:var(--code-fg)}
-.project-source-file{color:var(--code-fg)}
-.file-card-preview,.zfc-preview-area{color:var(--text2)}
-.project-source-code,.project-source-file,.ap-src-txt,.mon-log,.file-card-preview,.zfc-preview-area{font-family:var(--mono)}
-.project-source-file.active{background:rgb(var(--accent-rgb)/.18);color:var(--accent)}
+.file-card-preview{color:var(--text2)}
+.mon-log,.file-card-preview{font-family:var(--mono)}
 
 /* pointer-independent focus: every control shows a ring on keyboard focus.
    !important is load-bearing here — #inp and .auth-field input set outline:none
@@ -688,8 +519,8 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 /* 44px tap targets on small screens */
 @media(max-width:760px){.tb-btn,.mode-btn,.icon-btn,.send-btn{min-height:36px}}
 
-/* code never renders below 12px, including the mobile source workspace */
-@media(max-width:620px){.project-source-code,.project-source-file{font-size:var(--t-xs)}}
+/* code never renders below 12px, including the workspace source view */
+@media(max-width:620px){.files-list,.pv-code{font-size:var(--t-xs)}}
 
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -736,6 +567,53 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 :root[data-theme="light"] .wp-tab[aria-selected="true"]{color:var(--accent-strong)}
 .wp-body{flex:1;overflow:auto;padding:var(--s-3);scrollbar-width:thin}
 .wp-pane[hidden]{display:none}
+
+/* ── S1: one flexible side panel. The header carries the identity of whatever
+   is open plus the only actions that apply to it — preview/code, copy, expand,
+   close — and the chip row below is the old tab row minus "Ask", because
+   closing the panel is now what "Ask" did. ──────────────────────────────── */
+.wp-head{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--border);background:var(--chrome);flex-shrink:0}
+.wp-head-text{flex:1 1 auto;min-width:0}
+.wp-title{font:600 var(--t-sm)/1.25 var(--font);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp-sub{font:400 var(--t-2xs)/1.35 var(--font);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.wp-tools{flex:0 0 auto;display:flex;align-items:center;gap:4px}
+.wp-tool{min-width:30px;min-height:30px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:transparent;color:var(--text2);font:600 var(--t-2xs)/1 var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.wp-tool:hover{background:var(--hover);color:var(--text);border-color:var(--border-hi)}
+.wp-tool:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wp-tool[disabled]{opacity:.45;cursor:not-allowed}
+.wp-seg{display:flex;border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden}
+.wp-seg .wp-tool{border:0;border-radius:0}
+.wp-seg .wp-tool+.wp-tool{border-left:1px solid var(--border)}
+.wp-seg .wp-tool[aria-pressed="true"]{background:rgb(var(--accent-rgb)/.14);color:var(--accent)}
+:root[data-theme="light"] .wp-seg .wp-tool[aria-pressed="true"]{color:var(--accent-strong)}
+#app[data-view="workspace"][data-wp="wide"] #main,
+#app[data-view="workspace"][data-wp="wide"] #sidebar,
+#app[data-view="workspace"][data-wp="wide"] #pane-split{display:none}
+#app[data-view="workspace"][data-wp="wide"] #workpane{flex:1 1 auto;width:auto;min-width:0}
+.pv-code{margin:0;padding:var(--s-3);border:1px solid var(--border);border-radius:var(--r-md);background:var(--code-bg);color:var(--code-fg);font:400 var(--t-xs)/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:60vh;overflow:auto;tab-size:2}
+
+/* ── S2: artifact card. The row is one button that opens the panel; download is
+   a sibling control so it stays keyboard-reachable, and it reveals on hover,
+   focus or touch instead of sitting there permanently. ─────────────────── */
+.art-card{display:flex;align-items:center;gap:var(--s-2);margin:10px 0;padding:9px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--inset)}
+.art-card:hover{border-color:var(--border-hi)}
+.art-open{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.art-open:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--r-sm)}
+.art-icon{flex:0 0 auto;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-sm);background:rgb(var(--accent-rgb)/.1);font-size:15px}
+.art-text{flex:1 1 auto;min-width:0}
+.art-name{font:600 var(--t-sm)/1.3 var(--font);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.art-meta{font:400 var(--t-2xs)/1.35 var(--font);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.art-dl{flex:0 0 auto;min-height:30px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text2);font:600 var(--t-2xs)/1 var(--font);cursor:pointer;opacity:0;transition:opacity var(--m-1) ease}
+.art-card:hover .art-dl,.art-card:focus-within .art-dl{opacity:1}
+.art-dl:hover{border-color:var(--border-hi);color:var(--text)}
+.art-dl:focus-visible{outline:2px solid var(--accent);outline-offset:1px;opacity:1}
+@media (hover:none){.art-dl{opacity:1}}
+.art-name,.art-meta{display:block}
+.art-fail{color:var(--danger);white-space:normal}
+.csv-table{width:100%;border-collapse:collapse;margin-top:var(--s-2);font:400 var(--t-2xs)/1.5 var(--mono)}
+.csv-table th,.csv-table td{border:1px solid var(--border);padding:5px 7px;text-align:left;color:var(--text2)}
+.csv-table th{background:var(--inset);color:var(--text)}
+select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 
 /* destination screen (Home, Projects, Agents, Knowledge, Models, Tools, Deployments, Settings) */
 #screen{flex:1;display:none;flex-direction:column;min-width:0;overflow:auto;scrollbar-width:thin}
@@ -901,7 +779,13 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   #app:not([data-pane="ask"])[data-view="workspace"] #workpane{display:flex}
   #app:not([data-pane="ask"])[data-view="workspace"] #main{display:none}
   #main{min-width:0}
-  .wp-tabs{padding-top:calc(var(--s-2) + env(safe-area-inset-top,0px))}
+  .wp-tabs{padding-top:var(--s-2)}
+  /* The head is the first thing in the panel, so it carries the notch and
+     hands the tool row its own line when the title needs the full width. */
+  .wp-head{flex-wrap:wrap;padding-top:calc(var(--s-2) + env(safe-area-inset-top,0px))}
+  .wp-head-text{flex:1 1 100%;order:3}
+  .wp-sub{white-space:normal}
+  .wp-tools{flex:1 1 auto;justify-content:flex-end}
   .wp-body{padding-bottom:calc(var(--s-3) + env(safe-area-inset-bottom,0px))}
   .wp-menu{display:flex}
   .screen-head{padding-top:calc(var(--s-4) + env(safe-area-inset-top,0px))}
@@ -1158,12 +1042,25 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
   <button type="button" id="pane-split" aria-label="Resize the workspace pane" aria-orientation="vertical" role="separator" tabindex="0" onpointerdown="beginSplitDrag(event)" onkeydown="splitKey(event)"></button>
 
   <aside id="workpane" aria-label="Project workspace">
-    <div class="wp-tabs" role="tablist" aria-label="Workspace views">
+    <div class="wp-head">
       <button type="button" class="wp-menu" aria-label="Open conversations and projects" onclick="openSidebar()">☰</button>
-      <button type="button" class="wp-tab" role="tab" id="tab-ask" aria-selected="false" aria-controls="main" onclick="selectPane('ask')"><svg><use href="#i-ask"/></svg>Ask</button>
-      <button type="button" class="wp-tab" role="tab" id="tab-progress" aria-selected="true" aria-controls="pane-progress" onclick="selectPane('progress')"><svg><use href="#i-progress"/></svg>Progress</button>
+      <div class="wp-head-text">
+        <div class="wp-title" id="wp-title">Workspace</div>
+        <div class="wp-sub" id="wp-sub">Nothing is open yet — a build appears here when ZEARN finishes one.</div>
+      </div>
+      <div class="wp-tools">
+        <div class="wp-seg" role="group" aria-label="How to show the open build">
+          <button type="button" class="wp-tool" id="wp-mode-preview" aria-pressed="false" title="Show the preview of the open build" onclick="setBuildMode('preview')">Preview</button>
+          <button type="button" class="wp-tool" id="wp-mode-code" aria-pressed="false" title="Show the source of the open file" onclick="setBuildMode('code')">&lt;/&gt; Code</button>
+        </div>
+        <button type="button" class="wp-tool" id="wp-copy" title="Copy what is open" onclick="copyPanelContent()">Copy</button>
+        <button type="button" class="wp-tool" id="wp-expand" aria-pressed="false" title="Expand the panel to the full window" onclick="togglePanelWide()">Expand</button>
+        <button type="button" class="wp-tool" id="wp-close" aria-label="Close the workspace panel" title="Close the panel and use the full chat width" onclick="selectPane('ask')">✕</button>
+      </div>
+    </div>
+    <div class="wp-tabs" role="tablist" aria-label="Workspace sections">
       <button type="button" class="wp-tab" role="tab" id="tab-files" aria-selected="false" aria-controls="pane-files" onclick="selectPane('files')"><svg><use href="#i-files"/></svg>Files</button>
-      <button type="button" class="wp-tab" role="tab" id="tab-preview" aria-selected="false" aria-controls="pane-preview" onclick="selectPane('preview')"><svg><use href="#i-preview"/></svg>Preview</button>
+      <button type="button" class="wp-tab" role="tab" id="tab-progress" aria-selected="true" aria-controls="pane-progress" onclick="selectPane('progress')"><svg><use href="#i-progress"/></svg>Progress</button>
       <button type="button" class="wp-tab" role="tab" id="tab-brain" aria-selected="false" aria-controls="pane-brain" onclick="selectPane('brain')"><svg><use href="#i-brain"/></svg>Brain</button>
     </div>
     <div class="wp-body">
@@ -1174,7 +1071,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
         <div id="pane-progress-note" class="notice">Nothing has been reported yet. A column only fills when the server actually sends the event that proves it.</div>
       </div>
       <div class="wp-pane" id="pane-files" role="tabpanel" aria-labelledby="tab-files" hidden></div>
-      <div class="wp-pane" id="pane-preview" role="tabpanel" aria-labelledby="tab-preview" hidden></div>
+      <div class="wp-pane" id="pane-preview" role="tabpanel" aria-label="Open build preview and source" hidden></div>
       <div class="wp-pane" id="pane-brain" role="tabpanel" aria-labelledby="tab-brain" hidden></div>
     </div>
   </aside>
@@ -1329,32 +1226,6 @@ function continueProjectBuild(projectId,projectName){
   if(!buildMode)toggleProjectBuild();
   const input=document.getElementById('inp');input.placeholder=`Describe the next change to ${activeProjectName}…`;input.focus();
   if(window.innerWidth<=700)closeSidebar();
-}
-async function openProjectSourceWorkspace(projectId,projectName){
-  const id=String(projectId||'');if(!id)return;
-  let dialog=document.getElementById('project-source-dialog');
-  if(!dialog){
-    dialog=document.createElement('dialog');dialog.id='project-source-dialog';dialog.className='project-source-dialog';
-    dialog.innerHTML='<div class="project-source-head"><div><h2 id="project-source-title">Project source</h2><div id="project-source-status" class="project-source-status">Loading saved sourceâ€¦</div></div><button class="zfc-sec" type="button" data-source-close>Close</button></div><div class="project-source-layout"><nav id="project-source-list" class="project-source-list" aria-label="Project files"></nav><pre id="project-source-code" class="project-source-code"><code>Select a file to inspect its contents.</code></pre></div><div class="project-source-foot"><span>Read-only source view. Ask ZEARN for changes; your saved archive remains unchanged until the next build succeeds.</span><button class="zfc-dl" type="button" data-source-continue>Continue vibe-coding</button></div>';
-    document.body.append(dialog);
-    dialog.querySelector('[data-source-close]').addEventListener('click',()=>dialog.close());
-    dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
-    dialog.querySelector('[data-source-continue]').addEventListener('click',()=>{const current=dialog.dataset.projectId;const name=dialog.dataset.projectName;dialog.close();continueProjectBuild(current,name)});
-  }
-  dialog.dataset.projectId=id;dialog.dataset.projectName=String(projectName||'Project');
-  dialog.querySelector('#project-source-title').textContent=dialog.dataset.projectName;
-  const status=dialog.querySelector('#project-source-status'),list=dialog.querySelector('#project-source-list'),code=dialog.querySelector('#project-source-code code');
-  status.textContent='Loading the latest saved sourceâ€¦';list.replaceChildren();code.textContent='';
-  if(!dialog.open)dialog.showModal();
-  try{
-    const response=await fetch(API+'/api/projects/'+encodeURIComponent(id)+'/source',{headers:H(),signal:AbortSignal.timeout(20000)});
-    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Project source could not be loaded');
-    if(dialog.dataset.projectId!==id)return;
-    const files=Array.isArray(data.files)?data.files:[];if(!files.length)throw new Error('The saved project has no readable source files.');
-    status.textContent=`${files.length} files Â· latest saved project archive`;
-    const showFile=(file,button)=>{list.querySelectorAll('.project-source-file').forEach(item=>item.classList.remove('active'));button.classList.add('active');code.textContent=String(file.content??'')};
-    files.forEach((file,index)=>{const button=document.createElement('button');button.type='button';button.className='project-source-file';button.textContent=String(file.path||'unnamed file');button.addEventListener('click',()=>showFile(file,button));list.append(button);if(index===0)showFile(file,button)});
-  }catch(error){if(dialog.dataset.projectId===id){status.textContent='Source unavailable';code.textContent=String(error.message||'Could not load the saved project source.')}}
 }
 async function startProjectInteractivePreview(projectId,card,button){
   if(!projectId||!card||!button)return;
@@ -2082,28 +1953,26 @@ async function sendText(text,retryState=null,displayText=text){
               activeProjectId=p.project_id;activeProjectName='';renderProjects();loadProjects();loadProjectTasks();loadProjectArtifacts();
             }
             const card = document.createElement('div');
-            card.className = 'zearn-file-card';
-            const prevTxt = p.format==='pptx'?'':(p.preview_text || '').replace(/<[^>]+>/g, '').trim().slice(0, 400);
-            const dlUrl = apiUrl(p.download_url);
             const ext = (p.format || '').toUpperCase();
-            const kb  = p.size_bytes ? (p.size_bytes/1024).toFixed(1)+' KB' : '';
-            const FICONS = {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦'};
-            const ficon = FICONS[p.format] || '📄';
-            card.innerHTML = `
-              <div class="zfc-topbar">
-                <span class="zfc-icon">${ficon}</span>
-                <div class="zfc-info">
-                  <div class="zfc-name">${escH(p.filename)}</div>
-                  <div class="zfc-meta">${escH(ext)}${kb ? ' · '+escH(kb) : ''} · ${p.persistent?'saved to ZEARN':'expires in 72h'}</div>
-                </div>
-              </div>
-              ${prevTxt&&p.format!=='pptx' ? `<div class="zfc-preview-area" id="prev-${p.file_id}">${prevTxt}</div>` : ''}
-              <div class="zfc-actions">
-                <button class="zfc-dl" onclick="zearnDownload('${escH(dlUrl)}','${escH(p.filename)}')">⬇ Download ${escH(ext)}</button>
-                ${prevTxt ? `<button class="zfc-sec" onclick="document.getElementById('prev-${p.file_id}').classList.toggle('expanded')">👁 Preview</button>` : ''}
-                <button class="zfc-sec" onclick="apSetContent({title:'${escH(p.filename)}',content:prevTxt,type:'${escH(p.format)}',format:'${escH(p.format)}',filename:'${escH(p.filename)}',download_url:'${escH(p.download_url||'')}',size_bytes:${Number(p.size_bytes)||0}})">📋 Workspace</button>
-              </div>
-            `;
+            const size = p.size_bytes ? artSize(p.size_bytes) : '';
+            const textBody = p.format==='pptx' ? '' : String(p.preview_text||'').replace(/<[^>]+>/g,' ').trim();
+            const isProject = p.format==='zip' && Array.isArray(p.project_files) && p.project_files.length;
+            const fileSpec = {
+              name:String(p.filename||'zearn_file'),
+              icon:ART_ICONS[String(p.format||'').toLowerCase()]||'📄',
+              meta:[ext,size,p.persistent?'saved to ZEARN':'expires in 72h'].filter(Boolean).join(' · ')+
+                (isProject?' · '+p.project_files.length+' files · tap to read the saved source'
+                  :(textBody?' · tap to read it in the panel':' · no readable text · download to open it')),
+              download:()=>saveServerFile(p.download_url,p.filename),
+              noOpen:'This '+ext.toLowerCase()+' carries no readable text, so the panel has nothing to show — use Download.',
+            };
+            if(isProject) fileSpec.onOpen=async()=>{
+              const artifact=await projectSourceArtifact(p.project_id,String(p.project_name||activeProjectName||p.filename||'Project'));
+              openArtifact(artifact);
+            };
+            else if(textBody) fileSpec.artifact={title:fileSpec.name,filename:fileSpec.name,
+              files:[{path:fileSpec.name,content:textBody}],entryPath:fileSpec.name};
+            card.append(artifactCard(fileSpec));
             if(p.format==='zip'&&Array.isArray(p.project_files)){
               const projectName=String(p.project_name||activeProjectName||'ZEARN project');
               const workbench=document.createElement('section');workbench.className='project-workbench';
@@ -2118,7 +1987,12 @@ async function sendText(text,retryState=null,displayText=text){
               if(p.project_files.length>16){const more=document.createElement('span');more.className='project-workbench-file';more.textContent=`+${p.project_files.length-16} more in ZIP`;fileList.append(more)}
               workbench.append(fileList);
               const actions=document.createElement('div');actions.className='project-workbench-actions';
-              const sourceButton=document.createElement('button');sourceButton.type='button';sourceButton.className='zfc-sec';sourceButton.textContent='Open source workspace';sourceButton.onclick=()=>openProjectSourceWorkspace(p.project_id,projectName);
+              const sourceButton=document.createElement('button');sourceButton.type='button';sourceButton.className='zfc-sec';sourceButton.textContent='Open saved source in the panel';
+              sourceButton.onclick=async()=>{
+                sourceButton.disabled=true;sourceButton.textContent='Loading source…';
+                try{openArtifact(await projectSourceArtifact(p.project_id,projectName));sourceButton.textContent='Open saved source in the panel';}
+                catch(error){sourceButton.disabled=false;sourceButton.textContent='Retry source — '+String(error.message||error).slice(0,48);}
+              };
               const iterate=document.createElement('button');iterate.type='button';iterate.className='zfc-dl';iterate.textContent='Continue vibe-coding';iterate.onclick=()=>continueProjectBuild(p.project_id,projectName);
               const interactivePreview=document.createElement('button');interactivePreview.type='button';interactivePreview.className='zfc-sec';interactivePreview.textContent='Run interactive preview';interactivePreview.title='Build the saved Vite project in a temporary isolated sandbox. Dependency downloads and sandbox use may incur charges.';interactivePreview.onclick=()=>startProjectInteractivePreview(p.project_id,card,interactivePreview);
               actions.append(sourceButton,iterate,interactivePreview);workbench.append(actions);card.appendChild(workbench);
@@ -2262,61 +2136,21 @@ function addActions(body,bubble,full){
   const cpy=document.createElement('button');cpy.className='act-btn';cpy.innerHTML='⎘ Copy';cpy.onclick=()=>{navigator.clipboard.writeText(full);cpy.innerHTML='✓ Copied';setTimeout(()=>cpy.innerHTML='⎘ Copy',2000)};
   acts.appendChild(spk);acts.appendChild(cpy);
 
-  // Show download button if response contains a code block
-  const codeMatch = full.match(/```(\w*)\n?([\s\S]*?)```/);
-  if(codeMatch){
-    const ext = {javascript:'js',js:'js',typescript:'ts',python:'py',html:'html',css:'css',json:'json',bash:'sh',sql:'sql',markdown:'md'}[codeMatch[1].toLowerCase()] || 'txt';
-    const dl=document.createElement('button');dl.className='act-btn';dl.innerHTML='⬇ Download';
-    dl.onclick=async()=>{
-      dl.innerHTML='⏳ Saving...';
-      try{
-        const filename = `zearn-${Date.now()}.${ext}`;
-        const content = codeMatch[2].trim();
-        const r=await fetch(API+'/api/files/create',{method:'POST',headers:H(),body:JSON.stringify({content,filename,ext})});
-        if(r.ok){
-          const {url}=await r.json();
-          zearnDownload(url,filename);
-          dl.innerHTML='✓ Downloaded';
-          setTimeout(()=>dl.innerHTML='⬇ Download',3000);
-        } else {
-          // Fallback: create blob download
-          const blob=new Blob([content],{type:'text/plain'});
-          const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();
-          dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
-        }
-      }catch{
-        // Blob fallback
-        const blob=new Blob([codeMatch[2].trim()],{type:'text/plain'});
-        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`zearn-code.${ext}`;a.click();
-        dl.innerHTML='✓ Downloaded';setTimeout(()=>dl.innerHTML='⬇ Download',3000);
-      }
-    };
-    acts.appendChild(dl);
+  // ── The file this reply contains becomes one card: tap it to open the
+  // panel, and Download appears with hover, focus or touch. Nothing here
+  // claims that ZEARN built, ran or served anything.
+  const codeSpec = codeBlockSpec(full);
+  if(codeSpec) body.appendChild(artifactCard(codeSpec));
 
-    // ── Preview button — see the code rendered (HTML runs live in a
-    // sandboxed iframe; other languages show highlighted source). Opens
-    // the artifact/workspace panel. This is the "show preview" for vibe coding.
-    const lang = (codeMatch[1]||'').toLowerCase();
-    const code = codeMatch[2].trim();
-    const looksHtml = /<!doctype html|<html|<body|<div|<svg|<style|<\/script/i.test(code);
-    const type = ({html:'html',htm:'html',xml:'html',svg:'html',jsx:'html',vue:'html',
-      js:'js',javascript:'js',ts:'ts',typescript:'ts',css:'css',json:'json',
-      md:'md',markdown:'md',csv:'csv',py:'py',python:'py',sql:'sql',bash:'bash'})[lang]
-      || (looksHtml ? 'html' : 'txt');
-    const pv=document.createElement('button');pv.className='act-btn';pv.innerHTML='▶ Preview';
-    pv.onclick=()=>{ try{ apSetContent({title:'Preview', content:code, format:type}); }
-      catch(e){ console.error('preview',e); } };
-    acts.appendChild(pv);
-  }
   // ── Contextual action suggestions ──────────────────────────
   const suggestions = [];
   const flower = full.toLowerCase();
 
-  if(flower.includes('```')) {
-    suggestions.push(['📋 Open Workspace', ()=>openArtifact()]);
+  if(flower.includes('```') && codeSpec) {
+    suggestions.push(['👁 Open in panel', ()=>openArtifact(codeSpec.artifact)]);
+    suggestions.push(['⬇ Export File', ()=>codeSpec.download().catch(error=>addMsg('assistant','Could not export it: '+error.message))]);
     suggestions.push(['🔧 Improve Code', ()=>quickSend('Improve this code: add error handling, type safety, and comments')]);
     suggestions.push(['🧪 Write Tests', ()=>quickSend('Write unit tests for the code above')]);
-    suggestions.push(['📤 Export File', ()=>artifactDownload()]);
   } else if (flower.includes('business') || flower.includes('plan') || flower.includes('strategy')) {
     suggestions.push(['📄 Export as PDF', ()=>quickSend('Create a PDF document of this business plan')]);
     suggestions.push(['📊 Make Spreadsheet', ()=>quickSend('Create an Excel spreadsheet with the financial projections from this plan')]);
@@ -2807,182 +2641,6 @@ function checkSpecialCommands(text) {
 
 
 
-// ═══════════════════════════════════════════════════════════
-// ARTIFACT WORKSPACE
-// ═══════════════════════════════════════════════════════════
-const AP = {
-  history: [],
-  current: 0,
-  editing: false,
-  ICONS: {pdf:'📄',docx:'📝',xlsx:'📊',pptx:'📑',csv:'📋',json:'🔧',xml:'📰',md:'📓',txt:'📃',zip:'📦',js:'⚡',py:'🐍',html:'🌐',code:'💻'},
-};
-
-function apOpen()  { document.getElementById('ap').classList.add('open'); document.getElementById('ap-overlay').classList.add('show'); }
-function apClose() { document.getElementById('ap').classList.remove('open'); document.getElementById('ap-overlay').classList.remove('show'); document.getElementById('ap-badge')?.classList.remove('show'); }
-
-function apTab(name) {
-  ['preview','source','history'].forEach(t => {
-    document.getElementById('ap-'+t).style.display = t===name ? 'block' : 'none';
-  });
-  document.querySelectorAll('.ap-tab').forEach((b,i) => {
-    b.classList.toggle('active', ['preview','source','history'][i]===name);
-  });
-}
-
-function apSetContent(data) {
-  // data: {title, content, type/format, filename?, download_url?, size_bytes?, preview_text?}
-  const type = (data.format || data.type || 'txt').toLowerCase();
-  const icon = AP.ICONS[type] || '📄';
-  const entry = { ...data, type, ts: new Date().toISOString() };
-  AP.history.unshift(entry);
-  AP.current = 0;
-
-  // Header
-  document.getElementById('ap-icon').textContent  = icon;
-  document.getElementById('ap-title').textContent = data.title || data.filename || 'Artifact';
-  const metaParts = [];
-  if (data.format || data.type) metaParts.push((data.format||data.type).toUpperCase());
-  if (data.size_bytes) metaParts.push(((data.size_bytes||0)/1024).toFixed(1)+' KB');
-  metaParts.push(new Date().toLocaleTimeString());
-  document.getElementById('ap-meta').textContent = metaParts.join(' · ');
-
-  // Content
-  const content = data.content || data.preview_text || '';
-  apRenderPreview(content, type);
-  document.getElementById('ap-src-txt').value = content;
-  apRenderHistory();
-
-  // Footer / download
-  const foot = document.getElementById('ap-foot');
-  if (data.download_url) {
-    foot.style.display = 'flex';
-    const link = document.getElementById('ap-dl-link');
-    // Fix: ensure we don't double-concatenate if download_url already has a full URL
-    const dlUrl = data.download_url || '';
-    link.href = apiUrl(dlUrl);
-    link.download = data.filename || 'zearn_file';
-    link.textContent = '⬇ Download ' + (data.format||'File').toUpperCase();
-    document.getElementById('ap-dl-info').textContent = (data.filename||'') + (data.size_bytes?' · '+((data.size_bytes/1024).toFixed(1))+' KB':'');
-    document.getElementById('ap-dl-btn').style.display = 'flex';
-  } else {
-    foot.style.display = 'none';
-    document.getElementById('ap-dl-btn').style.display = 'none';
-  }
-
-  apOpen();
-  apTab('preview');
-}
-
-function apRenderPreview(content, type) {
-  const el = document.getElementById('ap-preview');
-  if (!content) { el.innerHTML = '<div style="color:var(--text3);text-align:center;padding:30px">No content</div>'; return; }
-  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-  if (type === 'html') {
-    el.innerHTML = '';
-    const fr = document.createElement('iframe');
-    fr.style.cssText = 'width:100%;height:100%;border:none;border-radius:6px;background:#fff';
-    fr.sandbox = 'allow-scripts allow-same-origin';
-    el.appendChild(fr);
-    fr.srcdoc = content;
-  } else if (['js','ts','py','python','javascript','typescript','sql','bash','css','json'].includes(type)) {
-    el.innerHTML = '<pre style="margin:0"><code>' + esc(content) + '</code></pre>';
-    if (window.hljs) el.querySelectorAll('code').forEach(b => hljs.highlightElement(b));
-  } else if (type === 'md' || type === 'markdown') {
-    el.innerHTML = typeof md === 'function' ? md(content) : '<pre>' + esc(content) + '</pre>';
-  } else if (type === 'csv') {
-    const rows = content.split('\n').filter(r => r.trim() && !r.startsWith('#'));
-    if (!rows.length) { el.innerHTML = esc(content); return; }
-    const cells = r => r.split(',').map(c => c.trim().replace(/^"|"$/g,''));
-    const hdr = cells(rows[0]);
-    el.innerHTML = '<table><thead><tr>' + hdr.map(h=>'<th>'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' +
-      rows.slice(1).map(r => '<tr>' + cells(r).map(c=>'<td>'+esc(c)+'</td>').join('') + '</tr>').join('') + '</tbody></table>';
-  } else {
-    el.innerHTML = '<pre style="white-space:pre-wrap;word-break:break-word;margin:0;color:var(--code-fg);font-size:var(--t-xs);line-height:1.7">' + esc(content) + '</pre>';
-  }
-}
-
-function apRenderHistory() {
-  const list = document.getElementById('ap-hist-list');
-  if (!AP.history.length) { list.innerHTML = '<div style="color:var(--text3);text-align:center;padding:20px">No history</div>'; return; }
-  list.innerHTML = AP.history.map((h,i) => `<div class="ap-hist-item" onclick="apLoadVersion(${i})"><div class="ap-hist-time">${AP.ICONS[h.type]||'📄'} ${(h.type||'').toUpperCase()} · ${new Date(h.ts).toLocaleTimeString()}</div><div class="ap-hist-prev">${(h.title||h.content||'').slice(0,80)}</div></div>`).join('');
-}
-
-function apLoadVersion(i) {
-  AP.current = i;
-  const h = AP.history[i];
-  apRenderPreview(h.content||h.preview_text||'', h.type||'txt');
-  document.getElementById('ap-src-txt').value = h.content||'';
-  document.getElementById('ap-title').textContent = h.title||'Artifact';
-  apTab('preview');
-}
-
-function apCopy() {
-  const txt = document.getElementById('ap-src-txt').value || document.getElementById('ap-preview').innerText;
-  navigator.clipboard.writeText(txt).then(() => {
-    const b = document.querySelector('.ap-ibtn[onclick="apCopy()"]');
-    if(b){b.textContent='✓';setTimeout(()=>b.textContent='⎘',1500);}
-  });
-}
-
-function apDownload() {
-  const link = document.getElementById('ap-dl-link');
-  if (!link) return;
-  const cur = AP && AP.history && AP.history[AP.current || 0];
-  const fname = (cur && cur.filename) || link.download || 'zearn_file';
-  zearnDownload(link.href, fname);
-}
-
-function apEdit() {
-  AP.editing = !AP.editing;
-  const btn = document.getElementById('ap-edit-btn');
-  if (AP.editing) {
-    apTab('source');
-    btn.style.color = 'var(--accent)';
-  } else {
-    const newContent = document.getElementById('ap-src-txt').value;
-    const cur = AP.history[AP.current];
-    if (cur) cur.content = newContent;
-    apRenderPreview(newContent, cur?.type||'txt');
-    apTab('preview');
-    btn.style.color = '';
-  }
-}
-
-// Show notification badge when artifact is ready
-function apNotify(label) {
-  let b = document.getElementById('ap-badge');
-  if (!b) {
-    b = document.createElement('div');
-    b.id = 'ap-badge'; b.className = 'ap-badge';
-    b.onclick = apOpen;
-    document.body.appendChild(b);
-  }
-  b.innerHTML = '📄 ' + label + ' <span style="opacity:.6;font-weight:400">tap to view</span>';
-  b.classList.add('show');
-  setTimeout(() => b.classList.remove('show'), 8000);
-}
-
-// Hook: detect code blocks in AI response → open workspace
-function apCheckResponse(text, container) {
-  const m = text.match(/```(\w+)?\n([\s\S]+?)```/);
-  if (!m) return false;
-  const lang = m[1]||'code', code = m[2].trim();
-  apSetContent({ title: lang.charAt(0).toUpperCase()+lang.slice(1)+' Code', content: code, type: lang });
-  if (container) {
-    const bar = document.createElement('div');
-    bar.className = 'msg-ctx';
-    bar.innerHTML = [
-      ['📋 Open Workspace','apOpen()'],
-      ['⎘ Copy Code','apCopy()'],
-      ['💬 Explain','quickSend(\'Explain this code step by step\')'],
-      ['🔧 Improve','quickSend(\'Add error handling, comments and tests to this code\')'],
-    ].map(([l,f]) => `<button class="msg-ctx-btn" onclick="${f}">${l}</button>`).join('');
-    container.appendChild(bar);
-  }
-  return true;
-}
-// ═══════════════════════════════════════════════════════════
 
 
 /* ══ ZEARN BLOB DOWNLOAD ══════════════════════════════════════════ */
@@ -3099,11 +2757,13 @@ function selectPane(name){
   if(!PANES.includes(name))return;
   if(activeView!=='workspace')go('workspace');
   if(name==='ask'){
-    activePane='ask';appEl().dataset.pane='ask';markPanes();paintPaneToggle();writeHash();
+    activePane='ask';appEl().dataset.pane='ask';
+    panelWide=false;delete appEl().dataset.wp;
+    markPanes();paintPaneToggle();paintPanelHead();writeHash();
     const inp=document.getElementById('inp');if(inp)inp.focus();
     return;
   }
-  activePane=name;lastContentPane=name;appEl().dataset.pane=name;markPanes();paintPaneToggle();
+  activePane=name;lastContentPane=name;appEl().dataset.pane=name;markPanes();paintPaneToggle();paintPanelHead();
   if(name==='progress')renderEvidence();
   if(name==='files')loadFilesPane();
   if(name==='preview')renderPreviewPane();
@@ -3137,6 +2797,351 @@ function beginSplitDrag(ev){
 function splitKey(ev){
   if(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRight')return;
   ev.preventDefault();applyWidth(paneWidth+(ev.key==='ArrowLeft'?40:-40));
+}
+
+/* ── S1/S3: the panel header and the two build views ──────────────────────
+   The header describes whatever is open and offers only actions that can
+   actually be taken on it. Preview and Code are genuinely different views:
+   Preview shows a live sandbox session when the server issued one, otherwise
+   a clearly-labelled static render of the file itself, otherwise nothing.
+   Nothing here claims a run, build or server that did not happen.          */
+let panelMode='code',buildItem=null,panelWide=false,lastPanelWidth=460,recentBuilds=[];
+
+function currentBuildFile(){
+  if(!buildItem||!Array.isArray(buildItem.files)||!buildItem.files.length)return null;
+  return buildItem.files.find(f=>String(f.path)===String(buildItem.entryPath))||buildItem.files[0];
+}
+function openBuild(item,mode){
+  if(!item||!Array.isArray(item.files)||!item.files.length)return;
+  buildItem=item;
+  if(!item.files.some(f=>String(f.path)===String(item.entryPath)))item.entryPath=String(item.files[0].path||'');
+  setBuildMode(mode||(activePreview?'preview':'code'));
+}
+function setBuildMode(mode){
+  if(mode!=='preview'&&mode!=='code')return;
+  panelMode=mode;
+  if(activePane==='preview'){paintPanelHead();renderPreviewPane()}
+  else selectPane('preview');
+}
+function panelHeadInfo(){
+  if(activePane==='preview'){
+    const file=currentBuildFile();
+    if(panelMode==='code')return {title:buildItem?(buildItem.title||'Build'):'Source',
+      sub:file?'Source · '+String(file.path):'No file open — tap one in Files or on a card'};
+    return {title:buildItem?(buildItem.title||'Build'):'Preview',
+      sub:activePreview?'Live sandbox session · '+clipText(activePreview.url,48)
+        :!(buildItem&&file)?'No preview session and no build open'
+        :(()=>{const name=String(file.path),kind=buildKind(file.path);
+          const verb=kind==='html'?'Static render of':kind==='md'?'Formatted render of':kind==='csv'?'Table of':'Source of';
+          return verb+' '+name+(kind==='code'
+            ?' · no visual preview for '+name.split('.').pop().toLowerCase()+', so this is the source'
+            :' · nothing was executed')})()};
+  }
+  if(activePane==='files')return {title:'Project files',sub:paneFiles.length?paneFiles.length+' file(s) from the last saved archive · read-only':'No project selected'};
+  if(activePane==='progress')return {title:'Progress',sub:'Only what the server reported, stage by stage'};
+  if(activePane==='brain')return {title:'Brain',sub:'Runs, outcomes and what ZEARN can measure about itself'};
+  return {title:'Workspace',sub:'The panel is closed'};
+}
+function panelCopyText(){
+  if(activePane==='preview')return panelMode==='code'?(String(currentBuildFile()&&currentBuildFile().content||''))
+    :(activePreview?'':String(currentBuildFile()&&currentBuildFile().content||''));
+  const host=document.getElementById('pane-'+activePane);
+  return host?String(host.innerText||'').trim():'';
+}
+function flashPanelButton(button,label,problem){
+  if(!button)return;
+  const original=button.dataset.label||button.textContent;
+  button.dataset.label=original;
+  button.textContent=label;
+  button.classList.toggle('warn',!!problem);
+  clearTimeout(Number(button.dataset.flash||0));
+  button.dataset.flash=String(setTimeout(()=>{button.textContent=original;button.classList.remove('warn')},2200));
+}
+function paintPanelHead(){
+  const title=document.getElementById('wp-title'),sub=document.getElementById('wp-sub');
+  const info=panelHeadInfo();
+  if(title)title.textContent=info.title;
+  if(sub)sub.textContent=info.sub;
+  const preview=document.getElementById('wp-mode-preview'),code=document.getElementById('wp-mode-code');
+  const copy=document.getElementById('wp-copy'),expand=document.getElementById('wp-expand');
+  const open=activePane!=='ask';
+  [preview,code,copy,expand].forEach(b=>{if(b)b.disabled=!open});
+  if(preview)preview.setAttribute('aria-pressed',String(open&&panelMode==='preview'));
+  if(code)code.setAttribute('aria-pressed',String(open&&panelMode==='code'));
+  const hasSource=Boolean(currentBuildFile());
+  if(preview&&open)preview.title=activePreview?'Show the live sandbox session'
+    :(hasSource?'Render the open file in a sandboxed frame — ZEARN runs nothing here':'No file is open, so there is nothing to preview');
+  if(code&&open)code.title=hasSource?'Show the source of the open file':'No file is open, so there is no source to show';
+  if(copy&&open)copy.title=panelCopyText()?'Copy the text that is on screen':'Nothing is on screen to copy';
+  const small=window.innerWidth<=700;
+  if(expand){
+    expand.disabled=small||!open;
+    expand.setAttribute('aria-pressed',String(panelWide));
+    expand.textContent=panelWide?'Shrink':'Expand';
+    expand.title=small?'The panel already fills this screen':(panelWide?'Return the panel to its usual width':'Expand the panel to the full window');
+  }
+}
+function setPanelWide(on){
+  const app=appEl();
+  panelWide=Boolean(on)&&activePane!=='ask'&&window.innerWidth>700;
+  if(panelWide){lastPanelWidth=paneWidth;app.dataset.wp='wide';delete app.style.width}
+  else{
+    delete app.dataset.wp;
+    if(lastPanelWidth)applyWidth(lastPanelWidth);
+  }
+  try{localStorage.setItem('z_wp_wide',panelWide?'1':'0')}catch{}
+  paintPanelHead();
+}
+function togglePanelWide(){setPanelWide(!panelWide)}
+// Registered at boot but kept out of bootShell's body: selectPane() moves focus,
+// and anything that runs it while the page is still starting can raise the phone keyboard.
+function bindPanelChrome(){
+  window.addEventListener('resize',()=>{
+    if(panelWide&&window.innerWidth<=700)setPanelWide(false);
+    else paintPanelHead();
+  });
+  document.addEventListener('keydown',ev=>{
+    if(ev.key!=='Escape'||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    const tag=String((ev.target&&ev.target.tagName)||'').toLowerCase();
+    if(tag==='input'||tag==='textarea'||tag==='select')return;
+    if(appEl().dataset.view!=='workspace'||activePane==='ask')return;
+    if(document.querySelector('dialog[open]')||document.getElementById('sidebar').classList.contains('open'))return;
+    selectPane('ask');
+  });
+}
+async function copyPanelContent(){
+  const button=document.getElementById('wp-copy'),text=panelCopyText();
+  if(!text){flashPanelButton(button,'Nothing to copy',true);return}
+  try{
+    if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error('this browser exposes no clipboard writer');
+    await navigator.clipboard.writeText(text);
+    flashPanelButton(button,'Copied',false);
+  }catch(error){
+    flashPanelButton(button,'Copy failed',true);
+    if(button)button.title='Clipboard write failed: '+String(error&&error.message||error).slice(0,140);
+  }
+}
+function buildSwitcher(host){
+  if(host.querySelector('.pv-bar'))return;
+  const bar=mk('div','pv-bar');
+  const file=currentBuildFile();
+  bar.append(mk('span','pill info',String(file&&file.path||'no file open')));
+  if(buildItem&&Array.isArray(buildItem.files)&&buildItem.files.length>1){
+    const pick=document.createElement('select');pick.className='mini-btn';pick.setAttribute('aria-label','Choose a file to open');
+    buildItem.files.forEach(f=>{
+      const option=document.createElement('option');
+      option.value=String(f.path);option.textContent=String(f.path);
+      if(String(f.path)===String(buildItem.entryPath))option.selected=true;
+      pick.append(option);
+    });
+    pick.onchange=()=>{buildItem.entryPath=pick.value;paintPanelHead();renderPreviewPane()};
+    bar.append(pick);
+  }
+  if(recentBuilds.length>1){
+    const rec=document.createElement('select');rec.className='mini-btn';rec.setAttribute('aria-label','Open something else from this session');
+    const head=document.createElement('option');head.value='';head.textContent='Recent…';rec.append(head);
+    recentBuilds.forEach((r,i)=>{
+      const option=document.createElement('option');
+      option.value=String(i);option.textContent=clipText(String(r.title),36)+' · '+new Date(r.at).toLocaleTimeString();
+      rec.append(option);
+    });
+    rec.onchange=()=>{
+      if(rec.value==='')return;
+      const r=recentBuilds[Number(rec.value)];
+      if(r)openBuild({title:r.title,files:r.files,entryPath:r.entryPath},panelMode);
+    };
+    bar.append(rec);
+  }
+  host.append(bar);
+}
+function renderBuildCode(host){
+  if(!buildItem||!Array.isArray(buildItem.files)||!buildItem.files.length){
+    host.append(mk('div','notice','No file is open. Tap a file in the Files section, or the card a build left in the conversation, and its source appears here.'));
+    return;
+  }
+  buildSwitcher(host);
+  const file=currentBuildFile();
+  const pre=mk('pre','pv-code');const code=document.createElement('code');
+  code.textContent=String((file&&file.content)||'');pre.append(code);host.append(pre);
+  writeHashForFile(String(file&&file.path||''));
+}
+function buildKind(path){
+  const ext=String(path||'').split('.').pop().toLowerCase();
+  if(['html','htm','svg','xhtml'].includes(ext))return 'html';
+  if(['md','markdown'].includes(ext))return 'md';
+  if(ext==='csv')return 'csv';
+  return 'code';
+}
+function renderStaticBuild(host){
+  const file=currentBuildFile();
+  host.append(mk('div','notice','Static render of '+String(file&&file.path||'the open file')+' in a sandboxed frame. ZEARN did not build, install or serve anything to show this — it is the file itself, with no access to this site.'));
+  const frame=document.createElement('iframe');
+  frame.className='pv-frame';frame.title='Static preview of '+String(file&&file.path||'generated file');
+  frame.setAttribute('sandbox','allow-scripts allow-forms');
+  frame.setAttribute('referrerpolicy','no-referrer');
+  frame.srcdoc=String(file&&file.content||'');
+  host.append(frame);
+}
+function renderBuildMarkdown(host){
+  const file=currentBuildFile(),content=String(file&&file.content||'');
+  host.append(mk('div','notice','Rendered from '+String(file&&file.path||'the open file')+' in a sandboxed frame with scripts disabled. Nothing was saved, sent or executed, and this file cannot reach this site.'));
+  // md() leaves raw HTML in place, and a generated README can carry markup of its own.
+  // Painting that into this document would hand it this site's origin, so it renders in a
+  // frame with no scripts and no same-origin access.
+  const frame=document.createElement('iframe');
+  frame.className='pv-frame';frame.title='Rendered markdown of '+String(file&&file.path||'generated file');
+  frame.setAttribute('sandbox','allow-forms');
+  frame.setAttribute('referrerpolicy','no-referrer');
+  frame.srcdoc='<!doctype html><meta charset="utf-8">'
+    +'<style>body{margin:0;padding:16px 18px;background:#fff;color:#16202c;'
+    +'font:400 15px/1.6 system-ui,sans-serif;overflow-wrap:break-word}'
+    +'h1,h2,h3{line-height:1.3;margin:1.1em 0 .4em}pre{padding:12px;border-radius:8px;'
+    +'background:#0d1522;color:#dbe7f3;overflow:auto;font-size:13px}'
+    +'code{font-family:ui-monospace,Consolas,monospace}table{border-collapse:collapse}'
+    +'th,td{border:1px solid #c9d4e1;padding:6px 9px;text-align:left}a{color:#0b6bcb}</style>'
+    +md(content);
+  host.append(frame);
+}
+function renderBuildCsv(host){
+  const file=currentBuildFile(),content=String(file&&file.content||'');
+  const rows=content.split('\n').filter(row=>row.trim()&&!row.startsWith('#'));
+  host.append(mk('div','notice','Table built from '+String(file&&file.path||'the open file')+' — '+rows.length+' row(s) read, none sent anywhere.'));
+  if(!rows.length){host.append(mk('div','notice warn','No readable rows in this file.'));return}
+  const cells=row=>row.split(',').map(cell=>cell.trim().replace(/^"|"$/g,''));
+  const table=document.createElement('table');table.className='csv-table';
+  const headRow=document.createElement('tr');
+  cells(rows[0]).forEach(cell=>{const th=document.createElement('th');th.textContent=cell;headRow.append(th)});
+  const thead=document.createElement('thead');thead.append(headRow);table.append(thead);
+  const tbody=document.createElement('tbody');
+  rows.slice(1).forEach(row=>{
+    const tr=document.createElement('tr');
+    cells(row).forEach(cell=>{const td=document.createElement('td');td.textContent=cell;tr.append(td)});
+    tbody.append(tr);
+  });
+  table.append(tbody);host.append(table);
+}
+function renderBuildPreview(host){
+  const file=currentBuildFile();
+  if(!file){
+    host.append(mk('div','notice','No build is open. A finished file appears here as a card in the conversation — tap it and this panel shows what it really is.'));
+    return;
+  }
+  buildSwitcher(host);
+  const kind=buildKind(file.path);
+  if(kind==='html'){renderStaticBuild(host);return}
+  if(kind==='md'){renderBuildMarkdown(host);return}
+  if(kind==='csv'){renderBuildCsv(host);return}
+  host.append(mk('div','notice','No visual preview exists for '+String(file.path).split('.').pop().toLowerCase()+
+    ' files, so this is the source. ZEARN will not pretend a script, style or data file renders on its own.'));
+  renderBuildCode(host);
+}
+function openArtifact(data){
+  if(!data)return;
+  const files=Array.isArray(data.files)&&data.files.length
+    ? data.files.map(f=>({path:String(f.path||'unnamed'),content:String(f.content??'')}))
+    : [{path:String(data.filename||data.title||('artifact.'+String(data.format||data.type||'txt'))),content:String(data.content??'')}];
+  if(!files.length)return;
+  const item={title:String(data.title||data.filename||'Artifact'),files,entryPath:String(data.entryPath||files[0].path)};
+  recentBuilds.unshift({title:item.title,files:item.files,entryPath:item.entryPath,at:new Date().toISOString()});
+  if(recentBuilds.length>12)recentBuilds.length=12;
+  if(activeView!=='workspace')go('workspace');
+  openBuild(item,'preview');
+}
+const ART_ICONS={zip:'📦',html:'🌐',htm:'🌐',js:'⚙️',ts:'⚙️',jsx:'⚙️',tsx:'⚙️',css:'🎨',json:'🧩',md:'📝',py:'🐍',sql:'🗄️',sh:'🖥️',txt:'📄',pdf:'📄',docx:'📝',pptx:'📑',csv:'📋',yml:'🧩',yaml:'🧩',xml:'📰',svg:'🌐',vue:'⚙️'};
+function saveBlob(blob,filename){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=String(filename||'zearn_file');
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),8000);
+}
+async function saveTextFile(content,filename){
+  if(!String(content||''))throw new Error('There was no text in this file to save.');
+  saveBlob(new Blob([String(content)],{type:'text/plain;charset=utf-8'}),filename);
+}
+async function saveServerFile(path,filename){
+  const response=await fetch(apiUrl(path),{headers:H(),signal:AbortSignal.timeout(60000)});
+  if(!response.ok)throw new Error('The file service answered HTTP '+response.status+'.');
+  saveBlob(await response.blob(),filename||'zearn_file');
+}
+const CODE_EXT={javascript:'js',js:'js',typescript:'ts',ts:'ts',tsx:'tsx',jsx:'jsx',vue:'vue',python:'py',py:'py',
+  html:'html',htm:'html',xml:'xml',svg:'svg',css:'css',json:'json',bash:'sh',sh:'sh',shell:'sh',sql:'sql',
+  markdown:'md',md:'md',csv:'csv',yaml:'yml',yml:'yml',txt:'txt'};
+function artSize(bytes){
+  const n=Math.max(0,Number(bytes)||0);
+  if(n<1024)return n+' B';
+  const kb=n/1024;
+  return kb<10?kb.toFixed(1)+' KB':Math.round(kb)+' KB';
+}
+function codeBlockSpec(full){
+  const match=String(full||'').match(/```(\w*)\n?([\s\S]*?)```/);
+  if(!match)return null;
+  const code=match[2].trim();
+  if(!code)return null;
+  const lang=(match[1]||'').toLowerCase();
+  const ext=CODE_EXT[lang]||(/<!doctype html|<html|<body|<svg|<style/i.test(code)?'html':'txt');
+  const name='zearn-'+new Date().toISOString().slice(11,19).replace(/:/g,'')+'.'+ext;
+  const visual=buildKind(name)!=='code';
+  const lines=code.split('\n').length;
+  return {
+    name,icon:ART_ICONS[ext]||'📄',
+    meta:ext.toUpperCase()+' · '+lines+(lines===1?' line':' lines')+' · '+artSize(code.length)+' · '+
+      (visual?'tap to render it in the panel — ZEARN ran nothing to build this':'tap to read the source in the panel'),
+    artifact:{title:name,filename:name,files:[{path:name,content:code}],entryPath:name},
+    download:()=>saveTextFile(code,name),
+  };
+}
+function pickEntryPath(files){
+  return ['index.html','src/App.jsx','src/main.jsx','main.js','server.js','app.py']
+    .find(candidate=>files.some(f=>String(f.path)===candidate))||String(files[0]&&files[0].path||'');
+}
+function projectSourceArtifact(projectId,projectName){
+  return fetchJson(API+'/api/projects/'+encodeURIComponent(String(projectId))+'/source',{signal:AbortSignal.timeout(30000)})
+    .then(data=>{
+      const files=Array.isArray(data.files)?data.files:[];
+      if(!files.length)throw new Error('The saved project archive had no readable source files.');
+      return {title:String(projectName||'Project'),files:files.map(f=>({path:String(f.path||'unnamed'),content:String(f.content??'')})),entryPath:pickEntryPath(files)};
+    });
+}
+function artifactCard(spec){
+  const card=mk('div','art-card');
+  const open=mk('button','art-open');open.type='button';
+  open.append(mk('span','art-icon',spec.icon||'📄'));
+  const text=mk('span','art-text');
+  text.append(mk('span','art-name',spec.name));
+  const meta=mk('span','art-meta',spec.meta||'');
+  text.append(meta);
+  open.append(text);
+  const canOpen=typeof spec.onOpen==='function'||Boolean(spec.artifact);
+  if(canOpen){
+    open.title='Open '+(spec.name||'it')+' in the workspace panel';
+    open.onclick=async()=>{
+      try{
+        if(typeof spec.onOpen==='function')await spec.onOpen();
+        else openArtifact(spec.artifact||{});
+      }catch(error){
+        meta.textContent='Could not open it: '+String(error&&error.message||error).slice(0,160);
+        meta.classList.add('art-fail');
+      }
+    };
+  }else{
+    open.disabled=true;open.style.cursor='default';
+    open.title=spec.noOpen||'This file holds no readable text for the panel — use Download to open it in your own viewer.';
+  }
+  card.append(open);
+  if(typeof spec.download==='function'){
+    const dl=mk('button','art-dl','Download');dl.type='button';
+    dl.title='Download '+String(spec.name);
+    dl.onclick=async event=>{
+      event.stopPropagation();
+      dl.disabled=true;dl.textContent='Saving…';
+      try{await spec.download();dl.textContent='Downloaded'}
+      catch(error){dl.textContent='Failed';dl.title=String(error&&error.message||error).slice(0,160)}
+      setTimeout(()=>{dl.disabled=false;dl.textContent='Download'},2400);
+    };
+    card.append(dl);
+  }
+  return card;
 }
 
 /* ── Stage C: evidence ledger. A row exists only because an event
@@ -3346,7 +3351,7 @@ function paintRunHistory(host,projectId){
 }
 
 /* ── Files pane: read-only, because no write endpoint exists ── */
-function fileBytes(f){const c=typeof f.content==='string'?f.content:'';return c.length>1024?(c.length/1024).toFixed(1)+' kB':c.length+' B'}
+function fileBytes(f){return artSize(typeof f.content==='string'?f.content.length:0)}
 async function loadFilesPane(){
   const host=document.getElementById('pane-files');if(!host)return;
   if(!activeProjectId){
@@ -3362,8 +3367,11 @@ async function loadFilesPane(){
   const bar=mk('div','pv-bar');
   bar.append(mk('span','pill info',files.length+' files'));
   bar.append(mk('span','pill muted','Read-only'));
-  const openBtn=mk('button','mini-btn','Open full source workspace');openBtn.type='button';
-  openBtn.onclick=()=>openProjectSourceWorkspace(activeProjectId,activeProjectName||'Project');
+  const openBtn=mk('button','mini-btn','Open these files in the panel');openBtn.type='button';
+  openBtn.title='Move to the Preview section with this file list loaded, where the same files can be read as source or rendered';
+  openBtn.onclick=()=>openArtifact({title:activeProjectName||'Project',
+    files:files.map(f=>({path:String(f.path||'unnamed'),content:String(f.content??'')})),
+    entryPath:pickEntryPath(files)});
   bar.append(openBtn);host.append(bar);
   host.append(mk('div','notice','ZEARN has no file-write endpoint yet, so edits are not possible here. Ask for changes in the chat column and the next successful build replaces the archive.'));
   if(!files.length){host.append(mk('div','notice warn','The saved archive contains no readable source files.'));return}
@@ -3397,8 +3405,10 @@ function writeHashForFile(path){
 async function renderPreviewPane(){
   const host=document.getElementById('pane-preview');if(!host)return;
   host.replaceChildren();
+  if(panelMode==='code'){renderBuildCode(host);return}
   if(!activePreview){
-    host.append(mk('div','notice','No running preview. Start a project build, or run an interactive preview from a saved project card — ZEARN only shows a frame once the preview service returns a live session.'));
+    if(buildItem)renderBuildPreview(host);
+    else host.append(mk('div','notice','No running preview. Start a project build, or run an interactive preview from a saved project card — ZEARN only shows a frame once the preview service returns a live session.'));
     if(activeProjectId){
       const b=mk('button','mini-btn','Run interactive preview from saved source');b.type='button';
       b.onclick=async()=>{
@@ -4286,7 +4296,7 @@ const SCREENS={
     storage.append(mk('div','card-meta','Preferences and the local session identifier live in this browser only. Your sign-in token is not cleared by the buttons below.'));
     const actions=mk('div','card-action');
     actions.append(miniAction('Reset local preferences',()=>{
-      ['z_theme','z_density','z_workpane_w'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
+      ['z_theme','z_density','z_workpane_w','z_wp_wide'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
       location.reload();
     }));
     actions.append(miniAction('Install as an app',()=>installPWA()));
@@ -4396,50 +4406,17 @@ function bootShell(){
     activePane='ask';app.dataset.pane='ask';markPanes();paintPaneToggle();writeHash();
   }
   if(!VIEWS.includes(namedInUrl))go('home');
+  // The panel keeps its expanded reading state between visits, but only while
+  // the window is wide enough for a side-by-side layout to mean anything.
+  if(localStorage.getItem('z_wp_wide')==='1')setPanelWide(true);
+  bindPanelChrome();
+  paintPanelHead();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootShell);
 else bootShell();
 
 </script>
 
-<!-- ═══════════════════════════════════════════════════════════
-     ARTIFACT WORKSPACE PANEL — fixed overlay, outside #app
-     ═══════════════════════════════════════════════════════════ -->
-<div id="ap" class="ap-panel">
-  <div class="ap-hdr">
-    <div class="ap-hdr-left">
-      <span id="ap-icon" class="ap-icon">📄</span>
-      <div>
-        <div id="ap-title" class="ap-title">Artifact</div>
-        <div id="ap-meta"  class="ap-meta">—</div>
-      </div>
-    </div>
-    <div class="ap-hdr-right">
-      <button class="ap-ibtn" onclick="apCopy()"   title="Copy">⎘</button>
-      <button class="ap-ibtn" onclick="apEdit()"   title="Edit" id="ap-edit-btn">✏</button>
-      <button class="ap-ibtn" id="ap-dl-btn" onclick="apDownload()" title="Download" style="display:none">⬇</button>
-      <button class="ap-ibtn" onclick="apClose()"  title="Close">✕</button>
-    </div>
-  </div>
-  <div class="ap-tabs">
-    <button class="ap-tab active" onclick="apTab('preview')">Preview</button>
-    <button class="ap-tab" onclick="apTab('source')">Source</button>
-    <button class="ap-tab" onclick="apTab('history')">History</button>
-  </div>
-  <div id="ap-preview" class="ap-pane"></div>
-  <div id="ap-source"  class="ap-pane" style="display:none">
-    <textarea id="ap-src-txt" class="ap-src-txt" spellcheck="false" aria-label="Project source code"></textarea>
-  </div>
-  <div id="ap-history" class="ap-pane" style="display:none">
-    <div id="ap-hist-list"></div>
-  </div>
-  <div id="ap-foot" class="ap-foot" style="display:none">
-    <span id="ap-dl-info" class="ap-dl-info"></span>
-    <a id="ap-dl-link" class="ap-dl-link" target="_blank">⬇ Download</a>
-  </div>
-</div>
-<div id="ap-overlay" class="ap-overlay" onclick="apClose()" aria-hidden="true"></div>
-<!-- ═══════════════════════════════════════════════════════════ -->
 
 </body>
 </html>
