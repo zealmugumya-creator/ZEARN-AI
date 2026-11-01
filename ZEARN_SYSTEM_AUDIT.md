@@ -1091,3 +1091,21 @@ instead of inferring health from an empty list.
   'Access-Control-Allow-Origin'`), no credential was sent and no write was attempted — but the requests were
   made, so this pass is not "production untouched".
 - S No screenshot was taken; the browser viewport is still unavailable, so all rendering evidence is DOM text.
+
+**Ship (2026-11-01).** Committed as `9b06681` ("fix: stop the MCP audit trail from reporting a health it
+cannot prove"), 9 files, 304 insertions / 49 deletions; the four `core.autocrlf` phantom working-tree entries
+were left unstaged because their blob hashes still match `HEAD`. `git fetch` first: `origin/main` held no
+incoming commits, so the push was a fast-forward `ebca1f0..9b06681`.
+
+V Read back after the deploy window:
+- V `GET /health` → `{"status":"healthy","db":"ok","facts":14843,"revision":"9b06681ad9e187eb6fbd5203fb2099579e71dab8","uptime":62}` — the backend runs this commit (the first poll, ~30 s earlier, still reported
+  `69559f5`, so the CI window was observed rather than assumed).
+- V `GET https://zearn-frontend.pages.dev/` → 200, 298,597 bytes, containing `executionAuditNotice` (×2),
+  `could not be answered`, `err.status=r.status` and `left no record`; `/sw.js` → `SW_VERSION = 'zearn-v5-mcpaudit1'`.
+  Two consecutive reads returned byte-identical bodies.
+- S CI job status is still not readable from here (`gh` unauthenticated). The deployed revision is this commit,
+  so the workflow's `test` job cannot have failed — an inference from `.github/workflows/deploy.yml` plus the
+  observed `/health`, not a log reading.
+- Not exercised: no MCP tool was executed against production, so the production writer counters were never
+  read (the endpoint is admin-gated and no authenticated production call was made). A docs-only follow-up push
+  will move `/health`'s revision to a commit that changes no server code.
