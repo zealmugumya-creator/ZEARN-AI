@@ -510,10 +510,25 @@ test('the redesign reads only endpoints the server actually registers', async ()
     ["'/api/mcp/tools'", 'app.get(\'/api/mcp/tools\''],
     ["/api/mcp/audit?limit=", 'app.get(\'/api/mcp/audit\''],
     ["'/api/me'", 'app.get(\'/api/me\''],
+    ["API+'/api/conversations'", 'app.get(\'/api/conversations\''],
   ];
   const serverText = [serverSource, sourceRoutes, serverPatches].join('\n');
   for (const [needle, route] of registered) {
     assert.ok(shell.includes(needle), 'the shell calls ' + needle);
+    assert.ok(serverText.includes(route), needle + ' is not registered on the server: ' + route);
+  }
+
+  // Rename, archive and delete live in an earlier stage block than the shell, but
+  // they are the routes §2's conversation menu actually depends on. A menu that
+  // PATCHes a route nobody registered is exactly the fake this test exists to catch.
+  const conversationWrites = [
+    ["API+'/api/conversations/'+encodeURIComponent(id),{method:'PATCH'",
+      'app.patch(\'/api/conversations/:id\''],
+    ["API+'/api/conversations/'+encodeURIComponent(id),{method:'DELETE'",
+      'app.delete(\'/api/conversations/:id\''],
+  ];
+  for (const [needle, route] of conversationWrites) {
+    assert.ok(script.includes(needle), 'the page calls ' + needle);
     assert.ok(serverText.includes(route), needle + ' is not registered on the server: ' + route);
   }
 
