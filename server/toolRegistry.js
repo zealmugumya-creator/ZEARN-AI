@@ -21,10 +21,10 @@
  *  2. A declaration missing any field is rejected at import time, not at call
  *     time, so an incomplete tool cannot be reached by the model at all.
  *
- * Nothing here is persisted. The one table that could hold this shape —
- * `mcp_audit_log` plus its disputed siblings — is F-14, and adding a second
- * schema while the first is unresolved would double the drift. The registry is
- * derived from the code that actually implements each capability.
+ * Nothing here is persisted. The one table near this shape, `mcp_audit_log`,
+ * records that a tool *ran* rather than what it declares, so storing
+ * declarations there would mix two lifetimes. The registry is derived from the
+ * code that actually implements each capability.
  */
 
 import { getProviderStatus } from './aiProviders.js';

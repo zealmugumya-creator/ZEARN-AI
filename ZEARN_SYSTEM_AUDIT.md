@@ -1036,3 +1036,58 @@ V Pushed `e69cc1a..69559f5` to `origin/main`. Read back after the deploy:
   plus the observed health response, not a log reading.
 - Not verified: the running page was not opened in a browser after deploy, and no chat turn, project build or
   artifact card was exercised against production.
+
+## MCP audit trail honesty — F-14 (2026-11-01, thirteenth pass)
+
+The oldest open defect claimed two incompatible `mcp_audit_log` definitions. **That half is already gone**:
+`grep` over `server/` finds exactly one `CREATE TABLE … mcp_audit_log` (plus `mcp_servers`,
+`mcp_permissions`, `mcp_pending_approvals`), one `INSERT` and one `SELECT`, and no migration touches them —
+the duplicate died in the earlier merge. What survived is worse in kind: every path that could report the
+audit trail's health was written to be unable to fail.
+
+| id | defect | how it was found | fix |
+|---|---|---|---|
+| F-43 | `setupMCPTables()` swallowed its own DDL error into `console.error` and then logged `✅ MCP tables ready` unconditionally, so a server with no usable database printed a readiness it never had | read `mcpGateway.js:75-76`; `db.js:27-30` returns a **null** pool when `DATABASE_URL` is unset, so `pool.query` throws every time and the old `.catch` ate it | the DDL runs inside `try`, `schemaState.status` becomes `ready` only after it resolves, and the failure is re-thrown so `index.js:617-635`'s existing `Promise.allSettled` handler logs it |
+| F-44 | `logAudit()` was `try { INSERT } catch {}` — a lost audit row left no trace in the log, no counter and no response | read `mcpGateway.js:458-466` | the writer now counts `attempted / written / failed`, keeps `lastError`, and prints `[MCP] audit write FAILED … this call left no record` on every loss |
+| F-45 | the Tools screen reported **any** audit-read failure as "administrator-only … a permission boundary, not a failure", so a 500 (table missing) and a 503 (admin unconfigured) were both presented as benign | read the pane source; `auth.js:112-123` shows requireAdmin answers 403 **and** 503, and the route 500s on a query failure | `fetchJson` now attaches `err.status`; only 401/403 keeps the boundary wording, everything else renders `could not be answered (HTTP nnn): <reason> … it is not an empty log and not a permission boundary` and takes the `warn` style |
+| F-46 | the audit notice sat **after** two early `return`s in the Tools screen, so the common case — a session with no MCP server registered — never stated whether the audit trail worked | rendered the real screen in a browser: with `servers: []` the pane stopped at "No MCP server is registered" and emitted no audit notice at all | the block became `executionAuditNotice(host)`, called right after the registry section and before the servers read |
+| — | `toolRegistry.js:24-27` still described `mcp_audit_log` as carrying "disputed siblings" and named F-14 as unresolved | the grep above | the comment now states the actual reason the registry is not persisted: the table records that a tool ran, not what it declares |
+
+`GET /api/mcp/audit` answers `{log, audit:{schema, writer}}`, so the screen reports what the process knows
+instead of inferring health from an empty list.
+
+**Verified (measured, not asserted).**
+- V New `tests/mcpAuditHonesty.test.js`: **5 / 5** pass against the fixed gateway, in a process with no
+  `DATABASE_URL` (so the pool is null and the DDL really does fail).
+- V Four mutations, each reverted after checking: restore `catch {}` → fails "an empty catch is how the audit
+  trail went silent"; restore the swallowed setup → fails "setup rejected, so the status must say failed" and
+  "a rejected setup is recorded as failed"; strip `err.status` from `fetchJson` → fails "fetchJson keeps the
+  status code"; restore the unconditional boundary claim → fails "only an authorisation status is called a
+  permission boundary". The first attempt at the fourth mutation produced `Unexpected token 'new'` and failed
+  four unrelated assertions, so that round was **discarded as invalid evidence** and re-run as whole-expression
+  mutations that parse.
+- V The inline `.catch` guard was also checked against `git show HEAD:server/mcpGateway.js`: the committed
+  original matches the pattern the new assertion rejects, so the assertion is about the old behaviour, not
+  about a string I invented.
+- V All seven branches rendered in the shipped page (`client/index.html` served on 127.0.0.1, `fetch` stubbed
+  per case, `SCREENS.tools()` invoked into a detached host). Row counts and text measured, not paraphrased:
+  clean → `all 3 audit write(s) … landed`; 3-of-4 lost → `notice warn` + `left no record`; zero writes →
+  `does not prove nothing ran` + `setup reported "unknown"`; setup failed → `"failed" (Cannot read properties
+  of null…)`; 403 → boundary wording, `notice`; 500 → `HTTP 500 … not a permission boundary`, `notice warn`;
+  503 → same, with its own reason. Each rendered exactly once, at child index 2, **before** the server list.
+- V Console after reload: no script errors from the page (only CORS refusals, see limits).
+- V Full suite **595 / 595** (75,147 ms), up from 589 by exactly the six new guards; `npm run check` exit 0.
+- V `client/index.html` re-mirrored with `cmp` identical; `SW_VERSION` bumped to `zearn-v5-mcpaudit1`.
+
+**Honest limits.**
+- S The writer counters never left zero offline: `executeTool` fails at the server lookup before any audit
+  write, so `attempted === written + failed` was proven as a **shape** test and the counting itself only by
+  source guard plus the mutation above. No test wrote to any database.
+- S The live production backend was not queried for its audit state; the seven branches above are stubbed
+  responses, chosen to cover the shapes the gateway can return, not observations of Render.
+- S Side-effect to disclose: loading the shipped page locally let its own boot code fetch
+  `https://zearn-backend.onrender.com/health`, `/api/projects`, `/api/conversations` and
+  `/api/mcp/approvals`. Every one was refused by CORS before leaving the browser (`No
+  'Access-Control-Allow-Origin'`), no credential was sent and no write was attempted — but the requests were
+  made, so this pass is not "production untouched".
+- S No screenshot was taken; the browser viewport is still unavailable, so all rendering evidence is DOM text.

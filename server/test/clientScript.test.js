@@ -751,3 +751,41 @@ test('the client build stamps a fresh service worker version', async () => {
   assert.match(sw, /const SW_VERSION = 'zearn-v\d+-[^']+'/, 'the committed worker has a concrete version');
   assert.doesNotMatch(sw, /__BUILD__/, 'the committed worker is not a template the static host cannot stamp');
 });
+
+test('the Tools screen reports an audit failure as a failure, never as a clean boundary', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const serverSource = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+
+  // A thrown fetch must carry the HTTP status, or the caller cannot tell 403
+  // (may not see this) apart from 500 (cannot answer this).
+  assert.match(html, /const err=new Error\([^\n]*\);err\.status=r\.status;throw err/,
+    'fetchJson keeps the status code on the error it throws');
+
+  // The endpoint answers with the writer counters as well as the rows.
+  const routeAt = serverSource.indexOf("app.get('/api/mcp/audit'");
+  assert.ok(routeAt > -1, 'the audit route is still registered');
+  assert.match(serverSource.slice(routeAt, routeAt + 400), /audit: mcpAuditStatus\(\)/,
+    'GET /api/mcp/audit carries the audit writer status alongside the rows');
+
+  const fnAt = html.indexOf('async function executionAuditNotice(host){');
+  const auditBlock = html.slice(fnAt, html.indexOf('const SCREENS={', fnAt));
+  assert.ok(fnAt > -1 && auditBlock.length > 200, 'the execution-audit notice is present to guard');
+  assert.ok(html.indexOf('await executionAuditNotice(body);') < html.indexOf("loadLine('Reading GET /api/mcp/servers…')"),
+    'the notice runs before the server list, whose early returns would otherwise hide it');
+  assert.match(auditBlock, /const st=d\.audit\|\|\{\},writer=st\.writer\|\|\{\},schema=st\.schema\|\|\{\}/,
+    'the notice reads the writer status, not only the rows');
+  assert.match(auditBlock, /if\(failed\)\{[\s\S]*?audit\.className='notice warn'/,
+    'a failed audit write is shown as a warning, not as a healthy line');
+  assert.match(auditBlock, /left no record/, 'lost writes are named as missing records');
+  assert.match(auditBlock, /has attempted no audit write, so an empty log here does not prove nothing ran/,
+    'a zero-write process cannot present an empty log as evidence of an idle system');
+  assert.match(auditBlock, /if\(error\.status===401\|\|error\.status===403\)/,
+    'only an authorisation status is called a permission boundary');
+  assert.match(auditBlock, /it is not an empty log and not a permission boundary/,
+    'a 500 says plainly that the claim is unverified');
+  assert.match(auditBlock, /if\(error\.status===401\|\|error\.status===403\)[\s\S]*?is administrator-only[\s\S]*?else\{[\s\S]*?could not be answered/,
+    'the boundary wording sits behind the status test and the failure wording is in its else');
+  assert.equal((auditBlock.match(/permission boundary/g) || []).length, 2,
+    'the phrase appears once for a real boundary and once to deny that a failure is one');
+});

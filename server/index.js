@@ -130,7 +130,7 @@ import {
 import {
   setupMCPTables, registerServer, listServers, removeServer, toggleServer,
   setPermission, getPendingApprovals, resolveApproval, listAvailableTools,
-  executeTool, getAuditLog, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES,
+  executeTool, getAuditLog, mcpAuditStatus, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES,
 } from './mcpGateway.js';
 
 // ── Universal tool registry (§4) ──────────────────────────────
@@ -2052,7 +2052,7 @@ app.post('/api/mcp/approvals/:id/resolve', async (req, res) => {
 });
 
 app.get('/api/mcp/audit', requireAdmin, async (req, res) => {
-  try { res.json({ log: await getAuditLog(req.conversationOwnerKey, parseInt(req.query.limit) || 50) }); }
+  try { res.json({ log: await getAuditLog(req.conversationOwnerKey, parseInt(req.query.limit) || 50), audit: mcpAuditStatus() }); }
   catch(e) { res.status(500).json({ error: e.message }); }
 });
 

@@ -2689,7 +2689,9 @@ function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 async function fetchJson(url,options){
   const r=await fetch(url,Object.assign({headers:H(),signal:AbortSignal.timeout(20000)},options||{}));
   const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error((d&&(d.error||d.message))||('Request failed ('+r.status+')'));
+  // The status code rides along: 403 is a permission boundary, 500 is a server
+  // that cannot answer, and the second must never be reported as the first.
+  if(!r.ok){const err=new Error((d&&(d.error||d.message))||('Request failed ('+r.status+')'));err.status=r.status;throw err;}
   return d;
 }
 
@@ -3983,6 +3985,50 @@ function deploymentLinksSection(host){
   host.append(repo);
 }
 
+/* What the server can prove it recorded. This runs before the server list,
+   because two of that section's paths return early and a session with no MCP
+   server still has to be told whether its audit trail is working. */
+async function executionAuditNotice(host){
+  const audit=mk('div','notice');
+  audit.append(mk('strong',null,'Execution audit: '));
+  try{
+    const d=await fetchJson(API+'/api/mcp/audit?limit=20');
+    const log=Array.isArray(d.log)?d.log:[];
+    const st=d.audit||{},writer=st.writer||{},schema=st.schema||{};
+    const claims=[log.length?String(log.length)+' recent entr(ies) returned by GET /api/mcp/audit.'
+      :'the endpoint answered with an empty log.'];
+    const failed=Number(writer.failed)||0,attempted=Number(writer.attempted)||failed;
+    if(failed){
+      claims.push(String(failed)+' of '+String(attempted)+' audit write(s) FAILED in this server process'
+        +(writer.lastError?' ('+clipText(String(writer.lastError),90)+')':'')+', so those tool calls left no record.');
+      audit.className='notice warn';
+    }
+    else if(attempted)claims.push('all '+String(attempted)+' audit write(s) this server process attempted landed in mcp_audit_log.');
+    else claims.push('this server process has attempted no audit write, so an empty log here does not prove nothing ran.');
+    if(schema.status&&schema.status!=='ready')claims.push('the MCP table setup reported "'+String(schema.status)+'" in this process'
+      +(schema.error?' ('+clipText(String(schema.error),90)+')':'')+'.');
+    audit.append(document.createTextNode(' '+claims.join(' ')));
+    host.append(audit);
+    const rows=mk('div','grid');
+    for(const e of log.slice(0,10)){
+      rows.append(statBlock(String(e.server_name||e.tool_name||'event'),
+        [[String(e.status||e.result||'recorded'),toneOf(e.status||e.result)]],
+        [['when',ago(e.created_at)],['tool',String(e.tool_name||'unknown')]]));
+    }
+    host.append(rows);
+  }catch(error){
+    if(error.status===401||error.status===403)
+      audit.append(document.createTextNode(' GET /api/mcp/audit is administrator-only and this session is not authorised, so ZEARN cannot show what actually ran. That is a permission boundary, not a failure.'));
+    else{
+      audit.className='notice warn';
+      audit.append(document.createTextNode(' GET /api/mcp/audit could not be answered'
+        +(error.status?' (HTTP '+String(error.status)+')':'')+': '+clipText(String(error.message||error),120)
+        +'. ZEARN cannot show what ran, so this stays unverified — it is not an empty log and not a permission boundary.'));
+    }
+    host.append(audit);
+  }
+}
+
 const SCREENS={
   async home(body){
     const wrap=mk('div','home-wrap');
@@ -4163,6 +4209,7 @@ const SCREENS={
       }
       body.append(regGrid);
     }
+    await executionAuditNotice(body);
     const wait=loadLine('Reading GET /api/mcp/servers…');body.append(wait);
     let servers=[],fail='';
     try{const d=await fetchJson(API+'/api/mcp/servers');servers=Array.isArray(d.servers)?d.servers:[]}catch(error){fail=error.message}
@@ -4210,24 +4257,6 @@ const SCREENS={
       if(!tools.length)body.append(mk('div','notice','No enabled server currently exposes a tool.'));
       else if(missing.length)body.append(mk('div','notice warn',String(missing.length)+' advertised tool(s) are not declared in the registry: '+missing.map(t=>String(t.server)+'.'+String(t.tool)).join(', ')+'. ZEARN will not run a tool it cannot describe.'));
       else body.append(mk('div','notice','GET /api/mcp/tools was re-read and its '+String(tools.length)+' advertised tool(s) all appear in the registry above, so they are not listed twice here.'));
-    }
-    const audit=mk('div','notice');
-    audit.append(mk('strong',null,'Execution audit: '));
-    try{
-      const d=await fetchJson(API+'/api/mcp/audit?limit=20');
-      const log=Array.isArray(d.log)?d.log:[];
-      audit.append(document.createTextNode(log.length?String(log.length)+' recent entr(ies) returned by GET /api/mcp/audit.':' the endpoint answered with an empty log.'));
-      body.append(audit);
-      const rows=mk('div','grid');
-      for(const e of log.slice(0,10)){
-        rows.append(statBlock(String(e.server_name||e.tool_name||'event'),
-          [[String(e.status||e.result||'recorded'),toneOf(e.status||e.result)]],
-          [['when',ago(e.created_at)],['tool',String(e.tool_name||'unknown')]]));
-      }
-      body.append(rows);
-    }catch(error){
-      audit.append(document.createTextNode(' GET /api/mcp/audit is administrator-only and this session is not authorised, so ZEARN cannot show what actually ran. That is a permission boundary, not a failure.'));
-      body.append(audit);
     }
   },
 

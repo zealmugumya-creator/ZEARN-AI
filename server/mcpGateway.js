@@ -21,8 +21,20 @@ import { protectConfig, revealConfig, hasPlaintextSecrets } from './secretBox.js
 const pool = getPool();
 
 // ── Setup MCP tables ──────────────────────────────────────────
+// 'unknown' until a setup attempt resolves. index.js runs every setup through
+// Promise.allSettled and logs rejections, so this one has to reject too: a
+// swallowed DDL error left the ✅ below claiming a readiness the database never
+// granted, and every later audit write then died in an empty catch.
+const schemaState = { status: 'unknown', error: '' };
+const auditWriter = { attempted: 0, written: 0, failed: 0, lastError: '' };
+
+export function mcpAuditStatus() {
+  return { schema: { ...schemaState }, writer: { ...auditWriter } };
+}
+
 export async function setupMCPTables() {
-  await pool.query(`
+  try {
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS mcp_servers (
       id SERIAL PRIMARY KEY,
       session_id TEXT NOT NULL,
@@ -72,8 +84,16 @@ export async function setupMCPTables() {
     CREATE INDEX IF NOT EXISTS idx_mcp_servers_session ON mcp_servers(session_id);
     CREATE INDEX IF NOT EXISTS idx_mcp_audit_session ON mcp_audit_log(session_id);
     CREATE INDEX IF NOT EXISTS idx_mcp_pending_session ON mcp_pending_approvals(session_id, status);
-  `).catch(e => console.error('[MCP] Table setup:', e.message));
-  console.log('✅ MCP tables ready');
+  `);
+    schemaState.status = 'ready';
+    schemaState.error = '';
+    console.log('✅ MCP tables ready');
+  } catch (e) {
+    schemaState.status = 'failed';
+    schemaState.error = e.message;
+    console.error('[MCP] Table setup failed — MCP servers, permissions and the audit log are unusable until this clears:', e.message);
+    throw e;
+  }
 }
 
 // ── Built-in tool catalog ──────────────────────────────────────
@@ -456,13 +476,22 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
 }
 
 async function logAudit(sessionId, serverName, toolName, input, status, outputSummary, riskLevel) {
+  auditWriter.attempted++;
   try {
     await pool.query(
       `INSERT INTO mcp_audit_log (session_id, server_name, tool_name, input, output_summary, status, risk_level)
        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [sessionId, serverName, toolName, JSON.stringify(input), outputSummary, status, riskLevel]
     );
-  } catch {}
+    auditWriter.written++;
+  } catch (e) {
+    // The tool already ran. A silent catch would leave an unrecorded action
+    // looking audited, so the loss is named in the log and counted for the
+    // Tools screen to read.
+    auditWriter.failed++;
+    auditWriter.lastError = e.message;
+    console.error(`[MCP] audit write FAILED for ${serverName}.${toolName} — this call left no record:`, e.message);
+  }
 }
 
 export async function getAuditLog(sessionId, limit = 50) {
