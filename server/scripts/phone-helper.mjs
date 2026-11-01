@@ -1,0 +1,34 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+// Run on YOUR PC (not on Render):  set ZEARN_PHONE_SERIAL=192.168.1.6:44289  then  node scripts/phone-helper.mjs
+import { randomBytes } from 'node:crypto';
+import { appendFile, mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { createAdbClient } from '../phone/adbClient.js';
+import { createHelperServer } from '../phone/helper.js';
+
+const serial = process.env.ZEARN_PHONE_SERIAL;
+if (!serial) { console.error('Set ZEARN_PHONE_SERIAL to your phone address, e.g. 192.168.1.6:44289'); process.exit(2); }
+
+const port = Number(process.env.ZEARN_PHONE_PORT || 8765);
+const token = process.env.ZEARN_PHONE_TOKEN || randomBytes(24).toString('hex');
+const origins = (process.env.ZEARN_PHONE_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const logFile = process.env.ZEARN_PHONE_LOG || join(homedir(), '.zearn', 'phone-audit.jsonl');
+
+// The audit log records what ran and when, never typed text or screen contents.
+const audit = async (entry) => {
+  try {
+    await mkdir(dirname(logFile), { recursive: true });
+    await appendFile(logFile, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n');
+  } catch { /* logging must never break a command */ }
+};
+
+const adb = createAdbClient({ serial, adbPath: process.env.ZEARN_ADB_PATH || 'adb' });
+createHelperServer({ adb, token, audit, origins }).listen(port, '127.0.0.1', () => {
+  console.log(`ZEARN phone helper listening on http://127.0.0.1:${port} for ${serial}`);
+  if (!process.env.ZEARN_PHONE_TOKEN) console.log(`Helper token (paste into the HUD, keep it private): ${token}`);
+  console.log(`Audit log: ${logFile}`);
+});
