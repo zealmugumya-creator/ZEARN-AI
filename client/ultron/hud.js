@@ -4,7 +4,7 @@
  */
 import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js';
 import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
-import { createVoiceSession, createSseTextParser } from './voice.js';
+import { createVoiceSession, createSseTextParser, summariseBrainOutcome } from './voice.js';
 
 const API = 'https://zearn-backend.onrender.com';
 const $ = id => document.getElementById(id);
@@ -187,21 +187,21 @@ async function chatSend(message) {
   history.push({ role: 'user', content: message }, { role: 'model', content: full }); history = history.slice(-12);
   return full;
 }
-async function brainRun(task) {                       // honest summary built only from real run events
-  const res = await fetch(`${API}/api/brain/runs`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ task }), signal: AbortSignal.timeout(16 * 60 * 1000) });
+async function brainRun(task) {                       // honest summary built only from the run's closing summary event
+  const res = await fetch(`${API}/api/brain/runs`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ goal: task }), signal: AbortSignal.timeout(16 * 60 * 1000) });
   if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.error || `server ${res.status}`); }
-  const dec = new TextDecoder(), reader = res.body.getReader();
-  let buf = '', outcome = null;
+  const dec = new TextDecoder(), reader = res.body.getReader(), events = [];
+  let buf = '';
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
     buf += dec.decode(value, { stream: true });
     const parts = buf.split('\n\n'); buf = parts.pop() || '';
-    for (const part of parts) { if (!part.startsWith('data:')) continue; try { const e = JSON.parse(part.slice(5)); if (e.event === 'completed' || e.event === 'failed' || e.event === 'cancelled' || e.event === 'error') outcome = e; else if (e.event) addLog('zearn', `[${e.event}]`); } catch { /* ignore */ } }
+    for (const part of parts) {
+      if (!part.startsWith('data:')) continue;                      // ': hb' heartbeats are ignored
+      try { const e = JSON.parse(part.slice(5)); events.push(e); if (e.type && e.type !== 'summary') addLog('zearn', `[${e.type}${e.phase ? ` ${e.phase}` : ''}]`); } catch { /* ignore */ }
+    }
   }
-  if (!outcome) return 'The run ended without a result, so I cannot say it worked.';
-  if (outcome.event === 'completed') return `Completed. Build and tests passed. ${outcome.changedFiles?.length || 0} files changed.`;
-  if (outcome.event === 'failed') return `It did not pass: ${outcome.reason}. ${String(outcome.failures?.[0] || '').split('\n')[0].slice(0, 160)}`;
-  return `The run ${outcome.event === 'cancelled' ? 'was cancelled' : 'had an error'}.`;
+  return summariseBrainOutcome(events);
 }
 const session = createVoiceSession({
   recognition: {}, synth: speechSynthesis, makeUtterance: t => { const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; return u; },

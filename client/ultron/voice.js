@@ -54,6 +54,22 @@ export function cleanForSpeech(markdown, { maxChars = 600 } = {}) {
   return t;
 }
 
+/**
+ * Turn the live /api/brain/runs event stream into one honest sentence. Only the closing `summary` event counts
+ * ({ status, claim, failureReason, checksVerified }); a run is "completed" only if the server says so AND at
+ * least one check was verified. No summary → we do not claim anything.
+ */
+export function summariseBrainOutcome(events) {
+  const sum = [...(events || [])].reverse().find(e => e && e.type === 'summary' && e.summary)?.summary;
+  const err = [...(events || [])].reverse().find(e => e && e.type === 'error');
+  if (!sum) return err ? `The run hit an error: ${String(err.reason || '').slice(0, 140)}` : 'The run ended without a result, so I cannot say it worked.';
+  const verified = Number(sum.checksVerified) || 0;
+  if (sum.status === 'completed' && verified > 0) return `Completed. ${sum.claim || `${verified} check(s) passed.`}`;
+  if (sum.status === 'completed') return 'The run finished but no check was verified, so I will not call it a success.';
+  const why = String(sum.failureReason || sum.claim || '').slice(0, 160);
+  return `The run ${sum.status || 'ended'}${why ? `: ${why}` : '.'}`;
+}
+
 /** Incremental SSE parser for the chat stream: feed(chunk) → array of text deltas. Ignores comments/[DONE]/junk. */
 export function createSseTextParser() {
   let buf = '';

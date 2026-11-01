@@ -112,3 +112,15 @@ test('session: errors are spoken, not swallowed, and the session recovers', asyn
   assert.ok(spoken.some(x => /went wrong: Server 500/.test(x)));
   assert.notEqual(s.state, 'thinking');
 });
+
+import { summariseBrainOutcome } from '../../client/ultron/voice.js';
+test('brain outcome: claims success only from a completed summary with a verified check', () => {
+  const sum = (status, extra = {}) => [{ type: 'plan' }, { type: 'summary', summary: { status, checksVerified: 0, claim: 'c', failureReason: null, ...extra } }];
+  assert.match(summariseBrainOutcome(sum('completed', { checksVerified: 2, claim: 'Verified by 2 passing check(s): npm test.' })), /^Completed\. Verified by 2/);
+  assert.match(summariseBrainOutcome(sum('completed')), /no check was verified/);
+  assert.match(summariseBrainOutcome(sum('failed', { failureReason: 'npm test exited 1' })), /failed: npm test exited 1/);
+  assert.match(summariseBrainOutcome(sum('blocked', { failureReason: 'sandbox not configured' })), /blocked: sandbox not configured/);
+  assert.match(summariseBrainOutcome([{ type: 'plan' }]), /cannot say it worked/);
+  assert.match(summariseBrainOutcome([{ type: 'error', reason: 'boom' }]), /hit an error: boom/);
+  assert.match(summariseBrainOutcome([]), /cannot say it worked/);
+});
