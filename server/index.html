@@ -128,17 +128,32 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .new-btn{margin:12px;border-radius:12px;border:1px solid var(--border-hi);background:rgb(var(--accent-rgb)/.06);color:var(--cyan);padding:11px 16px;font-size:13px;font-family:var(--font);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s}
 .new-btn:hover{background:rgb(var(--accent-rgb)/.12)}
 .sb-section{font-size:var(--t-2xs);color:var(--text3);letter-spacing:.06em;text-transform:uppercase;padding:12px 16px 6px}
-.conv-list{flex:1;overflow-y:auto;padding:4px 8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
-.project-list{flex:0 1 auto;max-height:28vh;overflow-y:auto;padding:4px 8px;scrollbar-width:thin}
-.project-item{padding:9px 12px;border-radius:10px;color:var(--text2);font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-list{flex:1 1 auto;min-height:120px;overflow-y:auto;padding:4px 8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.project-list{flex:0 1 auto;max-height:22vh;overflow-y:auto;padding:4px 8px;scrollbar-width:thin}
+.project-item{display:block;width:100%;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:var(--text2);font:400 13px/1.3 var(--font);text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .project-item:hover,.project-item.active{background:var(--surface2);color:var(--cyan)}
 .project-task-row{display:flex;align-items:center;gap:8px;padding:7px 10px;color:var(--text2);font-size:12px}
 .project-task-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .project-task-status{border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text2);font-size:var(--t-2xs);padding:4px;max-width:95px}
 .project-artifact-row{display:flex;align-items:center;gap:8px;padding:7px 10px;color:var(--text2);font-size:12px}
 .project-artifact-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conv-item{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s;position:relative}
+/* One row per conversation: the title opens it, the ⋯ menu renames, archives or
+   deletes it. The menu reveals on hover and focus and is always visible to touch,
+   because a phone has no hover to reveal it with. */
+.conv-row{display:flex;align-items:center;gap:2px;position:relative}
+.conv-item{flex:1 1 auto;min-width:0;padding:9px 10px;border:0;border-radius:10px;background:transparent;cursor:pointer;font:400 13px/1.3 var(--font);color:var(--text2);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
 .conv-item:hover,.conv-item.active{background:rgb(var(--accent-rgb)/.07);color:var(--text)}
+.conv-more{flex:0 0 auto;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--text3);font-size:14px;cursor:pointer;opacity:0;transition:opacity var(--m-1) ease}
+.conv-row:hover .conv-more,.conv-row:focus-within .conv-more,.conv-more[aria-expanded="true"]{opacity:1}
+.conv-more:hover{background:var(--hover);color:var(--text)}
+@media (hover:none){.conv-more{opacity:1}}
+.conv-menu{position:absolute;right:4px;top:calc(100% - 4px);z-index:140;display:flex;flex-direction:column;min-width:154px;padding:4px;border:1px solid var(--border-hi);border-radius:var(--r-md);background:var(--surface);box-shadow:0 8px 24px rgb(0 0 0/.28)}
+.conv-menu[hidden]{display:none}
+.conv-menu button{padding:8px 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text2);font:500 var(--t-sm)/1.2 var(--font);text-align:left;cursor:pointer}
+.conv-menu button:hover{background:var(--hover);color:var(--text)}
+.conv-menu button.danger:hover{color:var(--danger)}
+.conv-empty{padding:9px 12px;color:var(--text3);font-size:12px;line-height:1.5}
+.conv-empty.warn{color:var(--danger)}
 .sb-foot{padding:10px 12px;border-top:1px solid var(--border)}
 .sb-theme{width:100%;height:34px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--inset);color:var(--text2);font:600 var(--t-sm)/1 var(--font);text-align:left;cursor:pointer;transition:border-color var(--m-1) ease,color var(--m-1) ease}
 .sb-theme:hover{border-color:var(--border-hi);color:var(--text)}
@@ -308,10 +323,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
    into the drawer. A 260px sidebar beside a portrait tablet left too little
    room for the top bar's own controls. */
 @media(max-width:900px){
-  #sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%);width:80vw;max-width:280px}
+  #sidebar{position:fixed;top:0;left:0;bottom:0;transform:translateX(-100%)}
   #sidebar.open{transform:none}
   #sidebar-overlay.show{display:block}
-  .sb-close{display:flex}
+  .sb-icon.sb-close{display:flex}
   .menu-btn{display:flex}
 }
 @media(max-width:700px){
@@ -528,24 +543,57 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 ::selection{background:rgb(var(--accent-rgb)/.28);color:var(--text)}
 
 /* ══════════════════════════════════════════════════════════════
-   STAGE B — WORKSPACE SHELL. The rail is the only navigation; the
-   workpane is a sibling of the chat so streaming keeps running while
-   another destination is on screen. Widths come from #app custom
-   properties so a drag can change them without touching rules here.
+   STAGE B — WORKSPACE SHELL. One left sidebar carries every destination
+   plus the conversation history; the workpane is a sibling of the chat so
+   streaming keeps running while another destination is on screen. Widths
+   come from #app custom properties so a drag can change them without
+   touching rules here.
    ══════════════════════════════════════════════════════════════ */
-#app{--rail-w:68px;--workpane-w:460px}
-#nav-rail{width:var(--rail-w);flex:0 0 var(--rail-w);display:flex;flex-direction:column;align-items:center;gap:var(--s-1);padding:var(--s-3) 0;background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;scrollbar-width:none}
-#nav-rail::-webkit-scrollbar{display:none}
-.rail-brand{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-md);background:rgb(var(--accent-rgb)/.1);color:var(--accent);margin-bottom:var(--s-2)}
-.rail-brand svg{width:20px;height:20px}
-.rail-btn{width:54px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;border:0;border-radius:var(--r-md);background:transparent;color:var(--text2);font:500 var(--t-2xs)/1.15 var(--font);letter-spacing:.01em;cursor:pointer;transition:background var(--m-1) ease,color var(--m-1) ease}
-.rail-btn svg{width:19px;height:19px;flex:0 0 auto}
-.rail-btn:hover{background:var(--hover);color:var(--text)}
-.rail-btn[aria-current="page"]{background:rgb(var(--accent-rgb)/.12);color:var(--accent)}
-.rail-sep{width:30px;height:1px;background:var(--border);margin:var(--s-2) 0}
-.rail-foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:var(--s-1);padding-top:var(--s-2)}
+#app{--nav-w:264px;--nav-collapsed-w:64px;--workpane-w:460px}
+#sidebar{width:var(--nav-w);flex:0 0 var(--nav-w);transition:width var(--m-2) ease,flex-basis var(--m-2) ease,transform .28s cubic-bezier(.4,0,.2,1)}
+#app[data-nav="collapsed"] #sidebar{width:var(--nav-collapsed-w);flex-basis:var(--nav-collapsed-w)}
+.sb-icon{width:32px;height:32px;flex:0 0 auto;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text2);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sb-icon:hover{background:var(--hover);color:var(--text);border-color:var(--border)}
+.sb-icon.sb-close{display:none}
+.sb-search{padding:0 12px 8px}
+.sb-search input{width:100%;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--inset);color:var(--text);font:400 var(--t-sm)/1 var(--font)}
+.sb-search input::placeholder{color:var(--text3)}
+.sb-nav{display:flex;flex-direction:column;gap:2px;padding:4px 8px;border-bottom:1px solid var(--border)}
+.sb-nav-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:7px 10px;border:0;border-radius:var(--r-md);background:transparent;color:var(--text2);font:500 var(--t-sm)/1.2 var(--font);text-align:left;cursor:pointer;transition:background var(--m-1) ease,color var(--m-1) ease}
+.sb-nav-btn svg{width:18px;height:18px;flex:0 0 auto}
+.sb-nav-btn:hover{background:var(--hover);color:var(--text)}
+.sb-nav-btn[aria-current="page"]{background:rgb(var(--accent-rgb)/.12);color:var(--accent)}
+.sb-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The group scrolls as a whole and the conversation list scrolls inside it, so
+   a long history never pushes Projects or Customize off the sidebar. */
+.sb-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;scrollbar-width:thin}
+.sb-group-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sb-add{min-width:24px;height:22px;padding:0 6px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text2);font:600 var(--t-2xs)/1 var(--font);cursor:pointer}
+.sb-add:hover{border-color:var(--border-hi);color:var(--text)}
+.sb-add[aria-pressed="true"]{background:rgb(var(--accent-rgb)/.14);color:var(--accent);border-color:rgb(var(--accent-rgb)/.35)}
 
-#sidebar{width:260px}
+/* Collapsed: icons and tooltips only. Nothing is removed — every destination,
+   the theme control and Sign out stay reachable, and the labels come back on
+   expand. The conversation list cannot fit 64px, so it is hidden rather than
+   rendered as unreadable slivers. */
+#app[data-nav="collapsed"] .sb-logo,
+#app[data-nav="collapsed"] .sb-label,
+#app[data-nav="collapsed"] .sb-search,
+#app[data-nav="collapsed"] .sb-scroll,
+#app[data-nav="collapsed"] .sb-section,
+#app[data-nav="collapsed"] .sb-uname{display:none}
+#app[data-nav="collapsed"] .sb-top{justify-content:center;padding:12px 0}
+#app[data-nav="collapsed"] #nav-collapse{transform:rotate(180deg)}
+#app[data-nav="collapsed"] .new-btn{margin:8px auto;width:44px;height:44px;padding:0;justify-content:center}
+#app[data-nav="collapsed"] .sb-nav{padding:4px 6px;align-items:center}
+#app[data-nav="collapsed"] .sb-nav-btn{justify-content:center;padding:7px 0;min-height:44px}
+#app[data-nav="collapsed"] .sb-foot{padding:8px 6px}
+#app[data-nav="collapsed"] .sb-theme{font-size:0;padding:0;height:40px;display:flex;align-items:center;justify-content:center}
+#app[data-nav="collapsed"] .sb-theme::before{content:"◐";font-size:15px}
+#app[data-nav="collapsed"] .sb-user{padding:8px 0 12px;flex-direction:column;gap:6px;justify-content:center}
+#app[data-nav="collapsed"] .sb-logout{font-size:0;padding:4px}
+#app[data-nav="collapsed"] .sb-logout::before{content:"⎋";font-size:14px}
+
 #main{flex:1 1 auto;min-width:320px}
 #pane-split{flex:0 0 5px;cursor:col-resize;background:transparent;border:0;border-left:1px solid var(--border);position:relative;z-index:101}
 #pane-split:hover,#pane-split.dragging{background:rgb(var(--accent-rgb)/.25)}
@@ -563,7 +611,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .wp-tab[aria-selected="true"]{background:rgb(var(--accent-rgb)/.12);color:var(--accent)}
 /* The selected item sits on a tinted chip, so the lighter theme needs the
    stronger accent for its label: #0b6fbd on that chip measured 4.42:1. */
-:root[data-theme="light"] .rail-btn[aria-current="page"],
+:root[data-theme="light"] .sb-nav-btn[aria-current="page"],
 :root[data-theme="light"] .wp-tab[aria-selected="true"]{color:var(--accent-strong)}
 .wp-body{flex:1;overflow:auto;padding:var(--s-3);scrollbar-width:thin}
 .wp-pane[hidden]{display:none}
@@ -586,6 +634,13 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .wp-seg .wp-tool+.wp-tool{border-left:1px solid var(--border)}
 .wp-seg .wp-tool[aria-pressed="true"]{background:rgb(var(--accent-rgb)/.14);color:var(--accent)}
 :root[data-theme="light"] .wp-seg .wp-tool[aria-pressed="true"]{color:var(--accent-strong)}
+/* The glyph carries the meaning and the word carries the reading, so a narrow
+   phone keeps the icons and loses only the labels — never the control. */
+.wp-gl{flex:0 0 auto}
+.wp-copygroup{position:relative;display:inline-flex}
+.wp-caret{min-width:24px;padding:0 5px}
+.copy-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:198px;z-index:140}
+@media(max-width:380px){.wp-tl{display:none}.wp-tool{padding:0 7px}}
 #app[data-view="workspace"][data-wp="wide"] #main,
 #app[data-view="workspace"][data-wp="wide"] #sidebar,
 #app[data-view="workspace"][data-wp="wide"] #pane-split{display:none}
@@ -615,7 +670,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .csv-table th{background:var(--inset);color:var(--text)}
 select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 
-/* destination screen (Home, Projects, Agents, Knowledge, Models, Tools, Deployments, Settings) */
+/* destination screen (Home, Projects, Artifacts, Agents, Knowledge, Models, Tools, Settings) */
 #screen{flex:1;display:none;flex-direction:column;min-width:0;overflow:auto;scrollbar-width:thin}
 #app[data-view="workspace"] #screen{display:none}
 #app:not([data-view="workspace"]) #screen{display:flex}
@@ -623,9 +678,9 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 #app:not([data-view="workspace"]) #main,
 #app:not([data-view="workspace"]) #pane-split,
 #app:not([data-view="workspace"]) #workpane{display:none}
-#app:not([data-view="workspace"]) #sidebar{display:none}
-#app[data-view="projects"] #sidebar,
-#app[data-view="agents"] #sidebar{display:flex}
+/* The sidebar is never hidden by the route: one navigation surface and one
+   conversation history stay on screen whichever destination is open. Only the
+   expanded preview takes the whole window, and it can be shrunk back. */
 .screen-head{padding:var(--s-5) var(--s-6) var(--s-3);border-bottom:1px solid var(--border);background:var(--chrome);position:sticky;top:0;z-index:1}
 .screen-title{font-size:var(--t-xl);font-weight:700;color:var(--text);margin:0 0 2px;letter-spacing:-.01em}
 .screen-sub{font-size:var(--t-sm);color:var(--text2);margin:0;max-width:70ch}
@@ -765,15 +820,18 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
   #app{--workpane-w:360px}
 }
 @media(max-width:900px){
-  /* The destinations stay on the side, as on the desktop, instead of moving to a
-     bottom bar that hid Tools and Settings behind a horizontal scroll. The rail
-     is narrower and scrolls vertically on short screens. */
-  #app{--rail-w:60px}
-  #nav-rail{position:static;width:var(--rail-w);flex:0 0 var(--rail-w);height:100%;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:calc(var(--s-2) + env(safe-area-inset-top,0px)) 0 calc(var(--s-2) + env(safe-area-inset-bottom,0px));border-right:1px solid var(--border);border-top:0;overflow-x:hidden;overflow-y:auto;z-index:120}
-  .rail-brand,.rail-sep{display:none}
-  .rail-foot{display:flex;flex-direction:column;margin-top:auto;padding-top:0}
-  .rail-btn{width:56px;min-width:0;min-height:48px;flex:0 0 auto;gap:3px}
-  .rail-btn svg{width:20px;height:20px}
+  /* Below 900px the sidebar is a slide-out drawer, so it is the only navigation
+     surface: no second permanent rail, and no bottom bar that hides Tools and
+     Settings behind a horizontal scroll. The drawer always opens expanded —
+     64px of icons inside a 280px drawer would waste the width it just claimed. */
+  #nav-collapse{display:none}
+  .sb-icon.sb-close{display:flex}
+  /* The drawer takes its width from the same variable the desktop shell uses, set
+     here rather than on #sidebar — the later shell rule would otherwise outrank it. */
+  #app{--nav-w:min(80vw,280px)}
+  #sidebar{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);z-index:130}
+  .sb-nav-btn{min-height:44px}
+  .sb-add{min-width:32px;height:28px}
   #pane-split{display:none}
   #workpane{position:fixed;inset:0;width:auto;flex:none;height:auto;z-index:119;border-left:0}
   #app:not([data-pane="ask"])[data-view="workspace"] #workpane{display:flex}
@@ -790,17 +848,7 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
   .wp-menu{display:flex}
   .screen-head{padding-top:calc(var(--s-4) + env(safe-area-inset-top,0px))}
 }
-/* Phones: eight destinations must fit the bottom bar without scrolling, so the
-   rail goes icon-only (aria-label still names each one) and shares the width. */
-@media(max-width:560px){
-  /* All eight destinations stay visible in the side rail as icons with their
-     labels; the rail scrolls only if the screen is shorter than the list. */
-  #nav-rail{gap:1px;padding-top:calc(var(--s-1) + env(safe-area-inset-top,0px))}
-  .rail-btn{width:56px;min-height:46px;padding:4px 1px}
-}
 @media(max-width:700px){
-  #sidebar{position:fixed;top:0;bottom:0;left:0;z-index:130;transform:translateX(-100%);box-shadow:none}
-  #sidebar.open{transform:translateX(0)}
   .screen-head{padding:var(--s-4) var(--s-4) var(--s-2)}
   .screen-body{padding:var(--s-4) var(--s-4) var(--s-8)}
 }
@@ -822,8 +870,10 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
   .tb-build-btn{display:none}
 }
 @media(max-height:560px) and (max-width:900px){
-  .rail-btn{min-height:38px;font-size:0;gap:0}
-  .rail-btn svg{width:22px;height:22px}
+  /* A landscape phone has no room for a full-height drawer list: the groups
+     shrink and the drawer scrolls, but every destination stays reachable. */
+  .sb-nav-btn{min-height:38px}
+  .project-list{max-height:16vh}
   .av-inner{max-height:calc(var(--app-h,100dvh) - 16px);overflow:auto;padding:18px}
 }
 @media (prefers-reduced-motion: reduce){
@@ -902,44 +952,49 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 </div>
 
 <!-- APP -->
-<div id="app" data-view="workspace" data-pane="progress" data-density="advanced">
-  <!-- Nav rail: the only navigation. Every button is a real destination. -->
-  <nav id="nav-rail" aria-label="ZEARN sections">
-    <div class="rail-brand" aria-hidden="true"><svg><use href="#i-bolt"/></svg></div>
-    <button type="button" class="rail-btn" data-view="home" onclick="go('home')" aria-label="Home"><svg><use href="#i-home"/></svg>Home</button>
-    <button type="button" class="rail-btn" data-view="workspace" onclick="go('workspace')" aria-label="Workspace" aria-current="page"><svg><use href="#i-workspace"/></svg>Workspace</button>
-    <button type="button" class="rail-btn" data-view="projects" onclick="go('projects')" aria-label="Projects"><svg><use href="#i-projects"/></svg>Projects</button>
-    <button type="button" class="rail-btn" data-view="agents" onclick="go('agents')" aria-label="Agents"><svg><use href="#i-agents"/></svg>Agents</button>
-    <div class="rail-sep" aria-hidden="true"></div>
-    <button type="button" class="rail-btn" data-view="knowledge" onclick="go('knowledge')" aria-label="Knowledge"><svg><use href="#i-knowledge"/></svg>Knowledge</button>
-    <button type="button" class="rail-btn" data-view="models" onclick="go('models')" aria-label="Models"><svg><use href="#i-models"/></svg>Models</button>
-    <button type="button" class="rail-btn" data-view="tools" onclick="go('tools')" aria-label="Tools"><svg><use href="#i-tools"/></svg>Tools</button>
-    <div class="rail-foot">
-      <button type="button" class="rail-btn" data-view="settings" onclick="go('settings')" aria-label="Settings"><svg><use href="#i-settings"/></svg>Settings</button>
-    </div>
-  </nav>
-
-  <!-- Sidebar -->
+<div id="app" data-view="workspace" data-pane="progress" data-density="advanced" data-nav="expanded">
+  <!-- One left sidebar: navigation, search, projects and conversation history.
+       Collapsed it is an icon column with tooltips; on a phone it is a drawer.
+       Every destination button routes to a view that has a screen builder. -->
   <div id="sidebar" role="navigation" aria-label="Primary">
     <div class="sb-top">
       <div class="sb-logo">⚡ ZEARN</div>
-      <button class="sb-close" onclick="closeSidebar()" aria-label="Close navigation">✕</button>
+      <button class="sb-icon" id="nav-collapse" type="button" onclick="toggleNav()" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse navigation" title="Collapse navigation">«</button>
+      <button class="sb-icon sb-close" type="button" onclick="closeSidebar()" aria-label="Close navigation">✕</button>
     </div>
-    <button class="new-btn" onclick="newChat()">＋ New Conversation</button>
-    <button class="new-btn" onclick="createProject()">New Project</button>
-    <button class="project-item" id="all-projects" onclick="showAllProjects()">All conversations</button>
-    <div class="sb-section">Projects</div>
-    <div class="project-list" id="project-list"></div>
-    <div id="project-task-section" hidden>
-      <div class="sb-section" style="display:flex;align-items:center;justify-content:space-between">Tasks <button class="project-task-status" onclick="createProjectTask()">+ New</button></div>
-      <div class="project-list" id="project-task-list"></div>
+    <button class="new-btn" id="sb-new" type="button" onclick="newChat()" title="New conversation"><span class="sb-ico" aria-hidden="true">＋</span><span class="sb-label">New conversation</span></button>
+    <div class="sb-search">
+      <input id="conv-search" type="search" placeholder="Search conversations" aria-label="Search conversations" oninput="filterConvs(this.value)"/>
     </div>
-    <div class="sb-section">Project Artifacts</div>
-    <div class="project-list" id="project-artifact-list" style="max-height:18vh"></div>
-    <div class="sb-section">Recent</div>
-    <div class="conv-list" id="conv-list"></div>
+    <nav class="sb-nav" id="sb-nav" aria-label="ZEARN sections">
+      <button type="button" class="sb-nav-btn" data-view="home" onclick="go('home')" aria-label="Home" title="Home"><svg><use href="#i-home"/></svg><span class="sb-label">Home</span></button>
+      <button type="button" class="sb-nav-btn" data-view="workspace" onclick="go('workspace')" aria-label="Workspace" title="Workspace — code, files and preview" aria-current="page"><svg><use href="#i-workspace"/></svg><span class="sb-label">Workspace</span></button>
+      <button type="button" class="sb-nav-btn" data-view="projects" onclick="go('projects')" aria-label="Projects" title="Projects"><svg><use href="#i-projects"/></svg><span class="sb-label">Projects</span></button>
+      <button type="button" class="sb-nav-btn" data-view="artifacts" onclick="go('artifacts')" aria-label="Artifacts" title="Artifacts — saved builds you can download"><svg><use href="#i-files"/></svg><span class="sb-label">Artifacts</span></button>
+      <button type="button" class="sb-nav-btn" data-view="agents" onclick="go('agents')" aria-label="Agents" title="Agents"><svg><use href="#i-agents"/></svg><span class="sb-label">Agents</span></button>
+      <button type="button" class="sb-nav-btn" data-view="knowledge" onclick="go('knowledge')" aria-label="Knowledge" title="Knowledge"><svg><use href="#i-knowledge"/></svg><span class="sb-label">Knowledge</span></button>
+      <button type="button" class="sb-nav-btn" data-view="models" onclick="go('models')" aria-label="Models" title="Models"><svg><use href="#i-models"/></svg><span class="sb-label">Models</span></button>
+      <button type="button" class="sb-nav-btn" data-view="tools" onclick="go('tools')" aria-label="Tools and Integrations" title="Tools &amp; Integrations — MCP servers"><svg><use href="#i-tools"/></svg><span class="sb-label">Tools &amp; Integrations</span></button>
+    </nav>
+    <div class="sb-scroll">
+      <div class="sb-section sb-group-head">Projects <button class="sb-add" type="button" onclick="createProject()" aria-label="New project" title="New project">＋</button></div>
+      <button class="project-item" id="all-projects" type="button" onclick="showAllProjects()">All conversations</button>
+      <div class="project-list" id="project-list"></div>
+      <div id="project-task-section" hidden>
+        <div class="sb-section sb-group-head">Tasks <button class="sb-add" type="button" onclick="createProjectTask()" aria-label="New task" title="New task">＋</button></div>
+        <div class="project-list" id="project-task-list"></div>
+      </div>
+      <div id="project-artifact-section" hidden>
+        <div class="sb-section">Project Artifacts</div>
+        <div class="project-list" id="project-artifact-list"></div>
+      </div>
+      <div class="sb-section sb-group-head">Chats and tasks <button class="sb-add" id="archive-filter" type="button" onclick="toggleArchived()" aria-pressed="false" aria-label="Show archived conversations" title="Show archived conversations">🗄</button></div>
+      <div class="conv-list" id="conv-list"></div>
+    </div>
     <div class="sb-foot">
+      <div class="sb-section">Customize</div>
       <button class="sb-theme" id="theme-btn" type="button" onclick="toggleTheme()" aria-label="Switch to the light theme">◐ Light theme</button>
+      <button type="button" class="sb-nav-btn" data-view="settings" onclick="go('settings')" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg><span class="sb-label">Settings</span></button>
     </div>
     <div class="sb-user" id="sb-user">
       <div class="sb-avatar" id="sb-av">Z</div>
@@ -947,10 +1002,6 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
       <button type="button" class="sb-logout" onclick="logout()">Sign out</button>
     </div>
   </div>
-
-
-
-  
 
   <div id="sidebar-overlay" onclick="closeSidebar()" aria-hidden="true"></div>
 
@@ -1044,17 +1095,22 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
   <aside id="workpane" aria-label="Project workspace">
     <div class="wp-head">
       <button type="button" class="wp-menu" aria-label="Open conversations and projects" onclick="openSidebar()">☰</button>
+      <!-- §6 order: the view controls first, then what is open, then copy, expand, close. -->
+      <div class="wp-seg" role="group" aria-label="How to show the open build">
+        <button type="button" class="wp-tool" id="wp-mode-preview" aria-pressed="false" aria-label="Preview" title="Show the running preview of the open build" onclick="setBuildMode('preview')"><span class="wp-gl" aria-hidden="true">👁</span><span class="wp-tl">Preview</span></button>
+        <button type="button" class="wp-tool" id="wp-mode-code" aria-pressed="false" aria-label="Source code" title="Show the source of the open file" onclick="setBuildMode('code')"><span class="wp-gl" aria-hidden="true">&lt;/&gt;</span><span class="wp-tl">Code</span></button>
+      </div>
       <div class="wp-head-text">
         <div class="wp-title" id="wp-title">Workspace</div>
         <div class="wp-sub" id="wp-sub">Nothing is open yet — a build appears here when ZEARN finishes one.</div>
       </div>
       <div class="wp-tools">
-        <div class="wp-seg" role="group" aria-label="How to show the open build">
-          <button type="button" class="wp-tool" id="wp-mode-preview" aria-pressed="false" title="Show the preview of the open build" onclick="setBuildMode('preview')">Preview</button>
-          <button type="button" class="wp-tool" id="wp-mode-code" aria-pressed="false" title="Show the source of the open file" onclick="setBuildMode('code')">&lt;/&gt; Code</button>
-        </div>
-        <button type="button" class="wp-tool" id="wp-copy" title="Copy what is open" onclick="copyPanelContent()">Copy</button>
-        <button type="button" class="wp-tool" id="wp-expand" aria-pressed="false" title="Expand the panel to the full window" onclick="togglePanelWide()">Expand</button>
+        <span class="wp-copygroup">
+          <button type="button" class="wp-tool" id="wp-copy" aria-label="Copy what is open" title="Copy the text that is on screen" onclick="copyPanelContent()"><span class="wp-gl" aria-hidden="true">⧉</span><span class="wp-tl">Copy</span></button>
+          <button type="button" class="wp-tool wp-caret" id="wp-copy-caret" aria-label="Choose what to copy" aria-haspopup="menu" aria-expanded="false" title="Choose what to copy" onclick="toggleCopyMenu()">⌄</button>
+          <div class="conv-menu copy-menu" id="wp-copy-menu" role="menu" aria-label="What to copy" hidden></div>
+        </span>
+        <button type="button" class="wp-tool" id="wp-expand" aria-pressed="false" aria-label="Expand the panel" title="Expand the panel to the full window" onclick="togglePanelWide()"><span class="wp-gl" aria-hidden="true">⤢</span><span class="wp-tl">Expand</span></button>
         <button type="button" class="wp-tool" id="wp-close" aria-label="Close the workspace panel" title="Close the panel and use the full chat width" onclick="selectPane('ask')">✕</button>
       </div>
     </div>
@@ -1431,11 +1487,128 @@ function paintWelcomeGreeting(){
   if(name)name.textContent='Hello, '+(currentUser.displayName||currentUser.username)+'!';
 }
 
-// ── Sidebar ───────────────────────────────────────────────────
+// ── Sidebar: one navigation surface, collapsible and remembered ──────────
+// Below this width the sidebar is a drawer, so it always opens expanded.
+const NAV_DRAWER_MAX=900;
+let navCollapsed=false,convFilter='',showArchived=false,convNotice='';
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show')}
-function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show')}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show');closeConvMenu()}
+function applyNavState(){
+  const app=appEl();if(!app)return;
+  const collapsed=navCollapsed&&window.innerWidth>NAV_DRAWER_MAX;
+  app.dataset.nav=collapsed?'collapsed':'expanded';
+  const button=document.getElementById('nav-collapse');
+  if(button){
+    button.setAttribute('aria-expanded',String(!collapsed));
+    const label=collapsed?'Expand navigation':'Collapse navigation';
+    button.setAttribute('aria-label',label);button.title=label;
+  }
+}
+function toggleNav(){
+  navCollapsed=!navCollapsed;
+  try{localStorage.setItem('z_nav',navCollapsed?'collapsed':'expanded')}catch{}
+  applyNavState();
+}
+/* Arrow keys walk the destination list and Ctrl/Cmd+B collapses the sidebar.
+   Tab still reaches every control, so this adds to keyboard navigation rather
+   than replacing it. Escape is handled with the panel's own Escape so the two
+   cannot both fire on one press. */
+function bindSidebarKeys(){
+  const nav=document.getElementById('sb-nav');
+  if(nav)nav.addEventListener('keydown',ev=>{
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(ev.key))return;
+    const buttons=[...nav.querySelectorAll('.sb-nav-btn')];
+    const at=buttons.indexOf(document.activeElement);
+    if(at===-1||!buttons.length)return;
+    ev.preventDefault();
+    const next=ev.key==='Home'?0:ev.key==='End'?buttons.length-1
+      :ev.key==='ArrowDown'?(at+1)%buttons.length:(at-1+buttons.length)%buttons.length;
+    buttons[next].focus();
+  });
+  document.addEventListener('keydown',ev=>{
+    if((ev.ctrlKey||ev.metaKey)&&!ev.shiftKey&&!ev.altKey&&String(ev.key).toLowerCase()==='b'){
+      ev.preventDefault();toggleNav();
+    }
+  });
+  document.addEventListener('pointerdown',ev=>{
+    const open=document.querySelector('.conv-menu:not([hidden])');
+    if(!open)return;
+    // A conv menu lives beside its ⋯ button inside .conv-row; the panel copy menu
+    // lives inside .wp-copygroup beside its caret. Either owner keeps the menu open.
+    const owner=open.closest('.conv-row')||open.parentElement;
+    if(owner&&owner.contains(ev.target))return;
+    closeConvMenu();
+  },true);
+}
+function filterConvs(value){convFilter=String(value||'').trim().toLowerCase();renderConvs()}
+function toggleArchived(){
+  showArchived=!showArchived;
+  const button=document.getElementById('archive-filter');
+  if(button){
+    button.setAttribute('aria-pressed',String(showArchived));
+    const label=showArchived?'Show active conversations':'Show archived conversations';
+    button.setAttribute('aria-label',label);button.title=label;
+  }
+  loadConvs();
+}
 async function loadConvs(){
-  try{const suffix=activeProjectId?'?projectId='+encodeURIComponent(activeProjectId):'';const r=await fetch(API+'/api/conversations'+suffix,{headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(`History request failed (${r.status})`);convs=await r.json();if(!Array.isArray(convs)){convs=[];throw new Error('History response was not a list')}renderConvs()}catch(error){console.warn('[Chat] Conversation list unavailable:',error.message);const list=document.getElementById('conv-list');if(list&&!convs.length)list.innerHTML='<div class="conv-item">Conversation history is temporarily unavailable. Retry shortly.</div>'}
+  const params=new URLSearchParams();
+  if(activeProjectId)params.set('projectId',activeProjectId);
+  if(showArchived)params.set('archived','1');
+  const suffix=params.toString()?'?'+params.toString():'';
+  try{
+    const r=await fetch(API+'/api/conversations'+suffix,{headers:H(),signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw new Error(`History request failed (${r.status})`);
+    convs=await r.json();
+    if(!Array.isArray(convs)){convs=[];throw new Error('History response was not a list')}
+    renderConvs();
+  }catch(error){
+    console.warn('[Chat] Conversation list unavailable:',error.message);
+    const list=document.getElementById('conv-list');
+    if(list&&!convs.length)list.replaceChildren(mk('div','conv-empty','Conversation history is temporarily unavailable. Retry shortly.'));
+  }
+}
+/* A failed rename, archive or delete is reported where the user pressed the
+   button. addMsg() alone would put it in a conversation they may not be looking
+   at, which is how a silent failure reads as success. */
+function convFail(message){convNotice=message;renderConvs();addMsg('assistant',message)}
+async function patchConversation(id,body){
+  const r=await fetch(API+'/api/conversations/'+encodeURIComponent(id),{method:'PATCH',headers:H(),body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||('Request failed ('+r.status+')'));
+  return d;
+}
+async function renameConversation(id,current){
+  const answer=prompt('Rename this conversation',current);
+  if(answer===null)return;
+  const title=answer.trim();
+  if(!title){convFail('A conversation name cannot be empty, so nothing was renamed.');return}
+  try{
+    const updated=await patchConversation(id,{title:title});
+    const row=convs.find(c=>c.id===id);if(row)row.title=updated.title;
+    if(convId===id)document.getElementById('tb-title').textContent=updated.title;
+    convNotice='';renderConvs();
+  }catch(error){convFail('Could not rename that conversation: '+error.message)}
+}
+async function archiveConversation(id,archived){
+  try{
+    await patchConversation(id,{archived:archived});
+    // Archiving hides the row; it deletes nothing. The archive filter brings it back.
+    convs=convs.filter(c=>c.id!==id);
+    if(convId===id&&archived)newChat();
+    convNotice='';renderConvs();loadConvs();
+  }catch(error){convFail('Could not '+(archived?'archive':'restore')+' that conversation: '+error.message)}
+}
+async function deleteConversation(id,title){
+  if(!confirm('Delete "'+title+'"? Its messages are removed too. This cannot be undone.'))return;
+  try{
+    const r=await fetch(API+'/api/conversations/'+encodeURIComponent(id),{method:'DELETE',headers:H(),signal:AbortSignal.timeout(15000)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||('Request failed ('+r.status+')'));
+    convs=convs.filter(c=>c.id!==id);
+    if(convId===id)newChat();
+    convNotice='';renderConvs();
+  }catch(error){convFail('Could not delete that conversation: '+error.message)}
 }
 async function loadProjects(){
   try{const r=await fetch(API+'/api/projects',{headers:H(),signal:AbortSignal.timeout(15000)});if(r.ok){const data=await r.json();projects=data.projects||[];if(activeProjectId)activeProjectName=projects.find(p=>p.id===activeProjectId)?.name||'';renderProjects();loadProjectArtifacts()}}catch{}
@@ -1445,6 +1618,9 @@ function renderProjects(){
   el.innerHTML=projects.map(p=>`<div class="project-item${p.id===activeProjectId?' active':''}" title="${escH(p.name)}" onclick="openProject('${escH(String(p.id))}')">${escH(p.name)}</div>`).join('');
   document.getElementById('all-projects')?.classList.toggle('active',!activeProjectId);
   const taskSection=document.getElementById('project-task-section');if(taskSection)taskSection.hidden=!activeProjectId;
+  // The artifact strip belongs to a project. With no project open it would be a
+  // permanent panel duplicating the Artifacts destination, so it stays hidden.
+  const artifactSection=document.getElementById('project-artifact-section');if(artifactSection)artifactSection.hidden=!activeProjectId;
 }
 async function createProject(){
   const name=prompt('Name your project');if(name===null||!name.trim())return;
@@ -1494,12 +1670,68 @@ function renderProjectArtifacts(artifacts){
 }
 async function deleteProjectArtifact(artifactId){
   const artifactIdSafe=String(artifactId);if(!confirm('Delete this saved artifact? This cannot be undone.'))return;
-  try{const r=await fetch(API+'/api/artifacts/'+encodeURIComponent(artifactIdSafe),{method:'DELETE',headers:H(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Artifact could not be deleted');loadProjectArtifacts()}catch(error){addMsg('assistant','Could not delete that artifact: '+error.message)}
+  const report=message=>{
+    addMsg('assistant',message);
+    // The Artifacts destination is where this button also lives, and a message
+    // in the chat column is invisible from there.
+    if(activeView==='artifacts'){const host=document.querySelector('#screen .screen-body');if(host)host.prepend(mk('div','notice danger',message))}
+  };
+  try{
+    const r=await fetch(API+'/api/artifacts/'+encodeURIComponent(artifactIdSafe),{method:'DELETE',headers:H(),signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw new Error('Artifact could not be deleted');
+    loadProjectArtifacts();
+    if(activeView==='artifacts')renderScreen('artifacts');
+  }catch(error){report('Could not delete that artifact: '+error.message)}
+}
+function closeConvMenu(){
+  document.querySelectorAll('.conv-menu').forEach(m=>{m.hidden=true});
+  document.querySelectorAll('.conv-more[aria-expanded="true"],#wp-copy-caret[aria-expanded="true"]')
+    .forEach(b=>b.setAttribute('aria-expanded','false'));
 }
 function renderConvs(){
-  const el=document.getElementById('conv-list');
-  const visible=activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs;
-  el.innerHTML=visible.slice(0,30).map(c=>`<div class="conv-item${c.id===convId?' active':''}" onclick="openConv('${c.id}','${escH(c.title||'Untitled')}','${c.project_id||''}')">${escH((c.title||'Untitled').slice(0,36))}</div>`).join('');
+  const el=document.getElementById('conv-list');if(!el)return;
+  closeConvMenu();
+  const visible=(activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs)
+    .filter(c=>!convFilter||String(c.title||'').toLowerCase().includes(convFilter));
+  el.replaceChildren();
+  if(convNotice)el.append(mk('div','conv-empty warn',convNotice));
+  if(!visible.length){
+    el.append(mk('div','conv-empty',convFilter?'No conversation matches "'+convFilter+'".'
+      :showArchived?'No archived conversations.':'No conversations yet. Start one above.'));
+    return;
+  }
+  for(const c of visible.slice(0,50)){
+    const title=String(c.title||'Untitled');
+    const row=mk('div','conv-row');
+    const open=mk('button','conv-item'+(c.id===convId?' active':''),title);
+    open.type='button';open.title=title;
+    open.onclick=()=>openConv(c.id,title,c.project_id||'');
+    const more=mk('button','conv-more','⋯');
+    more.type='button';
+    more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
+    more.setAttribute('aria-label','Actions for '+title);
+    const menu=mk('div','conv-menu');menu.hidden=true;menu.setAttribute('role','menu');
+    const item=(label,action,danger)=>{
+      const b=mk('button',danger?'danger':null,label);
+      b.type='button';b.setAttribute('role','menuitem');
+      b.onclick=()=>{closeConvMenu();action()};
+      menu.append(b);
+    };
+    item('Rename',()=>renameConversation(c.id,title));
+    item(c.archived?'Restore':'Archive',()=>archiveConversation(c.id,!c.archived));
+    item('Delete',()=>deleteConversation(c.id,title),true);
+    more.onclick=ev=>{
+      ev.stopPropagation();
+      const opening=menu.hidden;
+      closeConvMenu();
+      if(opening){
+        menu.hidden=false;more.setAttribute('aria-expanded','true');
+        const first=menu.querySelector('button');if(first)first.focus();
+      }
+    };
+    row.append(open,more,menu);
+    el.append(row);
+  }
 }
 async function openConv(id,title,projectId=null){
   const generation=++convLoadGeneration;
@@ -1520,7 +1752,7 @@ async function openConv(id,title,projectId=null){
       else if(failed.length)addMsg('assistant','Your last message was saved, but ZEARN could not finish its reply. You can send a new message to continue.');
     }
   }catch{if(generation===convLoadGeneration)addMsg('assistant','Could not load this conversation. Check your connection and try opening it again.');}
-  if(window.innerWidth<=700)closeSidebar();
+  if(window.innerWidth<=NAV_DRAWER_MAX)closeSidebar();
 }
 function renderConversationMessages(messages){
   const chat=document.getElementById('chat');chat.innerHTML='';
@@ -1593,7 +1825,7 @@ function newChat(){
   document.getElementById('send-btn').disabled=busy;
   convId=null;document.getElementById('tb-title').textContent=activeProjectName||'ZEARN AI';
   showWelcome();
-  renderConvs();if(window.innerWidth<=700)closeSidebar();
+  renderConvs();if(window.innerWidth<=NAV_DRAWER_MAX)closeSidebar();
 }
 function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
 async function sendMsg(){
@@ -2677,7 +2909,7 @@ async function zearnDownload(url, filename) {
    already exists. Where no endpoint exists (deployment, file writes,
    model configuration) the screen says so rather than pretending.
    ══════════════════════════════════════════════════════════════ */
-const VIEWS=['home','workspace','projects','agents','knowledge','models','tools','settings'];
+const VIEWS=['home','workspace','projects','artifacts','agents','knowledge','models','tools','settings'];
 const PANES=['ask','progress','files','preview','brain'];
 const EVIDENCE_STAGES=[['planned','Planned'],['implemented','Implemented'],['tested','Tested'],['verified','Verified']];
 let activeView='workspace',activePane='progress',paneWidth=460,lastContentPane='progress';
@@ -2719,12 +2951,12 @@ function writeHash(){
 function go(view){
   if(!VIEWS.includes(view))view='workspace';
   activeView=view;appEl().dataset.view=view;
-  document.querySelectorAll('.rail-btn').forEach(b=>{
+  document.querySelectorAll('.sb-nav-btn').forEach(b=>{
     if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   });
   if(view==='workspace'){renderScreen(null)}else{renderScreen(view)}
   writeHash();
-  if(window.innerWidth<=700)closeSidebar();
+  if(window.innerWidth<=NAV_DRAWER_MAX)closeSidebar();
   closeMoreMenu();
 }
 
@@ -2844,20 +3076,34 @@ function panelHeadInfo(){
   if(activePane==='brain')return {title:'Brain',sub:'Runs, outcomes and what ZEARN can measure about itself'};
   return {title:'Workspace',sub:'The panel is closed'};
 }
-function panelCopyText(){
-  if(activePane==='preview')return panelMode==='code'?(String(currentBuildFile()&&currentBuildFile().content||''))
-    :(activePreview?'':String(currentBuildFile()&&currentBuildFile().content||''));
+/* §6 asks for a clear choice when more than one thing could be meant by "copy".
+   Every option names what it holds, and an option that would copy nothing is
+   not offered at all. */
+function panelCopyOptions(){
+  const out=[];
+  const file=currentBuildFile();
+  if(activePane==='preview'&&file)out.push({label:'This file · '+clipText(String(file.path),30),text:String(file.content??'')});
+  if(buildItem&&Array.isArray(buildItem.files)&&buildItem.files.length>1)
+    out.push({label:'All '+buildItem.files.length+' source files',
+      text:buildItem.files.map(f=>'// ── '+String(f.path)+' ──\n'+String(f.content??'')).join('\n\n')});
   const host=document.getElementById('pane-'+activePane);
-  return host?String(host.innerText||'').trim():'';
+  const visible=host?String(host.innerText||'').trim():'';
+  if(visible)out.push({label:'What is on screen',text:visible});
+  return out.filter(o=>String(o.text||'').trim());
+}
+function setToolLabel(button,label){
+  const span=button&&button.querySelector('.wp-tl');
+  if(span){span.textContent=label;return}
+  if(button)button.textContent=label;
 }
 function flashPanelButton(button,label,problem){
   if(!button)return;
-  const original=button.dataset.label||button.textContent;
-  button.dataset.label=original;
-  button.textContent=label;
+  const span=button.querySelector('.wp-tl');
+  const original=span?span.textContent:button.textContent;
+  setToolLabel(button,label);
   button.classList.toggle('warn',!!problem);
   clearTimeout(Number(button.dataset.flash||0));
-  button.dataset.flash=String(setTimeout(()=>{button.textContent=original;button.classList.remove('warn')},2200));
+  button.dataset.flash=String(setTimeout(()=>{setToolLabel(button,original);button.classList.remove('warn')},2200));
 }
 function paintPanelHead(){
   const title=document.getElementById('wp-title'),sub=document.getElementById('wp-sub');
@@ -2866,20 +3112,26 @@ function paintPanelHead(){
   if(sub)sub.textContent=info.sub;
   const preview=document.getElementById('wp-mode-preview'),code=document.getElementById('wp-mode-code');
   const copy=document.getElementById('wp-copy'),expand=document.getElementById('wp-expand');
+  const caret=document.getElementById('wp-copy-caret');
   const open=activePane!=='ask';
-  [preview,code,copy,expand].forEach(b=>{if(b)b.disabled=!open});
+  [preview,code,copy,caret,expand].forEach(b=>{if(b)b.disabled=!open});
   if(preview)preview.setAttribute('aria-pressed',String(open&&panelMode==='preview'));
   if(code)code.setAttribute('aria-pressed',String(open&&panelMode==='code'));
   const hasSource=Boolean(currentBuildFile());
   if(preview&&open)preview.title=activePreview?'Show the live sandbox session'
     :(hasSource?'Render the open file in a sandboxed frame — ZEARN runs nothing here':'No file is open, so there is nothing to preview');
   if(code&&open)code.title=hasSource?'Show the source of the open file':'No file is open, so there is no source to show';
-  if(copy&&open)copy.title=panelCopyText()?'Copy the text that is on screen':'Nothing is on screen to copy';
+  const copyOptions=panelCopyOptions();
+  if(copy)copy.title=open
+    ?(copyOptions.length
+      ?'Copy "'+copyOptions[0].label+'" — '+copyOptions.length+' thing'+(copyOptions.length>1?'s':'')+' to copy, listed under the arrow beside it'
+      :'Nothing is on screen to copy')
+    :'The panel is closed — open a build, file or result to copy it';
   const small=window.innerWidth<=700;
   if(expand){
     expand.disabled=small||!open;
     expand.setAttribute('aria-pressed',String(panelWide));
-    expand.textContent=panelWide?'Shrink':'Expand';
+    setToolLabel(expand,panelWide?'Shrink':'Expand');
     expand.title=small?'The panel already fills this screen':(panelWide?'Return the panel to its usual width':'Expand the panel to the full window');
   }
 }
@@ -2904,16 +3156,20 @@ function bindPanelChrome(){
   });
   document.addEventListener('keydown',ev=>{
     if(ev.key!=='Escape'||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    // An open conversation menu is the innermost thing Escape should close, and
+    // it can be open on any destination, not only the workspace.
+    if(document.querySelector('.conv-menu:not([hidden])')){closeConvMenu();return}
+    // The drawer outranks everything below it, including the field being typed in:
+    // on a phone it covers the whole screen, so Escape has one obvious thing to undo.
+    if(document.getElementById('sidebar').classList.contains('open')){closeSidebar();return}
     const tag=String((ev.target&&ev.target.tagName)||'').toLowerCase();
     if(tag==='input'||tag==='textarea'||tag==='select')return;
     if(appEl().dataset.view!=='workspace'||activePane==='ask')return;
-    if(document.querySelector('dialog[open]')||document.getElementById('sidebar').classList.contains('open'))return;
+    if(document.querySelector('dialog[open]'))return;
     selectPane('ask');
   });
 }
-async function copyPanelContent(){
-  const button=document.getElementById('wp-copy'),text=panelCopyText();
-  if(!text){flashPanelButton(button,'Nothing to copy',true);return}
+async function writePanelCopy(text,button){
   try{
     if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error('this browser exposes no clipboard writer');
     await navigator.clipboard.writeText(text);
@@ -2922,6 +3178,39 @@ async function copyPanelContent(){
     flashPanelButton(button,'Copy failed',true);
     if(button)button.title='Clipboard write failed: '+String(error&&error.message||error).slice(0,140);
   }
+}
+async function copyPanelContent(){
+  closeCopyMenu();
+  const button=document.getElementById('wp-copy');
+  const options=panelCopyOptions();
+  if(!options.length){flashPanelButton(button,'Nothing to copy',true);return}
+  await writePanelCopy(options[0].text,button);
+}
+// §6 wants the copy control to say which of several things it took. The primary
+// button copies what the panel is showing; the caret lists every real option, so a
+// label never promises text that is not actually there.
+function toggleCopyMenu(){
+  const menu=document.getElementById('wp-copy-menu'),caret=document.getElementById('wp-copy-caret');
+  const button=document.getElementById('wp-copy');
+  if(!menu||!caret)return;
+  const wasOpen=!menu.hidden;
+  closeConvMenu();
+  if(wasOpen)return;
+  const options=panelCopyOptions();
+  if(!options.length){flashPanelButton(button,'Nothing to copy',true);return}
+  menu.replaceChildren();
+  options.forEach(option=>{
+    const item=mk('button',null,option.label);
+    item.type='button';item.setAttribute('role','menuitem');
+    item.onclick=async()=>{closeConvMenu();await writePanelCopy(option.text,button)};
+    menu.append(item);
+  });
+  menu.hidden=false;caret.setAttribute('aria-expanded','true');
+  const first=menu.querySelector('button');if(first)first.focus();
+}
+function closeCopyMenu(){
+  const menu=document.getElementById('wp-copy-menu');
+  if(menu)menu.hidden=true;
 }
 function buildSwitcher(host){
   if(host.querySelector('.pv-bar'))return;
@@ -4091,6 +4380,56 @@ const SCREENS={
     renderProjects();
   },
 
+  /* Artifacts is a real destination over GET /api/artifacts, not a second copy
+     of the sidebar strip: one request, then project and name filtering happen
+     here so browsing does not re-hit the API. */
+  async artifacts(body){
+    const wait=loadLine('Reading GET /api/artifacts…');body.append(wait);
+    let list=[],fail='';
+    try{const d=await fetchJson(API+'/api/artifacts');list=Array.isArray(d.artifacts)?d.artifacts:[]}catch(error){fail=error.message}
+    wait.remove();
+    if(fail){body.append(mk('div','notice danger','Artifacts could not be loaded: '+fail));return}
+    if(!list.length){
+      body.append(mk('div','notice','No saved artifact belongs to this session yet. A ZIP is stored by the server when a project build finishes and is saved — ZEARN does not invent one here.'));
+      return;
+    }
+    const bar=mk('div','card-action');
+    const search=mk('input','mini-btn');search.type='search';search.placeholder='Filter by file name';
+    search.setAttribute('aria-label','Filter artifacts by file name');search.style.minWidth='170px';
+    const pick=mk('select','mini-btn');pick.setAttribute('aria-label','Filter artifacts by project');
+    pick.append(new Option('All projects',''));
+    const names=new Map(projects.map(p=>[String(p.id),p.name||'(unnamed project)']));
+    for(const id of new Set(list.map(a=>String(a.project_id||'')).filter(Boolean)))pick.append(new Option(names.get(id)||id,id));
+    if(activeProjectId)pick.value=String(activeProjectId);
+    const count=mk('span','pill info','');
+    bar.append(search,pick,count);body.append(bar);
+    const grid=mk('div','grid');body.append(grid);
+    const paint=()=>{
+      const term=search.value.trim().toLowerCase(),want=pick.value;
+      const shown=list.filter(a=>(!term||String(a.filename||'').toLowerCase().includes(term))
+        &&(!want||String(a.project_id||'')===want));
+      count.textContent=shown.length+' of '+list.length+' artifact(s)';
+      grid.replaceChildren();
+      if(!shown.length){grid.append(mk('div','notice','No artifact matches that filter. Clear it to see all '+list.length+'.'));return}
+      for(const a of shown){
+        const name=String(a.filename||'artifact.zip');
+        const card=statBlock(name,[[String(a.format||'zip'),'info'],[artSize(Number(a.size_bytes)||0),'muted']],
+          [['project',a.project_id?(names.get(String(a.project_id))||String(a.project_id)):'not linked to a project'],
+           ['saved',ago(a.created_at)]]);
+        const actions=mk('div','card-action');
+        actions.append(miniAction('Download',()=>zearnDownload(apiUrl('/api/artifacts/'+encodeURIComponent(String(a.id))+'/download'),name)));
+        if(a.project_id){
+          actions.append(miniAction('Open files',()=>{go('workspace');openProject(String(a.project_id));selectPane('files')}));
+        }
+        actions.append(miniAction('Delete',()=>deleteProjectArtifact(String(a.id))));
+        card.append(actions);
+        grid.append(card);
+      }
+    };
+    search.oninput=paint;pick.onchange=paint;paint();
+    body.append(mk('div','notice','Download streams the stored ZIP itself. "Open files" reads the project\'s saved source through GET /api/projects/:id/source; an artifact with no project has no source endpoint, so only Download is offered for it.'));
+  },
+
   async agents(body){
     if(!activeProjectId){
       body.append(mk('div','notice warn','No project is selected. The server records build runs against a project, so there is nothing to list until you open one.'));
@@ -4325,7 +4664,7 @@ const SCREENS={
     storage.append(mk('div','card-meta','Preferences and the local session identifier live in this browser only. Your sign-in token is not cleared by the buttons below.'));
     const actions=mk('div','card-action');
     actions.append(miniAction('Reset local preferences',()=>{
-      ['z_theme','z_density','z_workpane_w','z_wp_wide'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
+      ['z_theme','z_density','z_workpane_w','z_wp_wide','z_nav'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
       location.reload();
     }));
     actions.append(miniAction('Install as an app',()=>installPWA()));
@@ -4345,6 +4684,7 @@ const SCREENS={
 const SCREEN_META={
   home:['What should ZEARN do?','Describe the work in plain words. Attach a file or speak if that is easier.'],
   projects:['Projects','The project rows the API returns for this session.'],
+  artifacts:['Artifacts','Saved build ZIPs returned by GET /api/artifacts — download the real file or open its source.'],
   agents:['Agents','Build runs the server stored for the selected project.'],
   knowledge:['Knowledge','Counts reported by GET /api/knowledge/stats.'],
   models:['Models','Which providers ZEARN can route a request to, as the server reports them.'],
@@ -4401,7 +4741,13 @@ async function applyRoute(){
 function syncAppViewport(){
   const vv=window.visualViewport;
   const height=Math.round(vv?vv.height:window.innerHeight);
-  if(height>0)document.documentElement.style.setProperty('--app-h',height+'px');
+  // Pin a height only while the visual viewport is genuinely shorter than the layout
+  // one — that is the keyboard. Otherwise the override is dropped and 100dvh, which
+  // the browser keeps live on its own, sizes the shell: an inline --app-h is a
+  // snapshot, and if a resize is ever missed the composer sits below the fold with
+  // no event left to correct it.
+  if(height>0&&height<window.innerHeight-1)document.documentElement.style.setProperty('--app-h',height+'px');
+  else document.documentElement.style.removeProperty('--app-h');
   // A >120px difference is the keyboard, not a small window resize. The rail
   // would be behind it, so the shell reclaims its height for the composer.
   const keyboardOpen=!!vv&&window.innerHeight-height>120;
@@ -4419,6 +4765,10 @@ function bootShell(){
   }
   const savedDensity=localStorage.getItem('z_density');
   if(savedDensity==='simple'||savedDensity==='advanced')app.dataset.density=savedDensity;
+  navCollapsed=localStorage.getItem('z_nav')==='collapsed';
+  applyNavState();
+  window.addEventListener('resize',applyNavState);
+  bindSidebarKeys();
   const savedWidth=parseInt(localStorage.getItem('z_workpane_w'),10);
   if(Number.isInteger(savedWidth))applyWidth(savedWidth);
   paintPaneToggle();markPanes();renderEvidence();

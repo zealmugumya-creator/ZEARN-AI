@@ -263,21 +263,34 @@ test('the workspace shell routes to real screens and never renders a status the 
 
   // The CSS hides #main unless #app carries data-view="workspace". Without the
   // attribute in the markup itself, a page whose script never runs shows nothing.
-  assert.match(html, /<div id="app" data-view="workspace" data-pane="progress" data-density="advanced">/,
-    'the shell declares its default route in markup so the legacy workspace is visible before any script runs');
+  assert.match(html, /<div id="app" data-view="workspace" data-pane="progress" data-density="advanced" data-nav="expanded">/,
+    'the shell declares its default route and an expanded sidebar in markup, so a page whose script never runs still shows the workspace and its navigation');
   assert.match(html, /#screen\{flex:1;display:none[\s\S]*?#app:not\(\[data-view="workspace"\]\) #screen\{display:flex\}/,
     'destination screens are hidden while the workspace is routed and shown for every other view');
   assert.match(html, /#app\[data-pane="ask"\] #pane-split,#app\[data-pane="ask"\] #workpane\{display:none\}/,
     'the Ask pane reclaims the full width without unmounting the workpane');
 
-  // Every rail control must route somewhere that exists, and every destination
+  // One sidebar is the whole navigation. A second surface creeping back in — the
+  // icon rail this replaced — would put two permanent columns beside the chat.
+  const css = html.slice(html.indexOf('<style>') + '<style>'.length, html.indexOf('</style>'));
+  assert.doesNotMatch(html, /id="nav-rail"|class="rail-btn"/,
+    'no second navigation surface survives the merge into the sidebar');
+  assert.doesNotMatch(css, /#app:not\(\[data-view="workspace"\]\) #sidebar\{display:none\}/,
+    'the sidebar is not hidden on any destination, so history and navigation never disappear mid-task');
+  assert.doesNotMatch(css, /#app\[data-view="projects"\] #sidebar/,
+    'the destinations no longer need their own rule to bring the sidebar back');
+
+  // Every sidebar control must route somewhere that exists, and every destination
   // in the router must have a control. A dead icon fails this test.
-  const rail = html.slice(html.indexOf('<nav id="nav-rail"'), html.indexOf('</nav>', html.indexOf('<nav id="nav-rail"')));
-  const railViews = [...rail.matchAll(/data-view="([a-z]+)" onclick="go\('([a-z]+)'\)" aria-label="([^"]+)"/g)];
-  assert.deepEqual(railViews.map(([, view]) => view),
-    ['home', 'workspace', 'projects', 'agents', 'knowledge', 'models', 'tools', 'settings'],
-    'the rail is the eight destinations the product brief names, in that order — nothing else');
-  for (const [, attribute, handler, label] of railViews) {
+  const navButtons = [...html.matchAll(/class="sb-nav-btn" data-view="([a-z]+)" onclick="go\('([a-z]+)'\)" aria-label="([^"]*)"/g)];
+  assert.deepEqual(navButtons.map(([, view]) => view),
+    ['home', 'workspace', 'projects', 'artifacts', 'agents', 'knowledge', 'models', 'tools', 'settings'],
+    'the sidebar holds the nine destinations the brief names, in order, and nothing that routes nowhere');
+  assert.deepEqual(navButtons.map(([, , , label]) => label),
+    ['Home', 'Workspace', 'Projects', 'Artifacts', 'Agents', 'Knowledge', 'Models',
+      'Tools and Integrations', 'Settings'],
+    'each destination is announced by a plain-language name');
+  for (const [, attribute, handler, label] of navButtons) {
     assert.equal(attribute, handler, `the ${label} button's data-view and its go() target agree`);
     assert.match(script, new RegExp(`const VIEWS=\\[[^\\]]*?'${attribute}'`),
       `${attribute} is a routed view`);
@@ -286,7 +299,56 @@ test('the workspace shell routes to real screens and never renders a status the 
         `${attribute} has a screen builder, not an empty panel`);
     }
   }
-  assert.match(rail, /aria-current="page"/, 'the active destination is announced, not only coloured');
+  assert.match(html, /<nav class="sb-nav" id="sb-nav"[\s\S]*?aria-current="page"/,
+    'the active destination is announced, not only coloured');
+  // Artifacts is a destination because GET /api/artifacts is a real endpoint, not
+  // because the brief asked for a word in the list.
+  assert.match(script, /async artifacts\(body\)\{[\s\S]{0,600}\/api\/artifacts/,
+    'the Artifacts screen reads the artifact endpoint rather than local state');
+  assert.match(script, /async artifacts\(body\)\{[\s\S]*?miniAction\('Download',\(\)=>zearnDownload\(apiUrl\('\/api\/artifacts\/'/,
+    'the Artifacts screen downloads the stored ZIP through the same path the card uses');
+  assert.match(script, /async artifacts\(body\)\{[\s\S]*?miniAction\('Delete',\(\)=>deleteProjectArtifact\(String\(a\.id\)\)\)/,
+    'the Artifacts screen deletes through the one delete function, not a second copy');
+
+  // Collapse is a control with a state, not an animation: it must be announced,
+  // remembered, and reversible from the collapsed sidebar itself.
+  assert.match(html, /id="nav-collapse" type="button" onclick="toggleNav\(\)" aria-expanded="true" aria-controls="sidebar"/,
+    'the collapse control names what it controls and reports its state');
+  assert.match(script, /const collapsed=navCollapsed&&window\.innerWidth>NAV_DRAWER_MAX;/,
+    'a drawer is never rendered collapsed, so its labels stay readable at phone widths');
+  assert.match(script, /window\.addEventListener\('resize',applyNavState\);/,
+    'rotating or resizing the window re-checks the drawer boundary');
+  assert.match(script, /function bindSidebarKeys\(\)\{[\s\S]*?ArrowDown[\s\S]*?buttons\[next\]\.focus\(\);/,
+    'arrow keys walk the destination list, as §2 requires of the sidebar');
+  assert.match(script, /function toggleNav\(\)\{[\s\S]*?localStorage\.setItem\('z_nav'/,
+    'the chosen navigation width survives a reload');
+  assert.match(script, /navCollapsed=localStorage\.getItem\('z_nav'\)==='collapsed';\s*\n\s*applyNavState\(\);/,
+    'boot reads the remembered state and applies it before the first paint settles');
+  assert.match(css, /#app\[data-nav="collapsed"\] #sidebar\{width:var\(--nav-collapsed-w\);flex-basis:var\(--nav-collapsed-w\)\}/,
+    'collapsed really narrows the sidebar instead of only restyling it');
+  assert.match(css, /#app\[data-nav="collapsed"\] \.sb-logo,[\s\S]*?\.sb-uname\{display:none\}/,
+    'collapsed drops the text that cannot fit, and nothing else');
+  assert.match(css, /#app\[data-nav="collapsed"\] \.sb-nav-btn\{justify-content:center;padding:7px 0;min-height:44px\}/,
+    'the collapsed icons stay at the 44px touch floor');
+
+  // Search and the three conversation actions have to reach the server. A menu
+  // that only looks like a menu is the thing this test exists to catch.
+  assert.match(html, /id="conv-search" type="search" placeholder="Search conversations" aria-label="Search conversations" oninput="filterConvs\(this\.value\)"/,
+    'the sidebar search filters the conversation list as it is typed');
+  assert.match(script, /\.filter\(c=>!convFilter\|\|String\(c\.title\|\|''\)\.toLowerCase\(\)\.includes\(convFilter\)\)/,
+    'the filter compares titles, not markup');
+  assert.match(script, /item\('Rename',\(\)=>renameConversation\(c\.id,title\)\);[\s\S]*?item\(c\.archived\?'Restore':'Archive',\(\)=>archiveConversation\(c\.id,!c\.archived\)\);[\s\S]*?item\('Delete',\(\)=>deleteConversation\(c\.id,title\),true\);/,
+    'every conversation row offers rename, archive or restore, and delete');
+  assert.match(script, /async function renameConversation\(id,current\)\{[\s\S]*?patchConversation\(id,\{title:title\}\)/,
+    'rename sends the new title to the server');
+  assert.match(script, /async function archiveConversation\(id,archived\)\{[\s\S]*?patchConversation\(id,\{archived:archived\}\)/,
+    'archive sends the flag rather than hiding the row locally');
+  assert.match(script, /function convFail\(message\)\{convNotice=message;renderConvs\(\);addMsg\('assistant',message\)\}/,
+    'a failed conversation action is reported in the sidebar the user is looking at, not only in the chat column');
+  assert.match(script, /async function patchConversation\(id,body\)\{[\s\S]*?method:'PATCH'[\s\S]*?encodeURIComponent\(id\)/,
+    'the PATCH path is id-scoped and uses the method the server actually registers');
+  assert.match(script, /if\(document\.getElementById\('sidebar'\)\.classList\.contains\('open'\)\)\{closeSidebar\(\);return\}/,
+    'Escape closes the open drawer and nothing else claims that same press');
 
   const tabs = html.slice(html.indexOf('class="wp-tabs"'), html.indexOf('</div>', html.indexOf('class="wp-tabs"')));
   for (const pane of ['progress', 'files', 'brain']) {
@@ -300,9 +362,33 @@ test('the workspace shell routes to real screens and never renders a status the 
   assert.match(script, /function setBuildMode\(mode\)[\s\S]*?else selectPane\('preview'\)/,
     'opening an artifact lands on the preview pane instead of leaving the conversation');
   for (const mode of ['preview', 'code']) {
-    assert.match(html, new RegExp(`id="wp-mode-${mode}" aria-pressed="false" title="[^"]+" onclick="setBuildMode\\('${mode}'\\)`),
+    assert.match(html, new RegExp(`id="wp-mode-${mode}" aria-pressed="false" aria-label="[^"]+" title="[^"]+" onclick="setBuildMode\\('${mode}'\\)`),
       `the ${mode} control is a real toggle in the panel header`);
   }
+  // §6 fixes the toolbar order. A reordered header is the kind of change that quietly
+  // puts the close button under a thumb or splits copy away from what it names.
+  const head = html.slice(html.indexOf('<div class="wp-head">'), html.indexOf('<div class="wp-tabs"'));
+  const headOrder = ['wp-mode-preview', 'wp-mode-code', 'wp-title', 'wp-copy', 'wp-copy-menu', 'wp-expand', 'wp-close'];
+  const headAt = headOrder.map((id) => head.indexOf(`id="${id}"`));
+  assert.equal(headAt.every((n) => n >= 0), true, 'every §6 control exists in the panel header');
+  assert.equal([...headAt].sort((a, b) => a - b).join() === headAt.join(), true,
+    'the header keeps the §6 order: preview, code, name, copy with its menu, expand, close');
+
+  // The copy control chooses between several real things, and never claims a copy
+  // the clipboard did not accept.
+  assert.match(script, /function panelCopyOptions\(\)\{[\s\S]*?return out\.filter\(o=>String\(o\.text\|\|''\)\.trim\(\)\);/,
+    'a copy choice is offered only when it actually holds text');
+  assert.match(script, /async function writePanelCopy\(text,button\)\{[\s\S]*?await navigator\.clipboard\.writeText\(text\);\s*flashPanelButton\(button,'Copied',false\)/,
+    'the copied label appears only after the clipboard write resolves');
+  assert.match(script, /async function copyPanelContent\(\)\{[\s\S]*?if\(!options\.length\)\{flashPanelButton\(button,'Nothing to copy',true\);return\}/,
+    'copy says there is nothing to copy instead of reporting a copy');
+  assert.match(script, /function toggleCopyMenu\(\)\{[\s\S]*?item\.onclick=async\(\)=>\{closeConvMenu\(\);await writePanelCopy\(option\.text,button\)\};/,
+    'each menu item copies the text it names, not the first one');
+  assert.match(script, /const owner=open\.closest\('\.conv-row'\)\|\|open\.parentElement;/,
+    'a press inside the panel copy menu keeps it open long enough for the click to land');
+  assert.doesNotMatch(script, /panelCopyText/, 'one function decides what copy can offer');
+  assert.match(script, /setToolLabel\(expand,panelWide\?'Shrink':'Expand'\)/,
+    'relabelling the expand control does not erase its glyph');
   // Generated markdown runs through md(), which leaves raw HTML in place, so a README
   // carrying markup would gain this site's origin if it were painted into this document.
   // It renders in a scriptless, cross-origin frame instead.
@@ -473,7 +559,7 @@ test('F-16: opening a saved conversation does not break sending or a new chat', 
     'the greeting is written through the null-safe painter, not a direct lookup');
 });
 
-test('the theme tokens keep text legible and the phone rail keeps all eight destinations', async () => {
+test('the theme tokens keep text legible and the mobile shell is one drawer, not two columns', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
   const css = html.slice(html.indexOf('<style>') + '<style>'.length, html.indexOf('</style>'));
@@ -498,26 +584,36 @@ test('the theme tokens keep text legible and the phone rail keeps all eight dest
   assert.match(css, /:where\([^)]*\):focus-visible\{[^}]*outline:2px solid var\(--focus\)!important/,
     'the keyboard focus ring outranks the per-control outline:none resets');
 
-  // The Settings destination lives in .rail-foot; the rail must keep all eight
-  // destinations and stay on the side, as it is on desktop.
-  const nine = css.indexOf('@media(max-width:900px)');
-  const five = css.indexOf('@media(max-width:560px)');
-  const mobile = css.slice(nine, five);
-  assert.ok(nine > 0 && five > nine, 'both rail breakpoints are present and ordered');
-  assert.doesNotMatch(mobile, /\.rail-brand,\.rail-sep,\.rail-foot\{display:none\}/,
-    'the mobile rail does not hide the destination that lives in .rail-foot');
-  assert.match(mobile, /#nav-rail\{position:static;width:var\(--rail-w\);flex:0 0 var\(--rail-w\);height:100%;flex-direction:column/,
-    'the destinations stay in a vertical side rail instead of moving to the bottom');
-  assert.match(mobile, /\.rail-foot\{display:flex;flex-direction:column;margin-top:auto/,
-    'Settings stays in the side rail, pinned to its foot');
-  assert.doesNotMatch(mobile, /bottom:0;top:auto|height:var\(--rail-h\)/,
-    'no bottom-bar geometry remains at the mobile breakpoint');
+  // One sidebar is the whole interface below 900px: a slide-out drawer, not a
+  // second permanent column beside the chat and not a bottom bar that hides the
+  // destinations behind a horizontal scroll.
+  assert.doesNotMatch(css, /#nav-rail|\.rail-btn|--rail-w|\.rail-foot|\.rail-brand/,
+    'no trace of the second navigation column survives at any breakpoint');
+  assert.match(css, /@media\(max-width:900px\)\{[\s\S]{0,240}#sidebar\{position:fixed;top:0;left:0;bottom:0;transform:translateX\(-100%\)\}/,
+    'the sidebar leaves the shell row and becomes an off-canvas drawer below 900px');
+  assert.match(css, /#sidebar\.open\{transform:none\}/, 'opening the drawer actually brings it on screen');
+  assert.match(css, /#sidebar-overlay\.show\{display:block\}/, 'the drawer has a scrim, so a tap outside dismisses it');
+  // Two breakpoints both moving the drawer off-canvas meant the second one owned the
+  // phone and the first was dead code; one rule, one width source.
+  assert.equal(css.match(/transform:translateX\(-100%\)/g).length, 1,
+    'exactly one rule pushes the drawer off-canvas');
+  assert.match(css, /@media\(max-width:900px\)\{[\s\S]*?#app\{--nav-w:min\(80vw,280px\)\}/,
+    'the drawer takes its width from the nav variable, so the desktop shell rule cannot outrank it');
+  assert.match(css, /@media\(max-width:900px\)\{[\s\S]*?#sidebar\{padding-top:env\(safe-area-inset-top,0px\);padding-bottom:env\(safe-area-inset-bottom,0px\);z-index:130\}/,
+    'the drawer is above the full-screen panel and clears the notch and the home bar');
 
-  const phone = css.slice(five, css.indexOf('@media(max-width:700px)', five));
-  assert.match(phone, /#nav-rail\{gap:1px;padding-top:calc\(var\(--s-1\) \+ env\(safe-area-inset-top,0px\)\)\}/,
-    'the phone rail keeps a safe-area top inset');
-  assert.match(phone, /\.rail-btn\{width:56px;min-height:46px;padding:4px 1px\}/,
-    'the eight side-rail targets keep their labels readable at 320px');
+  const nineLater = css.lastIndexOf('@media(max-width:900px)');
+  const nineBlock = css.slice(nineLater, css.indexOf('@media(max-width:700px)', nineLater));
+  assert.ok(nineLater > 0 && nineBlock.length > 40, 'the mobile shell block is readable');
+  assert.match(nineBlock, /#nav-collapse\{display:none\}/,
+    'a drawer is never shown collapsed to icons — the collapse control steps aside');
+  assert.match(nineBlock, /\.sb-icon\.sb-close\{display:flex\}/, 'the drawer carries a close control');
+  assert.match(nineBlock, /\.sb-nav-btn\{min-height:44px\}/,
+    'every destination inside the drawer meets the 44px touch floor');
+  assert.doesNotMatch(nineBlock, /bottom:0;top:auto|height:var\(--rail-h\)/,
+    'no bottom-bar geometry remains at the mobile breakpoint');
+  assert.match(css, /\.wp-menu\{display:none;flex:0 0 auto;min-width:44px;min-height:44px/,
+    'the panel carries a 44px route back to the sidebar while the rail is out of the layout');
 });
 
 test('the Tools screen shows the §4 declaration for every capability, once', async () => {
@@ -719,6 +815,8 @@ test('the mobile shell keeps the composer above the keyboard and never floats an
     'opening and closing the keyboard resizes the shell');
   assert.match(html, /keyboardOpen=!!vv&&window\.innerHeight-height>120/,
     'a keyboard-sized viewport change is recognised');
+  assert.match(html, /if\(height>0&&height<window\.innerHeight-1\)document\.documentElement\.style\.setProperty\('--app-h',height\+'px'\);\s*else document\.documentElement\.style\.removeProperty\('--app-h'\);/,
+    'a height is pinned only while the keyboard is up, so a missed resize leaves 100dvh in charge instead of a stale snapshot');
   assert.match(html, /#workpane\{position:fixed;inset:0;width:auto;flex:none;height:auto/,
     'a data pane fills the canvas instead of leaving a dead band for a bottom bar');
   assert.doesNotMatch(html, /inset:0 0 var\(--rail-h\) 0/,

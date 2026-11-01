@@ -556,6 +556,9 @@ async function setupConversationTables() {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     )`);
   await query('ALTER TABLE conversations ADD COLUMN IF NOT EXISTS project_id TEXT');
+  // Additive only: every existing conversation stays unarchived, so the history
+  // list reads exactly as it did before this column existed.
+  await query('ALTER TABLE conversations ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE');
   await query(`DO $$ BEGIN
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint
@@ -1728,22 +1731,54 @@ app.get('/api/conversations', resolveConversationIdentity, async (req, res) => {
   try {
     const sid = req.conversationOwnerKey;
     const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : '';
+    // Archived conversations are hidden unless they are what was asked for, so
+    // archiving removes a row from the list without deleting anything.
+    const archived = req.query.archived === '1';
     if (projectId) {
       const r = await query(
-        `SELECT id, title, project_id, updated_at FROM conversations
-         WHERE session_id=$1 AND project_id=$2 ORDER BY updated_at DESC LIMIT 100`,
-        [sid, projectId]
+        `SELECT id, title, project_id, archived, updated_at FROM conversations
+         WHERE session_id=$1 AND project_id=$2 AND archived=$3 ORDER BY updated_at DESC LIMIT 100`,
+        [sid, projectId, archived]
       );
       return res.json(r.rows);
     }
     const r = await query(
-      'SELECT id, title, project_id, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
-      [sid]
+      'SELECT id, title, project_id, archived, updated_at FROM conversations WHERE session_id=$1 AND archived=$2 ORDER BY updated_at DESC LIMIT 50',
+      [sid, archived]
     );
     res.json(r.rows);
   } catch(e) {
     console.error('[Conversations] List failed:', e.message);
     res.status(500).json({ error: 'Conversation history is temporarily unavailable' });
+  }
+});
+
+// PATCH /api/conversations/:id — rename or archive, scoped to this session
+app.patch('/api/conversations/:id', resolveConversationIdentity, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const sets = [], values = [];
+    if (typeof body.title === 'string') {
+      const title = body.title.trim().slice(0, 120);
+      if (!title) return res.status(400).json({ error: 'A conversation title cannot be empty' });
+      values.push(title); sets.push(`title=$${values.length}`);
+    }
+    if (typeof body.archived === 'boolean') {
+      values.push(body.archived); sets.push(`archived=$${values.length}`);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to change: send a title or an archived flag' });
+    values.push(req.params.id, req.conversationOwnerKey);
+    const r = await query(
+      `UPDATE conversations SET ${sets.join(', ')}, updated_at=NOW()
+       WHERE id=$${values.length - 1} AND session_id=$${values.length}
+       RETURNING id, title, project_id, archived, updated_at`,
+      values
+    );
+    if (!r.rowCount) return res.status(404).json({ error: 'Conversation not found' });
+    res.json(r.rows[0]);
+  } catch(e) {
+    console.error('[Conversations] Update failed:', e.message);
+    res.status(500).json({ error: 'Could not update that conversation' });
   }
 });
 
