@@ -4,6 +4,7 @@
  */
 import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js';
 import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
+import { createVoiceSession, createSseTextParser, summariseBrainOutcome } from './voice.js';
 
 const API = 'https://zearn-backend.onrender.com';
 const $ = id => document.getElementById(id);
@@ -73,7 +74,7 @@ requestAnimationFrame(draw);
 function setUnlocked(v) {
   unlocked = v; document.body.classList.toggle('unlocked', v);
   $('state').textContent = v ? 'SYSTEM UNLOCKED' : 'SYSTEM LOCKED';
-  if (v) { loadStatus(); controller?.stop(); stopCamera(); } else { pull.reset(); hold.reset(); lockProgress = 0; }
+  if (v) { loadStatus(); controller?.stop(); stopCamera(); } else { voiceOff(); pull.reset(); hold.reset(); lockProgress = 0; }
 }
 
 /* ── fallback: press and hold ── */
@@ -159,3 +160,74 @@ async function loadStatus() {
     $('self').textContent = `${r.summary}\n\nself-forecast: ${p.verdict}\n\n${r.consciousness}`;
   } catch (e) { $('self').textContent = `unavailable — ${e.message}`; }
 }
+
+/* ── voice (Web Speech API, on-device recognition where the browser supports it) ── */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wantListening = false, history = [], convId = null;
+const logEl = $('log');
+function addLog(who, text) {
+  const row = document.createElement('div');                      // textContent only: model output is never parsed as HTML
+  row.textContent = `${who === 'you' ? 'You' : 'ZEARN'}: ${String(text).slice(0, 400)}`;
+  logEl.appendChild(row); while (logEl.children.length > 40) logEl.firstChild.remove(); logEl.scrollTop = logEl.scrollHeight;
+}
+async function ensureConversation() {
+  if (convId) return convId;
+  const res = await fetch(`${API}/api/conversations`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ title: 'Voice session' }), signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error(res.status === 401 ? 'open the Workspace and sign in or start a guest session first' : `server ${res.status}`);
+  convId = (await res.json()).id; return convId;
+}
+async function chatSend(message) {
+  const id = await ensureConversation();
+  const res = await fetch(`${API}/api/chat/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ message, history: history.slice(-6) }), signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error(`server ${res.status}`);
+  const parser = createSseTextParser(), dec = new TextDecoder(), reader = res.body.getReader();
+  let full = '';
+  for (;;) { const { value, done } = await reader.read(); if (done) break; for (const t of parser.feed(dec.decode(value, { stream: true }))) full += t; }
+  if (!full) throw new Error('empty reply');
+  history.push({ role: 'user', content: message }, { role: 'model', content: full }); history = history.slice(-12);
+  return full;
+}
+async function brainRun(task) {                       // honest summary built only from the run's closing summary event
+  const res = await fetch(`${API}/api/brain/runs`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ goal: task }), signal: AbortSignal.timeout(16 * 60 * 1000) });
+  if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.error || `server ${res.status}`); }
+  const dec = new TextDecoder(), reader = res.body.getReader(), events = [];
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const parts = buf.split('\n\n'); buf = parts.pop() || '';
+    for (const part of parts) {
+      if (!part.startsWith('data:')) continue;                      // ': hb' heartbeats are ignored
+      try { const e = JSON.parse(part.slice(5)); events.push(e); if (e.type && e.type !== 'summary') addLog('zearn', `[${e.type}${e.phase ? ` ${e.phase}` : ''}]`); } catch { /* ignore */ }
+    }
+  }
+  return summariseBrainOutcome(events);
+}
+const session = createVoiceSession({
+  recognition: {}, synth: speechSynthesis, makeUtterance: t => { const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; return u; },
+  send: chatSend, runBrain: brainRun, onLock: () => setUnlocked(false), onTranscript: addLog,
+  onState: s => { $('vstate').textContent = s === 'off' ? 'off' : s === 'listening' ? 'listening — say "Ultron …"' : s; },
+  onPending: task => { $('pending').hidden = !task; $('pendingtext').textContent = task ? `Run as engineering task: ${task}` : ''; },
+});
+function voiceOn() {
+  if (!SR) { $('vstate').textContent = 'speech recognition is not supported in this browser (use Chrome or Edge)'; return; }
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+  rec.onresult = ev => {
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i], text = r[0].transcript;
+      if (r.isFinal) session.handleFinal(text); else session.handleInterim(text);
+    }
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { voiceOff(); $('vstate').textContent = 'microphone permission was denied'; } };
+  rec.onend = () => { if (wantListening) { try { rec.start(); } catch { /* already started */ } } };   // browsers end sessions on silence
+  wantListening = true; session.start(); try { rec.start(); } catch { /* ignore */ }
+  $('mic').textContent = 'STOP LISTENING'; $('mic').setAttribute('aria-pressed', 'true');
+}
+function voiceOff() {
+  wantListening = false; try { rec?.stop(); } catch { /* ignore */ } rec = null; session.stop();
+  $('mic').textContent = 'START LISTENING'; $('mic').setAttribute('aria-pressed', 'false');
+}
+$('mic').addEventListener('click', () => (wantListening ? voiceOff() : voiceOn()));
+$('pconfirm').addEventListener('click', () => session.confirmPending());
+$('pcancel').addEventListener('click', () => session.handleFinal('zearn no'));
+addEventListener('pagehide', voiceOff);
