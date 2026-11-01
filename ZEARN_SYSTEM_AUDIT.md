@@ -1009,4 +1009,30 @@ the listener is registered at boot, but nothing runs it until the user presses a
   visit. Self-healing (Expand is one tap away), but not preserved — **reasoned from the code path, not measured.**
 - Only the three new F-40 to F-42 guards were mutation-tested. The four retargeted assertions are proven to match the
   shipped page (every anchor grepped in place), not proven to catch every future regression.
-- `gh` is still unauthenticated, so the CI run cannot be read from here.
+- `gh` is still unauthenticated, so the CI run cannot be read directly from here.
+
+**Merge and ship (2026-11-01).** `origin/main` had advanced by four merged pull requests (page-pair
+reconciliation, npm audit lockfile fixes, the Autonomous Learning workflow diagnostics, and the Ultron HUD
+voice stage). None of them touched `server/index.html`, `client/index.html` or `client/sw.js`, so the merge
+was clean and no surface was lost from either side.
+
+The merged tree then failed four `pageSync` assertions for `network.html`, `zearn-console.html`,
+`zearn-home.html` and `command-center.html` — on this host only. `git rev-parse HEAD:server/<p>` and
+`HEAD:client/<p>` returned **the same blob hash for all four pairs**, so the repository was never out of sync;
+`core.autocrlf=true` had converted one side of each pair at checkout (byte 63 held `CR` against `LF`) and
+`git diff` after normalising the working copies reported **zero content change**. No commit was needed to fix
+it and none was made. Full suite on the merged tree: **589 / 589**, 115,113 ms; `npm run check` clean.
+
+V Pushed `e69cc1a..69559f5` to `origin/main`. Read back after the deploy:
+- V `GET /health` → `{"status":"healthy","db":"ok","revision":"69559f5ba6b9c27f93e87b203feee959c1db8812","uptime":20,"node":"v20.20.2"}` — the backend is running this merge commit.
+- V `GET https://zearn-frontend.pages.dev/sw.js` → `SW_VERSION = 'zearn-v5-claudepanel1'`; `GET /` → 200,
+  296,755 bytes, containing `wp-close`, `codeBlockSpec` (×2), `panelMode` (×8) and `art-dl` (×6). The
+  first attempt to read `index.html` returned `308` with a zero-byte body (Pages redirects `/index.html`
+  to `/`), which is a probe artifact, not an undeployed page.
+- S CI job status is still **not readable directly** (`gh auth status` → "You are not logged into any GitHub
+  hosts"). What can be said from the repository: `.github/workflows/deploy.yml` line 158 makes `deploy`
+  depend on `[test, client]`, and the `test` job runs `npm run test:core` then `npm test`. Because the
+  deployed revision is mine, the test job cannot have failed — that is an inference from the workflow file
+  plus the observed health response, not a log reading.
+- Not verified: the running page was not opened in a browser after deploy, and no chat turn, project build or
+  artifact card was exercised against production.
