@@ -220,8 +220,8 @@ async function getJSON(path, opts) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-const tagClass = s => s === 'ready' || s === 'ok' || s === 'healthy' ? 'ok'
-  : s === 'cooldown' || s === 'degraded' ? 'warn'
+const tagClass = s => s === 'ready' || s === 'ok' || s === 'healthy' || s === 'tested-ok' ? 'ok'
+  : s === 'configured' || s === 'cooldown' || s === 'degraded' ? 'warn'
   : s === 'not configured' ? 'muted' : 'bad';
 
 // ── Overview + system ──
@@ -250,8 +250,8 @@ async function loadHealth() {
 async function loadProviders() {
   try {
     const p = await getJSON('/api/providers');
-    const ready = p.filter(x => x.status === 'ready').length;
-    $('#prov-count').textContent = ready + '/' + p.length + ' ready';
+    const tested = p.filter(x => x.status === 'tested-ok').length;
+    $('#prov-count').textContent = tested + '/' + p.length + ' tested';
     $('#prov-rows').innerHTML = p.map(x =>
       `<div class="row"><span class="name">${esc(x.name)}</span><span class="tag ${tagClass(x.status)}">${esc(x.status)}</span></div>`).join('');
   } catch { $('#prov-rows').innerHTML = '<div class="empty">Could not load providers.</div>'; }
@@ -294,7 +294,7 @@ $('#run-learn').onclick = async () => {
   if (!t) return showOut('Enter your admin token first.');
   showOut('Triggering learning cycle…');
   try {
-    const r = await fetch(API + '/api/admin/learn', { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders() }, body: JSON.stringify({ key: t }) });
+    const r = await fetch(API + '/api/admin/learn', { method: 'POST', headers: { 'Content-Type': 'application/json', ...adminHeaders() } });
     const j = await r.json();
     showOut(r.ok ? '✅ ' + JSON.stringify(j, null, 2) : '❌ ' + (j.error || r.status));
     if (r.ok) { loadBrain(); loadThoughts(); }

@@ -160,9 +160,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 <!-- HEADER -->
 <div id="hdr">
   <div class="logo">⚡ ZEARN AI — COMMAND CENTER</div>
-  <div class="hdr-stat"><span class="val" id="h-health">—</span><span class="lbl">SYSTEM HEALTH</span></div>
+  <div class="hdr-stat"><span class="val" id="h-health">—</span><span class="lbl">API / DB STATUS</span></div>
   <div class="hdr-stat"><span class="val" id="h-sessions">—</span><span class="lbl">ACTIVE SESSIONS</span></div>
-  <div class="hdr-stat"><span class="val" id="h-agents">14</span><span class="lbl">AGENTS DEFINED</span></div>
+  <div class="hdr-stat"><span class="val" id="h-agents">—</span><span class="lbl">AGENT TYPES USED · 7D</span></div>
   <div class="hdr-stat"><span class="val" id="h-requests">—</span><span class="lbl">EVENTS TODAY</span></div>
   <div class="hdr-stat"><span class="val" id="h-knowledge">—</span><span class="lbl">FACTS IN BRAIN</span></div>
   <div class="hdr-right">
@@ -405,8 +405,8 @@ async function loadHealth(){
     const d = await r.json();
     const ok = d.status === 'healthy';
     document.getElementById('sec-status').className = 'status-pill ' + (ok?'secure':'off');
-    document.getElementById('sec-status').innerHTML = `<div class="pulse-dot" style="background:${ok?'var(--green)':'var(--red)'}"></div>${ok?'HEALTHY':'DEGRADED'}`;
-    document.getElementById('h-health').textContent = ok?'100%':'⚠';
+    document.getElementById('sec-status').innerHTML = `<div class="pulse-dot" style="background:${ok?'var(--green)':'var(--red)'}"></div>${ok?'DB AVAILABLE':'DB ERROR'}`;
+    document.getElementById('h-health').textContent = ok?'API OK':'DB ISSUE';
     document.getElementById('h-knowledge').textContent = fmt(d.facts);
     document.getElementById('cb-facts').textContent = `🧠 ${fmt(d.facts)} FACTS LOADED`;
     document.getElementById('cb-uptime').textContent = `⏱ DB: ${d.db==='ok'?'CONNECTED':'ERROR'}`;
@@ -443,6 +443,7 @@ async function loadAnalytics(){
     const agentsBody = document.getElementById('agents-body');
     const combined = [...(d.topAgents||[]).map(a=>({name:a.agent,count:a.count,type:'agent'})),
                        ...(d.topModes||[]).map(m=>({name:m.mode,count:m.count,type:'mode'}))];
+    document.getElementById('h-agents').textContent = String((d.topAgents||[]).length);
     if(combined.length){
       const max = Math.max(...combined.map(c=>c.count),1);
       agentsBody.innerHTML = combined.slice(0,8).map(c=>{
