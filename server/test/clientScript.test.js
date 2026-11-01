@@ -848,6 +848,69 @@ test('the mobile shell keeps the composer above the keyboard and never floats an
     'touch targets have a 44px floor');
 });
 
+/* §9 asks the file surface to browse, search, copy and show what actually changed.
+   Each of those is a separate claim, so each is pinned to the code that earns it —
+   and a change marker is only allowed when the server really compared two archives. */
+test('the Files pane searches, groups, copies and marks only real changes', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const serverSource = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+  const builder = await readFile(path.resolve(testDir, '../projectBuilder.js'), 'utf8');
+  const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const shell = script.slice(script.indexOf('STAGE B/C/F/G'));
+
+  // Search is a live filter on the path, and an empty result says how many files
+  // exist rather than pretending the archive is empty.
+  assert.match(shell, /search\.id='file-search';[\s\S]*?setAttribute\('aria-label','Search files by path'\)/,
+    'the file search is a labelled input, not a decorative box');
+  assert.match(shell, /search\.oninput=\(\)=>paint\(search\.value\.trim\(\)\.toLowerCase\(\)\)/,
+    'typing in the search re-renders the list immediately');
+  assert.match(shell, /No file path contains "'\+clipText\(search\.value\.trim\(\),48\)\+'"\. '\+files\.length\+' file\(s\) are in the saved archive\./,
+    'a search with no match names the query and the real archive size');
+  assert.match(shell, /count\.textContent=needle/,
+    'the count pill reports how many of the files matched');
+
+  // Structure: paths group under their directory instead of one flat column.
+  assert.match(shell, /const dir=path\.includes\(\'\/\'\)\?path\.slice\(0,path\.lastIndexOf\(\'\/\'\)\):'\(root\)'/,
+    'files group by their directory');
+  assert.match(shell, /mk\('div','files-dir',dir\+' · '/,
+    'each directory prints its own heading');
+
+  // Copy is per file and rides the same honest clipboard writer as the panel header.
+  assert.match(shell, /copy\.onclick=async\(\)=>\{[\s\S]*?if\(!text\.trim\(\)\)\{flashPanelButton\(copy,'Nothing to copy',true\);return\}[\s\S]*?await writePanelCopy\(text,copy\);/,
+    'a file copy reports Copied only after the clipboard write resolved, and says so when there is nothing to copy');
+  assert.doesNotMatch(shell, /mk\('button','files-row'\)/,
+    'a row is a container, so the copy control is not a button nested inside a button');
+
+  // Modified tracking is only honest against a recorded baseline.
+  assert.match(shell, /function changeMark\(path,changed\)\{[\s\S]*?if\(!changed\|\|changed\.baseline!=='previous_archive'\)return null;/,
+    'nothing is marked new or changed unless the server compared two archives');
+  assert.match(shell, /function filesForChanges\(\)\{[\s\S]*?buildChanges\.projectId===activeProjectId/,
+    "one project's change record cannot mark another project's files");
+  assert.match(shell, /No file is marked as changed: this build had no earlier saved archive/,
+    'the first build of a project says there is nothing to compare against');
+  assert.match(shell, /const name=mk\('button','files-open'\);name\.type='button';name\.disabled=true;/,
+    'a file the build removed is listed but cannot be opened as if it still existed');
+  assert.match(shell, /ZEARN has no file-write endpoint yet, so edits are not possible here/,
+    'editing stays explicitly unsupported rather than silently missing');
+
+  // The diff is computed from the two archives, not from what the UI wishes were true.
+  assert.match(serverSource, /archive\.changed_files = diffProjectFiles\(previousProjectFiles, projectFiles\);/,
+    'the build reports which paths differ from the archive it replaced');
+  assert.match(builder, /if \(!before\.size\) return \{ baseline: 'none', added: \[\], modified: \[\], removed: \[\] \};/,
+    'a build with no previous archive reports no additions instead of calling every file new');
+  assert.match(builder, /else if \(before\.get\(filePath\) !== content\) modified\.push\(filePath\);/,
+    'a path is modified only when its bytes actually differ');
+
+  // Touch geometry: a file row and its copy control stay pressable on a phone.
+  assert.match(css, /\.files-row\{[^}]*min-height:40px/, 'file rows keep a pressable height');
+  assert.match(css, /\.files-copy\{[^}]*min-height:28px/, 'the per-file copy control is not a hairline target');
+  assert.match(css, /\.files-search\{[^}]*height:34px/, 'the file search matches the sidebar search height');
+  assert.match(css, /\.files-path\{min-width:0;overflow:hidden;text-overflow:ellipsis/,
+    'a long path is ellipsised instead of pushing the pane sideways');
+});
+
 test('the client build stamps a fresh service worker version', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const config = await readFile(path.resolve(testDir, '../../client/vite.config.js'), 'utf8');

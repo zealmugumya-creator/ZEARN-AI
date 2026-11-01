@@ -76,6 +76,28 @@ full-screen, not a floating sheet — and `#main` is `display:none`, so nothing 
 behind it. `⤢ Expand` is disabled there because the panel already fills the window; at 1440 it
 took the panel from 460px to the full 1440px and back.
 
+## 4b. The Files pane, measured after §9 was built
+
+Same iframe method, `fetchJson` stubbed so the list is synthetic and no request leaves the
+machine. Probe height was 740px below 900px and 900px above it, which is why the heights differ
+from §2–§4. The list held three files, one of them `src/components/VeryLongDirectoryNamesHere/app.js`.
+
+| width | search box | row height | per-file copy | doc / pane / list overflow |
+|---|---|---|---|---|
+| 320 | 286×34 | 43px | 27×28px | 0 / 0 / 0 |
+| 360 | 336×34 | 43px | 27×28px | 0 / 0 / 0 |
+| 390 | 356×34 | 43px | 27×28px | 0 / 0 / 0 |
+| 430 | 406×34 | 43px | 27×28px | 0 / 0 / 0 |
+| 768 | 441×34 | 43px | 27×28px | 0 / 0 / 0 |
+| 1024 | 295×34 | 43px | 27×28px | 0 / 0 / 0 |
+| 1440 | 295×34 | 43px | 27×28px | 0 / 0 / 0 |
+
+Nothing scrolls sideways at any width. At 320px the long path is ellipsised rather than pushing
+the row out: `clientWidth` 195 of `scrollWidth` 309, with the whole path still in the row's own
+text (so a screen reader gets it) and in its title. Above 900px the search box drops back to
+295px because the bar wraps the "Open these files in the panel" button onto its own line —
+recorded, not re-tuned.
+
 ## 5. A defect this run caught, and what it changed
 
 The first composer pass at 320×568 put `.input-row` with its bottom at **y = 872 in a 568px

@@ -81,7 +81,7 @@ import {
 import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError, getUnsupportedCredentials } from './aiProviders.js';
 import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
-import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
+import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, diffProjectFiles, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -3114,6 +3114,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       command: executionResult.command || null,
       exit_code: Number.isInteger(executionResult.exitCode) ? executionResult.exitCode : null,
     } : null;
+    archive.changed_files = diffProjectFiles(previousProjectFiles, projectFiles);
     res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: executionDeliveryText, message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
     await persistProjectRun({
       status: 'completed',

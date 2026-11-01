@@ -163,10 +163,11 @@ The name sits *before* the view controls, Preview is a word not an eye, and Copy
 or relevant source."* With a multi-file build open there is no way to copy a file other than
 the selected one.
 
-**G-07 — no file search, no edit, no modified-file tracking (M).** `loadFilesPane()` (`:3357`)
-lists the archive read-only — `panelHeadInfo()` says so at `:2842`. §9 asks for search, edit
-where supported, and tracking modified files. **Edit is deliberately not claimed**: there is no
-write-back endpoint for a generated project's source, so an Edit button would be fake.
+**G-07 — no file search, no edit, no modified-file tracking (M).** `loadFilesPane()` listed the
+archive read-only and flat. §9 asked for search, edit where supported, and tracking modified
+files. **Edit stays deliberately unclaimed**: there is no write-back endpoint for a generated
+project's source, so an Edit button would be fake. Search, directory structure, per-file copy and
+change marks are now built and measured — see §10.
 
 **G-08 — completion summary is not separated from the log (U/M).** The evidence ledger
 (`.evi-cols`, CSS `:657`) reports planned/implemented/tested/verified from real server events,
@@ -250,7 +251,7 @@ restructure must leave it intact.
 | G-04 | No PATCH route; no `archived` column | §2 | high | 1b | closed — route + additive column (see §7 disclosure) |
 | G-05 | Panel toolbar order ≠ §6; Preview is a word, not an eye | §6 | medium | 3–5 | closed — measured order below |
 | G-06 | Copy has no menu | §6 | medium | 3–5 | closed — one primary copy plus a three-choice menu |
-| G-07 | No file search; no modified-file tracking; edit unsupported by any endpoint | §9 | medium | 3–5 | open |
+| G-07 | No file search; no modified-file tracking; edit unsupported by any endpoint | §9 | medium | 3–5 | closed except edit, which no endpoint supports — see §10 |
 | G-08 | Result-first summary ordering unmeasured against a live build | §8 | unknown | 6 | open — needs a real build |
 | G-09 | Permanent phone rail instead of a drawer-only shell | §2, §11 | high | 1 | closed — drawer off-canvas at ≤900px, measured |
 | G-10 | Keyboard/viewport handling must survive the restructure | §11 | guard | 1, 6 | partly closed — arrows, End/Home, Ctrl+B, Escape measured at 390×844 |
@@ -302,3 +303,50 @@ fixed sidebar chrome (top 65 + new chat 41 + search 42 + eight destinations 327 
 account 54 = 654px) leaves 222px for Projects *and* Chats, so history shows about three rows
 before it scrolls. §2 asked for all of that chrome to be permanently present; the list does scroll
 independently as required, and the density is recorded rather than quietly re-tuned.
+
+---
+
+## 10. What §9's file surface became, and how it was measured
+
+`loadFilesPane()` is now one surface that browses, searches, copies and marks. Its bar is
+`<count pill> · Read-only · Open these files in the panel · <search>`, and the list below it is:
+
+```
+(root) · 3 files                             index.html             [new]      22 B   Copy
+                                             package.json           [changed]  16 B   Copy
+                                             README.md                         18 B   Copy
+src · 1 file                                 src/app.js             [changed]  18 B   Copy
+src/util · 1 file                            src/util/format.js              16 B   Copy
+In the archive this build replaced · 1 file  old/theme.css          [removed]
+```
+
+Method: the shipped page served locally at `127.0.0.1:8099`, driven in the in-app browser (top
+document 492 CSS px) and in a same-origin iframe resized 320→768 px, with transitions disabled and
+`fetchJson` replaced by a stub **before** the pane was called, so the file list itself never
+touched the network. Everything below is observed output, not inference from source.
+
+| check | observed |
+|---|---|
+| search input | `type=search`, `id=file-search`, `aria-label="Search files by path"`, 34px tall |
+| typing `src` | count pill `2 of 5 file(s) match`; groups re-rendered to `src · 1`, `src/util · 1` |
+| typing `format.js` | `1 of 5 file(s) match`; one group; opening it updates the code block, `aria-current` and `?file=src%2Futil%2Fformat.js` |
+| typing `theme` | `0 of 2 file(s) match · 2 removed files also listed` — the removed rows stay searchable |
+| typing `zzz-nothing` | `No file path contains "zzz-nothing". 5 file(s) are in the saved archive.` |
+| clearing | back to `5 files`, all six rows, first file auto-opened |
+| copy on a row | `Copy` → `Copy failed`, title carries `Clipboard write failed: … Document is not focused.` — never `Copied` |
+| keyboard | search focusable; row and copy buttons focusable; Enter on a row opens it; the removed row's button is `disabled` |
+| overflow | `documentElement.scrollWidth − clientWidth = 0` and pane/list overflow `0` at 320, 360, 390, 430 and 768 px |
+| long path | `src/components/VeryLongDirectoryNamesHere/app.js` ellipsised (client 195px of 309px), full path in the row's title, and it is still the element's complete text for assistive tech |
+| row geometry | rows 43px (40px for the removed row), copy control 27×28px |
+
+**What is not verified, and why.** The marks come from `diffProjectFiles(previous, next)` in
+`server/projectBuilder.js`, attached to the build's `file_generated` event. The producer is
+unit-tested against five in-memory file sets (no baseline, added/modified/removed, unchanged
+rebuild, `null`/`undefined`, malformed entries) and the client refuses to mark anything unless
+`baseline === 'previous_archive'` and the record belongs to the project on screen — a diff from
+another project was tested and applied nothing. **No real project build was run**, so the
+end-to-end wire (model output → SSE → mark) is proven only by the two halves and a UI fed a
+payload of exactly the shape the producer emits. That remains open next to G-08.
+
+Edit is still not offered: no endpoint writes a generated project's source back, and the pane
+says so in its own words rather than hiding the gap.

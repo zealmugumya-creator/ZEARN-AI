@@ -740,11 +740,28 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 
 /* Files pane */
 .files-list{border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
-.files-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--hairline);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;color:var(--text2);font:400 var(--t-2xs)/1.4 var(--mono);cursor:pointer;text-align:left}
+.files-row{display:flex;align-items:center;gap:8px;min-height:40px;padding:7px 10px;border-bottom:1px solid var(--hairline);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;color:var(--text2);font:400 var(--t-2xs)/1.4 var(--mono);cursor:pointer;text-align:left}
 .files-row:last-child{border-bottom:0}
 .files-row:hover{background:var(--hover);color:var(--text)}
 .files-row[aria-current="true"]{background:rgb(var(--accent-rgb)/.12);color:var(--accent)}
 .files-size{margin-left:auto;color:var(--text3);flex:0 0 auto}
+/* §9 needs one file surface that browses, searches, copies and shows what changed,
+   so a row is a container: the name opens, the arrow copies, the tag marks. */
+.files-row>button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0;text-align:left}
+.files-open{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px}
+.files-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files-copy{flex:0 0 auto;min-height:28px;padding:3px 8px;border:1px solid var(--border-hi)!important;border-radius:var(--r-sm);background:var(--inset);color:var(--text3);font:600 var(--t-2xs)/1 var(--font)!important}
+.files-copy:hover{color:var(--text)}
+.files-dir{padding:5px 10px;background:var(--inset);border-bottom:1px solid var(--hairline);color:var(--text3);font:600 var(--t-2xs)/1.4 var(--mono)}
+.files-mark{flex:0 0 auto;padding:1px 6px;border-radius:var(--r-pill);border:1px solid var(--hairline);color:var(--text3);font:600 var(--t-2xs)/1.4 var(--font)}
+.files-mark.added{color:var(--ok);border-color:rgb(var(--ok-rgb)/.35);background:rgb(var(--ok-rgb)/.07)}
+.files-mark.modified{color:var(--warn);border-color:rgb(var(--warn-rgb)/.35);background:rgb(var(--warn-rgb)/.07)}
+.files-mark.removed{color:var(--danger);border-color:rgb(var(--danger-rgb)/.35);background:rgb(var(--danger-rgb)/.07)}
+.files-search{flex:1 1 150px;min-width:0;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--inset);color:var(--text);font:400 var(--t-xs)/1 var(--font)}
+.files-search::placeholder{color:var(--text3)}
+.files-gone{opacity:.62}
+.files-gone .files-path{text-decoration:line-through}
+.files-gone>button{cursor:default}
 
 /* Preview pane */
 .pv-frame{display:block;width:100%;height:min(58vh,620px);min-height:320px;border:1px solid var(--border);border-radius:var(--r-md);background:#fff}
@@ -2183,6 +2200,7 @@ async function sendText(text,retryState=null,displayText=text){
             mountResponse();
             if(typeof p.project_id==='string'&&p.project_id){
               activeProjectId=p.project_id;activeProjectName='';renderProjects();loadProjects();loadProjectTasks();loadProjectArtifacts();
+              buildChanges={projectId:p.project_id,changed:readChangedFiles(p.changed_files),at:Date.now()};
             }
             const card = document.createElement('div');
             const ext = (p.format || '').toUpperCase();
@@ -2913,7 +2931,7 @@ const VIEWS=['home','workspace','projects','artifacts','agents','knowledge','mod
 const PANES=['ask','progress','files','preview','brain'];
 const EVIDENCE_STAGES=[['planned','Planned'],['implemented','Implemented'],['tested','Tested'],['verified','Verified']];
 let activeView='workspace',activePane='progress',paneWidth=460,lastContentPane='progress';
-let evidence=[],evidencePaint=0,activePreview=null,routeLock=false,paneFiles=[];
+let evidence=[],evidencePaint=0,activePreview=null,routeLock=false,paneFiles=[],buildChanges=null;
 let runHistory={projectId:null,loaded:false,loading:false,runs:[],error:''};
 
 function appEl(){return document.getElementById('app')}
@@ -3654,36 +3672,140 @@ async function loadFilesPane(){
   try{data=await fetchJson(API+'/api/projects/'+encodeURIComponent(activeProjectId)+'/source')}
   catch(error){host.replaceChildren(mk('div','notice danger','Source unavailable: '+error.message));return}
   const files=Array.isArray(data.files)?data.files:[];
+  paneFiles=files;
+  const changed=filesForChanges();
   host.replaceChildren();
   const bar=mk('div','pv-bar');
-  bar.append(mk('span','pill info',files.length+' files'));
+  const count=mk('span','pill info',files.length+' files');
+  bar.append(count);
   bar.append(mk('span','pill muted','Read-only'));
   const openBtn=mk('button','mini-btn','Open these files in the panel');openBtn.type='button';
   openBtn.title='Move to the Preview section with this file list loaded, where the same files can be read as source or rendered';
   openBtn.onclick=()=>openArtifact({title:activeProjectName||'Project',
     files:files.map(f=>({path:String(f.path||'unnamed'),content:String(f.content??'')})),
     entryPath:pickEntryPath(files)});
-  bar.append(openBtn);host.append(bar);
+  bar.append(openBtn);
+  const search=mk('input','files-search');search.type='search';search.id='file-search';
+  search.placeholder='Search files by path';search.setAttribute('aria-label','Search files by path');
+  bar.append(search);
+  host.append(bar);
   host.append(mk('div','notice','ZEARN has no file-write endpoint yet, so edits are not possible here. Ask for changes in the chat column and the next successful build replaces the archive.'));
-  if(!files.length){host.append(mk('div','notice warn','The saved archive contains no readable source files.'));return}
-  paneFiles=files;
+  const sentence=changeSummaryText(changed);
+  if(sentence)host.append(mk('div','notice',sentence));
   const list=mk('div','files-list');list.setAttribute('role','list');
   const code=mk('pre');code.style.cssText='margin:12px 0 0;padding:12px;border-radius:var(--r-md);background:var(--code-bg);color:var(--code-fg);font:400 var(--t-xs)/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;max-height:52vh;overflow:auto';
   const codeText=document.createElement('code');code.append(codeText);
-  files.forEach((f,i)=>{
-    const row=mk('button','files-row');row.type='button';row.setAttribute('role','listitem');
-    row.append(mk('span',null,String(f.path||'unnamed file')));
+  let opened=null;
+  const showSource=(f)=>{
+    if(opened)opened.setAttribute('aria-current','false');
+    opened=f;
+    f.setAttribute('aria-current','true');
+    codeText.textContent=String(f.dataset.content??'');
+    writeHashForFile(String(f.dataset.path||''));
+  };
+  const fileRow=(f)=>{
+    const path=String(f.path||'unnamed file');
+    const row=mk('div','files-row');row.setAttribute('role','listitem');
+    row.dataset.path=path;row.dataset.content=String(f.content??'');
+    const open=mk('button','files-open');open.type='button';
+    open.append(mk('span','files-path',path));
+    const mark=changeMark(path,changed);
+    open.title='Read '+path+' below'+(mark?' · '+mark.why:'');
+    open.onclick=()=>showSource(row);
+    row.append(open);
+    if(mark)row.append(mk('span','files-mark '+mark.cls,mark.word));
     row.append(mk('span','files-size',fileBytes(f)));
-    row.onclick=()=>{
-      list.querySelectorAll('.files-row').forEach(r=>r.setAttribute('aria-current','false'));
-      row.setAttribute('aria-current','true');
-      codeText.textContent=String(f.content??'');
-      writeHashForFile(String(f.path||''));
+    const copy=mk('button','files-copy','Copy');copy.type='button';
+    copy.setAttribute('aria-label','Copy '+path);
+    copy.onclick=async()=>{
+      const text=String(f.content??'');
+      if(!text.trim()){flashPanelButton(copy,'Nothing to copy',true);return}
+      await writePanelCopy(text,copy);
     };
-    list.append(row);
-    if(i===0)row.click();
-  });
+    row.append(copy);
+    return row;
+  };
+  const goneRow=(path)=>{
+    const row=mk('div','files-row files-gone');row.setAttribute('role','listitem');
+    const name=mk('button','files-open');name.type='button';name.disabled=true;
+    name.append(mk('span','files-path',path));
+    name.title='This file was in the archive this build replaced and is not in the saved source, so there is nothing to read here.';
+    row.append(name,mk('span','files-mark removed','removed'));
+    return row;
+  };
+  const dirs=(rows)=>{
+    const groups=new Map();
+    rows.forEach(row=>{
+      const path=String(row.path||'unnamed file');
+      const dir=path.includes('/')?path.slice(0,path.lastIndexOf('/')):'(root)';
+      if(!groups.has(dir))groups.set(dir,[]);
+      groups.get(dir).push(row);
+    });
+    return [...groups.entries()].sort((a,b)=>{
+      if(a[0]==='(root)')return -1;if(b[0]==='(root)')return 1;
+      return a[0].localeCompare(b[0]);
+    });
+  };
+  const paint=(needle)=>{
+    list.replaceChildren();opened=null;codeText.textContent='';
+    const hits=needle?files.filter(f=>String(f.path||'').toLowerCase().includes(needle)):files;
+    const gone=changed&&changed.baseline==='previous_archive'
+      ?changed.removed.filter(p=>!needle||String(p).toLowerCase().includes(needle)):[];
+    count.textContent=needle
+      ?hits.length+' of '+files.length+' file(s) match'
+        +(gone.length?' · '+gone.length+' removed file'+(gone.length===1?'':'s')+' also listed':'')
+      :files.length+' files';
+    if(!hits.length&&!gone.length){
+      list.append(mk('div','notice warn',needle
+        ?'No file path contains "'+clipText(search.value.trim(),48)+'". '+files.length+' file(s) are in the saved archive.'
+        :'The saved archive contains no readable source files.'));
+      return;
+    }
+    dirs(hits).forEach(([dir,members])=>{
+      list.append(mk('div','files-dir',dir+' · '+members.length+' file'+(members.length===1?'':'s')));
+      members.forEach(f=>list.append(fileRow(f)));
+    });
+    if(gone.length){
+      list.append(mk('div','files-dir','In the archive this build replaced · '+gone.length+' file'+(gone.length===1?'':'s')));
+      gone.forEach(p=>list.append(goneRow(p)));
+    }
+    const first=list.querySelector('.files-row:not(.files-gone)');
+    if(first&&!needle)showSource(first);
+  };
+  search.oninput=()=>paint(search.value.trim().toLowerCase());
   host.append(list,code);
+  paint('');
+}
+/* §9 asks the file list to say what a build changed. That is only honest when the
+   server compared two archives, so a payload without a baseline marks nothing. */
+function readChangedFiles(payload){
+  if(!payload||typeof payload!=='object')return null;
+  const list=value=>Array.isArray(value)?value.filter(path=>typeof path==='string'):[];
+  return {baseline:payload.baseline==='previous_archive'?'previous_archive':'none',
+    added:list(payload.added),modified:list(payload.modified),removed:list(payload.removed)};
+}
+function filesForChanges(){
+  return buildChanges&&buildChanges.projectId===activeProjectId&&buildChanges.changed
+    ?buildChanges.changed:null;
+}
+function changeMark(path,changed){
+  if(!changed||changed.baseline!=='previous_archive')return null;
+  if(changed.added.indexOf(path)>-1)return {cls:'added',word:'new',
+    why:'not in the archive this build replaced'};
+  if(changed.modified.indexOf(path)>-1)return {cls:'modified',word:'changed',
+    why:'contents differed in the archive this build replaced'};
+  return null;
+}
+function changeSummaryText(changed){
+  if(!changed)return '';
+  if(changed.baseline!=='previous_archive')
+    return 'No file is marked as changed: this build had no earlier saved archive to compare against, so every file is shown as saved source.';
+  const bits=[];
+  if(changed.added.length)bits.push(changed.added.length+' new');
+  if(changed.modified.length)bits.push(changed.modified.length+' changed');
+  if(changed.removed.length)bits.push(changed.removed.length+' removed');
+  return 'Marked against the archive this build replaced: '
+    +(bits.length?bits.join(', '):'no file content differs from it')+'.';
 }
 function writeHashForFile(path){
   if(!path)return;
