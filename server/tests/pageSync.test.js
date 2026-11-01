@@ -12,11 +12,11 @@ const fixSource = readFileSync(new URL('../fix.cjs', import.meta.url), 'utf8');
 const COPIED = [...fixSource.matchAll(/\[\s*'([\w.-]+\.html)'\s*,\s*'\.\.\/client\/[\w.-]+\.html'\s*\]/g)].map(m => m[1]);
 
 // Pages that were reconciled and must now stay byte-identical. Add a page here once it is fixed.
-const RECONCILED = ['index.html', 'mcp-panel.html', 'zearn-living.html', 'admin.html', 'vision-panel.html', 'zearn-monitor.html'];
+const RECONCILED = ['index.html', 'mcp-panel.html', 'zearn-living.html', 'admin.html', 'vision-panel.html', 'zearn-monitor.html', 'network.html', 'notebook.html', 'zearn-console.html', 'zearn-home.html', 'command-center.html'];
 
 // Pages still known to differ (small drift, owner to review). This list may only SHRINK:
 // a new page drifting fails the test, and a page that becomes identical must be moved to RECONCILED.
-const KNOWN_DRIFT = ['command-center.html', 'network.html', 'notebook.html', 'zearn-console.html', 'zearn-home.html'];
+const KNOWN_DRIFT = [];
 
 const state = name => {
   const s = new URL(`../${name}`, import.meta.url), c = new URL(`../../client/${name}`, import.meta.url);
