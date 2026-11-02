@@ -5,7 +5,7 @@
  * makes network calls or exposes credentials; execution adapters are separate.
  */
 
-const PROVIDERS = Object.freeze(['daytona', 'e2b', 'local']);
+const PROVIDERS = Object.freeze(['daytona', 'e2b', 'local', 'docker']);
 const LOCAL_ISOLATION = new Set(['vm', 'microvm', 'firecracker']);
 
 function isPrivateRuntimeHost(hostname) {
@@ -59,6 +59,7 @@ export function inspectProjectRuntimeConfig(env = process.env) {
     daytona: daytonaKeyPresent && daytonaSnapshotPresent,
     e2b: e2bKeyPresent && e2bTemplatePresent,
     local: localConfigured,
+    docker: env.ZEARN_DOCKER_RUNTIME_ENABLED === 'true' && /^[a-z0-9][a-z0-9._\/-]*(:[A-Za-z0-9._-]+)?$/.test(String(env.ZEARN_DOCKER_RUNTIME_IMAGE || '').trim()),
   };
   const budgetUsd = positiveNumber(env.ZEARN_PROJECT_EXECUTION_MONTHLY_BUDGET_USD);
   const concurrency = positiveNumber(env.ZEARN_PROJECT_EXECUTION_MAX_CONCURRENCY);
@@ -117,9 +118,10 @@ export function selectProjectRuntime({
       ? ['local']
       : os === 'windows' || needsDocker
         ? ['daytona', 'e2b', 'local']
-        : ['e2b', 'daytona', 'local'];
+        : ['e2b', 'daytona', 'docker', 'local'];
   const compatible = order.filter(provider => status.configured[provider]
     && (provider !== 'e2b' || (os === 'linux' && !needsDocker))
+    && (provider !== 'docker' || (os === 'linux' && !needsDocker && dataPolicy === 'standard'))
     && (provider !== 'local' || (status.localIsolation
       && status.localCapabilities?.os === os
       && (!needsDocker || status.localCapabilities.supportsDocker))));
