@@ -39,3 +39,6 @@ Thumbs.db
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+# Local phone-helper launcher holds a private token
+server/start-phone.cmd

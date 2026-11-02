@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { createAdbClient } from '../phone/adbClient.js';
 import { createController, parseBattery, parseForeground, encodeInputText } from '../phone/controller.js';
 import { createApprovals } from '../phone/approvals.js';
+import { PassThrough } from 'node:stream';
+import { createConsoleConfirm } from '../phone/consoleConfirm.js';
 import { createHelperServer } from '../phone/helper.js';
 import { levelOf, validateParams, isSensitivePackage, PolicyError } from '../phone/policy.js';
 
@@ -217,4 +219,16 @@ test('dangerous actions do nothing when the console refuses', async () => {
     }
     assert.equal(calls.length, before, 'nothing was sent to the phone');
   });
+});
+
+test('console confirm: right code approves, empty or wrong refuses, stray lines are ignored, timeout refuses', async () => {
+  const input = new PassThrough(); const output = new PassThrough();
+  const confirm = createConsoleConfirm({ input, output, timeoutMs: 200, makeCode: () => '4242' });
+  input.write('\n'); // stray Enter before any prompt must not affect the next prompt
+  let p = confirm('first'); input.write('4242\n'); assert.equal(await p, true);
+  p = confirm('second'); input.write('\n'); assert.equal(await p, false);
+  p = confirm('third'); input.write('1111\n'); assert.equal(await p, false);
+  p = confirm('fourth'); assert.equal(await p, false); // times out
+  p = confirm('fifth'); input.write('4242\n'); assert.equal(await p, true); // still works after all of that
+  confirm.close();
 });
