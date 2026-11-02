@@ -1197,7 +1197,7 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 <!-- IN-APP VIEW: pages like the admin monitor and the Ultron HUD open inside ZEARN, not in new tabs -->
 <div id="embed-view" hidden role="dialog" aria-modal="true" aria-labelledby="embed-title">
   <div class="embed-bar"><button type="button" class="embed-back" onclick="closeEmbedded()">← Back to ZEARN</button><span id="embed-title"></span></div>
-  <iframe id="embed-frame" title="ZEARN view" allow="camera; microphone; fullscreen; clipboard-write" referrerpolicy="same-origin"></iframe>
+  <iframe id="embed-frame" title="ZEARN view" allow="camera; microphone; fullscreen; clipboard-write; local-network-access; loopback-network" referrerpolicy="same-origin"></iframe>
 </div>
 
 <!-- MONITOR LOCK -->
