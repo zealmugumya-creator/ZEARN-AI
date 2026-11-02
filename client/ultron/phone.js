@@ -76,6 +76,19 @@ export function summarisePhoneResult(action, r = {}) {
 }
 
 export function createPhoneClient({ baseUrl = 'http://127.0.0.1:8765', getToken, fetchFn = (...a) => fetch(...a), timeoutMs = 90000 } = {}) {
+
+  // Tell "helper not running / browser blocked it" apart from "helper reached but refused this site".
+  async function explainUnreachable(err) {
+    const site = (typeof location !== 'undefined' && location.origin) || 'this site';
+    let reached = false;
+    try { await fetchFn(`${baseUrl}/status`, { mode: 'no-cors', signal: AbortSignal.timeout(4000) }); reached = true; } catch { reached = false; }
+    const base = 'I cannot reach the phone helper. ';
+    if (reached) {
+      return `${base}The helper is running, but it refused this page (${site}). Re-run the installer with --origin ${site} (or add it to ZEARN_PHONE_ORIGINS) and restart the helper.`;
+    }
+    const aborted = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    return `${base}${aborted ? 'The helper did not answer in time. ' : ''}The browser could not connect to ${baseUrl}. Either the helper window is not open and "listening", or Chrome blocked local-network access: click the lock icon next to the address, open Site settings, and set "Local network access" (or "Insecure content") to Allow, then press Connect again.`;
+  }
   async function call(path, body) {
     const token = getToken?.();
     if (!token) throw new Error('Phone helper is not connected. Enter its token in the PHONE panel.');
@@ -85,7 +98,7 @@ export function createPhoneClient({ baseUrl = 'http://127.0.0.1:8765', getToken,
         method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeoutMs),
       });
-    } catch { throw new Error('I cannot reach the phone helper. Check it is running on your PC (its window must say "listening"), that its start line includes ZEARN_PHONE_ORIGINS for this site, and that the browser allows local-network access: open ZEARN in a normal Chrome tab, press Connect and click Allow if asked.'); }
+    } catch (err) { throw new Error(await explainUnreachable(err)); }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) throw new Error('The phone helper rejected the token. Enter the newest one.');
     if (res.status === 202) return data;
