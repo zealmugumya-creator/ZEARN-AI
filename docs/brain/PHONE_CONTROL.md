@@ -37,3 +37,11 @@ Money and password apps (banks, mobile money, wallets, authenticators, password 
 
 ## Not done yet
 The HUD voice commands are not yet wired to this helper. That is the next step, after the helper is tested on the real phone.
+
+## Commanding the phone from the HUD (voice or chat)
+1. Start the helper on your PC and allow the HUD's web address, for example:
+   `set ZEARN_PHONE_ORIGINS=https://your-zearn-site.pages.dev` (the exact address shown in your browser, no trailing slash).
+2. Open `ultron.html`, paste the helper token into the PHONE panel and press CONNECT. The token is kept for this browser tab only.
+3. Say or type commands (after the wake word): "what is my phone battery", "screenshot", "go home on my phone", "open whatsapp on my phone", "text 0782806631 saying hello", "call 0782806631".
+4. Safe reads run at once. Taps, keys and opening apps show what they will do and wait for "confirm". Texts, calls, installs and the rest also need the code typed on the PC console.
+Texts only fill in Messages; you press Send on the phone. Apostrophes and quotes are stripped from spoken text. Contacts by name are not supported yet.
