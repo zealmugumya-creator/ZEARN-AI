@@ -10,13 +10,17 @@ import { dirname, join } from 'node:path';
 import { createAdbClient } from '../phone/adbClient.js';
 import { createHelperServer } from '../phone/helper.js';
 import { createConsoleConfirm } from '../phone/consoleConfirm.js';
+import { readConfigFile, resolveHelperSettings } from '../phone/config.js';
 
-const serial = process.env.ZEARN_PHONE_SERIAL;
-if (!serial) { console.error('Set ZEARN_PHONE_SERIAL to your phone address, e.g. 192.168.1.6:44289'); process.exit(2); }
+const settings = resolveHelperSettings(await readConfigFile(), process.env);
 
-const port = Number(process.env.ZEARN_PHONE_PORT || 8765);
-const token = process.env.ZEARN_PHONE_TOKEN || randomBytes(24).toString('hex');
-const origins = (process.env.ZEARN_PHONE_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const serial = settings.serial;
+if (!serial) { console.error('Set ZEARN_PHONE_SERIAL (or run: node scripts/phone-helper-install.mjs --serial <address>)'); process.exit(2); }
+
+const port = settings.port;
+const savedToken = Boolean(settings.token);
+const token = settings.token || randomBytes(24).toString('hex');
+const origins = settings.origins;
 const logFile = process.env.ZEARN_PHONE_LOG || join(homedir(), '.zearn', 'phone-audit.jsonl');
 
 // The audit log records what ran and when, never typed text or screen contents.
@@ -27,14 +31,15 @@ const audit = async (entry) => {
   } catch { /* logging must never break a command */ }
 };
 
-const dangerousEnabled = process.env.ZEARN_PHONE_DANGEROUS === 'true';
+const dangerousEnabled = settings.dangerous;
 
 const consoleConfirm = createConsoleConfirm();
 
-const adb = createAdbClient({ serial, adbPath: process.env.ZEARN_ADB_PATH || 'adb' });
+const adb = createAdbClient({ serial, adbPath: settings.adbPath });
 createHelperServer({ adb, token, audit, origins, dangerousEnabled, consoleConfirm }).listen(port, '127.0.0.1', () => {
   console.log(`ZEARN phone helper listening on http://127.0.0.1:${port} for ${serial}`);
-  if (!process.env.ZEARN_PHONE_TOKEN) console.log(`Helper token (paste into the HUD, keep it private): ${token}`);
+  if (!savedToken) console.log(`Helper token (paste into the HUD, keep it private): ${token}`);
+  else console.log('Using your saved helper token (shown once by the installer).');
   console.log(dangerousEnabled ? 'DANGEROUS actions are ON (SMS, calls, install, uninstall, shell, reboot): each one needs a code typed here.' : 'Dangerous actions are OFF. Start with ZEARN_PHONE_DANGEROUS=true to enable them.');
   console.log(`Audit log: ${logFile}`);
 });
