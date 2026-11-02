@@ -26,6 +26,7 @@ export function createAdbClient({ serial, adbPath = 'adb', runner = execRunner }
     // Arguments after "shell" are joined and re-parsed by the phone's shell, so callers must only pass validated values.
     shell: (args, opts) => runner(adbPath, [...base, 'shell', ...args], opts),
     screencap: () => runner(adbPath, [...base, 'exec-out', 'screencap', '-p'], { binary: true, timeout: 20000 }),
+    install: (apk) => runner(adbPath, [...base, 'install', apk], { timeout: 120000 }),
     state: () => runner(adbPath, [...base, 'get-state']),
   };
 }

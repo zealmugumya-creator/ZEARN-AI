@@ -17,8 +17,14 @@ Optional env: `ZEARN_PHONE_PORT` (8765), `ZEARN_PHONE_TOKEN`, `ZEARN_PHONE_ORIGI
 | Level | Actions |
 |---|---|
 | Runs immediately | battery, device_info, foreground, screenshot |
-| Needs your approval each time | notifications (counts only), tap, swipe, key (HOME/BACK/APP_SWITCH/VOLUME/WAKEUP), type_text, open_app, dial (opens the dialer, never places the call) |
-| Never allowed | raw shell, install/uninstall, file push/pull, sending SMS, placing calls, delete, reboot, factory reset, permission changes |
+| Needs approval each time | notifications (counts only), tap, swipe, key, type_text, open_app, dial (opens the dialer only) |
+| Dangerous: needs a code typed on the PC console | send_sms (fills in the message, then an approved tap on Send), call, install (shows the APK's fingerprint), uninstall (user apps only), shell (one line), reboot, factory_reset (opens the reset screen; you finish it on the phone) |
+| Never allowed | file push/pull, delete, permission changes |
+
+## Dangerous actions (on your command and supervision)
+They are OFF unless you start the helper with `ZEARN_PHONE_DANGEROUS=true`. Each one prints the exact action in the PC console (full SMS text, number, the command, the APK fingerprint) and waits for you to type a fresh 4-digit code within 60 seconds. The HUD, voice and the AI cannot answer that prompt, so they cannot approve themselves.
+Limits kept even then: no emergency numbers, no USSD codes, system and Google core apps cannot be uninstalled, and raw shell may not be used to reboot, wipe, install, call or text (use the dedicated action). Android's own PIN still protects the final factory reset step.
+These paths were tested with a fake phone only. Real-phone behaviour (especially SMS Send and CALL on Android 14 / One UI) must be tried by you.
 
 Money and password apps (banks, mobile money, wallets, authenticators, password managers) are refused: they cannot be opened, and taps/typing are refused while one is in front.
 
