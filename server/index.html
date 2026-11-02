@@ -176,6 +176,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 .tb-actions{display:flex;align-items:center;gap:6px}
 .tb-btn{height:32px;border-radius:8px;border:1px solid var(--border-hi);background:var(--inset);color:var(--text2);font-size:11px;font-family:var(--font);padding:0 10px;cursor:pointer;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:5px}
 .tb-btn:hover{background:rgb(var(--accent-rgb)/.08);color:var(--cyan);border-color:var(--border-hi)}
+#avatar-panel .av-more{margin-top:10px;font-size:12px;color:var(--text2);text-align:left}
+#avatar-panel .av-more summary{cursor:pointer}
+#avatar-panel .av-more input,#avatar-panel .av-more select{display:block;width:100%;margin:6px 0;box-sizing:border-box;max-width:none;height:32px}
+#avatar-panel #voice-sel{display:block}
 #voice-sel{height:30px;border-radius:8px;border:1px solid var(--border-hi);background:var(--inset);color:var(--text2);font-size:11px;font-family:var(--font);padding:0 8px;cursor:pointer;outline:none;max-width:110px}
 
 /* ── MODE BAR ── */
@@ -1030,9 +1034,7 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
       <button class="tb-build-btn" id="project-build-topbar" type="button" aria-pressed="false" onclick="toggleProjectBuild()">✦ Build project</button>
       <button class="tb-btn" id="pane-toggle" type="button" aria-expanded="true" aria-controls="workpane" aria-label="Toggle the workspace pane" onclick="toggleWorkpane()">▤ Pane</button>
       <div class="tb-actions">
-        <select id="voice-sel" aria-label="Voice for spoken replies"></select>
-        <button class="tb-btn" id="autospeak-btn" onclick="toggleAutoSpeak()" aria-pressed="false" aria-label="Speak replies aloud">🔇</button>
-        <button class="tb-btn" id="talk-btn" onclick="openAvatar()">🤖 TALK</button>
+        <button class="tb-btn" id="talk-btn" type="button" onclick="openAvatar()" aria-label="Talk to ZEARN by voice">🎤 TALK</button>
         <button class="tb-btn" id="tb-more" type="button" aria-expanded="false" aria-controls="tb-more-menu" aria-label="More tools and integrations" onclick="toggleMoreMenu()">⋯ More</button>
       </div>
       <div id="tb-more-menu" role="group" aria-label="More tools and integrations" hidden>
@@ -1158,10 +1160,22 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
     <canvas id="av-canvas" width="160" height="160"></canvas>
     <div class="av-status" id="av-status">READY TO LISTEN</div>
     <div class="av-controls">
-      <button class="av-btn" id="av-mic" onclick="avToggleMic()">🎤 Speak</button>
+      <button class="av-btn" id="av-mic" onclick="avToggleMic()">🎤 Mic</button>
       <button class="av-btn" id="av-mute" onclick="avToggleMute()">🔊 Sound</button>
     </div>
-    <div class="av-transcript" id="av-transcript">Press Speak — I'm listening</div>
+    <div class="av-transcript" id="av-transcript">Just talk, I'm listening</div>
+    <img id="av-shot" alt="Latest phone screenshot" style="display:none;max-height:180px;border-radius:8px;margin-top:8px">
+    <details class="av-more">
+      <summary>Voice settings</summary>
+      <label>Voice <select id="voice-sel" aria-label="Voice for spoken replies"></select></label>
+      <button class="av-btn" id="autospeak-btn" type="button" onclick="toggleAutoSpeak()" aria-pressed="false" aria-label="Speak chat replies aloud: off">🔇 Read chat replies aloud</button>
+    </details>
+    <details class="av-more" id="av-phone">
+      <summary>📱 Phone</summary>
+      <input id="av-ptoken" type="password" autocomplete="off" placeholder="phone helper token (from your PC)" aria-label="Phone helper token">
+      <button class="av-btn" type="button" onclick="avPhoneConnect()">Connect</button>
+      <div id="av-pstate">Not connected. Say "text 0782… saying hi", "call 0782…", "phone battery", "screenshot".</div>
+    </details>
     <button type="button" class="av-close" onclick="closeAvatar()">✕ Close</button>
   </div>
 </div>
@@ -2475,9 +2489,9 @@ function speakText(t){
 function toggleAutoSpeak(){
   autoSpeak=!autoSpeak;
   const b=document.getElementById('autospeak-btn');
-  b.textContent=autoSpeak?'🔊':'🔇';
+  b.textContent=autoSpeak?'🔊 Reading chat replies aloud':'🔇 Read chat replies aloud';
   b.setAttribute('aria-pressed',String(autoSpeak));
-  b.setAttribute('aria-label',autoSpeak?'Speak replies aloud: on':'Speak replies aloud: off');
+  b.setAttribute('aria-label',autoSpeak?'Speak chat replies aloud: on':'Speak chat replies aloud: off');
 }
 
 // ── Voice input (mic button) ──────────────────────────────────
@@ -2552,8 +2566,9 @@ function avStartLipSync(text){
   },80);
 }
 function avStopLipSync(){clearInterval(avSyllableTimer);avMouthT=0;avMouth=0}
-function openAvatar(){document.getElementById('avatar-panel').classList.add('show');startAvAnim();startAvConv()}
-function closeAvatar(){document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync()}
+let avConvOn=false,avSilence=0,avGotFinal=false;
+function openAvatar(){document.getElementById('avatar-panel').classList.add('show');avConvOn=true;avSilence=0;startAvAnim();startAvConv();avPhoneRestore()}
+function closeAvatar(){avConvOn=false;document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync();avPhonePending=null}
 function startAvAnim(){
   const c=document.getElementById('av-canvas'),ctx=c.getContext('2d');
   function frame(){
@@ -2599,12 +2614,12 @@ function startAvConv(){
   if(!avMuted){
     setAvState('speaking');
     const name=currentUser?.displayName||'there';
-    const u=new SpeechSynthesisUtterance('Hello '+name+', I am ZEARN. Press Speak and talk to me.');
+    const u=new SpeechSynthesisUtterance('Hello '+name+', I am listening.');
     const idx=document.getElementById('voice-sel')?.value||0;if(voices[idx])u.voice=voices[idx];
     u.rate=.95;u.pitch=1.05;
-    u.onend=()=>{setAvState('idle');};
+    u.onend=()=>{setAvState('idle');if(avConvOn&&!avListening)avToggleMic()};
     speechSynthesis.speak(u);
-  }
+  }else if(avConvOn&&!avListening)avToggleMic();
 }
 function avToggleMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -2612,19 +2627,77 @@ function avToggleMic(){
   if(avListening){avRec?.stop();return}
   speechSynthesis.cancel();
   avRec=new SR();avRec.continuous=false;avRec.interimResults=true;avRec.lang='en-UG';
+  avGotFinal=false;
   avRec.onstart=()=>{avListening=true;setAvState('listening')};
-  avRec.onend=()=>{avListening=false;if(avState==='listening')setAvState('idle')};
+  avRec.onend=()=>{
+    avListening=false;if(avState==='listening')setAvState('idle');
+    // Conversation mode: if nothing was heard, listen again (twice at most, then wait for the mic button).
+    if(avConvOn&&!avGotFinal&&avState==='idle'&&avSilence<2){avSilence++;setTimeout(()=>{if(avConvOn&&!avListening&&avState==='idle')avToggleMic()},400)}
+  };
   let interim='';
   avRec.onresult=e=>{
     interim='';let final='';
     for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else interim+=e.results[i][0].transcript;}
     document.getElementById('av-transcript').textContent=interim||final||'';
-    if(final){avRec.stop();avSendMsg(final);}
+    if(final){avGotFinal=true;avSilence=0;avRec.stop();avSendMsg(final);}
   };
   avRec.start();
 }
+// ── Phone control through the local helper (confirm-gated; see docs/brain/PHONE_CONTROL.md) ──
+let avPhoneMod=null,avPhonePending=null;
+const AV_PHONE_KEY='zearn_phone_helper_token';
+function avPhoneToken(){try{return sessionStorage.getItem(AV_PHONE_KEY)||''}catch{return ''}}
+async function avPhoneModule(){
+  if(avPhoneMod)return avPhoneMod;
+  try{avPhoneMod=await import('/ultron/phone.js')}catch{avPhoneMod=null}
+  return avPhoneMod;
+}
+function avPhoneClient(m){return m.createPhoneClient({getToken:avPhoneToken})}
+async function avPhoneConnect(){
+  const inp=document.getElementById('av-ptoken'),st=document.getElementById('av-pstate'),v=inp.value.trim();
+  if(v){try{sessionStorage.setItem(AV_PHONE_KEY,v)}catch{}inp.value=''}
+  const m=await avPhoneModule();if(!m){st.textContent='Phone commands are not available on this page address.';return}
+  try{const r=await avPhoneClient(m).status();st.textContent='Connected to '+r.serial}catch(e){st.textContent=e.message}
+}
+function avPhoneRestore(){if(avPhoneToken())avPhoneConnect()}
+function avSay(text){
+  document.getElementById('av-transcript').textContent='ZEARN: '+String(text).slice(0,160);
+  if(avMuted){setAvState('idle');return}
+  setAvState('speaking');
+  const u=new SpeechSynthesisUtterance(String(text).replace(/[#*`\[\]]/g,'').slice(0,400));
+  const idx=document.getElementById('voice-sel')?.value||0;if(voices[idx])u.voice=voices[idx];
+  u.rate=.95;u.pitch=1.05;
+  u.onend=()=>{setAvState('idle');setTimeout(()=>{if(avConvOn&&!avListening&&!avMuted)avToggleMic()},600)};
+  u.onerror=()=>setAvState('idle');
+  speechSynthesis.speak(u);
+}
+function avShowShot(b64){const i=document.getElementById('av-shot');i.src='data:image/png;base64,'+String(b64).replace(/[^A-Za-z0-9+/=]/g,'');i.style.display='block'}
+// Returns true when the utterance was a phone command (or an answer to a pending phone confirmation).
+async function avTryPhone(text){
+  const t=text.trim().toLowerCase().replace(/[.!?,]+$/g,'');
+  const m=await avPhoneModule();if(!m)return false;
+  if(avPhonePending){
+    const pend=avPhonePending;avPhonePending=null;
+    if(/^(yes|yeah|confirm|go ahead|do it|ok|okay|proceed)$/.test(t)){
+      try{const r=await avPhoneClient(m).approve(pend.id);avSay(m.summarisePhoneResult(pend.action,r.result));if(pend.action==='screenshot'&&r.result?.base64)avShowShot(r.result.base64)}catch(e){avSay(e.message)}
+      return true;
+    }
+    if(/^(no|nope|cancel|deny|stop|never ?mind|don'?t)$/.test(t)){try{await avPhoneClient(m).deny(pend.id)}catch{}avSay('Cancelled.');return true}
+  }
+  const cmd=m.parsePhoneCommand(text);if(!cmd)return false;
+  if(cmd.error){avSay(cmd.error);return true}
+  if(!avPhoneToken()){avSay('Open the Phone box in this panel and paste the helper token first.');return true}
+  try{
+    if(m.isDangerousAction(cmd.action))document.getElementById('av-transcript').textContent='Look at your PC console and type the code to allow: '+cmd.label;
+    const r=await avPhoneClient(m).run(cmd.action,cmd.params);
+    if(r.needsApproval){avPhonePending={id:r.id,action:cmd.action};avSay('I can do this on your phone: '+r.description+'. Say confirm, or say cancel.');return true}
+    avSay(m.summarisePhoneResult(cmd.action,r.result));if(cmd.action==='screenshot'&&r.result?.base64)avShowShot(r.result.base64);
+  }catch(e){avSay(e.message)}
+  return true;
+}
 async function avSendMsg(text){
   setAvState('thinking');document.getElementById('av-transcript').textContent='You: '+text;
+  if(await avTryPhone(text))return;
   try{
     if(!convId){const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:text.slice(0,60)}),signal:AbortSignal.timeout(20000)});let d={};try{d=await r.json()}catch{}if(r.status===401){logout();throw new Error('Your sign-in has expired. Sign in again before using voice chat.')}if(!r.ok)throw new Error(d.error||`Could not save conversation (${r.status})`);convId=d.id;convs.unshift({id:convId,title:text.slice(0,60)});renderConvs()}
     const res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:text,requestId:crypto.randomUUID()}),signal:AbortSignal.timeout(90000)});
