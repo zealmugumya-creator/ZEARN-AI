@@ -3,13 +3,13 @@
  */
 
 // Run on YOUR PC (not on Render):  set ZEARN_PHONE_SERIAL=192.168.1.6:44289  then  node scripts/phone-helper.mjs
-import { randomBytes, randomInt } from 'node:crypto';
-import { createInterface } from 'node:readline';
+import { randomBytes } from 'node:crypto';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createAdbClient } from '../phone/adbClient.js';
 import { createHelperServer } from '../phone/helper.js';
+import { createConsoleConfirm } from '../phone/consoleConfirm.js';
 
 const serial = process.env.ZEARN_PHONE_SERIAL;
 if (!serial) { console.error('Set ZEARN_PHONE_SERIAL to your phone address, e.g. 192.168.1.6:44289'); process.exit(2); }
@@ -29,14 +29,7 @@ const audit = async (entry) => {
 
 const dangerousEnabled = process.env.ZEARN_PHONE_DANGEROUS === 'true';
 
-// Shows the exact action and asks for a fresh 4-digit code typed on this console. Times out as "no".
-const consoleConfirm = (description) => new Promise((resolve) => {
-  const code = String(randomInt(1000, 10000));
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  console.log(`\n=== APPROVAL NEEDED ===\n${description}\nType ${code} and press Enter to allow, or just press Enter to refuse (60s).`);
-  const timer = setTimeout(() => { rl.close(); resolve(false); }, 60000);
-  rl.question('> ', (answer) => { clearTimeout(timer); rl.close(); resolve(answer.trim() === code); });
-});
+const consoleConfirm = createConsoleConfirm();
 
 const adb = createAdbClient({ serial, adbPath: process.env.ZEARN_ADB_PATH || 'adb' });
 createHelperServer({ adb, token, audit, origins, dangerousEnabled, consoleConfirm }).listen(port, '127.0.0.1', () => {
