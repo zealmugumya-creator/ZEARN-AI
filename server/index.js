@@ -62,6 +62,7 @@ import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
+import { createDockerProjectRuntime } from './dockerProjectRuntime.js';
 import { createE2BProjectPreview } from './e2bProjectPreview.js';
 import { createBrainRuntime } from './brainRuntime.js';
 import { createBrainPlanner } from './brainPlanner.js';
@@ -220,8 +221,9 @@ if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
 // ── Express setup ─────────────────────────────────────────────
 const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
 const e2bProjectRuntime = createE2BProjectRuntime({ logger: console });
+const dockerProjectRuntime = createDockerProjectRuntime({ logger: console });
 const e2bProjectPreviewRuntime = createE2BProjectPreview({ logger: console });
-const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime };
+const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime, docker: dockerProjectRuntime };
 const brainRuntime = createBrainRuntime({ env: process.env, adapters: projectRuntimeAdapters, logger: console });
 
 /**

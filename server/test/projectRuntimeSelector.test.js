@@ -104,5 +104,5 @@ test('status object never returns configured secret values', () => {
     ...enabled, E2B_API_KEY: 'do-not-leak', E2B_PROJECT_TEMPLATE: 'reviewed-template', DAYTONA_API_KEY: 'also-do-not-leak',
   });
   assert.equal(JSON.stringify(status).includes('do-not-leak'), false);
-  assert.deepEqual(status.configured, { daytona: true, e2b: true, local: false });
+  assert.deepEqual(status.configured, { daytona: true, e2b: true, local: false, docker: false });
 });
