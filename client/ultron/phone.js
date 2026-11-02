@@ -85,7 +85,7 @@ export function createPhoneClient({ baseUrl = 'http://127.0.0.1:8765', getToken,
         method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeoutMs),
       });
-    } catch { throw new Error('I cannot reach the phone helper. Is it running on your PC?'); }
+    } catch { throw new Error('I cannot reach the phone helper. Check it is running on your PC (its window must say "listening"), that its start line includes ZEARN_PHONE_ORIGINS for this site, and that the browser allows local-network access: open ZEARN in a normal Chrome tab, press Connect and click Allow if asked.'); }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) throw new Error('The phone helper rejected the token. Enter the newest one.');
     if (res.status === 202) return data;
