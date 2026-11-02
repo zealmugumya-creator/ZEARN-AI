@@ -45,3 +45,10 @@ The HUD voice commands are not yet wired to this helper. That is the next step, 
 3. Say or type commands (after the wake word): "what is my phone battery", "screenshot", "go home on my phone", "open whatsapp on my phone", "text 0782806631 saying hello", "call 0782806631".
 4. Safe reads run at once. Taps, keys and opening apps show what they will do and wait for "confirm". Texts, calls, installs and the rest also need the code typed on the PC console.
 Texts only fill in Messages; you press Send on the phone. Apostrophes and quotes are stripped from spoken text. Contacts by name are not supported yet.
+
+## Start at login (Windows)
+Run once from the `server` folder:
+```
+node scripts/phone-helper-install.mjs --serial <phone address> --origin https://zearn-frontend.pages.dev --dangerous
+```
+It saves settings (and a token that stays the same) in `%USERPROFILE%\.zearn\phone-helper.json` and adds a Startup entry that opens the helper in a console window at every login (the window is needed to type the approval code for dangerous actions). The token is printed once; paste it into the phone box once. Options: `--no-dangerous`, `--rotate-token`, `--uninstall`. If wireless debugging gives the phone a new address, re-run with the new `--serial`.
