@@ -11,6 +11,8 @@
  *  - Code and long text are not read aloud; they stay on screen.
  */
 
+import { parsePhoneCommand, summarisePhoneResult, isDangerousAction } from './phone.js';
+
 export const WAKE_WORDS = Object.freeze(['ultron', 'zearn', 'zern', 'zearn', 'zurn']);
 const FILLER = /^(?:hey|hi|ok|okay|yo)[\s,]+/i;
 
@@ -34,6 +36,8 @@ export function classifyIntent(text) {
   if (/^(?:lock|lock (?:the )?(?:system|screen|hud)|go to sleep|sleep)$/.test(t)) return { intent: 'lock' };
   if (/^(?:confirm|yes confirm|yes,? (?:do it|run it|go ahead)|go ahead|proceed|do it)$/.test(t)) return { intent: 'confirm' };
   if (/^(?:deny|no|nope|never ?mind|don'?t|abort|cancel)$/.test(t)) return { intent: 'deny' };
+  const phone = parsePhoneCommand(String(text));
+  if (phone) return { intent: 'phone', phone };
   if (SELF_CODE.test(t) || (BRAIN_VERBS.test(t) && CODE_NOUNS.test(t.replace(BRAIN_VERBS, '')))) return { intent: 'brain', task: String(text).trim() };
   return { intent: 'chat' };
 }
@@ -102,10 +106,11 @@ export function createConfirmGate({ ttlMs = 20000 } = {}) {
 }
 
 export function createVoiceSession({
-  recognition, synth, makeUtterance, send, runBrain, onLock = () => {}, onTranscript = () => {}, onState = () => {},
+  recognition, synth, makeUtterance, send, runBrain, phone: phoneClient = null, onPhoneImage = () => {}, onLock = () => {}, onTranscript = () => {}, onState = () => {},
   onPending = () => {}, now = () => Date.now(), followUpMs = 8000, maxCommandChars = 1000,
 }) {
   const gate = createConfirmGate();
+  let phonePending = null;                                  // { id, description, expires } waiting for a spoken/button confirm
   let state = 'off', awakeUntil = 0, busy = false;
   const setState = s => { if (s !== state) { state = s; onState(s); } };
   const say = (text, { show = true } = {}) => {
@@ -122,17 +127,27 @@ export function createVoiceSession({
     if (state === 'off' || busy) return;
     const t = now();
     if (gate.expireIfStale(t)) { onPending(null); }
+    if (phonePending && t > phonePending.expires) { phonePending = null; onPending(null); }
     const { addressed, text } = stripWakeWord(raw);
     const inFollowUp = t < awakeUntil;
     if (!addressed && !inFollowUp) return;               // not for us
     const command = text.slice(0, maxCommandChars);
     awakeUntil = t + followUpMs;
-    const { intent, task } = classifyIntent(command);
+    const { intent, task, phone } = classifyIntent(command);
     if (intent === 'empty') { say('Yes?'); return; }
     onTranscript('you', command);
     if (intent === 'stop') { synth.cancel(); setState('listening'); return; }
     if (intent === 'lock') { synth.cancel(); onLock(); return; }
-    if (intent === 'deny') { if (gate.cancel()) { onPending(null); say('Cancelled.'); } return; }
+    if (intent === 'deny') {
+      if (phonePending) { const id = phonePending.id; phonePending = null; onPending(null); await phoneClient?.deny(id).catch(() => {}); say('Cancelled.'); return; }
+      if (gate.cancel()) { onPending(null); say('Cancelled.'); } return;
+    }
+    if (intent === 'phone') { await handlePhone(phone, t); return; }
+    if (intent === 'confirm' && phonePending) {
+      const item = phonePending; phonePending = null; onPending(null);
+      await guarded(async () => { const r = await phoneClient.approve(item.id); say(summarisePhoneResult(item.action, r.result)); showImage(item.action, r.result); });
+      return;
+    }
     if (intent === 'confirm') {
       const approved = gate.confirm(t); onPending(null);
       if (!approved) { say('There is nothing waiting for confirmation, or it timed out.'); return; }
@@ -146,6 +161,22 @@ export function createVoiceSession({
     }
     await guarded(async () => say(await send(command)));
   }
+  const showImage = (action, result) => { if (action === 'screenshot' && result?.base64) onPhoneImage(result.base64); };
+  async function handlePhone(cmd, t) {
+    if (cmd.error) { say(cmd.error); return; }
+    if (!phoneClient) { say('Phone control is not connected. Start the helper on your PC and enter its token in the phone panel.'); return; }
+    await guarded(async () => {
+      if (isDangerousAction(cmd.action)) say(`Check your PC console. It will show the exact action to ${cmd.label}, and you type the code there to allow it.`);
+      const r = await phoneClient.run(cmd.action, cmd.params);
+      if (r.needsApproval) {
+        phonePending = { id: r.id, action: cmd.action, description: r.description, expires: t + (r.expiresInMs || 60000) };
+        onPending(`PHONE: ${r.description}`);
+        say(`I can do this on your phone: ${r.description}. Say confirm within a minute, or press the button.`);
+        return;
+      }
+      say(summarisePhoneResult(cmd.action, r.result)); showImage(cmd.action, r.result);
+    });
+  }
   async function guarded(fn) {
     busy = true; setState('thinking');
     try { await fn(); } catch (e) { say(`Something went wrong: ${String(e.message || e).slice(0, 120)}`); }
@@ -154,9 +185,9 @@ export function createVoiceSession({
 
   return {
     get state() { return state; },
-    get pendingTask() { return gate.pending?.task ?? null; },
+    get pendingTask() { return gate.pending?.task ?? phonePending?.description ?? null; },
     start() { setState('listening'); },
-    stop() { synth.cancel(); gate.cancel(); onPending(null); setState('off'); },
+    stop() { synth.cancel(); gate.cancel(); phonePending = null; onPending(null); setState('off'); },
     handleFinal,
     /** Interim speech while ZEARN is talking: only an addressed "stop" interrupts (avoids echo self-interrupts). */
     handleInterim(raw) {

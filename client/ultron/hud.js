@@ -4,6 +4,7 @@
  */
 import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js';
 import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
+import { createPhoneClient } from './phone.js';
 import { createVoiceSession, createSseTextParser, summariseBrainOutcome } from './voice.js';
 
 const API = 'https://zearn-backend.onrender.com';
@@ -203,7 +204,22 @@ async function brainRun(task) {                       // honest summary built on
   }
   return summariseBrainOutcome(events);
 }
+const TOKEN_KEY = 'zearn_phone_helper_token';
+const readToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
+const phone = createPhoneClient({ getToken: readToken });
+function showPhoneImage(b64) {                                  // built from a data URL we constructed, never from server HTML
+  const img = $('phoneshot'); img.src = `data:image/png;base64,${String(b64).replace(/[^A-Za-z0-9+/=]/g, '')}`; img.hidden = false;
+}
+async function phoneConnect() {
+  const v = $('ptoken').value.trim();
+  if (v) { try { sessionStorage.setItem(TOKEN_KEY, v); } catch { /* storage blocked: token kept for this call only */ } $('ptoken').value = ''; }
+  try { const s = await phone.status(); $('pstate').textContent = `connected to ${s.serial}`; }
+  catch (e) { $('pstate').textContent = e.message; }
+}
+$('pconnect').addEventListener('click', phoneConnect);
+if (readToken()) phoneConnect();
 const session = createVoiceSession({
+  phone, onPhoneImage: showPhoneImage,
   recognition: {}, synth: speechSynthesis, makeUtterance: t => { const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; return u; },
   send: chatSend, runBrain: brainRun, onLock: () => setUnlocked(false), onTranscript: addLog,
   onState: s => { $('vstate').textContent = s === 'off' ? 'off' : s === 'listening' ? 'listening — say "Ultron …"' : s; },
