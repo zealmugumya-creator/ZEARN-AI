@@ -59,7 +59,10 @@ test('phone client sends the bearer token, reports 401 and unreachable helper pl
   assert.equal((await c.status()).serial, 's');
   assert.equal(f.calls[0].headers.Authorization, 'Bearer tok');
   await assert.rejects(createPhoneClient({ getToken: () => '' , fetchFn: f }).status(), /not connected/);
-  await assert.rejects(createPhoneClient({ getToken: () => 't', fetchFn: fakeFetch({}) }).status(), /cannot reach the phone helper/);
+  await assert.rejects(createPhoneClient({ getToken: () => 't', fetchFn: fakeFetch({}) }).status(), /cannot reach the phone helper.*could not connect.*Local network access/s);
+  // helper reachable by a no-cors probe but the real request failed => origin/CORS refusal
+  const corsFetch = async (url, opts) => { if (opts?.mode === 'no-cors') return {}; throw new TypeError('Failed to fetch'); };
+  await assert.rejects(createPhoneClient({ getToken: () => 't', fetchFn: corsFetch }).status(), /helper is running, but it refused this page.*--origin/s);
   await assert.rejects(createPhoneClient({ getToken: () => 't', fetchFn: fakeFetch({ '/status': { status: 401, body: {} } }) }).status(), /rejected the token/);
 });
 
