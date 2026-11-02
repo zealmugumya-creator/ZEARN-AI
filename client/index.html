@@ -814,7 +814,13 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 .home-foot{margin-top:var(--s-5);font-size:var(--t-2xs);color:var(--text3);line-height:1.6}
 
 /* ── Stage H: top-bar overflow ────────────────────────────────────── */
-#topbar{position:relative}
+#topbar{position:relative;z-index:var(--z-panel)}
+#embed-view{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;background:var(--bg,#050a14)}
+#embed-view[hidden]{display:none}
+#embed-view .embed-bar{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--chrome,#0a1220);flex-shrink:0}
+#embed-view .embed-back{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--border-hi);background:var(--inset);color:var(--text);cursor:pointer;font:inherit}
+#embed-view #embed-title{color:var(--text2);font-size:13px}
+#embed-view iframe{flex:1;width:100%;border:0;background:transparent}
 #tb-more-menu{position:absolute;right:12px;top:calc(100% + 6px);z-index:var(--z-panel);display:grid;gap:2px;min-width:246px;padding:var(--s-2);border:1px solid var(--border-hi);border-radius:var(--r-md);background:var(--surface);box-shadow:0 14px 34px rgb(var(--shadow-rgb)/.4)}
 #tb-more-menu[hidden]{display:none}
 .tb-more-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text2);font:500 var(--t-sm)/1.3 var(--font);text-align:left;cursor:pointer;width:100%}
@@ -1039,16 +1045,17 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
         <button class="tb-btn" id="tb-more" type="button" aria-expanded="false" aria-controls="tb-more-menu" aria-label="More tools and integrations" onclick="toggleMoreMenu()">⋯ More</button>
       </div>
       <div id="tb-more-menu" role="group" aria-label="More tools and integrations" hidden>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/notebook.html')"><span class="g" aria-hidden="true">📓</span>Notebook</button>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/zearn-home.html')"><span class="g" aria-hidden="true">🏠</span>ZEARN dashboard</button>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/vision-panel.html')"><span class="g" aria-hidden="true">👁</span>Vision camera</button>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/mcp-panel.html')"><span class="g" aria-hidden="true">🔗</span>MCP integrations</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/ultron.html','Command HUD (Ultron)')"><span class="g" aria-hidden="true">🛰</span>Command HUD (Ultron)</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/notebook.html','Notebook')"><span class="g" aria-hidden="true">📓</span>Notebook</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/zearn-home.html','ZEARN dashboard')"><span class="g" aria-hidden="true">🏠</span>ZEARN dashboard</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/vision-panel.html','Vision camera')"><span class="g" aria-hidden="true">👁</span>Vision camera</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/mcp-panel.html','MCP integrations')"><span class="g" aria-hidden="true">🔗</span>MCP integrations</button>
         <div class="tb-more-sep" aria-hidden="true"></div>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();showMemory()"><span class="g" aria-hidden="true">🧠</span>What ZEARN remembers</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();quickSend('Setup WhatsApp security alerts for my Hikvision cameras')"><span class="g" aria-hidden="true">📲</span>WhatsApp alert setup</button>
         <div class="tb-more-sep" aria-hidden="true"></div>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/zearn-monitor.html')"><span class="g" aria-hidden="true">⚙️</span>Command monitor (admin)</button>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/command-center.html')"><span class="g" aria-hidden="true">🌐</span>Command center (admin)</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/zearn-monitor.html','Command monitor')"><span class="g" aria-hidden="true">⚙️</span>Command monitor (admin)</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/command-center.html','Command center')"><span class="g" aria-hidden="true">🌐</span>Command center (admin)</button>
         <button type="button" class="tb-more-item" id="btn-install" onclick="closeMoreMenu();installPWA()" style="display:none"><span class="g" aria-hidden="true">&#8659;</span>Install ZEARN as an app</button>
       </div>
     </div>
@@ -1185,6 +1192,12 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
     </details>
     <button type="button" class="av-close" onclick="closeAvatar()">✕ Close</button>
   </div>
+</div>
+
+<!-- IN-APP VIEW: pages like the admin monitor and the Ultron HUD open inside ZEARN, not in new tabs -->
+<div id="embed-view" hidden role="dialog" aria-modal="true" aria-labelledby="embed-title">
+  <div class="embed-bar"><button type="button" class="embed-back" onclick="closeEmbedded()">← Back to ZEARN</button><span id="embed-title"></span></div>
+  <iframe id="embed-frame" title="ZEARN view" allow="camera; microphone; fullscreen; clipboard-write" referrerpolicy="same-origin"></iframe>
 </div>
 
 <!-- MONITOR LOCK -->
@@ -1927,6 +1940,19 @@ function finalizeAgentBar(agents) {
 
 
 // Navigation helper — works on mobile (avoids window.open popup blocker)
+function openEmbedded(url,title){
+  // Same-origin pages open inside ZEARN with a Back button; if the view cannot be built, fall back to a new tab.
+  const v=document.getElementById('embed-view'),f=document.getElementById('embed-frame');
+  if(!v||!f||!/^\/[A-Za-z0-9._\/-]+\.html$/.test(url)){openPage(url);return}
+  document.getElementById('embed-title').textContent=title||'';
+  f.src=url;v.hidden=false;
+}
+function closeEmbedded(){
+  const v=document.getElementById('embed-view'),f=document.getElementById('embed-frame');
+  if(!v||v.hidden)return;
+  v.hidden=true;f.src='about:blank';                              // stops the camera/mic and any timers in the page
+}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeEmbedded()});
 function openPage(url) {
   // Try new tab first, fall back to same tab if blocked
   const w = window.open(url, '_blank');
