@@ -180,6 +180,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 #avatar-panel .av-more summary{cursor:pointer}
 #avatar-panel .av-more input,#avatar-panel .av-more select{display:block;width:100%;margin:6px 0;box-sizing:border-box;max-width:none;height:32px}
 #avatar-panel #voice-sel{display:block}
+#avatar-panel .av-type input{width:100%;box-sizing:border-box;margin-top:10px;height:34px;border-radius:8px;border:1px solid var(--border-hi);background:var(--inset);color:var(--text);padding:0 10px;font-size:13px}
 #voice-sel{height:30px;border-radius:8px;border:1px solid var(--border-hi);background:var(--inset);color:var(--text2);font-size:11px;font-family:var(--font);padding:0 8px;cursor:pointer;outline:none;max-width:110px}
 
 /* ── MODE BAR ── */
@@ -1165,9 +1166,15 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
     </div>
     <div class="av-transcript" id="av-transcript">Just talk, I'm listening</div>
     <img id="av-shot" alt="Latest phone screenshot" style="display:none;max-height:180px;border-radius:8px;margin-top:8px">
+    <form class="av-type" onsubmit="avTypeSubmit(event)">
+      <input id="av-type-inp" type="text" autocomplete="off" placeholder="or type here — same conversation" aria-label="Type a message to ZEARN">
+    </form>
     <details class="av-more">
       <summary>Voice settings</summary>
       <label>Voice <select id="voice-sel" aria-label="Voice for spoken replies"></select></label>
+      <label>Speed <input id="av-rate" type="range" min="0.7" max="1.4" step="0.05" value="1" oninput="avPrefChange()" aria-label="Speaking speed"></label>
+      <label>Pause before ZEARN answers <select id="av-pause" onchange="avPrefChange()" aria-label="How long a pause ends your turn"><option value="900">Quick</option><option value="1400" selected>Normal</option><option value="2500">Patient (I think while talking)</option></select></label>
+      <label style="display:flex;gap:6px;align-items:center"><input id="av-barge" type="checkbox" checked onchange="avPrefChange()" style="width:auto;height:auto;margin:0"> Let me interrupt ZEARN (use headphones if it interrupts itself)</label>
       <button class="av-btn" id="autospeak-btn" type="button" onclick="toggleAutoSpeak()" aria-pressed="false" aria-label="Speak chat replies aloud: off">🔇 Read chat replies aloud</button>
     </details>
     <details class="av-more" id="av-phone">
@@ -2567,8 +2574,12 @@ function avStartLipSync(text){
 }
 function avStopLipSync(){clearInterval(avSyllableTimer);avMouthT=0;avMouth=0}
 let avConvOn=false,avSilence=0,avGotFinal=false;
-function openAvatar(){document.getElementById('avatar-panel').classList.add('show');avConvOn=true;avSilence=0;startAvAnim();startAvConv();avPhoneRestore()}
-function closeAvatar(){avConvOn=false;document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync();avPhonePending=null}
+async function openAvatar(){
+  document.getElementById('avatar-panel').classList.add('show');startAvAnim();avPhoneRestore();
+  if(await avStartEngine())return;                               // new streaming conversation engine
+  avConvOn=true;avSilence=0;startAvConv();                       // fallback: the older one-turn-at-a-time flow
+}
+function closeAvatar(){avConvOn=false;avEngine?.stop();avEngine=null;document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync();avPhonePending=null}
 function startAvAnim(){
   const c=document.getElementById('av-canvas'),ctx=c.getContext('2d');
   function frame(){
@@ -2621,7 +2632,9 @@ function startAvConv(){
     speechSynthesis.speak(u);
   }else if(avConvOn&&!avListening)avToggleMic();
 }
+let avMicOff=false;
 function avToggleMic(){
+  if(avEngine){avMicOff=!avMicOff;avEngine.muteMic(avMicOff);return}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){document.getElementById('av-transcript').textContent='⚠ Voice not supported. Try Chrome.';return}
   if(avListening){avRec?.stop();return}
@@ -2643,6 +2656,46 @@ function avToggleMic(){
   };
   avRec.start();
 }
+// ── Streaming conversation engine (client/voice/engine.js) ────────────
+let avEngine=null,avEngineMod=null,avSpeechQ=null;
+const AV_PREFS_KEY='zearn_voice_prefs';
+function avPrefs(){try{return JSON.parse(localStorage.getItem(AV_PREFS_KEY)||'{}')}catch{return {}}}
+function avPrefChange(){
+  const p={rate:+document.getElementById('av-rate').value,pause:+document.getElementById('av-pause').value,barge:document.getElementById('av-barge').checked};
+  try{localStorage.setItem(AV_PREFS_KEY,JSON.stringify(p))}catch{}
+  avSpeechQ?.setRate(p.rate);avEngine?.setSilence(p.pause);avEngine?.setAllowBargeIn(p.barge);
+}
+const AV_LABELS={listening:'LISTENING…',thinking:'THINKING…',speaking:'SPEAKING — talk to interrupt',muted:'MIC OFF — press Mic',off:'READY',denied:'MICROPHONE BLOCKED — allow it in the browser and press Mic',error:'VOICE STOPPED — press Mic'};
+async function avChatStream(text,{onToken,signal}){
+  if(!convId){const r=await fetch(API+'/api/conversations',{method:'POST',headers:H(),body:JSON.stringify({title:text.slice(0,60)}),signal});let d={};try{d=await r.json()}catch{}if(r.status===401){logout();throw new Error('Your sign-in has expired. Sign in again before using voice chat.')}if(!r.ok)throw new Error(d.error||`Could not save conversation (${r.status})`);convId=d.id;convs.unshift({id:convId,title:text.slice(0,60)});renderConvs()}
+  const res=await fetch(API+'/api/chat/'+convId,{method:'POST',headers:H(),body:JSON.stringify({message:text,requestId:crypto.randomUUID()}),signal});
+  if(!res.ok){let detail='Chat request failed ('+res.status+')';try{const payload=await res.json();if(payload.error)detail=payload.error}catch{}throw new Error(detail)}
+  const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
+  while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const blocks=buf.split('\n\n');buf=blocks.pop()||'';for(const blk of blocks){if(!blk.startsWith('data:'))continue;const raw=blk.slice(5).trim();if(raw==='[DONE]')break;try{const p=JSON.parse(raw);if(p.text){full+=p.text;onToken(p.text)}}catch{}}}
+  addMsg('user',text);addMsg('assistant',full);
+  return full;
+}
+async function avStartEngine(){
+  if(avEngine)return true;
+  avMicOff=false;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR||!('speechSynthesis' in window))return false;
+  try{avEngineMod=await import('/voice/engine.js')}catch{return false}
+  const pr=avPrefs();
+  document.getElementById('av-rate').value=pr.rate??1;document.getElementById('av-pause').value=String(pr.pause??1400);document.getElementById('av-barge').checked=pr.barge!==false;
+  avSpeechQ=avEngineMod.createSpeechQueue({synth:speechSynthesis,makeUtterance:text=>{const u=new SpeechSynthesisUtterance(text);const i=document.getElementById('voice-sel')?.value||0;if(voices[i])u.voice=voices[i];u.pitch=1.05;return u}});
+  avSpeechQ.setRate(pr.rate??1);avSpeechQ.setMuted(avMuted);
+  avEngine=avEngineMod.createConversation({
+    makeRecognition:()=>{const r=new SR();r.continuous=true;r.interimResults=true;r.lang='en-UG';return r},
+    speech:avSpeechQ,silenceMs:pr.pause??1400,allowBargeIn:pr.barge!==false,
+    sendMessage:avChatStream,tryPhone:avTryPhone,
+    onState:s=>{setAvState(s==='listening'||s==='thinking'||s==='speaking'?s:'idle');document.getElementById('av-status').textContent=AV_LABELS[s]||'READY';document.getElementById('av-mic').textContent=s==='muted'?'🎤 Mic off':'🎤 Mic'},
+    onTranscript:(who,t)=>{const el=document.getElementById('av-transcript');if(who==='partial')el.textContent='You: '+t;else if(who==='you')el.textContent='You: '+t;else el.textContent='ZEARN: '+String(t).slice(0,160)+(String(t).length>160?'…':'')},
+  });
+  avEngine.start();return true;
+}
+function avTypeSubmit(e){e.preventDefault();const i=document.getElementById('av-type-inp'),v=i.value.trim();if(!v)return;i.value='';if(avEngine)avEngine.submitText(v);else avSendMsg(v)}
+
 // ── Phone control through the local helper (confirm-gated; see docs/brain/PHONE_CONTROL.md) ──
 let avPhoneMod=null,avPhonePending=null;
 const AV_PHONE_KEY='zearn_phone_helper_token';
@@ -2662,6 +2715,7 @@ async function avPhoneConnect(){
 function avPhoneRestore(){if(avPhoneToken())avPhoneConnect()}
 function avSay(text){
   document.getElementById('av-transcript').textContent='ZEARN: '+String(text).slice(0,160);
+  if(avEngine&&avSpeechQ){if(!avMuted)avSpeechQ.enqueue(String(text));return}
   if(avMuted){setAvState('idle');return}
   setAvState('speaking');
   const u=new SpeechSynthesisUtterance(String(text).replace(/[#*`\[\]]/g,'').slice(0,400));
@@ -2730,7 +2784,7 @@ async function avSendMsg(text){
     addMsg('user',text);addMsg('assistant',full);
   }catch(e){setAvState('idle');document.getElementById('av-transcript').textContent='⚠ Error: '+e.message}
 }
-function avToggleMute(){avMuted=!avMuted;document.getElementById('av-mute').innerHTML=avMuted?'🔇 Muted':'🔊 Sound';if(avMuted)speechSynthesis.cancel()}
+function avToggleMute(){avMuted=!avMuted;avSpeechQ?.setMuted(avMuted);document.getElementById('av-mute').innerHTML=avMuted?'🔇 Muted':'🔊 Sound';if(avMuted)speechSynthesis.cancel()}
 
 // ── Monitor ───────────────────────────────────────────────────
 function openMonitorLock(){document.getElementById('mon-lock').classList.add('show');setTimeout(()=>document.getElementById('lock-pw').focus(),100)}
