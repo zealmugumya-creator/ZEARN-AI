@@ -54,6 +54,7 @@ import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js'
 import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
+import { deviceFeatureStatus, isDeviceCompanionPath, registerDeviceRoutes } from './devices/deviceRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
 import { createOutcomeLog } from './cognition/outcomeLog.js';
 import { forecastFor } from './cognition/capabilityLedger.js';
@@ -356,6 +357,7 @@ if (REQUIRE_LOGIN) {
   app.use(async (req, res, next) => {
     if (!req.path.startsWith('/api/')) return next();
     if (isPublicAuthPath(req.path)) return next();
+    if (DEVICE_FEATURE.enabled && isDeviceCompanionPath(req.path)) return next(); // companion endpoints verify their own device token
     const token = getApiCredential(req);
     if (!token) return res.status(401).json({ error: 'Login required' });
     if (ADMIN_TOKEN && token === ADMIN_TOKEN) { req.isAdmin = true; return next(); }
@@ -432,6 +434,13 @@ const ipKey = getClientIp;
 
 // Auth: 8 attempts / 10 min / IP — stops credential stuffing while
 // leaving room for a real user's typos.
+// Device companions (Phase 1). Off unless ZEARN_DEVICES_ENABLED=true AND a distinct
+// ZEARN_DEVICE_TOKEN_SECRET is set; otherwise no device route is registered at all.
+const DEVICE_FEATURE = deviceFeatureStatus(process.env);
+if (!DEVICE_FEATURE.enabled && process.env.ZEARN_DEVICES_ENABLED === 'true') {
+  console.error('[Devices] disabled:', DEVICE_FEATURE.reason);
+}
+
 const authLimiter = makeLimiter({
   windowMs: 10 * 60 * 1000, max: 8, keyFn: ipKey,
   message: 'Too many attempts. Please wait a few minutes and try again.',
@@ -1675,6 +1684,18 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 });
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
+if (DEVICE_FEATURE.enabled) {
+  registerDeviceRoutes(app, {
+    query, validateSession, getOwnerKey: getConversationOwnerKey,
+    adminToken: ADMIN_TOKEN, deviceTokenSecret: DEVICE_FEATURE.secret,
+    limiters: {
+      pair: makeLimiter({ windowMs: 10 * 60 * 1000, max: 10, keyFn: ipKey, message: 'Too many pairing attempts. Please wait and try again.' }),
+      token: makeLimiter({ windowMs: 60 * 1000, max: 30, keyFn: ipKey, message: 'Too many token requests.' }),
+      write: makeLimiter({ windowMs: 60 * 1000, max: 60, keyFn: req => req.deviceOwnerKey || ipKey(req), message: 'Too many device actions. Please slow down.' }),
+    },
+  });
+  console.log('[Devices] companion routes enabled');
+}
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
 
 // One brain surface: /api/brain/* is served by server/brainRoutes.js, which reaches the sandbox only through

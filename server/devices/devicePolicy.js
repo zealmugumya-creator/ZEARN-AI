@@ -1,0 +1,134 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
+ * ZEARN device policy — pure functions, no I/O.
+ *
+ * Three rules this file exists to enforce:
+ *   1. The SERVER decides a task's risk level from its kind. A caller can never
+ *      choose its own level.
+ *   2. Level 3 never runs automatically, whatever a permission row says.
+ *   3. A task whose lease expires is only re-run if its kind is read-only
+ *      (retrySafe). Anything else is failed, never silently run twice.
+ */
+
+import { createHash } from 'node:crypto';
+
+export const DEVICE_ONLINE_WINDOW_MS = 90_000;
+export const LEASE_SECONDS = 60;
+export const MAX_OPEN_TASKS_PER_DEVICE = 50;
+export const MAX_PAYLOAD_BYTES = 16 * 1024;
+export const MAX_EVENT_BYTES = 64 * 1024;
+export const MAX_EVENTS_PER_TASK = 5000;
+
+export const PLATFORMS = Object.freeze(['windows', 'android', 'browser', 'other']);
+
+export const CAPABILITIES = Object.freeze([
+  'files.read', 'files.write', 'terminal.run', 'process.monitor',
+  'screen.observe', 'input.control', 'browser.operate', 'app.launch', 'notify',
+]);
+
+/**
+ * Task kinds the server will accept. `level` is authoritative.
+ * `command` is deliberately level 3 until the Phase 2 command-policy
+ * classifier exists: no shell command runs on a person's PC without approval.
+ */
+export const TASK_KINDS = Object.freeze({
+  'ping': { capability: 'device.ping', level: 1, implicit: true, retrySafe: true },
+  'project.inspect': { capability: 'files.read', level: 1, retrySafe: true, requires: { path: 'string' } },
+  'command': { capability: 'terminal.run', level: 3, retrySafe: false, requires: { command: 'string' } },
+});
+
+export const TASK_STATUSES = Object.freeze([
+  'awaiting_approval', 'pending', 'claimed', 'running',
+  'succeeded', 'failed', 'cancel_requested', 'cancelled',
+]);
+
+export const TERMINAL_STATUSES = Object.freeze(['succeeded', 'failed', 'cancelled']);
+export const OPEN_STATUSES = Object.freeze(['awaiting_approval', 'pending', 'claimed', 'running', 'cancel_requested']);
+export const ACTIVE_STATUSES = Object.freeze(['claimed', 'running', 'cancel_requested']);
+
+const TRANSITIONS = {
+  awaiting_approval: ['pending', 'cancelled'],
+  pending: ['claimed', 'cancelled'],
+  claimed: ['running', 'succeeded', 'failed', 'cancel_requested', 'cancelled', 'pending'],
+  running: ['succeeded', 'failed', 'cancel_requested', 'cancelled'],
+  cancel_requested: ['cancelled', 'succeeded', 'failed'],
+  succeeded: [], failed: [], cancelled: [],
+};
+
+export function canTransition(from, to) {
+  return Boolean(TRANSITIONS[from]?.includes(to));
+}
+
+export const EVENT_TYPES = Object.freeze(['started', 'output', 'progress', 'heartbeat', 'completed', 'failed', 'cancelled']);
+
+/**
+ * What each device event does to task status. `from` is the set of states the
+ * transition may start in; the store turns it into a guarded UPDATE so replaying
+ * an event cannot move a task twice.
+ */
+export const EVENT_EFFECTS = Object.freeze({
+  started:   { to: 'running',   from: ['claimed'] },
+  completed: { to: 'succeeded', from: ['claimed', 'running', 'cancel_requested'] },
+  failed:    { to: 'failed',    from: ['claimed', 'running', 'cancel_requested'] },
+  cancelled: { to: 'cancelled', from: ['claimed', 'running', 'cancel_requested'] },
+});
+
+export function isUuid(value) {
+  return typeof value === 'string'
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+/** Permission decision. `permission` is the row for (device, capability) or null. */
+export function decide({ permission, level, implicit = false }) {
+  if (![1, 2, 3].includes(level)) return { decision: 'deny', reason: 'invalid_level' };
+  if (implicit && level === 1) return { decision: 'allow', reason: 'implicit_low_risk' };
+  if (!permission || permission.enabled !== true) return { decision: 'deny', reason: 'capability_not_granted' };
+  if (level === 3) return { decision: 'needs_approval', reason: 'high_impact_always_requires_approval' };
+  if (level <= Number(permission.auto_max_level || 0)) return { decision: 'allow', reason: 'within_auto_level' };
+  return { decision: 'needs_approval', reason: 'above_auto_level' };
+}
+
+export function validateTaskRequest(kind, payload) {
+  const spec = TASK_KINDS[kind];
+  if (!spec) return { ok: false, error: 'unknown_task_kind' };
+  const body = payload == null ? {} : payload;
+  if (typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'payload_must_be_object' };
+  let size;
+  try { size = Buffer.byteLength(JSON.stringify(body)); } catch { return { ok: false, error: 'payload_not_serializable' }; }
+  if (size > MAX_PAYLOAD_BYTES) return { ok: false, error: 'payload_too_large' };
+  for (const [field, type] of Object.entries(spec.requires || {})) {
+    const value = body[field];
+    if (typeof value !== type || (type === 'string' && (value.length === 0 || value.length > 2000))) {
+      return { ok: false, error: `payload_${field}_invalid` };
+    }
+  }
+  return { ok: true, spec, payload: body };
+}
+
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+/** Canonical hash of exactly what will run and where. Phase 3 binds approvals to this. */
+export function computeActionHash({ deviceId, kind, payload }) {
+  return createHash('sha256').update(stableStringify({ deviceId, kind, payload: payload || {} })).digest('hex');
+}
+
+export function isDeviceOnline(device, now = Date.now()) {
+  if (!device || device.status !== 'active' || !device.last_seen_at) return false;
+  return now - new Date(device.last_seen_at).getTime() <= DEVICE_ONLINE_WINDOW_MS;
+}
+
+/**
+ * Status shown to people. A pending task for an offline device is reported as
+ * waiting, never as done or running.
+ */
+export function displayStatus(task, device, now = Date.now()) {
+  if (task.status === 'pending' && !isDeviceOnline(device, now)) return 'waiting_for_device';
+  return task.status;
+}
