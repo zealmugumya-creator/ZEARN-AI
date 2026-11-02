@@ -42,3 +42,6 @@ Thumbs.db
 
 # Local phone-helper launcher holds a private token
 server/start-phone.cmd
+
+# fake companion credentials
+.zearn-fake-companion.json
