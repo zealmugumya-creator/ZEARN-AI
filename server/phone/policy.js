@@ -5,9 +5,11 @@
 // Phone-control policy: what each action is allowed to do and what it needs first.
 //   read    - runs immediately (no private content leaves the phone except a screenshot to the local caller)
 //   confirm - runs only after the owner approves that exact action
+//   dangerous - runs only if the helper was started with ZEARN_PHONE_DANGEROUS=true AND you type a one-time code
+//               on the PC console after reading the exact action (so the HUD/voice/AI cannot approve it itself)
 //   blocked - never runs through this helper (do it by hand on the phone)
 
-export const LEVEL = { READ: 'read', CONFIRM: 'confirm', BLOCKED: 'blocked' };
+export const LEVEL = { READ: 'read', CONFIRM: 'confirm', DANGEROUS: 'dangerous', BLOCKED: 'blocked' };
 
 const ACTION_LEVELS = {
   battery: LEVEL.READ,
@@ -24,10 +26,9 @@ const ACTION_LEVELS = {
 };
 
 // Things this helper refuses outright, whatever the request says.
-const BLOCKED_ACTIONS = new Set([
-  'shell', 'install', 'uninstall', 'push', 'pull', 'send_sms', 'call', 'delete',
-  'factory_reset', 'reboot', 'grant_permission', 'settings_write',
-]);
+const BLOCKED_ACTIONS = new Set(['push', 'pull', 'delete', 'grant_permission', 'settings_write']);
+
+const DANGEROUS_ACTIONS = new Set(['send_sms', 'call', 'install', 'uninstall', 'shell', 'reboot', 'factory_reset']);
 
 // Apps where taps/typing/launching are refused: money and credentials.
 const SENSITIVE_PACKAGE = /(bank|wallet|momo|mobilemoney|airtel|mtn|pay|stanbic|centenary|dfcu|absa|equity|crypto|binance|authenticator|passwords?|keepass|bitwarden|lastpass)/i;
@@ -37,9 +38,14 @@ const KEYS = new Set(['HOME', 'BACK', 'APP_SWITCH', 'VOLUME_UP', 'VOLUME_DOWN', 
 const TEXT_RE = /^[A-Za-z0-9 .,@_\-?!:/]{1,200}$/;
 const NUMBER_RE = /^\+?[0-9]{3,15}$/;
 export const MAX_COORD = 5000;
+const EMERGENCY_RE = /^\+?(999|112|911|997|995)$/;
+const PROTECTED_PACKAGE = /^(android$|com\.android\.|com\.samsung\.android\.|com\.sec\.|com\.google\.android\.(gms|gsf|packageinstaller|permissioncontroller)|com\.whatsapp$)/;
+// Commands that have their own approved action with a clearer prompt; the raw shell may not be used to sidestep them.
+const SHELL_REDIRECTED = /(\breboot\b|\bwipe\b|factory|recovery|\bpm\s+(un)?install\b|\bcmd\s+package\b|android\.intent\.action\.(CALL|DIAL)|\bsms\b|isms|\bsvc\b|\bsu\b|\bsetprop\b|\bdd\s)/i;
 
 export function levelOf(action) {
   if (BLOCKED_ACTIONS.has(action)) return LEVEL.BLOCKED;
+  if (DANGEROUS_ACTIONS.has(action)) return LEVEL.DANGEROUS;
   return ACTION_LEVELS[action] || LEVEL.BLOCKED; // unknown actions are blocked, not allowed
 }
 
@@ -92,6 +98,28 @@ export function validateParams(action, params = {}) {
       if (typeof params.number !== 'string' || !NUMBER_RE.test(params.number)) throw new PolicyError('number must be 3-15 digits, optionally starting with +');
       return { number: params.number };
     }
+    case 'send_sms':
+      if (typeof params.number !== 'string' || !NUMBER_RE.test(params.number) || EMERGENCY_RE.test(params.number)) throw new PolicyError('number must be 3-15 digits (no emergency numbers)');
+      if (typeof params.text !== 'string' || !TEXT_RE.test(params.text)) throw new PolicyError('text must be 1-200 characters from letters, digits, space and . , @ _ - ? ! : /');
+      return { number: params.number, text: params.text };
+    case 'call':
+      if (typeof params.number !== 'string' || !NUMBER_RE.test(params.number) || EMERGENCY_RE.test(params.number)) throw new PolicyError('number must be 3-15 digits (no emergency numbers)');
+      return { number: params.number };
+    case 'install':
+      if (typeof params.apk !== 'string' || params.apk.length > 260 || !/\.apk$/i.test(params.apk) || /[\r\n\0]/.test(params.apk)) throw new PolicyError('apk must be the full path of a .apk file on this PC');
+      return { apk: params.apk };
+    case 'uninstall':
+      if (typeof params.package !== 'string' || !PACKAGE_RE.test(params.package)) throw new PolicyError('package must look like com.example.app');
+      if (PROTECTED_PACKAGE.test(params.package)) throw new PolicyError('system and Google core packages cannot be uninstalled here');
+      return { package: params.package };
+    case 'shell': {
+      const cmd = params.command;
+      if (typeof cmd !== 'string' || cmd.length < 1 || cmd.length > 300 || /[\r\n\0]/.test(cmd)) throw new PolicyError('command must be one line, 1-300 characters');
+      if (SHELL_REDIRECTED.test(cmd)) throw new PolicyError('use the dedicated action for that (reboot, install, uninstall, call, send_sms, factory_reset)');
+      return { command: cmd };
+    }
+    case 'reboot': return {};
+    case 'factory_reset': return {};
     default:
       throw new PolicyError(`action "${action}" is not allowed`);
   }
@@ -107,6 +135,13 @@ export function describe(action, p) {
     case 'open_app': return `Open the app ${p.package}`;
     case 'dial': return `Open the dialer with ${p.number} (it will not place the call)`;
     case 'notifications': return 'Read your notification list';
+    case 'send_sms': return `SEND SMS to ${p.number}: "${p.text}"`;
+    case 'call': return `PLACE A CALL to ${p.number}`;
+    case 'install': return `INSTALL ${p.apk}${p.sha256 ? ` (sha256 ${p.sha256})` : ''}`;
+    case 'uninstall': return `UNINSTALL ${p.package} and its data`;
+    case 'shell': return `RUN ON PHONE: ${p.command}`;
+    case 'reboot': return 'REBOOT the phone';
+    case 'factory_reset': return 'OPEN THE FACTORY RESET SCREEN (you finish it on the phone itself)';
     default: return action;
   }
 }

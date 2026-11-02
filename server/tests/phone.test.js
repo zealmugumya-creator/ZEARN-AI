@@ -28,10 +28,11 @@ function fakeAdb({ focus = 'com.whatsapp/com.whatsapp.Main' } = {}) {
   return { adb: createAdbClient({ serial: SERIAL, runner }), calls };
 }
 
-test('policy blocks unknown and dangerous actions, and levels are as designed', () => {
+test('policy levels are as designed', () => {
   assert.equal(levelOf('battery'), 'read');
   assert.equal(levelOf('tap'), 'confirm');
-  for (const a of ['shell', 'install', 'send_sms', 'call', 'factory_reset', 'nonsense']) assert.equal(levelOf(a), 'blocked', a);
+  for (const a of ['shell', 'install', 'uninstall', 'send_sms', 'call', 'reboot', 'factory_reset']) assert.equal(levelOf(a), 'dangerous', a);
+  for (const a of ['delete', 'push', 'nonsense']) assert.equal(levelOf(a), 'blocked', a);
 });
 
 test('policy validates parameters strictly', () => {
@@ -69,7 +70,8 @@ test('read actions run, confirm actions refuse without approval', async () => {
   const shot = await c.execute('screenshot', {});
   assert.equal(shot.mime, 'image/png');
   await assert.rejects(() => c.execute('tap', { x: 1, y: 2 }), /needs approval/);
-  await assert.rejects(() => c.execute('shell', { cmd: 'id' }), /not allowed/);
+  await assert.rejects(() => c.execute('shell', { command: 'id' }, { approved: true }), /switched off/);
+  await assert.rejects(() => c.execute('delete', {}), /not allowed/);
 });
 
 test('approved actions run with safe arguments; sensitive foreground app blocks input', async () => {
@@ -144,7 +146,8 @@ test('server: read runs, confirm needs approval then runs once, blocked is refus
     assert.equal((await post(base, '/approve', { id })).status, 200);
     assert.ok(calls.some((c) => c.args.includes('tap')));
     assert.equal((await post(base, '/approve', { id })).status, 404, 'approval is single use');
-    assert.equal((await post(base, '/action', { action: 'shell', params: { cmd: 'id' } })).status, 403);
+    assert.equal((await post(base, '/action', { action: 'shell', params: { command: 'id' } })).status, 403, 'dangerous is off by default');
+    assert.equal((await post(base, '/action', { action: 'delete', params: {} })).status, 403);
     assert.equal((await post(base, '/action', { action: 'tap', params: { x: 'bad' } })).status, 400);
     const d = await (await post(base, '/action', { action: 'key', params: { key: 'HOME' } })).json();
     assert.equal((await post(base, '/deny', { id: d.id })).status, 200);
@@ -165,5 +168,53 @@ test('server rejects foreign hosts and origins', async () => {
     assert.equal(pre.headers['access-control-allow-private-network'], 'true');
     const badPre = await raw(base, { method: 'OPTIONS', path: '/action', headers: { Origin: 'https://evil.example' } });
     assert.equal(badPre.status, 403);
+  });
+});
+
+test('dangerous validation: emergency numbers, protected packages, redirected shell commands', () => {
+  assert.throws(() => validateParams('call', { number: '999' }), PolicyError);
+  assert.throws(() => validateParams('send_sms', { number: '112', text: 'hi' }), PolicyError);
+  assert.throws(() => validateParams('send_sms', { number: '+256700000000', text: 'a"; reboot' }), PolicyError);
+  assert.throws(() => validateParams('uninstall', { package: 'com.android.settings' }), PolicyError);
+  assert.throws(() => validateParams('uninstall', { package: 'com.samsung.android.dialer' }), PolicyError);
+  assert.throws(() => validateParams('shell', { command: 'reboot' }), PolicyError);
+  assert.throws(() => validateParams('shell', { command: 'pm install /sdcard/x.apk' }), PolicyError);
+  assert.throws(() => validateParams('shell', { command: 'ls\nid' }), PolicyError);
+  assert.throws(() => validateParams('install', { apk: 'notes.txt' }), PolicyError);
+  assert.equal(validateParams('shell', { command: 'ls /sdcard' }).command, 'ls /sdcard');
+});
+
+async function dangerServer(answer, fn) {
+  const { adb, calls } = fakeAdb(); const asked = []; const entries = [];
+  const server = createHelperServer({ adb, token: 'a'.repeat(32), audit: async (e) => entries.push(e), dangerousEnabled: true,
+    consoleConfirm: async (d) => { asked.push(d); return answer; }, readApk: async () => Buffer.from('apk') });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try { await fn(`http://127.0.0.1:${server.address().port}`, calls, asked, entries); } finally { await new Promise((r) => server.close(r)); }
+}
+
+test('dangerous actions run only after the console says yes, and show the exact action', async () => {
+  await dangerServer(true, async (base, calls, asked, entries) => {
+    const r = await post(base, '/action', { action: 'call', params: { number: '+256700000000' } });
+    assert.equal(r.status, 200);
+    assert.ok(calls.some((c) => c.args.join(' ').includes('android.intent.action.CALL')));
+    assert.match(asked[0], /PLACE A CALL to \+256700000000/);
+    const s = await post(base, '/action', { action: 'send_sms', params: { number: '+256700000000', text: 'hello there' } });
+    assert.equal(s.status, 200);
+    assert.match(asked[1], /hello there/, 'owner sees the full message');
+    assert.ok(!JSON.stringify(entries).includes('hello there'), 'but the log does not keep it');
+    assert.equal((await post(base, '/action', { action: 'install', params: { apk: '/tmp/app.apk' } })).status, 200);
+    assert.match(asked[2], /sha256 [0-9a-f]{16}/);
+    assert.equal((await post(base, '/action', { action: 'reboot' })).status, 200);
+    assert.equal((await post(base, '/action', { action: 'shell', params: { command: 'ls /sdcard' } })).status, 200);
+  });
+});
+
+test('dangerous actions do nothing when the console refuses', async () => {
+  await dangerServer(false, async (base, calls) => {
+    const before = calls.length;
+    for (const [action, params] of [['call', { number: '+256700000000' }], ['reboot', {}], ['shell', { command: 'ls' }], ['uninstall', { package: 'com.example.app' }]]) {
+      assert.equal((await post(base, '/action', { action, params })).status, 403, action);
+    }
+    assert.equal(calls.length, before, 'nothing was sent to the phone');
   });
 });

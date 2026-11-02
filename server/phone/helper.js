@@ -15,9 +15,12 @@ const safeEqual = (a, b) => {
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 
 // A small local HTTP API in front of the controller. Bind it to 127.0.0.1 only.
-export function createHelperServer({ adb, token, audit, origins = [], approvals = createApprovals() }) {
+export function createHelperServer({ adb, token, audit, origins = [], approvals = createApprovals(), dangerousEnabled = false, consoleConfirm = async () => false, readApk }) {
   if (!token || token.length < 16) throw new Error('A helper token of at least 16 characters is required');
-  const controller = createController({ adb, audit });
+  const controller = createController({ adb, audit, dangerousEnabled, ...(readApk ? { readApk } : {}) });
+  // One console question at a time, so two requests can never share one answer.
+  let queue = Promise.resolve();
+  const askConsole = (description) => { const run = queue.then(() => consoleConfirm(description)); queue = run.catch(() => {}); return run; };
 
   const send = (res, status, body, cors = {}) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors });
@@ -57,7 +60,15 @@ export function createHelperServer({ adb, token, audit, origins = [], approvals 
           await audit?.({ action: String(action).slice(0, 40), outcome: 'blocked' });
           return send(res, 403, { error: `action "${String(action).slice(0, 40)}" is not allowed` }, cors);
         }
-        const clean = validateParams(action, params);
+        let clean = validateParams(action, params);
+        if (level === LEVEL.DANGEROUS) {
+          if (!dangerousEnabled) return send(res, 403, { error: 'dangerous actions are switched off on this helper' }, cors);
+          clean = await controller.prepare(action, clean);
+          // The question is asked on the PC console, where only you can answer it. The HUD, voice and AI cannot.
+          const yes = await askConsole(describe(action, clean));
+          if (!yes) { await audit?.({ action, outcome: 'denied-on-console' }); return send(res, 403, { error: 'you did not approve this on the PC console' }, cors); }
+          return send(res, 200, { ok: true, result: await controller.execute(action, clean, { approved: true }) }, cors);
+        }
         if (level === LEVEL.CONFIRM) {
           return send(res, 202, { needsApproval: true, ...approvals.request(action, clean, describe(action, clean)) }, cors);
         }
