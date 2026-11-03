@@ -1,0 +1,59 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ *
+ * ZEARN Windows companion (read-only tasks only).
+ *   node scripts/companion.mjs pair <baseUrl> <CODE> [device name]
+ *   node scripts/companion.mjs folders add <folder> | list | remove <folder>
+ *   node scripts/companion.mjs run
+ *   node scripts/companion.mjs status
+ */
+import { hostname } from 'node:os';
+import path from 'node:path';
+import { loadState, saveState, defaultStatePath } from '../companion/state.js';
+import { protectSecret, unprotectSecret } from '../companion/secretStore.js';
+import { createCompanion } from '../companion/runner.js';
+
+const [, , cmd, ...args] = process.argv;
+const state = await loadState();
+
+async function pair() {
+  const [base, code, name = `${hostname()} (Windows)`] = args;
+  if (!/^https:\/\/[^\s/]+$/.test(base || '') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base || '')) throw new Error('Base URL must be your https:// ZEARN server (e.g. https://zearn-backend.onrender.com).');
+  if (!code) throw new Error('Usage: pair <baseUrl> <CODE> [device name]');
+  const res = await fetch(`${base}/api/device/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, name, platform: 'windows', app_version: 'companion-0.1' }) });
+  const body = await res.json().catch(() => ({}));
+  if (res.status !== 201) throw new Error(`Pairing failed (${res.status}): ${body.error || 'unknown'}`);
+  await saveState({ ...state, base, device_id: body.device_id, refresh_secret: await protectSecret(body.refresh_secret), folders: state.folders || [] });
+  console.log(`Paired as device ${body.device_id}. Credentials saved (protected) in ${defaultStatePath()}.`);
+  console.log('Next: approve a folder, e.g.  node scripts/companion.mjs folders add C:\\dev\\ZEARN-AI');
+}
+
+async function folders() {
+  const [sub, folder] = args;
+  const list = state.folders || [];
+  if (sub === 'add' && folder) { const p = path.resolve(folder); await saveState({ ...state, folders: [...new Set([...list, p])] }); console.log(`Approved: ${p}`); }
+  else if (sub === 'remove' && folder) { const p = path.resolve(folder); await saveState({ ...state, folders: list.filter((f) => f !== p) }); console.log(`Removed: ${p}`); }
+  else if (sub === 'list') console.log(list.length ? list.join('\n') : '(no approved folders)');
+  else throw new Error('Usage: folders add <folder> | list | remove <folder>');
+}
+
+async function run() {
+  if (!state.device_id) throw new Error('Not paired. Run: pair <baseUrl> <CODE>');
+  const companion = createCompanion({
+    base: state.base, deviceId: state.device_id,
+    getRefreshSecret: () => unprotectSecret(state.refresh_secret),
+    getApprovedFolders: async () => (await loadState()).folders || [],
+  });
+  process.on('SIGINT', () => { companion.stop(); process.exit(0); });
+  console.log(`ZEARN companion running for ${state.base}. Read-only tasks only. Ctrl+C to stop.`);
+  const result = await companion.run();
+  process.exit(result.revoked ? 3 : 0);
+}
+
+try {
+  if (cmd === 'pair') await pair();
+  else if (cmd === 'folders') await folders();
+  else if (cmd === 'run') await run();
+  else if (cmd === 'status') console.log(JSON.stringify({ paired: Boolean(state.device_id), base: state.base, device_id: state.device_id, folders: state.folders || [] }, null, 2));
+  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | run | status'); process.exit(2); }
+} catch (e) { console.error(e.message); process.exit(1); }
