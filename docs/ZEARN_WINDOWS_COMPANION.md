@@ -23,3 +23,16 @@ Your device secret is stored in `%USERPROFILE%\.zearn\companion.json`, encrypted
 
 ## Limits
 Read-only tasks are short, so a cancel is noticed at the next poll (within seconds). No terminal, no file writes, no screen or input control yet.
+
+## Running commands (approvals)
+
+Off by default. Four gates must all pass before anything runs on your PC:
+
+1. **Server permission**: on the Devices page press "Allow commands (I approve each one)". Commands are always level 3, so this never lets one run by itself.
+2. **Your approval**: each request appears in "Needs your approval" with the exact command, folder and warnings. Approval is bound to that action (a hash of device + command + folder), lasts 10 minutes, works once, and is refused if the command is on the never-allowed list or the permission was switched off meanwhile.
+3. **This PC's own switch**: `node scripts/companion.mjs commands on` (and `commands off` to refuse everything). Stored locally; the server cannot change it.
+4. **Local checks on the PC**: the companion recomputes the action hash, re-runs the safety check, and only runs inside folders you approved with `folders add`.
+
+While it runs: output streams back with secrets redacted, a time limit applies (default 120 s, max 600 s), Cancel kills the whole process tree, secrets in environment variables (TOKEN, SECRET, PASSWORD, KEY...) are not passed to the command, and PowerShell is started with `-NoProfile -NonInteractive` (execution policy RemoteSigned for that process only).
+
+Limits, honestly: the never-allowed list is a safety net, not a sandbox. An approved command runs with your Windows user's rights, so read what you approve. Windows behaviour (PowerShell quoting, `taskkill`) is covered by code but has only been tested on Linux so far; try `git status` first.

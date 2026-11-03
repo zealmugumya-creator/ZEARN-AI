@@ -73,7 +73,7 @@ test('companion runs ping and inspect, refuses level>1 and unknown kinds, report
   assert.deepEqual(by('a'), ['started', 'output', 'completed']);
   assert.deepEqual(by('b'), ['started', 'output', 'completed']);
   assert.deepEqual(by('c'), ['failed']); assert.deepEqual(by('d'), ['failed']);
-  assert.match(srv.events.find((e) => e.id === 'c').data.error, /read-only/);
+  assert.match(srv.events.find((e) => e.id === 'c').data.error, /does not match what was approved/);
   assert.equal(new Set(srv.events.map((e) => e.event_id)).size, srv.events.length);
 });
 

@@ -19,8 +19,9 @@
  * without changing the task contract.
  */
 
+import { checkCommand } from './commandPolicy.js';
 import {
-  claimNextTask, createPairingCode, createTask, exchangeRefreshSecret, expireLeases,
+  approveTask, claimNextTask, createPairingCode, expireApprovals, rejectTask, createTask, exchangeRefreshSecret, expireLeases,
   getDevice, getDeviceForAuth, getTaskWithEvents, ingestEvent, listCancelRequests,
   listDevices, listPermissions, listTasks, redeemPairingCode, requestCancel,
   revokeDevice, setPermission, touchDevice,
@@ -29,7 +30,7 @@ import {
   ACCESS_TOKEN_TTL_SECONDS, signDeviceAccessToken, validateDeviceSecretConfig,
   verifyDeviceAccessToken,
 } from './deviceCrypto.js';
-import { displayStatus, isDeviceOnline, isUuid } from './devicePolicy.js';
+import { APPROVAL_TTL_SECONDS, displayStatus, isDeviceOnline, isUuid } from './devicePolicy.js';
 
 export function deviceFeatureStatus(env = process.env) {
   if (env.ZEARN_DEVICES_ENABLED !== 'true') return { enabled: false, reason: 'ZEARN_DEVICES_ENABLED is not "true"' };
@@ -56,8 +57,14 @@ function publicTask(task, now = Date.now()) {
   if (!task) return null;
   const { owner_key: _owner, device_name, device_status, device_last_seen_at, ...rest } = task;
   const device = { status: device_status, last_seen_at: device_last_seen_at };
+  const extra = {};
+  if (rest.status === 'awaiting_approval') {
+    extra.approval_expires_at = new Date(new Date(rest.created_at).getTime() + APPROVAL_TTL_SECONDS * 1000).toISOString();
+  }
+  if (rest.kind === 'command') extra.command_check = checkCommand(rest.payload?.command);
   return {
     ...rest,
+    ...extra,
     device_name,
     display_status: device_status === undefined ? rest.status : displayStatus(rest, device, now),
   };
@@ -193,6 +200,7 @@ export function registerDeviceRoutes(app, {
   app.get('/api/devices/:deviceId/tasks', requireAccount, async (req, res) => {
     try {
       if (!isUuid(req.params.deviceId)) return res.status(404).json({ error: 'Device not found' });
+      await expireApprovals({ query, ownerKey: req.deviceOwnerKey });
       const rows = await listTasks({ query, ownerKey: req.deviceOwnerKey, deviceId: req.params.deviceId, limit: req.query?.limit });
       return res.json({ tasks: rows.map(row => publicTask(row, now())) });
     } catch (error) { return fail(res, error)('list tasks failed'); }
@@ -200,6 +208,7 @@ export function registerDeviceRoutes(app, {
 
   app.get('/api/device-tasks/:taskId', requireAccount, async (req, res) => {
     try {
+      await expireApprovals({ query, ownerKey: req.deviceOwnerKey });
       const found = await getTaskWithEvents({ query, ownerKey: req.deviceOwnerKey, taskId: req.params.taskId, afterEventId: req.query?.after });
       if (!found) return res.status(404).json({ error: 'Task not found' });
       return res.json({ task: publicTask(found.task, now()), events: found.events });
@@ -215,10 +224,28 @@ export function registerDeviceRoutes(app, {
     } catch (error) { return fail(res, error)('cancel failed'); }
   });
 
-  // Phase 3 delivers approvals. Until then a task that needs one stays put and
-  // can only be cancelled; saying so is better than a route that pretends.
-  app.post('/api/device-tasks/:taskId/approve', requireAccount, (_req, res) => {
-    res.status(501).json({ error: 'approval_not_available', message: 'Action approval ships in Phase 3.' });
+  // Approval is bound to the action the person saw: the page sends back the
+  // action_hash it displayed, and the server refuses if the task changed, expired,
+  // was already decided, or the capability has since been switched off.
+  app.post('/api/device-tasks/:taskId/approve', requireAccount, writeLimiter, async (req, res) => {
+    try {
+      const result = await approveTask({ query, ownerKey: req.deviceOwnerKey, taskId: req.params.taskId, actionHash: req.body?.action_hash });
+      if (result.notFound) return res.status(404).json({ error: 'Task not found' });
+      if (!result.ok) {
+        const status = ['capability_not_granted', 'command_blocked'].includes(result.error) ? 403 : 409;
+        return res.status(status).json({ error: result.error, reason: result.reason });
+      }
+      return res.json({ task: publicTask(result.task, now()), approved: true });
+    } catch (error) { return fail(res, error)('approve failed'); }
+  });
+
+  app.post('/api/device-tasks/:taskId/reject', requireAccount, writeLimiter, async (req, res) => {
+    try {
+      const result = await rejectTask({ query, ownerKey: req.deviceOwnerKey, taskId: req.params.taskId });
+      if (result.notFound) return res.status(404).json({ error: 'Task not found' });
+      if (!result.ok) return res.status(409).json({ error: result.error });
+      return res.json({ task: publicTask(result.task, now()), rejected: true });
+    } catch (error) { return fail(res, error)('reject failed'); }
   });
 
   // ──────────────────────── companion routes ────────────────────────
@@ -269,12 +296,13 @@ export function registerDeviceRoutes(app, {
     res.on?.('close', () => { closed = true; });
     try {
       const wait = Math.min(Math.max(parseInt(req.query?.wait, 10) || 0, 0), 20);
+      const claim = req.query?.claim !== '0'; // claim=0: a busy companion only wants cancel requests
       const deadline = now() + wait * 1000;
       await touchDevice({ query, deviceId: req.device.id });
       for (;;) {
         if (closed) return undefined; // do not lease a task to a connection that is gone
         await expireLeases({ query, deviceId: req.device.id });
-        const task = await claimNextTask({ query, deviceId: req.device.id, ownerKey: req.device.owner_key });
+        const task = claim ? await claimNextTask({ query, deviceId: req.device.id, ownerKey: req.device.owner_key }) : null;
         const cancel = await listCancelRequests({ query, deviceId: req.device.id });
         if (task || cancel.length || now() >= deadline) return res.json({ task: task || null, cancel });
         await sleep(1500);

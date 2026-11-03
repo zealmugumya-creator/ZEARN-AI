@@ -1,9 +1,10 @@
 /**
  * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
  *
- * ZEARN Windows companion (read-only tasks only).
+ * ZEARN Windows companion.
  *   node scripts/companion.mjs pair <baseUrl> <CODE> [device name]
  *   node scripts/companion.mjs folders add <folder> | list | remove <folder>
+ *   node scripts/companion.mjs commands on | off   (off by default)
  *   node scripts/companion.mjs run
  *   node scripts/companion.mjs status
  */
@@ -37,15 +38,23 @@ async function folders() {
   else throw new Error('Usage: folders add <folder> | list | remove <folder>');
 }
 
+async function commands() {
+  const [sub] = args;
+  if (sub === 'on') { await saveState({ ...state, allow_commands: true }); console.log('Commands are ON. ZEARN can run a command here only after you approve it in ZEARN, and only inside approved folders.'); }
+  else if (sub === 'off') { await saveState({ ...state, allow_commands: false }); console.log('Commands are OFF. This PC will refuse every command.'); }
+  else console.log(`Commands are ${state.allow_commands ? 'ON' : 'OFF'}. Use: commands on | off`);
+}
+
 async function run() {
   if (!state.device_id) throw new Error('Not paired. Run: pair <baseUrl> <CODE>');
   const companion = createCompanion({
     base: state.base, deviceId: state.device_id,
     getRefreshSecret: () => unprotectSecret(state.refresh_secret),
     getApprovedFolders: async () => (await loadState()).folders || [],
+    getAllowCommands: async () => (await loadState()).allow_commands === true,
   });
   process.on('SIGINT', () => { companion.stop(); process.exit(0); });
-  console.log(`ZEARN companion running for ${state.base}. Read-only tasks only. Ctrl+C to stop.`);
+  console.log(`ZEARN companion running for ${state.base}. ${state.allow_commands ? 'Commands are ON (each one needs your approval in ZEARN).' : 'Read-only: commands are off.'} Ctrl+C to stop.`);
   const result = await companion.run();
   process.exit(result.revoked ? 3 : 0);
 }
@@ -53,7 +62,8 @@ async function run() {
 try {
   if (cmd === 'pair') await pair();
   else if (cmd === 'folders') await folders();
+  else if (cmd === 'commands') await commands();
   else if (cmd === 'run') await run();
-  else if (cmd === 'status') console.log(JSON.stringify({ paired: Boolean(state.device_id), base: state.base, device_id: state.device_id, folders: state.folders || [] }, null, 2));
-  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | run | status'); process.exit(2); }
+  else if (cmd === 'status') console.log(JSON.stringify({ paired: Boolean(state.device_id), base: state.base, device_id: state.device_id, folders: state.folders || [], commands: state.allow_commands === true }, null, 2));
+  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | commands on|off | run | status'); process.exit(2); }
 } catch (e) { console.error(e.message); process.exit(1); }
