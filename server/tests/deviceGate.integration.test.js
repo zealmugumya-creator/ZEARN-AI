@@ -152,7 +152,62 @@ test('TEST permissions: ungranted capabilities are denied, granted ones run, com
   assert.equal((await call('PUT', `/api/devices/${id}/permissions/made.up`, { token: 'alice-token', body: {} })).status, 400);
   assert.equal((await call('PUT', `/api/devices/${id}/permissions/files.read`, { token: 'alice-token', body: { auto_max_level: 3 } })).status, 400);
   assert.equal((await call('POST', `/api/devices/${id}/tasks`, { token: 'alice-token', body: { kind: 'rm-everything' } })).status, 400);
-  assert.equal((await call('POST', `/api/device-tasks/${command.body.task.id}/approve`, { token: 'alice-token' })).status, 501);
+  const blocked = await call('POST', `/api/device-tasks/${command.body.task.id}/approve`, { token: 'alice-token', body: { action_hash: command.body.task.action_hash } });
+  assert.equal(blocked.status, 403, 'a command the safety check blocks can never be approved');
+  assert.equal(blocked.body.error, 'command_blocked');
+});
+
+async function commandTask(dev, command = 'git status', extra = {}) {
+  await call('PUT', `/api/devices/${dev.device_id}/permissions/terminal.run`, { token: 'alice-token', body: { enabled: true, auto_max_level: 1 } });
+  const made = await call('POST', `/api/devices/${dev.device_id}/tasks`, { token: 'alice-token', body: { kind: 'command', payload: { command, cwd: 'C:\\p', ...extra } } });
+  assert.equal(made.status, 201); assert.equal(made.body.task.status, 'awaiting_approval');
+  return made.body.task;
+}
+
+test('TEST approvals: approval is bound to the shown action, single-use, delivered only after approval', { skip }, async () => {
+  const dev = await pairDevice();
+  const task = await commandTask(dev);
+  assert.ok(task.approval_expires_at); assert.equal(task.command_check.blocked, false);
+
+  assert.equal((await call('POST', `/api/device-tasks/${task.id}/approve`, { token: 'alice-token', body: {} })).body.error, 'action_changed_or_missing_hash');
+  assert.equal((await call('POST', `/api/device-tasks/${task.id}/approve`, { token: 'alice-token', body: { action_hash: 'f'.repeat(64) } })).status, 409);
+  assert.equal((await call('POST', `/api/device-tasks/${task.id}/approve`, { token: 'bob-token', body: { action_hash: task.action_hash } })).status, 404, 'another account cannot approve it');
+  assert.equal((await call('GET', '/api/device/tasks/next', { token: dev.access_token })).body.task, null, 'not delivered before approval');
+
+  const ok = await call('POST', `/api/device-tasks/${task.id}/approve`, { token: 'alice-token', body: { action_hash: task.action_hash } });
+  assert.equal(ok.status, 200); assert.equal(ok.body.task.status, 'pending');
+  assert.equal((await call('POST', `/api/device-tasks/${task.id}/approve`, { token: 'alice-token', body: { action_hash: task.action_hash } })).status, 409, 'approval is single-use');
+  const next = await call('GET', '/api/device/tasks/next', { token: dev.access_token });
+  assert.equal(next.body.task.id, task.id);
+  assert.equal(next.body.task.action_hash, task.action_hash, 'the device receives the hash so it can verify the action itself');
+  const audit = await q(`SELECT action FROM public.zearn_device_audit WHERE task_id=$1 ORDER BY id`, [task.id]);
+  assert.ok(audit.rows.some((r) => r.action === 'task.approved'));
+});
+
+test('TEST approvals: reject, expiry, and switching the capability off all stop a command', { skip }, async () => {
+  const dev = await pairDevice();
+  const a = await commandTask(dev, 'npm test');
+  const rej = await call('POST', `/api/device-tasks/${a.id}/reject`, { token: 'alice-token' });
+  assert.equal(rej.status, 200); assert.equal(rej.body.task.status, 'cancelled');
+  assert.equal((await call('POST', `/api/device-tasks/${a.id}/approve`, { token: 'alice-token', body: { action_hash: a.action_hash } })).status, 409);
+
+  const b = await commandTask(dev, 'npm run build');
+  await q(`UPDATE public.zearn_device_tasks SET created_at = NOW() - interval '11 minutes' WHERE id=$1`, [b.id]);
+  const expired = await call('POST', `/api/device-tasks/${b.id}/approve`, { token: 'alice-token', body: { action_hash: b.action_hash } });
+  assert.equal(expired.status, 409, 'an approval that took too long is refused');
+  const view = await call('GET', `/api/device-tasks/${b.id}`, { token: 'alice-token' });
+  assert.equal(view.body.task.status, 'cancelled'); assert.equal(view.body.task.failure_reason, 'approval_expired');
+
+  const c = await commandTask(dev, 'node --version');
+  await call('PUT', `/api/devices/${dev.device_id}/permissions/terminal.run`, { token: 'alice-token', body: { enabled: false } });
+  const off = await call('POST', `/api/device-tasks/${c.id}/approve`, { token: 'alice-token', body: { action_hash: c.action_hash } });
+  assert.equal(off.status, 403); assert.equal(off.body.error, 'capability_not_granted');
+
+  await call('PUT', `/api/devices/${dev.device_id}/permissions/terminal.run`, { token: 'alice-token', body: { enabled: true, auto_max_level: 1 } });
+  const d = await commandTask(dev, 'git status');
+  await call('POST', `/api/devices/${dev.device_id}/revoke`, { token: 'alice-token' });
+  const after = await call('GET', `/api/device-tasks/${d.id}`, { token: 'alice-token' });
+  assert.equal(after.body.task.status, 'cancelled', 'revoking the device cancels commands waiting for approval');
 });
 
 test('TEST G: an unapproved command is never delivered to the device', { skip }, async () => {

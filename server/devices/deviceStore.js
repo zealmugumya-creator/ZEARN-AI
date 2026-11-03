@@ -17,9 +17,10 @@
 import { redactProjectRunText } from '../projectRunStore.js';
 import {
   ACTIVE_STATUSES, CAPABILITIES, EVENT_EFFECTS, EVENT_TYPES, LEASE_SECONDS,
-  MAX_EVENT_BYTES, MAX_EVENTS_PER_TASK, MAX_OPEN_TASKS_PER_DEVICE, OPEN_STATUSES,
+  APPROVAL_TTL_SECONDS, MAX_EVENT_BYTES, MAX_EVENTS_PER_TASK, MAX_OPEN_TASKS_PER_DEVICE, OPEN_STATUSES,
   PLATFORMS, computeActionHash, decide, isUuid, validateTaskRequest,
 } from './devicePolicy.js';
+import { checkCommand } from './commandPolicy.js';
 import {
   formatPairingCode, generatePairingCode, newRefreshSecret, normalizePairingCode,
   sha256Hex, verifyRefreshSecret,
@@ -287,6 +288,66 @@ export async function claimNextTask({ query, deviceId, ownerKey, leaseSeconds = 
     [deviceId, ownerKey, leaseSeconds],
   );
   return result.rows[0] || null;
+}
+
+/**
+ * Approvals are bound to the exact action (the hash of device + kind + payload the
+ * person saw), expire after APPROVAL_TTL_SECONDS, and need the capability to still
+ * be switched on. A command the classifier blocks can never be approved.
+ */
+export async function expireApprovals({ query, ownerKey = null }) {
+  const result = await query(
+    `UPDATE public.zearn_device_tasks SET status='cancelled', failure_reason='approval_expired', completed_at=NOW()
+     WHERE status='awaiting_approval' AND created_at < NOW() - make_interval(secs => $1::int)
+       AND ($2::text IS NULL OR owner_key=$2::text)
+     RETURNING id, owner_key, device_id`,
+    [APPROVAL_TTL_SECONDS, ownerKey],
+  );
+  for (const row of result.rows) await writeAudit({ query, ownerKey: row.owner_key, deviceId: row.device_id, taskId: row.id, action: 'task.approval_expired' });
+  return result.rows;
+}
+
+export async function approveTask({ query, ownerKey, taskId, actionHash }) {
+  if (!isUuid(taskId)) return { ok: false, notFound: true };
+  await expireApprovals({ query, ownerKey });
+  const task = (await query(
+    `SELECT t.id, t.device_id, t.kind, t.capability, t.payload, t.action_hash, t.status, d.status AS device_status
+     FROM public.zearn_device_tasks t JOIN public.zearn_devices d ON d.id=t.device_id
+     WHERE t.id=$1 AND t.owner_key=$2`, [taskId, ownerKey])).rows[0];
+  if (!task) return { ok: false, notFound: true };
+  if (task.status !== 'awaiting_approval') return { ok: false, error: `task_not_awaiting_approval`, status: task.status };
+  if (typeof actionHash !== 'string' || actionHash !== task.action_hash) return { ok: false, error: 'action_changed_or_missing_hash' };
+  if (task.device_status !== 'active') return { ok: false, error: 'device_not_active' };
+  if (task.kind === 'command') {
+    const check = checkCommand(task.payload?.command);
+    if (check.blocked) return { ok: false, error: 'command_blocked', reason: check.reason };
+  }
+  const permission = (await query('SELECT enabled FROM public.zearn_device_permissions WHERE device_id=$1 AND capability=$2', [task.device_id, task.capability])).rows[0];
+  if (!permission || permission.enabled !== true) return { ok: false, error: 'capability_not_granted' };
+  const updated = await query(
+    `UPDATE public.zearn_device_tasks SET status='pending'
+     WHERE id=$1 AND owner_key=$2 AND status='awaiting_approval' AND action_hash=$3 RETURNING ${TASK_COLUMNS}`,
+    [taskId, ownerKey, actionHash],
+  );
+  if (!updated.rows[0]) return { ok: false, error: 'task_not_awaiting_approval' };
+  await writeAudit({ query, ownerKey, deviceId: task.device_id, taskId, action: 'task.approved', detail: { kind: task.kind, action_hash: actionHash.slice(0, 16) } });
+  return { ok: true, task: updated.rows[0] };
+}
+
+export async function rejectTask({ query, ownerKey, taskId }) {
+  if (!isUuid(taskId)) return { ok: false, notFound: true };
+  const updated = await query(
+    `UPDATE public.zearn_device_tasks SET status='cancelled', failure_reason='rejected_by_user', completed_at=NOW()
+     WHERE id=$1 AND owner_key=$2 AND status='awaiting_approval' RETURNING ${TASK_COLUMNS}`,
+    [taskId, ownerKey],
+  );
+  if (updated.rows[0]) {
+    await writeAudit({ query, ownerKey, deviceId: updated.rows[0].device_id, taskId, action: 'task.rejected' });
+    return { ok: true, task: updated.rows[0] };
+  }
+  const existing = await query('SELECT status FROM public.zearn_device_tasks WHERE id=$1 AND owner_key=$2', [taskId, ownerKey]);
+  if (!existing.rows[0]) return { ok: false, notFound: true };
+  return { ok: false, error: 'task_not_awaiting_approval', status: existing.rows[0].status };
 }
 
 export async function listCancelRequests({ query, deviceId }) {

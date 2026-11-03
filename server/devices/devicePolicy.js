@@ -19,6 +19,7 @@ export const DEVICE_ONLINE_WINDOW_MS = 90_000;
 export const LEASE_SECONDS = 60;
 export const MAX_OPEN_TASKS_PER_DEVICE = 50;
 export const MAX_PAYLOAD_BYTES = 16 * 1024;
+export const APPROVAL_TTL_SECONDS = 10 * 60;
 export const MAX_EVENT_BYTES = 64 * 1024;
 export const MAX_EVENTS_PER_TASK = 5000;
 
@@ -37,7 +38,7 @@ export const CAPABILITIES = Object.freeze([
 export const TASK_KINDS = Object.freeze({
   'ping': { capability: 'device.ping', level: 1, implicit: true, retrySafe: true },
   'project.inspect': { capability: 'files.read', level: 1, retrySafe: true, requires: { path: 'string' } },
-  'command': { capability: 'terminal.run', level: 3, retrySafe: false, requires: { command: 'string' } },
+  'command': { capability: 'terminal.run', level: 3, retrySafe: false, requires: { command: 'string' }, optional: { cwd: 'string', timeout_seconds: 'number' } },
 });
 
 export const TASK_STATUSES = Object.freeze([
@@ -104,6 +105,13 @@ export function validateTaskRequest(kind, payload) {
     if (typeof value !== type || (type === 'string' && (value.length === 0 || value.length > 2000))) {
       return { ok: false, error: `payload_${field}_invalid` };
     }
+  }
+  for (const [field, type] of Object.entries(spec.optional || {})) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (typeof value !== type) return { ok: false, error: `payload_${field}_invalid` };
+    if (type === 'string' && (value.length === 0 || value.length > 2000)) return { ok: false, error: `payload_${field}_invalid` };
+    if (type === 'number' && !(value >= 1 && value <= 600)) return { ok: false, error: `payload_${field}_invalid` };
   }
   return { ok: true, spec, payload: body };
 }

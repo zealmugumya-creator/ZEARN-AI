@@ -6,13 +6,19 @@
 import { randomUUID } from 'node:crypto';
 import { redact } from './redact.js';
 import { inspectProject } from './inspect.js';
+import { runCommand as defaultRunCommand } from './commandRunner.js';
+import { resolveApproved } from './scope.js';
+import { checkCommand } from '../devices/commandPolicy.js';
+import { computeActionHash } from '../devices/devicePolicy.js';
 
-const SUPPORTED = new Set(['ping', 'project.inspect']);
+const SUPPORTED = new Set(['ping', 'project.inspect', 'command']);
 
-export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedFolders, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, inspect = inspectProject, waitSeconds = 20 }) {
+export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedFolders, getAllowCommands = async () => false, runCommand = defaultRunCommand, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, inspect = inspectProject, waitSeconds = 20 }) {
   let token = null; let tokenAt = 0; let stopped = false; let revoked = false;
   const seen = new Set();
   const running = new Map(); // taskId -> AbortController
+  const inflight = new Set(); // long-running command promises; polling for cancels continues while they run
+  const MAX_CONCURRENT_COMMANDS = 1;
 
   async function api(method, path, { auth, body } = {}) {
     const res = await fetchFn(`${base}${path}`, {
@@ -38,13 +44,45 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
     return res;
   }
 
+  async function executeCommand(task, ctl) {
+    const fail = (error) => send(task.id, 'failed', { error });
+    // Gate 1: the task must be exactly what the person approved (hash recomputed here, not trusted).
+    if (task.action_hash !== computeActionHash({ deviceId, kind: task.kind, payload: task.payload })) return fail('The task does not match what was approved, so it was not run.');
+    // Gate 2: this PC must have commands switched on locally.
+    if (!(await getAllowCommands())) return fail('Commands are switched off on this PC. Run: node scripts/companion.mjs commands on');
+    // Gate 3: local safety check, independent of the server.
+    const check = checkCommand(task.payload?.command);
+    if (check.blocked) return fail(check.reason);
+    // Gate 4: folder scope, resolved on this PC.
+    let cwd;
+    try { cwd = await resolveApproved(task.payload?.cwd, await getApprovedFolders()); } catch (error) { return fail(error.message); }
+    await send(task.id, 'started');
+    const pending = [];
+    let lastBeat = Date.now();
+    const beat = setInterval(() => { if (Date.now() - lastBeat > 15_000) { lastBeat = Date.now(); pending.push(send(task.id, 'heartbeat').catch(() => {})); } }, 5000);
+    let result;
+    try {
+      result = await runCommand({
+        command: task.payload.command, cwd, timeoutSeconds: task.payload.timeout_seconds, signal: ctl.signal,
+        onOutput: (chunk) => { lastBeat = Date.now(); pending.push(send(task.id, 'output', chunk).catch(() => {})); },
+      });
+    } finally { clearInterval(beat); }
+    await Promise.all(pending);
+    if (result.status === 'cancelled') return send(task.id, 'cancelled');
+    if (result.status === 'timeout') return send(task.id, 'failed', { error: 'Stopped: it ran longer than its time limit.', exit_code: result.exitCode, duration_ms: result.durationMs });
+    if (result.status === 'completed') return send(task.id, 'completed', { exit_code: 0, duration_ms: result.durationMs, summary: 'command finished' });
+    return send(task.id, 'failed', { error: result.error || `Command exited with code ${result.exitCode}.`, exit_code: result.exitCode, duration_ms: result.durationMs });
+  }
+
   async function execute(task) {
     const ctl = new AbortController(); running.set(task.id, ctl);
     try {
-      if (!SUPPORTED.has(task.kind) || Number(task.level) > 1) {
-        await send(task.id, 'failed', { error: `This companion only runs read-only tasks. "${task.kind}" was not run.` });
+      const allowed = SUPPORTED.has(task.kind) && (task.kind === 'command' ? Number(task.level) === 3 : Number(task.level) <= 1);
+      if (!allowed) {
+        await send(task.id, 'failed', { error: `This companion does not run "${task.kind}" at level ${task.level}. It was not run.` });
         return;
       }
+      if (task.kind === 'command') { await executeCommand(task, ctl); return; }
       await send(task.id, 'started');
       if (task.kind === 'ping') {
         await send(task.id, 'output', { stream: 'stdout', text: 'pong' });
@@ -61,7 +99,9 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
   }
 
   async function step() {
-    const res = await api('GET', `/api/device/tasks/next?wait=${waitSeconds}`, { auth: await ensureToken() });
+    // While a command is running, keep polling (so Cancel works) but do not take on more work.
+    const busy = inflight.size >= MAX_CONCURRENT_COMMANDS;
+    const res = await api('GET', `/api/device/tasks/next?wait=${waitSeconds}${busy ? '&claim=0' : ''}`, { auth: await ensureToken() });
     if (res.status === 403) { revoked = true; throw Object.assign(new Error('device_revoked'), { fatal: true }); }
     if (res.status === 401) { token = null; return; }
     if (res.status !== 200) throw new Error(`poll failed (${res.status})`);
@@ -74,7 +114,10 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
     if (!task || seen.has(task.id)) return;
     seen.add(task.id);
     log(`task ${task.id}: ${task.kind} (level ${task.level})`);
-    await execute(task);
+    if (task.kind === 'command') {
+      const job = execute(task).catch((error) => log(`task ${task.id} crashed: ${error.message}`)).finally(() => inflight.delete(job));
+      inflight.add(job);
+    } else await execute(task);
   }
 
   async function run() {
@@ -90,5 +133,5 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
     return { revoked };
   }
 
-  return { run, step, stop: () => { stopped = true; for (const c of running.values()) c.abort(); }, get revoked() { return revoked; } };
+  return { run, step, idle: () => Promise.all([...inflight]), stop: () => { stopped = true; for (const c of running.values()) c.abort(); }, get revoked() { return revoked; } };
 }

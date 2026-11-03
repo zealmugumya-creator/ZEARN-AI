@@ -114,10 +114,15 @@ test('device listings never expose the owner key or the refresh hash', async () 
   assert.equal(out.body.devices[0].online, true);
 });
 
-test('approval is an explicit 501 until Phase 3, never a silent success', async () => {
-  const { routes } = build({ sessions: { t: { uid: 'alice' } } });
-  const out = await run(routes, 'POST /api/device-tasks/:taskId/approve', { headers: { authorization: 'Bearer t' }, params: { taskId: DEVICE_ID } });
-  assert.equal(out.code, 501);
+test('approve and reject need an account login, and approval needs the action hash', async () => {
+  const { routes, calls } = build({ sessions: { t: { uid: 'alice' } } });
+  for (const key of ['POST /api/device-tasks/:taskId/approve', 'POST /api/device-tasks/:taskId/reject']) {
+    const out = await run(routes, key, { headers: {}, params: { taskId: DEVICE_ID }, body: {} });
+    assert.equal(out.code, 401, key);
+  }
+  assert.equal(calls.length, 0);
+  const none = await run(routes, 'POST /api/device-tasks/:taskId/approve', { headers: { authorization: 'Bearer t' }, params: { taskId: 'not-a-uuid' }, body: { action_hash: 'x' } });
+  assert.equal(none.code, 404);
 });
 
 test('companion routes require a valid device token and reject user-style credentials', async () => {

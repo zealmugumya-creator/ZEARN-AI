@@ -38,12 +38,12 @@ before(async () => {
 });
 after(async () => { if (skip) return; await new Promise((r) => server.close(r)); await pool.end(); });
 
-async function pairCompanion(folders) {
+async function pairCompanion(folders, { allowCommands = false } = {}) {
   const code = await call('POST', '/api/devices/pairing-codes', { token: 'zeal-token' });
   const paired = await call('POST', '/api/device/pair', { body: { code: code.body.code, name: 'E2E PC', platform: 'windows' } });
   assert.equal(paired.status, 201);
   await call('PUT', `/api/devices/${paired.body.device_id}/permissions/files.read`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
-  const companion = createCompanion({ base, deviceId: paired.body.device_id, getRefreshSecret: async () => paired.body.refresh_secret, getApprovedFolders: async () => folders, log() {}, waitSeconds: 0, sleep: async () => {} });
+  const companion = createCompanion({ base, deviceId: paired.body.device_id, getRefreshSecret: async () => paired.body.refresh_secret, getApprovedFolders: async () => folders, getAllowCommands: async () => allowCommands, log() {}, waitSeconds: 0, sleep: async () => {} });
   return { id: paired.body.device_id, companion };
 }
 const events = async (taskId) => (await call('GET', `/api/device-tasks/${taskId}`, { token: 'zeal-token' })).body;
@@ -87,4 +87,48 @@ test('E2E: revoking the device makes the companion stop, and an offline device s
   const result = await companion.run();
   assert.equal(result.revoked, true);
   assert.notEqual((await events(t.id)).task.status, 'succeeded');
+});
+
+test('E2E: an approved command really runs on the PC, streams output, and a failing one reports its exit code', { skip }, async () => {
+  const proj = await mkdtemp(path.join(tmpdir(), 'e2e-cmd-'));
+  await writeFile(path.join(proj, 'marker.txt'), 'x');
+  const { id, companion } = await pairCompanion([proj], { allowCommands: true });
+  await call('PUT', `/api/devices/${id}/permissions/terminal.run`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
+  const make = async (command) => (await call('POST', `/api/devices/${id}/tasks`, { token: 'zeal-token', body: { kind: 'command', payload: { command, cwd: proj } } })).body.task;
+  const good = await make(`node -e "console.log(require('fs').readdirSync('.').join(','))"`);
+  const bad = await make('node -e "console.error(\'boom\'); process.exit(7)"');
+  for (let i = 0; i < 2; i++) await companion.step();
+  assert.equal((await events(good.id)).task.status, 'awaiting_approval', 'nothing runs before approval');
+
+  for (const t of [good, bad]) assert.equal((await call('POST', `/api/device-tasks/${t.id}/approve`, { token: 'zeal-token', body: { action_hash: t.action_hash } })).status, 200);
+  for (let i = 0; i < 3; i++) { await companion.step(); await companion.idle(); }
+  const g = await events(good.id); const b = await events(bad.id);
+  assert.equal(g.task.status, 'succeeded'); assert.match(JSON.stringify(g.events), /marker\.txt/);
+  assert.equal(b.task.status, 'failed'); assert.equal(b.task.result.exit_code, 7); assert.match(JSON.stringify(b.events), /boom/);
+});
+
+test('E2E: commands switched off on the PC refuse an approved command', { skip }, async () => {
+  const proj = await mkdtemp(path.join(tmpdir(), 'e2e-off-'));
+  const { id, companion } = await pairCompanion([proj], { allowCommands: false });
+  await call('PUT', `/api/devices/${id}/permissions/terminal.run`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
+  const t = (await call('POST', `/api/devices/${id}/tasks`, { token: 'zeal-token', body: { kind: 'command', payload: { command: 'node --version', cwd: proj } } })).body.task;
+  await call('POST', `/api/device-tasks/${t.id}/approve`, { token: 'zeal-token', body: { action_hash: t.action_hash } });
+  await companion.step(); await companion.idle();
+  const r = await events(t.id);
+  assert.equal(r.task.status, 'failed'); assert.match(JSON.stringify(r.events), /switched off on this PC/);
+});
+
+test('E2E: cancelling a running approved command kills it', { skip }, async () => {
+  const proj = await mkdtemp(path.join(tmpdir(), 'e2e-kill-'));
+  const { id, companion } = await pairCompanion([proj], { allowCommands: true });
+  await call('PUT', `/api/devices/${id}/permissions/terminal.run`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
+  const t = (await call('POST', `/api/devices/${id}/tasks`, { token: 'zeal-token', body: { kind: 'command', payload: { command: 'node -e "setInterval(()=>{},1000)"', cwd: proj } } })).body.task;
+  await call('POST', `/api/device-tasks/${t.id}/approve`, { token: 'zeal-token', body: { action_hash: t.action_hash } });
+  await companion.step(); // starts the command and returns, still polling for cancels
+  for (let i = 0; i < 50 && (await events(t.id)).task.status !== 'running'; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal((await events(t.id)).task.status, 'running');
+  await call('POST', `/api/device-tasks/${t.id}/cancel`, { token: 'zeal-token' });
+  await companion.step(); // busy: polls for cancel only, and sees it
+  await companion.idle();
+  assert.equal((await events(t.id)).task.status, 'cancelled');
 });
