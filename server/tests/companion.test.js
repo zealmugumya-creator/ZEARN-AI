@@ -33,7 +33,7 @@ test('inspect lists items, package scripts, git state, and never reads .env cont
   const dir = await mkdtemp(path.join(tmpdir(), 'zi-'));
   await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'demo', scripts: { test: 'x', build: 'y' } }));
   await writeFile(path.join(dir, '.env'), 'SECRET=hunter2');
-  const git = async (args) => (args[0] === 'rev-parse' ? { ok: true, out: 'main\n' } : { ok: true, out: ' M a.js\n?? b.js\n' });
+  const git = async (args) => (args[0] === 'rev-parse' ? { ok: true, out: 'true\n' } : args[0] === 'branch' ? { ok: true, out: 'main\n' } : { ok: true, out: ' M a.js\n?? b.js\n' });
   const out = await inspectProject(dir, { approvedFolders: [dir], git });
   assert.match(out, /demo/); assert.match(out, /scripts: test, build/); assert.match(out, /git branch: main/); assert.match(out, /git changes: 2/);
   assert.match(out, /\.env.*sensitive/); assert.ok(!out.includes('hunter2'));

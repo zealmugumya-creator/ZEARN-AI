@@ -36,11 +36,12 @@ export async function inspectProject(targetPath, { approvedFolders, signal, git 
     if (scripts.length) lines.push(`  scripts: ${scripts.join(', ')}`);
   } catch { /* no package.json */ }
 
-  const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD'], dir, signal);
-  if (branch.ok) {
+  const inside = await git(['rev-parse', '--is-inside-work-tree'], dir, signal);
+  if (inside.ok && inside.out.trim() === 'true') {
+    const branch = await git(['branch', '--show-current'], dir, signal); // works before the first commit
     const status = await git(['status', '--short'], dir, signal);
     const changed = status.out.split('\n').filter(Boolean);
-    lines.push(`git branch: ${branch.out.trim()}`, `git changes: ${changed.length}`, ...changed.slice(0, 40).map((l) => `  ${l}`));
+    lines.push(`git branch: ${branch.out.trim() || '(detached or no commits yet)'}`, `git changes: ${changed.length}`, ...changed.slice(0, 40).map((l) => `  ${l}`));
   } else lines.push('git: not a repository (or git is not installed)');
 
   return redact(lines.join('\n')).slice(0, MAX_OUT);
