@@ -1,0 +1,25 @@
+# ZEARN Windows Companion (v0.1, read-only)
+
+A small Node program that runs on your PC, connects **outbound** to ZEARN, and does only safe read-only work you have approved. Needs Node 20+ (you already have it).
+
+## What it can do now
+- `ping` (proves the link works)
+- `project.inspect` on a folder **you approved on this PC**: lists items, shows `package.json` scripts, `git` branch and changed files. It never reads file contents except `package.json`, lists `.env`/key files by name only, and redacts secret-looking text before sending.
+
+## What it refuses
+Anything else, including `command` tasks (these need approval, which ships in a later phase) and any folder not on your approved list. The scope check is on the PC; the server's scope is advisory.
+
+## Setup (once, from the `server` folder)
+1. In ZEARN's Devices page, press **Pair a device** to get a one-time code.
+2. `node scripts/companion.mjs pair https://zearn-backend.onrender.com CODE`
+3. `node scripts/companion.mjs folders add C:\dev\ZEARN-AI`
+4. In ZEARN, grant this device **files.read** (Devices page).
+5. `node scripts/companion.mjs run` (leave the window open), or `node scripts/companion-install.mjs` to start at login.
+
+Your device secret is stored in `%USERPROFILE%\.zearn\companion.json`, encrypted with Windows DPAPI (only your Windows user on this PC can decrypt it). Revoking the device in ZEARN makes the companion stop.
+
+## Tested
+`tests/companion.test.js` (redaction, folder scope, symlink escape, secret store, runner) and `tests/companionE2E.integration.test.js` (real runner + real routes + real Postgres: ping, inspection of a real git repo, refused folder, command held for approval and never delivered, revoke stops the companion). Plus a manual run of the real CLI against the real routes. **Not yet run on Windows** (the DPAPI path is unit-tested with a fake runner only).
+
+## Limits
+Read-only tasks are short, so a cancel is noticed at the next poll (within seconds). No terminal, no file writes, no screen or input control yet.

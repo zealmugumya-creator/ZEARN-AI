@@ -1,0 +1,183 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>ZEARN Devices</title>
+<style>
+:root{--bg:#0b1220;--panel:#111b2e;--line:#243553;--ink:#e6eefb;--dim:#8ea3c4;--ok:#3ecf8e;--warn:#f5b84b;--bad:#ff6b6b;--a:#4aa8ff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:20px;margin:6px 0 2px}h2{font-size:15px;margin:0 0 8px;color:var(--dim);font-weight:600}
+.sub{color:var(--dim);font-size:13px;margin:0 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 14px}
+button{font:inherit;color:var(--ink);background:#16233b;border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--a);outline:none}
+button.danger{border-color:#6b2b2b;color:#ffb4b4}
+input{font:inherit;color:var(--ink);background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:200px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+.on{color:var(--ok);border-color:#1f6b4b}.off{color:var(--warn);border-color:#6b5320}.bad{color:var(--bad);border-color:#6b2b2b}
+code,pre{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:13px}
+pre{background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;max-height:260px;white-space:pre-wrap;margin:8px 0 0}
+.code{font-size:26px;letter-spacing:.2em;font-family:ui-monospace,Consolas,monospace}
+.msg{min-height:1.4em;font-size:13px;color:var(--dim)}.muted{color:var(--dim);font-size:13px}
+.task{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Devices</h1>
+  <p class="sub">Your PC does the work; this page is the remote control. Nothing runs on a PC unless you paired it, approved a folder on it, and granted the permission here.</p>
+  <div id="gate" class="card" hidden></div>
+
+  <section class="card" id="pair-card">
+    <h2>Pair a device</h2>
+    <div class="row"><button id="pair-btn" type="button">Pair a new device</button><span class="msg" id="pair-msg"></span></div>
+    <div id="pair-out" hidden>
+      <p class="muted">One-time code (valid 10 minutes). On your PC, in the <code>server</code> folder, run:</p>
+      <div class="code" id="pair-code"></div>
+      <pre id="pair-cmd"></pre>
+    </div>
+  </section>
+
+  <div class="row" style="margin:0 0 10px"><button id="refresh-btn" type="button">Refresh</button></div>
+  <div id="devices"></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const API = 'https://zearn-backend.onrender.com';
+  const $ = (id) => document.getElementById(id);
+  const tok = () => { try { return localStorage.getItem('z_token') || ''; } catch { return ''; } };
+  const timers = new Map();
+
+  async function api(method, path, body) {
+    const res = await fetch(API + path, {
+      method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok() },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    let json = null; try { json = await res.json(); } catch { /* empty */ }
+    return { status: res.status, body: json || {} };
+  }
+  function el(tag, props = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid) n.append(kid);
+    return n;
+  }
+  const ago = (iso) => {
+    if (!iso) return 'never';
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+  };
+  const STATUS = {
+    waiting_for_device: ['Waiting for the PC (it is offline)', 'off'], pending: ['Queued', 'off'], claimed: ['Picked up', 'on'],
+    running: ['Running', 'on'], succeeded: ['Done', 'on'], failed: ['Failed', 'bad'], cancelled: ['Cancelled', 'off'],
+    cancel_requested: ['Cancelling', 'off'], awaiting_approval: ['Needs your approval (not available yet)', 'bad'],
+  };
+
+  function showGate(text) { const g = $('gate'); g.hidden = false; g.textContent = text; $('pair-card').hidden = true; $('devices').replaceChildren(); }
+
+  async function loadDevices() {
+    if (!tok()) return showGate('Sign in to ZEARN first (use the main app), then reopen this page.');
+    const res = await api('GET', '/api/devices');
+    if (res.status === 404) return showGate('Device support is not switched on for this ZEARN server yet. (An admin has to turn it on in the server settings.)');
+    if (res.status === 401) return showGate('Please sign in with your ZEARN account. Guests cannot use devices.');
+    if (res.status !== 200) return showGate('Could not load devices right now. Try again in a moment.');
+    $('gate').hidden = true; $('pair-card').hidden = false;
+    const list = res.body.devices || [];
+    const box = $('devices'); box.replaceChildren();
+    if (!list.length) box.append(el('p', { class: 'muted', text: 'No devices yet. Pair one above.' }));
+    for (const d of list) box.append(deviceCard(d));
+  }
+
+  function deviceCard(d) {
+    const revoked = d.status !== 'active';
+    const msg = el('div', { class: 'msg' });
+    const out = el('div');
+    const card = el('section', { class: 'card' });
+    const head = el('div', { class: 'row' },
+      el('strong', { class: 'grow', text: d.name || 'Device' }),
+      el('span', { class: 'pill ' + (revoked ? 'bad' : d.online ? 'on' : 'off'), text: revoked ? 'revoked' : d.online ? 'online' : 'offline' }));
+    const meta = el('div', { class: 'muted', text: `${d.platform || 'device'} · last seen ${ago(d.last_seen_at)}` });
+    card.append(head, meta);
+    if (revoked) return (card.append(el('p', { class: 'muted', text: 'This device was revoked and can no longer connect.' })), card);
+
+    const folder = el('input', { type: 'text', placeholder: 'Folder on that PC, e.g. C:\\dev\\ZEARN-AI', 'aria-label': 'Folder to inspect' });
+    const send = async (kind, payload) => {
+      msg.textContent = 'Sending…';
+      const r = await api('POST', `/api/devices/${d.id}/tasks`, { kind, payload });
+      if (r.status === 403) { msg.textContent = 'Not allowed yet: turn on “Allow reading files” first.'; return; }
+      if (r.status !== 201) { msg.textContent = `Could not queue it (${r.body.error || r.status}).`; return; }
+      msg.textContent = '';
+      watch(r.body.task.id, out);
+    };
+    card.append(
+      el('div', { class: 'row', style: 'margin-top:10px' },
+        el('button', { type: 'button', text: 'Allow reading files', onclick: async () => {
+          const r = await api('PUT', `/api/devices/${d.id}/permissions/files.read`, { enabled: true, auto_max_level: 1 });
+          msg.textContent = r.status === 200 ? 'Reading files is allowed for this device (read-only).' : 'Could not change it.';
+        } }),
+        el('button', { type: 'button', text: 'Ping', onclick: () => send('ping') })),
+      el('div', { class: 'row', style: 'margin-top:8px' }, el('div', { class: 'grow' }, folder),
+        el('button', { type: 'button', text: 'Inspect folder', onclick: () => folder.value.trim() ? send('project.inspect', { path: folder.value.trim() }) : (msg.textContent = 'Type the folder first.') })),
+      el('p', { class: 'muted', text: 'The PC only opens folders you approved on the PC itself, and only reads them.' }),
+      msg, out,
+      el('div', { class: 'row', style: 'margin-top:10px' },
+        el('button', { type: 'button', class: 'danger', text: 'Revoke this device', onclick: async () => {
+          if (!confirm('Revoke this device? It will stop working immediately.')) return;
+          const r = await api('POST', `/api/devices/${d.id}/revoke`);
+          msg.textContent = r.status === 200 ? 'Revoked.' : 'Could not revoke.'; loadDevices();
+        } })));
+    return card;
+  }
+
+  function watch(taskId, host) {
+    const block = el('div', { class: 'task' });
+    const status = el('span', { class: 'pill off', text: 'Queued' });
+    const cancel = el('button', { type: 'button', text: 'Cancel', onclick: () => api('POST', `/api/device-tasks/${taskId}/cancel`) });
+    const outEl = el('pre', { text: '(waiting for output)' });
+    block.append(el('div', { class: 'row' }, el('strong', { text: 'Task' }), status, cancel), outEl);
+    host.prepend(block);
+    let after = '';
+    let text = '';
+    const tick = async () => {
+      const query = after ? `?after=${encodeURIComponent(after)}` : '';
+      const r = await api('GET', `/api/device-tasks/${taskId}${query}`);
+      if (r.status !== 200) { status.textContent = 'Lost contact with the server'; status.className = 'pill bad'; return; }
+      const t = r.body.task; const [label, cls] = STATUS[t.display_status] || [t.display_status, 'off'];
+      status.textContent = label; status.className = 'pill ' + cls;
+      for (const e of r.body.events || []) {
+        after = e.id;
+        if (e.type === 'output') text += (e.data && e.data.text ? e.data.text : '') + '\n';
+        if (e.type === 'failed') text += 'FAILED: ' + ((e.data && e.data.error) || 'unknown') + '\n';
+      }
+      if (text) outEl.textContent = text;
+      if (['succeeded', 'failed', 'cancelled'].includes(t.status)) { cancel.disabled = true; if (!text) outEl.textContent = '(no output)'; return; }
+      timers.set(taskId, setTimeout(tick, 2000));
+    };
+    tick();
+  }
+
+  $('pair-btn').addEventListener('click', async () => {
+    $('pair-msg').textContent = 'Getting a code…';
+    const r = await api('POST', '/api/devices/pairing-codes');
+    if (r.status !== 201) { $('pair-msg').textContent = r.status === 429 ? 'Too many active codes; use one you already have or wait.' : 'Could not create a code.'; return; }
+    $('pair-msg').textContent = '';
+    $('pair-out').hidden = false;
+    $('pair-code').textContent = r.body.code;
+    $('pair-cmd').textContent = `node scripts/companion.mjs pair ${API} ${r.body.code}\nnode scripts/companion.mjs folders add C:\\dev\\ZEARN-AI\nnode scripts/companion.mjs run`;
+  });
+
+  $('refresh-btn').addEventListener('click', loadDevices);
+  loadDevices();
+})();
+</script>
+</body>
+</html>
