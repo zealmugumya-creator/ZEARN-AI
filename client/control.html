@@ -1,0 +1,210 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>ZEARN Control Center</title>
+<style>
+:root{--bg:#0b1220;--panel:#111b2e;--line:#243553;--ink:#e6eefb;--dim:#8ea3c4;--ok:#3ecf8e;--warn:#f5b84b;--bad:#ff6b6b;--a:#4aa8ff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:20px;margin:6px 0 2px}h2{font-size:15px;margin:0 0 8px;color:var(--dim);font-weight:600}
+.sub{color:var(--dim);font-size:13px;margin:0 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 14px}
+button,select{font:inherit;color:var(--ink);background:#16233b;border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--a);outline:none}
+button[aria-selected=true]{border-color:var(--a);background:#1b3153}
+input,textarea{font:inherit;color:var(--ink);background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:200px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+.on{color:var(--ok);border-color:#1f6b4b}.off{color:var(--warn);border-color:#6b5320}.bad{color:var(--bad);border-color:#6b2b2b}
+.kv{display:grid;grid-template-columns:minmax(120px,230px) 1fr;gap:2px 12px;font-size:13px}
+.kv dt{color:var(--dim);word-break:break-word}.kv dd{margin:0;word-break:break-word;font-family:ui-monospace,Consolas,monospace}
+.msg{min-height:1.4em;font-size:13px;color:var(--dim)}.muted{color:var(--dim);font-size:13px}
+ul.plain{margin:0;padding-left:18px;font-size:13px}
+a.b{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;display:inline-flex;align-items:center;background:#16233b}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between">
+    <div><h1>ZEARN Control Center</h1><p class="sub">Health, brain, server, security, alerts and devices in one place.</p></div>
+    <span class="pill off" id="health-pill" role="status">checking…</span>
+  </div>
+
+  <section class="card" aria-label="Admin access">
+    <h2>Admin access</h2>
+    <div class="row">
+      <div class="grow"><input id="token" type="password" autocomplete="off" placeholder="Admin token (needed for the Server, Security and Alerts tabs)" aria-label="Admin token"></div>
+      <button id="use" type="button">Use</button>
+      <button id="forget" type="button">Forget</button>
+    </div>
+    <p class="muted" id="token-state" role="status" style="margin:8px 0 0">No admin token in this tab. Overview, Brain and Devices work without one.</p>
+    <p class="muted" style="margin:4px 0 0">The token stays in this browser tab only and is sent only to the ZEARN server. Never paste it into a chat.</p>
+  </section>
+
+  <div class="row" role="tablist" aria-label="Control Center sections" id="tabs" style="margin-bottom:12px">
+    <button role="tab" type="button" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" type="button" data-tab="brain" aria-selected="false">Brain</button>
+    <button role="tab" type="button" data-tab="server" aria-selected="false">Server and security</button>
+    <button role="tab" type="button" data-tab="alerts" aria-selected="false">Alerts</button>
+    <button role="tab" type="button" data-tab="devices" aria-selected="false">Devices</button>
+  </div>
+
+  <section id="tab-overview" role="tabpanel">
+    <div class="card"><h2>Server health</h2><dl class="kv" id="health"></dl><p class="msg" id="health-msg"></p></div>
+    <div class="card"><h2>AI providers</h2><div class="row" id="providers"></div><p class="msg" id="providers-msg"></p></div>
+    <div class="card"><h2>Knowledge</h2><dl class="kv" id="knowledge"></dl><p class="msg" id="knowledge-msg"></p></div>
+    <div class="card"><h2>What ZEARN has been thinking about</h2><ul class="plain" id="thoughts"></ul><p class="msg" id="thoughts-msg"></p></div>
+  </section>
+
+  <section id="tab-brain" role="tabpanel" hidden>
+    <div class="card"><h2>Brain and learning</h2><ul class="plain" id="brain-lines"></ul><p class="msg" id="brain-msg"></p></div>
+    <div class="card"><h2>Brain details</h2><dl class="kv" id="brain-rows"></dl></div>
+  </section>
+
+  <section id="tab-server" role="tabpanel" hidden>
+    <div class="card"><h2>Server metrics (admin)</h2><dl class="kv" id="metrics"></dl><p class="msg" id="metrics-msg"></p></div>
+    <div class="card"><h2>Usage analytics (admin)</h2><dl class="kv" id="analytics"></dl><p class="msg" id="analytics-msg"></p></div>
+    <div class="card"><h2>Security summary (admin)</h2><dl class="kv" id="security"></dl><p class="msg" id="security-msg"></p></div>
+    <div class="card"><h2>Network map (admin)</h2><dl class="kv" id="network"></dl><p class="msg" id="network-msg"></p></div>
+  </section>
+
+  <section id="tab-alerts" role="tabpanel" hidden>
+    <div class="card">
+      <h2>WhatsApp alerts</h2>
+      <p class="muted" style="margin-top:0">ZEARN sends alerts through CallMeBot. To get a key: send "I allow callmebot to send me messages" to the CallMeBot WhatsApp number (see callmebot.com), and it replies with your API key.</p>
+      <div class="row"><div class="grow"><input id="wa-phone" type="text" inputmode="tel" autocomplete="off" placeholder="Your number with country code, e.g. +256700000000" aria-label="WhatsApp number"></div></div>
+      <div class="row" style="margin-top:8px"><div class="grow"><input id="wa-key" type="password" autocomplete="off" placeholder="CallMeBot API key (leave empty to use the one saved on the server)" aria-label="CallMeBot API key"></div></div>
+      <div class="row" style="margin-top:8px"><div class="grow"><input id="wa-msg" type="text" value="ZEARN test alert: this is a test message." aria-label="Message"></div><button id="wa-send" type="button">Send test alert</button></div>
+      <p class="msg" id="wa-state" role="status"></p>
+      <p class="muted">A test message proves the number and key work. This page does not store the key. To make alerts permanent, add <code>CALLMEBOT_APIKEY</code> and <code>ALERT_PHONE</code> in Render, then save and redeploy.</p>
+    </div>
+  </section>
+
+  <section id="tab-devices" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Your paired computers</h2>
+      <ul class="plain" id="device-list"></ul><p class="msg" id="devices-msg"></p>
+      <div class="row" style="margin-top:8px"><a class="b" href="devices.html">Open Devices (pair, approve commands)</a><a class="b" href="ultron.html">Open Ultron</a><a class="b" href="orb.html">Open the orb</a></div>
+    </div>
+  </section>
+</main>
+<script type="module">
+import { API_BASE, adminHeaders, explainFailure, toRows, normalizePhone, thoughtLines, brainSummary } from './control/lib.js';
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } },
+  set(k, v) { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch { /* blocked */ } },
+};
+const local = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+
+function sessionHeaders() {
+  const h = {}; const t = local('z_token'), s = local('z_sid');
+  if (t) h.Authorization = `Bearer ${t}`;
+  if (/^g_[a-f0-9]{48}$/.test(s)) h['x-session-id'] = s;
+  return h;
+}
+async function call(path, { admin = false, method = 'GET', body } = {}) {
+  const headers = { ...(body ? { 'Content-Type': 'application/json' } : {}), ...sessionHeaders(), ...(admin ? adminHeaders(store.get('zearn_admin_token')) : {}) };
+  try {
+    const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+    let json = null; try { json = await res.json(); } catch { /* not JSON */ }
+    return { status: res.status, ok: res.ok, body: json };
+  } catch { return { status: 0, ok: false, body: null }; }
+}
+function fill(dl, rows) {
+  dl.replaceChildren();
+  for (const [k, v] of rows) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); }
+}
+function fillList(ul, items) { ul.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; })); }
+function pill(text, cls) { const s = document.createElement('span'); s.className = `pill ${cls}`; s.textContent = text; return s; }
+
+/* A panel loader: shows the rows on success, an honest reason on failure. */
+async function loadRows(path, dlId, msgId, { admin = false } = {}) {
+  const dl = $(dlId), msg = $(msgId);
+  if (admin && !store.get('zearn_admin_token')) { dl.replaceChildren(); msg.textContent = 'Enter the admin token above and press Use.'; return null; }
+  msg.textContent = 'Loading…';
+  const r = await call(path, { admin });
+  if (!r.ok) { dl.replaceChildren(); msg.textContent = explainFailure(r.status, { admin }); return null; }
+  fill(dl, toRows(r.body)); msg.textContent = ''; return r.body;
+}
+
+const loaders = {
+  async overview() {
+    const h = await loadRows('/health', 'health', 'health-msg');
+    const hp = $('health-pill');
+    if (h) { hp.textContent = h.status === 'healthy' ? 'healthy' : (h.status || 'degraded'); hp.className = `pill ${h.status === 'healthy' ? 'on' : 'off'}`; }
+    else { hp.textContent = 'unreachable'; hp.className = 'pill bad'; }
+    const p = await call('/api/providers'); const box = $('providers');
+    if (p.ok && Array.isArray(p.body)) { box.replaceChildren(...p.body.map((x) => pill(`${x.name}: ${x.configured ? x.status : 'not set up'}`, x.status === 'ready' ? 'on' : 'off'))); $('providers-msg').textContent = ''; }
+    else { box.replaceChildren(); $('providers-msg').textContent = explainFailure(p.status); }
+    await loadRows('/api/knowledge/stats', 'knowledge', 'knowledge-msg');
+    const t = await call('/api/thoughts');
+    if (t.ok) { const lines = thoughtLines(t.body); fillList($('thoughts'), lines.length ? lines : ['No thoughts recorded yet.']); $('thoughts-msg').textContent = ''; }
+    else { fillList($('thoughts'), []); $('thoughts-msg').textContent = explainFailure(t.status); }
+  },
+  async brain() {
+    $('brain-msg').textContent = 'Loading…';
+    const [s, f, o] = await Promise.all([call('/api/brain/status'), call('/api/brain/self'), call('/api/brain/outcomes')]);
+    const failed = [s, f, o].find((x) => !x.ok);
+    $('brain-msg').textContent = failed && !s.ok ? explainFailure(s.status) : '';
+    fillList($('brain-lines'), brainSummary({ status: s.ok ? s.body : null, self: f.ok ? f.body : null, outcomes: o.ok ? o.body : null }));
+    fill($('brain-rows'), [...(s.ok ? toRows(s.body, { prefix: 'status' }) : []), ...(o.ok ? toRows({ enabled: o.body.enabled, saved: Array.isArray(o.body.outcomes) ? o.body.outcomes.length : 0, reason: o.body.reason }, { prefix: 'saved learning' }) : [])]);
+  },
+  async server() {
+    await Promise.all([
+      loadRows('/api/system/metrics', 'metrics', 'metrics-msg', { admin: true }),
+      loadRows('/api/analytics/dashboard', 'analytics', 'analytics-msg', { admin: true }),
+      loadRows('/api/security/summary', 'security', 'security-msg', { admin: true }),
+      loadRows('/api/network/topology', 'network', 'network-msg', { admin: true }),
+    ]);
+  },
+  async alerts() { /* nothing to load: the form sends on demand */ },
+  async devices() {
+    const r = await call('/api/devices');
+    if (!r.ok) { fillList($('device-list'), []); $('devices-msg').textContent = explainFailure(r.status); return; }
+    const list = (r.body.devices || []).map((d) => `${d.name} — ${d.status}${d.status === 'active' ? (d.online ? ', online' : ', offline') : ''}`);
+    fillList($('device-list'), list.length ? list : ['No computer paired yet.']); $('devices-msg').textContent = '';
+  },
+};
+
+let current = 'overview';
+async function show(name) {
+  current = name;
+  for (const b of document.querySelectorAll('#tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const id of ['overview', 'brain', 'server', 'alerts', 'devices']) $(`tab-${id}`).hidden = id !== name;
+  await loaders[name]();
+}
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
+
+function paintToken() {
+  $('token-state').textContent = store.get('zearn_admin_token') ? 'Admin token is set for this tab.' : 'No admin token in this tab. Overview, Brain and Devices work without one.';
+}
+$('use').addEventListener('click', () => { const v = $('token').value.trim(); if (!v) return; store.set('zearn_admin_token', v); $('token').value = ''; paintToken(); show(current); });
+$('forget').addEventListener('click', () => { store.set('zearn_admin_token', ''); $('token').value = ''; paintToken(); show(current); });
+
+$('wa-send').addEventListener('click', async () => {
+  const state = $('wa-state'); const phone = normalizePhone($('wa-phone').value);
+  if (!store.get('zearn_admin_token')) { state.textContent = 'Enter the admin token above and press Use first.'; return; }
+  if (!phone) { state.textContent = 'Type your number with the country code, for example +256700000000.'; return; }
+  const message = $('wa-msg').value.trim() || 'ZEARN test alert';
+  const apiKey = $('wa-key').value.trim();
+  state.textContent = 'Sending…';
+  const r = await call('/api/alerts/whatsapp', { admin: true, method: 'POST', body: { phone, message, ...(apiKey ? { apiKey } : {}) } });
+  if (r.status === 400) state.textContent = 'No key to send with. Type your CallMeBot key here, or add CALLMEBOT_APIKEY and ALERT_PHONE in Render.';
+  else if (!r.ok) state.textContent = explainFailure(r.status, { admin: true });
+  else state.textContent = r.body?.sent ? 'CallMeBot accepted the message. Check your WhatsApp. If nothing arrives, the number or key is wrong.' : `CallMeBot did not accept it: ${String(r.body?.response || 'no reason given').slice(0, 160)}`;
+  $('wa-key').value = '';
+});
+
+paintToken();
+show('overview');
+setInterval(() => { if (!document.hidden && current === 'overview') loaders.overview(); }, 30000);
+</script>
+</body>
+</html>
