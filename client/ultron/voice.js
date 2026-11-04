@@ -12,6 +12,7 @@
  */
 
 import { parsePhoneCommand, summarisePhoneResult, isDangerousAction } from './phone.js';
+import { parsePcCommand, summarisePcResult } from './pc.js';
 
 export const WAKE_WORDS = Object.freeze(['ultron', 'zearn', 'zern', 'zearn', 'zurn']);
 const FILLER = /^(?:hey|hi|ok|okay|yo)[\s,]+/i;
@@ -29,7 +30,7 @@ const BRAIN_VERBS = /^(?:build|create|make|develop|generate|fix|debug|refactor|i
 const CODE_NOUNS = /\b(app|application|website|site|page|component|api|endpoint|function|class|module|script|bug|error|tests?|build|project|repo|code|feature|server|database|form|cart)\b/i;
 
 /** Classify a command (wake word already stripped). */
-export function classifyIntent(text) {
+export function classifyIntent(text, { defaultFolder = '' } = {}) {
   const t = String(text ?? '').trim().toLowerCase().replace(/[.!?,]+$/g, '');
   if (!t) return { intent: 'empty' };
   if (/^(?:stop|be quiet|quiet|shut up|silence|enough|cancel that)$/.test(t)) return { intent: 'stop' };
@@ -38,6 +39,8 @@ export function classifyIntent(text) {
   if (/^(?:deny|no|nope|never ?mind|don'?t|abort|cancel)$/.test(t)) return { intent: 'deny' };
   const phone = parsePhoneCommand(String(text));
   if (phone) return { intent: 'phone', phone };
+  const pc = parsePcCommand(String(text), { defaultFolder });
+  if (pc) return { intent: 'pc', pc };
   if (SELF_CODE.test(t) || (BRAIN_VERBS.test(t) && CODE_NOUNS.test(t.replace(BRAIN_VERBS, '')))) return { intent: 'brain', task: String(text).trim() };
   return { intent: 'chat' };
 }
@@ -106,7 +109,7 @@ export function createConfirmGate({ ttlMs = 20000 } = {}) {
 }
 
 export function createVoiceSession({
-  recognition, synth, makeUtterance, send, runBrain, phone: phoneClient = null, onPhoneImage = () => {}, onLock = () => {}, onTranscript = () => {}, onState = () => {},
+  recognition, synth, makeUtterance, send, runBrain, phone: phoneClient = null, pc: pcClient = null, getDefaultFolder = () => '', onPcOutput = () => {}, onPcApproval = () => {}, onPhoneImage = () => {}, onLock = () => {}, onTranscript = () => {}, onState = () => {},
   onPending = () => {}, now = () => Date.now(), followUpMs = 8000, maxCommandChars = 1000,
 }) {
   const gate = createConfirmGate();
@@ -133,7 +136,7 @@ export function createVoiceSession({
     if (!addressed && !inFollowUp) return;               // not for us
     const command = text.slice(0, maxCommandChars);
     awakeUntil = t + followUpMs;
-    const { intent, task, phone } = classifyIntent(command);
+    const { intent, task, phone, pc } = classifyIntent(command, { defaultFolder: getDefaultFolder() });
     if (intent === 'empty') { say('Yes?'); return; }
     onTranscript('you', command);
     if (intent === 'stop') { synth.cancel(); setState('listening'); return; }
@@ -143,6 +146,7 @@ export function createVoiceSession({
       if (gate.cancel()) { onPending(null); say('Cancelled.'); } return;
     }
     if (intent === 'phone') { await handlePhone(phone, t); return; }
+    if (intent === 'pc') { await handlePc(pc); return; }
     if (intent === 'confirm' && phonePending) {
       const item = phonePending; phonePending = null; onPending(null);
       await guarded(async () => { const r = await phoneClient.approve(item.id); say(summarisePhoneResult(item.action, r.result)); showImage(item.action, r.result); });
@@ -160,6 +164,36 @@ export function createVoiceSession({
       return;
     }
     await guarded(async () => say(await send(command)));
+  }
+  /**
+   * PC tasks. Read-only ones run and report. A command is only REQUESTED: it waits for an on-screen Approve
+   * button (never speech), and the result is spoken whenever the PC reports it.
+   */
+  async function handlePc(cmd) {
+    if (cmd.error) { say(cmd.error); return; }
+    if (!pcClient) { say('PC control is not available here. Open the Devices page to pair your PC.'); return; }
+    await guarded(async () => {
+      const device = await pcClient.pickDevice();
+      if (!device.online && cmd.action !== 'status') say(`${device.name} looks offline. I will queue it, and it runs when the PC comes back.`);
+      const kind = cmd.action === 'status' ? 'ping' : cmd.action === 'inspect' ? 'project.inspect' : 'command';
+      const payload = cmd.action === 'inspect' ? { path: cmd.path } : cmd.action === 'command' ? { command: cmd.command, cwd: cmd.path } : undefined;
+      const made = await pcClient.request(device, kind, payload);
+      const finish = async (limit) => {
+        const res = await pcClient.watch(made.task.id, { timeoutMs: limit });
+        if (cmd.action !== 'status' && res.output) onPcOutput(res.output);
+        say(summarisePcResult(cmd.action, res));
+      };
+      if (made.approvalRequired) {
+        onPcApproval();
+        say(`I asked ${device.name} to ${cmd.label}. It will not run until you press Approve in the PC panel.`);
+        pcClient.watch(made.task.id, { timeoutMs: 10 * 60 * 1000 }).then((res) => {
+          if (res.output) onPcOutput(res.output);
+          say(summarisePcResult(cmd.action, res));
+        }).catch(() => {});
+        return;
+      }
+      await finish(cmd.action === 'status' ? 20000 : 60000);
+    });
   }
   const showImage = (action, result) => { if (action === 'screenshot' && result?.base64) onPhoneImage(result.base64); };
   async function handlePhone(cmd, t) {

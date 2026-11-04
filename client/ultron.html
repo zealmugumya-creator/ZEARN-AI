@@ -72,6 +72,18 @@ body.unlocked .hud{opacity:1;pointer-events:auto}
       <div id="pstate" role="status" style="color:var(--dim);margin-top:6px;font-size:12px">not connected. Say "Zearn, what is my phone battery" once connected.</div>
       <img id="phoneshot" alt="Latest phone screenshot" hidden style="margin-top:8px;max-height:260px;border:1px solid var(--a)">
     </section>
+    <section class="panel" style="grid-column:1/-1"><h2>PC</h2>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px">
+        <input id="pcfolder" type="text" autocomplete="off" placeholder="default folder on your PC, e.g. C:\\dev\\ZEARN-AI" aria-label="Default folder on your PC" style="flex:1;min-width:200px;background:#000;color:inherit;border:1px solid var(--a);padding:6px">
+      </div>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px;margin-top:8px">
+        <input id="ask" type="text" autocomplete="off" placeholder='Type a command, e.g. "run the tests on my PC"' aria-label="Type a command for Ultron" style="flex:1;min-width:200px;background:#000;color:inherit;border:1px solid var(--a);padding:6px">
+        <button id="asksend" type="button">SEND</button>
+      </div>
+      <div id="pcapprovals" style="margin-top:8px"></div>
+      <pre id="pcout" hidden style="margin-top:8px;max-height:200px;overflow:auto;white-space:pre-wrap"></pre>
+      <div style="color:var(--dim);margin-top:6px;font-size:12px">Commands never run until you press Approve here (or on the Devices page). Speech cannot approve them.</div>
+    </section>
     <section class="panel"><h2>GO TO</h2>
       <div class="row" style="justify-content:flex-start">
         <a class="btn" href="index.html">WORKSPACE</a><a class="btn" href="zearn-voice.html">VOICE</a><a class="btn" href="zearn-monitor.html">MONITOR</a><a class="btn" href="devices.html">DEVICES</a>
