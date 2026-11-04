@@ -52,3 +52,17 @@ Run once from the `server` folder:
 node scripts/phone-helper-install.mjs --serial <phone address> --origin https://zearn-frontend.pages.dev --dangerous
 ```
 It saves settings (and a token that stays the same) in `%USERPROFILE%\.zearn\phone-helper.json` and adds a Startup entry that opens the helper in a console window at every login (the window is needed to type the approval code for dangerous actions). The token is printed once; paste it into the phone box once. Options: `--no-dangerous`, `--rotate-token`, `--uninstall`. If wireless debugging gives the phone a new address, re-run with the new `--serial`.
+
+## Phone through ZEARN (relay, no localhost needed)
+
+The browser (or the installed app) can no longer be blocked from reaching `127.0.0.1:8765`, because the request now goes: Ultron → ZEARN server → your PC's companion → phone (over ADB). The companion connects OUT to ZEARN, so nothing is exposed.
+
+Set up once:
+1. The companion is paired and running (see ZEARN_WINDOWS_COMPANION.md) and the phone helper is installed (`phone-helper-install.mjs --serial ...`), so the PC knows the phone's address.
+2. On the Devices page press "Allow phone (via this PC)".
+3. On the PC: `node scripts/companion.mjs phone on`.
+4. In Ultron's PHONE panel leave Connection on "Via ZEARN" and press Connect.
+
+What goes through ZEARN: battery, device info, foreground app (read-only, automatic) and notifications, tap, swipe, key, type text, open app, dial (each waits for your approval, bound to that exact action, expires in 10 minutes).
+What does NOT: SMS, calls, install, uninstall, shell, reboot, factory reset and screenshots. Those need the direct helper (SMS/calls etc. require the code typed on the PC console; screenshots are too large to relay). Choose "Direct" in the Connection box for them.
+Phone control via ZEARN is off until `companion.mjs phone on`, and the money/password-app protections still apply on the PC.

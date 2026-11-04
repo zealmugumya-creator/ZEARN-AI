@@ -38,12 +38,12 @@ before(async () => {
 });
 after(async () => { if (skip) return; await new Promise((r) => server.close(r)); await pool.end(); });
 
-async function pairCompanion(folders, { allowCommands = false } = {}) {
+async function pairCompanion(folders, { allowCommands = false, allowPhone = false, controller = null } = {}) {
   const code = await call('POST', '/api/devices/pairing-codes', { token: 'zeal-token' });
   const paired = await call('POST', '/api/device/pair', { body: { code: code.body.code, name: 'E2E PC', platform: 'windows' } });
   assert.equal(paired.status, 201);
   await call('PUT', `/api/devices/${paired.body.device_id}/permissions/files.read`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
-  const companion = createCompanion({ base, deviceId: paired.body.device_id, getRefreshSecret: async () => paired.body.refresh_secret, getApprovedFolders: async () => folders, getAllowCommands: async () => allowCommands, log() {}, waitSeconds: 0, sleep: async () => {} });
+  const companion = createCompanion({ base, deviceId: paired.body.device_id, getRefreshSecret: async () => paired.body.refresh_secret, getApprovedFolders: async () => folders, getAllowCommands: async () => allowCommands, getAllowPhone: async () => allowPhone, getPhoneController: async () => controller, log() {}, waitSeconds: 0, sleep: async () => {} });
   return { id: paired.body.device_id, companion };
 }
 const events = async (taskId) => (await call('GET', `/api/device-tasks/${taskId}`, { token: 'zeal-token' })).body;
@@ -131,4 +131,42 @@ test('E2E: cancelling a running approved command kills it', { skip }, async () =
   await companion.step(); // busy: polls for cancel only, and sees it
   await companion.idle();
   assert.equal((await events(t.id)).task.status, 'cancelled');
+});
+
+test('E2E phone relay: read runs, taps wait for approval then run, risky and screenshot actions are refused', { skip }, async () => {
+  const seen = [];
+  const controller = { async execute(action, params, opts) { seen.push({ action, params, approved: opts?.approved }); return action === 'battery' ? { level: 81, charging: false } : { done: true }; } };
+  const { id, companion } = await pairCompanion([tmpdir()], { allowPhone: true, controller });
+  for (const cap of ['phone.read', 'phone.control']) await call('PUT', `/api/devices/${id}/permissions/${cap}`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
+  const make = (kind, payload) => call('POST', `/api/devices/${id}/tasks`, { token: 'zeal-token', body: { kind, payload } });
+
+  const battery = (await make('phone.read', { action: 'battery' })).body.task;
+  const tap = (await make('phone.action', { action: 'tap', params: { x: 10, y: 20 } })).body.task;
+  assert.equal(tap.status, 'awaiting_approval'); assert.match(tap.approval_summary, /Tap the screen at \(10, 20\)/);
+  for (const bad of [['phone.read', { action: 'screenshot' }], ['phone.read', { action: 'tap', params: { x: 1, y: 1 } }], ['phone.action', { action: 'send_sms', params: { number: '0782806631', text: 'hi' } }],
+    ['phone.action', { action: 'call', params: { number: '0782806631' } }], ['phone.action', { action: 'shell', params: { command: 'ls' } }], ['phone.action', { action: 'tap', params: { x: -5, y: 1 } }]]) {
+    assert.equal((await make(...bad)).status, 400, JSON.stringify(bad));
+  }
+  await companion.step(); await companion.step();
+  assert.equal((await events(battery.id)).task.status, 'succeeded');
+  assert.equal((await events(battery.id)).task.result.result.level, 81);
+  assert.equal((await events(tap.id)).task.status, 'awaiting_approval'); assert.equal(seen.length, 1, 'the tap has not run');
+
+  assert.equal((await call('POST', `/api/device-tasks/${tap.id}/approve`, { token: 'zeal-token', body: { action_hash: tap.action_hash } })).status, 200);
+  await companion.step();
+  assert.equal((await events(tap.id)).task.status, 'succeeded');
+  assert.deepEqual(seen.at(-1), { action: 'tap', params: { x: 10, y: 20 }, approved: true });
+});
+
+test('E2E phone relay: refused when the PC has phone control switched off or no phone is set up', { skip }, async () => {
+  const off = await pairCompanion([tmpdir()], { allowPhone: false, controller: { async execute() { throw new Error('must not run'); } } });
+  await call('PUT', `/api/devices/${off.id}/permissions/phone.read`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
+  const t = (await call('POST', `/api/devices/${off.id}/tasks`, { token: 'zeal-token', body: { kind: 'phone.read', payload: { action: 'battery' } } })).body.task;
+  await off.companion.step();
+  assert.match(JSON.stringify((await events(t.id)).events), /switched off on this PC/);
+  const none = await pairCompanion([tmpdir()], { allowPhone: true, controller: null });
+  await call('PUT', `/api/devices/${none.id}/permissions/phone.read`, { token: 'zeal-token', body: { enabled: true, auto_max_level: 1 } });
+  const t2 = (await call('POST', `/api/devices/${none.id}/tasks`, { token: 'zeal-token', body: { kind: 'phone.read', payload: { action: 'battery' } } })).body.task;
+  await none.companion.step();
+  assert.match(JSON.stringify((await events(t2.id)).events), /No phone is set up/);
 });

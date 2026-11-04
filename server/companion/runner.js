@@ -10,10 +10,11 @@ import { runCommand as defaultRunCommand } from './commandRunner.js';
 import { resolveApproved } from './scope.js';
 import { checkCommand } from '../devices/commandPolicy.js';
 import { computeActionHash } from '../devices/devicePolicy.js';
+import { levelOf, LEVEL, validateParams } from '../phone/policy.js';
 
-const SUPPORTED = new Set(['ping', 'project.inspect', 'command']);
+const SUPPORTED = new Set(['ping', 'project.inspect', 'command', 'phone.read', 'phone.action']);
 
-export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedFolders, getAllowCommands = async () => false, runCommand = defaultRunCommand, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, inspect = inspectProject, waitSeconds = 20 }) {
+export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedFolders, getAllowCommands = async () => false, getAllowPhone = async () => false, getPhoneController = async () => null, runCommand = defaultRunCommand, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, inspect = inspectProject, waitSeconds = 20 }) {
   let token = null; let tokenAt = 0; let stopped = false; let revoked = false;
   const seen = new Set();
   const running = new Map(); // taskId -> AbortController
@@ -74,15 +75,40 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
     return send(task.id, 'failed', { error: result.error || `Command exited with code ${result.exitCode}.`, exit_code: result.exitCode, duration_ms: result.durationMs });
   }
 
+  // Phone actions (relayed). Same idea as commands: hash recomputed here, a local switch, the phone policy
+  // re-checked locally, and only read/confirm-level actions. Dangerous actions are never run through this path.
+  async function executePhone(task) {
+    const fail = (error) => send(task.id, 'failed', { error });
+    if (task.action_hash !== computeActionHash({ deviceId, kind: task.kind, payload: task.payload })) return fail('The task does not match what was approved, so it was not run.');
+    if (!(await getAllowPhone())) return fail('Phone control is switched off on this PC. Run: node scripts/companion.mjs phone on');
+    const action = task.payload?.action;
+    const want = task.kind === 'phone.read' ? LEVEL.READ : LEVEL.CONFIRM;
+    if (levelOf(action) !== want || action === 'screenshot') return fail(`"${String(action).slice(0, 30)}" cannot be run this way.`);
+    const controller = await getPhoneController();
+    if (!controller) return fail('No phone is set up on this PC. Run: node scripts/phone-helper-install.mjs --serial <address>');
+    let params;
+    try { params = validateParams(action, task.payload?.params || {}); } catch (error) { return fail(error.message); }
+    await send(task.id, 'started');
+    try {
+      const result = await controller.execute(action, params, { approved: task.kind === 'phone.action' });
+      await send(task.id, 'output', { stream: 'stdout', text: `${action}: ok` });
+      return send(task.id, 'completed', { exit_code: 0, result, summary: `${action} done` });
+    } catch (error) {
+      return fail(redact(error?.message || 'phone action failed').slice(0, 300));
+    }
+  }
+
   async function execute(task) {
     const ctl = new AbortController(); running.set(task.id, ctl);
     try {
-      const allowed = SUPPORTED.has(task.kind) && (task.kind === 'command' ? Number(task.level) === 3 : Number(task.level) <= 1);
+      const needsL3 = task.kind === 'command' || task.kind === 'phone.action';
+      const allowed = SUPPORTED.has(task.kind) && (needsL3 ? Number(task.level) === 3 : Number(task.level) <= 1);
       if (!allowed) {
         await send(task.id, 'failed', { error: `This companion does not run "${task.kind}" at level ${task.level}. It was not run.` });
         return;
       }
       if (task.kind === 'command') { await executeCommand(task, ctl); return; }
+      if (task.kind === 'phone.read' || task.kind === 'phone.action') { await executePhone(task); return; }
       await send(task.id, 'started');
       if (task.kind === 'ping') {
         await send(task.id, 'output', { stream: 'stdout', text: 'pong' });

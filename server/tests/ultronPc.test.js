@@ -3,7 +3,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePcCommand, createPcClient, summarisePcResult } from '../../client/ultron/pc.js';
+import { parsePcCommand, createPcClient, summarisePcResult, createPhoneRelayClient, createPhoneRouter, canRelay } from '../../client/ultron/pc.js';
 import { classifyIntent, createVoiceSession } from '../../client/ultron/voice.js';
 
 const F = 'C:\\dev\\ZEARN-AI';
@@ -112,4 +112,34 @@ test('HUD wiring: PC panel uses textContent only and approvals need a button', a
   assert.ok(!/innerHTML/.test(hud));
   assert.match(html, /id="pcapprovals"/); assert.match(html, /id="ask"/);
   assert.match(hud, /pc\.approve\(t\)/);
+});
+
+test('phone relay client: reads return results, taps return an approval request, approve runs, failures are explained', async () => {
+  const calls = [];
+  const pc = {
+    pickDevice: async () => ({ id: 'd1', name: 'HP', online: true }),
+    request: async (dev, kind, payload) => { calls.push({ kind, payload }); return kind === 'phone.read'
+      ? { task: { id: 'r1' }, approvalRequired: false } : { task: { id: 'a1', action_hash: 'h', approval_summary: 'Tap the screen at (1, 2)' }, approvalRequired: true }; },
+    watch: async (id) => ({ task: id === 'r1' ? { status: 'succeeded', result: { result: { level: 80, charging: true } } } : { status: 'failed', failure_reason: 'phone is locked' } }),
+    approve: async () => ({ status: 200 }), reject: async () => ({ status: 200 }),
+  };
+  const relay = createPhoneRelayClient({ pc });
+  assert.deepEqual((await relay.run('battery')).result, { level: 80, charging: true });
+  const ask = await relay.run('tap', { x: 1, y: 2 });
+  assert.equal(ask.needsApproval, true); assert.match(ask.id, /^relay:/); assert.match(ask.description, /Tap the screen/);
+  assert.deepEqual(calls.map((c) => c.kind), ['phone.read', 'phone.action']);
+  await assert.rejects(() => relay.approve(ask.id), /phone is locked/);
+  await assert.rejects(() => relay.approve(ask.id), /unknown or already used/);
+  await assert.rejects(() => relay.run('send_sms', {}), /cannot go through ZEARN/);
+  assert.equal(canRelay('screenshot'), false); assert.equal(canRelay('call'), false); assert.equal(canRelay('battery'), true);
+});
+
+test('phone router: relay for relayable actions, direct for screenshots and dangerous ones, ids route back', async () => {
+  const log = [];
+  const mk = (name) => ({ status: async () => name, run: async (a) => { log.push(`${name}:${a}`); return {}; }, approve: async (id) => { log.push(`${name}:approve:${id}`); return {}; }, deny: async () => ({}) });
+  const r = createPhoneRouter({ relay: mk('relay'), direct: mk('direct'), getMode: () => 'relay' });
+  await r.run('battery'); await r.run('screenshot'); await r.run('call'); await r.approve('relay:x'); await r.approve('abc');
+  assert.deepEqual(log, ['relay:battery', 'direct:screenshot', 'direct:call', 'relay:approve:relay:x', 'direct:approve:abc']);
+  const d = createPhoneRouter({ relay: mk('relay'), direct: mk('direct'), getMode: () => 'direct' });
+  log.length = 0; await d.run('battery'); assert.deepEqual(log, ['direct:battery']);
 });

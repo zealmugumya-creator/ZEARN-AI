@@ -5,6 +5,7 @@
  *   node scripts/companion.mjs pair <baseUrl> <CODE> [device name]
  *   node scripts/companion.mjs folders add <folder> | list | remove <folder>
  *   node scripts/companion.mjs commands on | off   (off by default)
+ *   node scripts/companion.mjs phone on | off      (off by default; needs the phone helper installed)
  *   node scripts/companion.mjs run
  *   node scripts/companion.mjs status
  */
@@ -13,6 +14,9 @@ import path from 'node:path';
 import { loadState, saveState, defaultStatePath } from '../companion/state.js';
 import { protectSecret, unprotectSecret } from '../companion/secretStore.js';
 import { createCompanion } from '../companion/runner.js';
+import { createAdbClient } from '../phone/adbClient.js';
+import { createController } from '../phone/controller.js';
+import { readConfigFile, resolveHelperSettings } from '../phone/config.js';
 
 const [, , cmd, ...args] = process.argv;
 const state = await loadState();
@@ -45,6 +49,19 @@ async function commands() {
   else console.log(`Commands are ${state.allow_commands ? 'ON' : 'OFF'}. Use: commands on | off`);
 }
 
+async function phoneSwitch() {
+  const [sub] = args;
+  if (sub === 'on') { await saveState({ ...state, allow_phone: true }); console.log('Phone control via ZEARN is ON: read-only checks, and actions you approve in ZEARN. SMS, calls, installs and shell never go through ZEARN; they stay on the local helper.'); }
+  else if (sub === 'off') { await saveState({ ...state, allow_phone: false }); console.log('Phone control via ZEARN is OFF.'); }
+  else console.log(`Phone control via ZEARN is ${state.allow_phone ? 'ON' : 'OFF'}. Use: phone on | off`);
+}
+
+async function phoneController() {
+  const settings = resolveHelperSettings(await readConfigFile(), process.env);
+  if (!settings.serial) return null;
+  return createController({ adb: createAdbClient({ serial: settings.serial, adbPath: settings.adbPath }), dangerousEnabled: false });
+}
+
 async function run() {
   if (!state.device_id) throw new Error('Not paired. Run: pair <baseUrl> <CODE>');
   const companion = createCompanion({
@@ -52,6 +69,8 @@ async function run() {
     getRefreshSecret: () => unprotectSecret(state.refresh_secret),
     getApprovedFolders: async () => (await loadState()).folders || [],
     getAllowCommands: async () => (await loadState()).allow_commands === true,
+    getAllowPhone: async () => (await loadState()).allow_phone === true,
+    getPhoneController: phoneController,
   });
   process.on('SIGINT', () => { companion.stop(); process.exit(0); });
   console.log(`ZEARN companion running for ${state.base}. ${state.allow_commands ? 'Commands are ON (each one needs your approval in ZEARN).' : 'Read-only: commands are off.'} Ctrl+C to stop.`);
@@ -63,7 +82,8 @@ try {
   if (cmd === 'pair') await pair();
   else if (cmd === 'folders') await folders();
   else if (cmd === 'commands') await commands();
+  else if (cmd === 'phone') await phoneSwitch();
   else if (cmd === 'run') await run();
-  else if (cmd === 'status') console.log(JSON.stringify({ paired: Boolean(state.device_id), base: state.base, device_id: state.device_id, folders: state.folders || [], commands: state.allow_commands === true }, null, 2));
-  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | commands on|off | run | status'); process.exit(2); }
+  else if (cmd === 'status') console.log(JSON.stringify({ paired: Boolean(state.device_id), base: state.base, device_id: state.device_id, folders: state.folders || [], commands: state.allow_commands === true, phone: state.allow_phone === true }, null, 2));
+  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | commands on|off | phone on|off | run | status'); process.exit(2); }
 } catch (e) { console.error(e.message); process.exit(1); }

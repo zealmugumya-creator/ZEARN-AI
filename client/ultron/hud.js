@@ -5,7 +5,7 @@
 import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js';
 import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
 import { createPhoneClient } from './phone.js';
-import { createPcClient } from './pc.js';
+import { createPcClient, createPhoneRelayClient, createPhoneRouter } from './pc.js';
 import { createVoiceSession, createSseTextParser, summariseBrainOutcome } from './voice.js';
 
 const API = 'https://zearn-backend.onrender.com';
@@ -207,19 +207,23 @@ async function brainRun(task) {                       // honest summary built on
 }
 const TOKEN_KEY = 'zearn_phone_helper_token';
 const readToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
-const phone = createPhoneClient({ getToken: readToken });
+const pc = createPcClient({ base: API, getHeaders: authHeaders });
+const MODE_KEY = 'zearn_phone_mode';
+const getMode = () => { try { return localStorage.getItem(MODE_KEY) === 'direct' ? 'direct' : 'relay'; } catch { return 'relay'; } };
+const phone = createPhoneRouter({ relay: createPhoneRelayClient({ pc }), direct: createPhoneClient({ getToken: readToken }), getMode });
+try { $('pmode').value = getMode(); } catch { /* ignore */ }
+$('pmode').addEventListener('change', () => { try { localStorage.setItem(MODE_KEY, $('pmode').value); } catch { /* ignore */ } $('pstate').textContent = 'mode changed; press Connect to check it.'; });
 function showPhoneImage(b64) {                                  // built from a data URL we constructed, never from server HTML
   const img = $('phoneshot'); img.src = `data:image/png;base64,${String(b64).replace(/[^A-Za-z0-9+/=]/g, '')}`; img.hidden = false;
 }
 async function phoneConnect() {
   const v = $('ptoken').value.trim();
   if (v) { try { sessionStorage.setItem(TOKEN_KEY, v); } catch { /* storage blocked: token kept for this call only */ } $('ptoken').value = ''; }
-  try { const s = await phone.status(); $('pstate').textContent = `connected to ${s.serial}`; }
+  try { const s = await phone.status(); $('pstate').textContent = `connected to ${s.serial}${getMode() === 'relay' ? '. Screenshots, SMS, calls and installs still need the direct helper.' : ''}`; }
   catch (e) { $('pstate').textContent = e.message; }
 }
 $('pconnect').addEventListener('click', phoneConnect);
-if (readToken()) phoneConnect();
-const pc = createPcClient({ base: API, getHeaders: authHeaders });
+if (readToken() || getMode() === 'relay') phoneConnect();
 const FOLDER_KEY = 'zearn_pc_default_folder';
 try { $('pcfolder').value = localStorage.getItem(FOLDER_KEY) || ''; } catch { /* storage blocked */ }
 $('pcfolder').addEventListener('change', () => { try { localStorage.setItem(FOLDER_KEY, $('pcfolder').value.trim()); } catch { /* ignore */ } });

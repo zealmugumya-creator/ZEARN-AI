@@ -103,7 +103,7 @@ export function createPcClient({ base, getHeaders = () => ({}), fetchFn = (...a)
     const out = [];
     for (const dev of (d.body.devices || []).filter((x) => x.status === 'active')) {
       const r = await api('GET', `/api/devices/${dev.id}/tasks?limit=50`);
-      if (r.status === 200) out.push(...(r.body.tasks || []).filter((t) => t.status === 'awaiting_approval' && t.kind === 'command'));
+      if (r.status === 200) out.push(...(r.body.tasks || []).filter((t) => t.status === 'awaiting_approval' && (t.kind === 'command' || t.kind === 'phone.action')));
     }
     return out;
   }
@@ -127,4 +127,58 @@ export function summarisePcResult(action, { task, output = '', timedOut = false 
     return `Finished${code === 0 ? ' with exit code 0' : ''}. ${output ? short(output.replace(/\s+/g, ' '), 300) : 'No output.'}`;
   }
   return `Current status: ${task.display_status || task.status}.`;
+}
+
+/**
+ * Phone through ZEARN. Same interface as createPhoneClient (run / approve / deny / status), so the voice
+ * session works unchanged, but the request travels browser -> ZEARN -> your PC's companion -> phone, so the
+ * browser never has to reach 127.0.0.1 (the thing Chrome keeps blocking).
+ * Only read and confirm-level actions go this way; dangerous ones and screenshots need the local helper.
+ */
+export const RELAY_READ = new Set(['battery', 'device_info', 'foreground']);
+export const RELAY_CONFIRM = new Set(['notifications', 'tap', 'swipe', 'key', 'type_text', 'open_app', 'dial']);
+export const canRelay = (action) => RELAY_READ.has(action) || RELAY_CONFIRM.has(action);
+
+export function createPhoneRelayClient({ pc }) {
+  const waiting = new Map(); // id -> task
+  const resultOf = (res) => {
+    const { task } = res;
+    if (task.status === 'succeeded') return task.result?.result || {};
+    const why = task.failure_reason || task.result?.error || (res.timedOut ? 'the PC did not answer in time (is the companion running, with "phone on"?)' : task.status);
+    throw new Error(`Your PC could not do that: ${String(why).slice(0, 160)}`);
+  };
+  return {
+    async status() { const d = await pc.pickDevice(); return { ok: true, serial: `${d.name} (via ZEARN)` }; },
+    async run(action, params = {}) {
+      if (!canRelay(action)) throw new Error(`"${action}" cannot go through ZEARN. Use the direct helper for it.`);
+      const device = await pc.pickDevice();
+      const kind = RELAY_READ.has(action) ? 'phone.read' : 'phone.action';
+      const made = await pc.request(device, kind, { action, params });
+      if (made.approvalRequired) {
+        const id = `relay:${made.task.id}`; waiting.set(id, made.task);
+        return { needsApproval: true, id, description: made.task.approval_summary || action, expiresInMs: 10 * 60 * 1000 };
+      }
+      return { ok: true, result: resultOf(await pc.watch(made.task.id, { timeoutMs: 40000 })) };
+    },
+    async approve(id) {
+      const task = waiting.get(id); if (!task) throw new Error('That approval is unknown or already used.');
+      waiting.delete(id);
+      const r = await pc.approve(task);
+      if (r.status !== 200) throw new Error('The approval was refused (it may have expired, or phone control was switched off).');
+      return { ok: true, result: resultOf(await pc.watch(task.id, { timeoutMs: 40000 })) };
+    },
+    async deny(id) { const task = waiting.get(id); waiting.delete(id); if (task) await pc.reject(task.id); return { ok: Boolean(task) }; },
+  };
+}
+
+/** Picks relay or the direct helper per action. Dangerous actions and screenshots always use the direct helper. */
+export function createPhoneRouter({ relay, direct, getMode = () => 'relay' }) {
+  const pick = (action) => (getMode() === 'relay' && canRelay(action) ? relay : direct);
+  const byId = (id) => (String(id).startsWith('relay:') ? relay : direct);
+  return {
+    status: () => (getMode() === 'relay' ? relay.status() : direct.status()),
+    run: (action, params) => pick(action).run(action, params),
+    approve: (id) => byId(id).approve(id),
+    deny: (id) => byId(id).deny(id),
+  };
 }
