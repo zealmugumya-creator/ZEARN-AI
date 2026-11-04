@@ -146,6 +146,12 @@ pre{background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:10
           const r = await api('PUT', `/api/devices/${d.id}/permissions/terminal.run`, { enabled: false });
           msg.textContent = r.status === 200 ? 'Commands are off for this device.' : 'Could not change it.';
         } })),
+      el('div', { class: 'row', style: 'margin-top:10px' },
+        el('button', { type: 'button', text: 'Allow phone (via this PC)', onclick: async () => {
+          const a = await api('PUT', `/api/devices/${d.id}/permissions/phone.read`, { enabled: true, auto_max_level: 1 });
+          const b = await api('PUT', `/api/devices/${d.id}/permissions/phone.control`, { enabled: true, auto_max_level: 1 });
+          msg.textContent = a.status === 200 && b.status === 200 ? 'Phone checks are allowed; every phone action still needs your approval. Also run "node scripts/companion.mjs phone on" on that PC.' : 'Could not change it.';
+        } })),
       el('div', { class: 'row', style: 'margin-top:8px' }, el('div', { class: 'grow' }, cmdBox),
         el('button', { type: 'button', text: 'Request command', onclick: async () => {
           const command = cmdBox.value.trim(); const cwd = folder.value.trim();
@@ -211,7 +217,7 @@ pre{background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:10
         ? await api('POST', `/api/device-tasks/${t.id}/approve`, body)
         : await api('POST', `/api/device-tasks/${t.id}/reject`);
       if (r.status === 200) {
-        card.replaceChildren(el('div', { class: 'muted', text: path === 'approve' ? `Approved: ${t.payload.command}` : 'Rejected.' }), out);
+        card.replaceChildren(el('div', { class: 'muted', text: path === 'approve' ? `Approved: ${t.kind === 'command' ? t.payload.command : (t.approval_summary || t.payload.action)}` : 'Rejected.' }), out);
         approvalCards.set(t.id, { card, timer: null, done: true });
         if (path === 'approve') watch(t.id, out);
         return;
@@ -222,9 +228,9 @@ pre{background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:10
       refreshApprovals();
     };
     card.append(
-      el('div', { class: 'row' }, el('strong', { class: 'grow', text: `${t.device_name || 'Device'} wants to run a command` }), timer),
-      el('pre', { class: 'cmd', text: t.payload.command }),
-      el('div', { class: 'muted', text: `In folder: ${where}` }),
+      el('div', { class: 'row' }, el('strong', { class: 'grow', text: t.kind === 'command' ? `${t.device_name || 'Device'} wants to run a command` : `${t.device_name || 'Device'} wants to do this on your phone` }), timer),
+      el('pre', { class: 'cmd', text: t.kind === 'command' ? t.payload.command : (t.approval_summary || t.payload.action) }),
+      el('div', { class: 'muted', text: t.kind === 'command' ? `In folder: ${where}` : 'On the phone linked to that PC' }),
       el('div', { class: 'muted', text: `Request ${String(t.action_hash || '').slice(0, 8)} · it cannot run anything else` }),
       ...(check.blocked ? [el('div', { class: 'stop', text: check.reason })] : []),
       ...(check.notes || []).map((n) => el('div', { class: 'risk', text: `Heads up: ${n}` })),
@@ -243,7 +249,7 @@ pre{background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:10
     const waiting = [];
     for (const d of (dev.body.devices || []).filter((x) => x.status === 'active')) {
       const r = await api('GET', `/api/devices/${d.id}/tasks?limit=50`);
-      if (r.status === 200) waiting.push(...(r.body.tasks || []).filter((t) => t.status === 'awaiting_approval' && t.kind === 'command'));
+      if (r.status === 200) waiting.push(...(r.body.tasks || []).filter((t) => t.status === 'awaiting_approval' && (t.kind === 'command' || t.kind === 'phone.action')));
     }
     const ids = new Set(waiting.map((t) => t.id));
     for (const [id, entry] of approvalCards) if (!ids.has(id) && !entry.done) { entry.card.remove(); approvalCards.delete(id); }

@@ -20,6 +20,7 @@
  */
 
 import { checkCommand } from './commandPolicy.js';
+import { describe as describePhone } from '../phone/policy.js';
 import {
   approveTask, claimNextTask, createPairingCode, expireApprovals, rejectTask, createTask, exchangeRefreshSecret, expireLeases,
   getDevice, getDeviceForAuth, getTaskWithEvents, ingestEvent, listCancelRequests,
@@ -62,6 +63,7 @@ function publicTask(task, now = Date.now()) {
     extra.approval_expires_at = new Date(new Date(rest.created_at).getTime() + APPROVAL_TTL_SECONDS * 1000).toISOString();
   }
   if (rest.kind === 'command') extra.command_check = checkCommand(rest.payload?.command);
+  if (rest.kind === 'phone.action') { try { extra.approval_summary = describePhone(rest.payload.action, rest.payload.params); } catch { extra.approval_summary = 'phone action'; } }
   return {
     ...rest,
     ...extra,

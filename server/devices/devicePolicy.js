@@ -14,6 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { levelOf, LEVEL, validateParams } from '../phone/policy.js';
 
 export const DEVICE_ONLINE_WINDOW_MS = 90_000;
 export const LEASE_SECONDS = 60;
@@ -28,6 +29,7 @@ export const PLATFORMS = Object.freeze(['windows', 'android', 'browser', 'other'
 export const CAPABILITIES = Object.freeze([
   'files.read', 'files.write', 'terminal.run', 'process.monitor',
   'screen.observe', 'input.control', 'browser.operate', 'app.launch', 'notify',
+  'phone.read', 'phone.control',
 ]);
 
 /**
@@ -38,6 +40,11 @@ export const CAPABILITIES = Object.freeze([
 export const TASK_KINDS = Object.freeze({
   'ping': { capability: 'device.ping', level: 1, implicit: true, retrySafe: true },
   'project.inspect': { capability: 'files.read', level: 1, retrySafe: true, requires: { path: 'string' } },
+  // Phone, relayed through the paired PC's companion (which has the USB/Wi-Fi debugging link).
+  // Only read and confirm-level actions travel this way. Dangerous ones (SMS, calls, install, shell, reboot)
+  // stay on the local helper, where a code is typed on the PC console. Screenshots stay local too (too large to relay).
+  'phone.read': { capability: 'phone.read', level: 1, retrySafe: true, requires: { action: 'string' }, optional: { params: 'object' }, phoneLevel: LEVEL.READ },
+  'phone.action': { capability: 'phone.control', level: 3, retrySafe: false, requires: { action: 'string' }, optional: { params: 'object' }, phoneLevel: LEVEL.CONFIRM },
   'command': { capability: 'terminal.run', level: 3, retrySafe: false, requires: { command: 'string' }, optional: { cwd: 'string', timeout_seconds: 'number' } },
 });
 
@@ -109,9 +116,15 @@ export function validateTaskRequest(kind, payload) {
   for (const [field, type] of Object.entries(spec.optional || {})) {
     const value = body[field];
     if (value === undefined) continue;
+    if (type === 'object') { if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: `payload_${field}_invalid` }; continue; }
     if (typeof value !== type) return { ok: false, error: `payload_${field}_invalid` };
     if (type === 'string' && (value.length === 0 || value.length > 2000)) return { ok: false, error: `payload_${field}_invalid` };
     if (type === 'number' && !(value >= 1 && value <= 600)) return { ok: false, error: `payload_${field}_invalid` };
+  }
+  if (spec.phoneLevel) {
+    if (levelOf(body.action) !== spec.phoneLevel || body.action === 'screenshot') return { ok: false, error: 'payload_action_not_relayable' };
+    try { return { ok: true, spec, payload: { action: body.action, params: validateParams(body.action, body.params || {}) } }; }
+    catch { return { ok: false, error: 'payload_params_invalid' }; }
   }
   return { ok: true, spec, payload: body };
 }
