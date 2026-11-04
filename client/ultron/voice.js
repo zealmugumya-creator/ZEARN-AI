@@ -30,6 +30,9 @@ const BRAIN_VERBS = /^(?:build|create|make|develop|generate|fix|debug|refactor|i
 const CODE_NOUNS = /\b(app|application|website|site|page|component|api|endpoint|function|class|module|script|bug|error|tests?|build|project|repo|code|feature|server|database|form|cart)\b/i;
 
 /** Classify a command (wake word already stripped). */
+/** "What do you see", "look at this", "what am I holding": a question about the live camera. Needs "this/that/me/it" so "look at the tests" stays a PC request. */
+const LOOK = /^(?:what (?:do|can) you see|what(?:'s| is) (?:in front of me|this|that|here|in (?:the|this) (?:picture|frame|image|room|camera))|(?:take a )?look(?: at (?:this|that|me|it))?|describe (?:what you see|this|that|the (?:scene|room|picture|frame))|what am i (?:holding|wearing|doing|showing you)|read (?:this|that)|who(?:'s| is) (?:this|here)|is anyone (?:there|here|behind me))$/;
+
 export function classifyIntent(text, { defaultFolder = '' } = {}) {
   const t = String(text ?? '').trim().toLowerCase().replace(/[.!?,]+$/g, '');
   if (!t) return { intent: 'empty' };
@@ -41,6 +44,7 @@ export function classifyIntent(text, { defaultFolder = '' } = {}) {
   if (phone) return { intent: 'phone', phone };
   const pc = parsePcCommand(String(text), { defaultFolder });
   if (pc) return { intent: 'pc', pc };
+  if (LOOK.test(t)) return { intent: 'look', question: String(text).trim().replace(/[.!?,]+$/g, '') };
   if (SELF_CODE.test(t) || (BRAIN_VERBS.test(t) && CODE_NOUNS.test(t.replace(BRAIN_VERBS, '')))) return { intent: 'brain', task: String(text).trim() };
   return { intent: 'chat' };
 }
@@ -109,7 +113,7 @@ export function createConfirmGate({ ttlMs = 20000 } = {}) {
 }
 
 export function createVoiceSession({
-  recognition, synth, makeUtterance, send, runBrain, phone: phoneClient = null, pc: pcClient = null, getDefaultFolder = () => '', onPcOutput = () => {}, onPcApproval = () => {}, onPhoneImage = () => {}, onLock = () => {}, onTranscript = () => {}, onState = () => {},
+  recognition, synth, makeUtterance, send, runBrain, look: lookFn = null, phone: phoneClient = null, pc: pcClient = null, getDefaultFolder = () => '', onPcOutput = () => {}, onPcApproval = () => {}, onPhoneImage = () => {}, onLock = () => {}, onTranscript = () => {}, onState = () => {},
   onPending = () => {}, now = () => Date.now(), followUpMs = 8000, maxCommandChars = 1000,
 }) {
   const gate = createConfirmGate();
@@ -136,7 +140,7 @@ export function createVoiceSession({
     if (!addressed && !inFollowUp) return;               // not for us
     const command = text.slice(0, maxCommandChars);
     awakeUntil = t + followUpMs;
-    const { intent, task, phone, pc } = classifyIntent(command, { defaultFolder: getDefaultFolder() });
+    const { intent, task, phone, pc, question } = classifyIntent(command, { defaultFolder: getDefaultFolder() });
     if (intent === 'empty') { say('Yes?'); return; }
     onTranscript('you', command);
     if (intent === 'stop') { synth.cancel(); setState('listening'); return; }
@@ -147,6 +151,7 @@ export function createVoiceSession({
     }
     if (intent === 'phone') { await handlePhone(phone, t); return; }
     if (intent === 'pc') { await handlePc(pc); return; }
+    if (intent === 'look') { await handleLook(question); return; }
     if (intent === 'confirm' && phonePending) {
       const item = phonePending; phonePending = null; onPending(null);
       await guarded(async () => { const r = await phoneClient.approve(item.id); say(summarisePhoneResult(item.action, r.result)); showImage(item.action, r.result); });
@@ -194,6 +199,11 @@ export function createVoiceSession({
       }
       await finish(cmd.action === 'status' ? 20000 : 60000);
     });
+  }
+  /** A question about the live camera. Sends one still image, only because the person asked. */
+  async function handleLook(question) {
+    if (!lookFn) { say('The camera is not available here. Open the Ultron screen and turn the camera on.'); return; }
+    await guarded(async () => say(await lookFn({ question })));
   }
   const showImage = (action, result) => { if (action === 'screenshot' && result?.base64) onPhoneImage(result.base64); };
   async function handlePhone(cmd, t) {
