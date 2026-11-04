@@ -6,7 +6,8 @@ import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js'
 import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
 import { createPhoneClient } from './phone.js';
 import { createPcClient, createPhoneRelayClient, createPhoneRouter } from './pc.js';
-import { createVoiceSession, createSseTextParser, summariseBrainOutcome } from './voice.js';
+import { createVoiceSession, createSseTextParser, summariseBrainOutcome, cleanForSpeech } from './voice.js';
+import { createLookClient, captureFrame, LOOK_MODES, GESTURES, GESTURE_ACTIONS, sanitizeGestureMap, actionFor } from './look.js';
 
 const API = 'https://zearn-backend.onrender.com';
 const $ = id => document.getElementById(id);
@@ -76,7 +77,7 @@ requestAnimationFrame(draw);
 function setUnlocked(v) {
   unlocked = v; document.body.classList.toggle('unlocked', v);
   $('state').textContent = v ? 'SYSTEM UNLOCKED' : 'SYSTEM LOCKED';
-  if (v) { loadStatus(); controller?.stop(); stopCamera(); } else { voiceOff(); pull.reset(); hold.reset(); lockProgress = 0; }
+  if (v) { loadStatus(); } else { voiceOff(); pull.reset(); hold.reset(); lockProgress = 0; }
 }
 
 /* ── fallback: press and hold ── */
@@ -99,9 +100,10 @@ const video = $('video'), handsCanvas = $('hands');
 let stream = null;
 const controller = createGestureController({
   onStatus: s => { $('hint').textContent = s.message; },
+  onGesture: g => handleGesture(g.gesture),
   onResult: r => {
-    if (unlocked) return;
     drawHands(r.hands);
+    if (unlocked) return;                       // once unlocked, tracking continues for gesture actions (see handleGesture)
     const now = performance.now();
     const a = pull.observe(r.hands, now), b = hold.observe(r.gesture, now);
     lockProgress = Math.max(a.state === 'armed' ? 0.15 + 0.85 * a.progress : 0, b.progress);
@@ -117,22 +119,93 @@ function drawHands(hands) {
     for (const p of hand) g.fillRect(p.x * c.width - 1.5, p.y * c.height - 1.5, 3, 3);
   }
 }
-function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $('pip').classList.remove('on'); $('cam').textContent = 'ENABLE CAMERA'; }
-$('cam').addEventListener('click', async () => {
-  if (stream) { controller.stop(); stopCamera(); $('hint').textContent = 'Camera off.'; return; }
+function setCamLabels() {
+  const on = !!stream;
+  $('cam').textContent = on ? 'CAMERA OFF' : 'ENABLE CAMERA';
+  if ($('camtoggle')) { $('camtoggle').textContent = on ? 'CAMERA OFF' : 'CAMERA ON'; $('camtoggle').setAttribute('aria-pressed', String(on)); }
+  if ($('camstate')) $('camstate').textContent = on ? 'live: hand tracking runs on this device, nothing is recorded' : 'off';
+}
+function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $('pip').classList.remove('on'); setCamLabels(); }
+async function startCamera() {
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera needs HTTPS and a supported browser (Chrome or Edge).');
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     video.srcObject = stream; await video.play();
-    $('pip').classList.add('on'); $('cam').textContent = 'CAMERA OFF';
+    $('pip').classList.add('on'); setCamLabels();
     await new Promise(r => (video.readyState >= 2 && video.videoWidth ? r() : video.addEventListener('loadeddata', r, { once: true })));
     await controller.start(video, handsCanvas);
-    $('hint').textContent = 'Tracking. Pinch with both hands then pull apart, or hold an open palm.';
+    $('hint').textContent = unlocked ? 'Camera live. Gestures are active.' : 'Tracking. Pinch with both hands then pull apart, or hold an open palm.';
   } catch (e) {
-    stopCamera();
-    $('hint').textContent = `Gesture unlock unavailable: ${e.message} Use the hold button instead.`;
+    controller.stop(); stopCamera();
+    $('hint').textContent = `Camera unavailable: ${e.message} Use the hold button to unlock.`;
   }
-});
+}
+async function toggleCamera() {
+  if (stream) { controller.stop(); stopCamera(); $('hint').textContent = 'Camera off.'; return; }
+  await startCamera();
+}
+$('cam').addEventListener('click', toggleCamera);
+$('camtoggle').addEventListener('click', toggleCamera);
+/* If the person already allowed the camera for this site, start it at once so gestures work immediately. */
+try { navigator.permissions?.query({ name: 'camera' }).then(p => { if (p.state === 'granted' && !stream) startCamera(); }).catch(() => {}); } catch { /* unsupported */ }
+
+/* ── Vision inside Ultron: LOOK sends ONE still image, only when asked. Gestures only trigger the harmless actions in look.js. ── */
+const look = createLookClient({ base: API, getHeaders: () => authHeaders() });
+const CONSENT_KEY = 'zearn_look_consent', GMAP_KEY = 'zearn_gesture_map', GON_KEY = 'zearn_gestures_on';
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
+let gestureMap = (() => { try { return sanitizeGestureMap(JSON.parse(lsGet(GMAP_KEY) || '{}')); } catch { return sanitizeGestureMap({}); } })();
+const modeSel = $('lookmode');
+for (const [v, label] of LOOK_MODES) { const o = document.createElement('option'); o.value = v; o.textContent = label; modeSel.append(o); }
+$('lookconsent').checked = lsGet(CONSENT_KEY) === '1';
+$('lookconsent').addEventListener('change', () => lsSet(CONSENT_KEY, $('lookconsent').checked ? '1' : '0'));
+$('gestureson').checked = lsGet(GON_KEY) !== '0';
+$('gestureson').addEventListener('change', () => lsSet(GON_KEY, $('gestureson').checked ? '1' : '0'));
+const GESTURE_NAMES = { thumbs_up: 'Thumbs up', open_palm: 'Open palm', fist: 'Fist', peace: 'Peace sign', pointing: 'Pointing up' };
+const ACTION_NAMES = { none: 'Nothing', look: 'Look (what do you see)', stop_speaking: 'Stop talking', lock: 'Lock the HUD', toggle_voice: 'Mic on/off' };
+for (const g of GESTURES) {
+  const row = document.createElement('label'); row.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12px';
+  const name = document.createElement('span'); name.textContent = GESTURE_NAMES[g]; name.style.minWidth = '80px';
+  const sel = document.createElement('select'); sel.setAttribute('aria-label', `Action for ${GESTURE_NAMES[g]}`); sel.style.cssText = 'background:#000;color:inherit;border:1px solid var(--a);padding:4px';
+  for (const a of GESTURE_ACTIONS) { const o = document.createElement('option'); o.value = a; o.textContent = ACTION_NAMES[a]; sel.append(o); }
+  sel.value = gestureMap[g];
+  sel.addEventListener('change', () => { gestureMap = sanitizeGestureMap({ ...gestureMap, [g]: sel.value }); lsSet(GMAP_KEY, JSON.stringify(gestureMap)); });
+  row.append(name, sel); $('gesturemap').append(row);
+}
+let lookBusy = false;
+/** Returns the answer text. Throws a plain-language Error when it cannot look. */
+async function lookNow(question, { speak = false } = {}) {
+  if (lookBusy) throw new Error('Still looking at the last picture.');
+  if (!stream) throw new Error('The camera is off. Press CAMERA ON first.');
+  if (!$('lookconsent').checked) throw new Error('Tick "I agree to send one picture to ZEARN when I ask" in the Vision panel first.');
+  const image = captureFrame(video);
+  if (!image) throw new Error('No camera picture yet. Wait a moment for the preview.');
+  lookBusy = true; $('lookstate').textContent = 'looking…';
+  try {
+    const { answer } = await look.ask({ image, question: question || $('lookq').value.trim() || 'What do you see?', mode: modeSel.value });
+    $('lookout').textContent = answer; $('lookout').hidden = false; $('lookstate').textContent = 'done';
+    if (speak) { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(cleanForSpeech(answer))); } catch { /* no speech */ } }
+    return answer;
+  } catch (e) { $('lookstate').textContent = e.message; throw e; }
+  finally { lookBusy = false; }
+}
+const showLookError = e => { $('lookstate').textContent = e.message; };
+$('look').addEventListener('click', () => { lookNow(undefined, { speak: wantListening }).catch(showLookError); });
+$('lookq').addEventListener('keydown', e => { if (e.key === 'Enter') $('look').click(); });
+let lastGesture = { name: '', at: 0 };
+function handleGesture(gesture) {
+  if (!unlocked || !$('gestureson').checked) return;      // while locked, gestures only unlock
+  const act = actionFor(gesture, gestureMap);
+  if (act === 'none') return;
+  const nowMs = performance.now();                        // holding a gesture must not repeat the action every second
+  if (gesture === lastGesture.name && nowMs - lastGesture.at < 5000) return;
+  lastGesture = { name: gesture, at: nowMs };
+  $('gesturestate').textContent = `saw ${GESTURE_NAMES[gesture] || gesture}: ${ACTION_NAMES[act]}`;
+  if (act === 'look') lookNow('What do you see?', { speak: true }).catch(showLookError);
+  else if (act === 'stop_speaking') { try { speechSynthesis.cancel(); } catch { /* ignore */ } }
+  else if (act === 'lock') setUnlocked(false);
+  else if (act === 'toggle_voice') (wantListening ? voiceOff() : voiceOn());
+}
 $('relock').addEventListener('click', () => setUnlocked(false));
 addEventListener('pagehide', () => { controller.stop(); stopCamera(); });
 
@@ -255,7 +328,7 @@ setInterval(() => { if (!document.hidden) refreshPcApprovals(); }, 4000);
 const session = createVoiceSession({
   phone, onPhoneImage: showPhoneImage, pc, getDefaultFolder: () => $('pcfolder').value.trim(), onPcOutput: showPcOutput, onPcApproval: () => setTimeout(refreshPcApprovals, 300),
   recognition: {}, synth: speechSynthesis, makeUtterance: t => { const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; return u; },
-  send: chatSend, runBrain: brainRun, onLock: () => setUnlocked(false), onTranscript: addLog,
+  send: chatSend, runBrain: brainRun, look: ({ question }) => lookNow(question), onLock: () => setUnlocked(false), onTranscript: addLog,
   onState: s => { $('vstate').textContent = s === 'off' ? 'off' : s === 'listening' ? 'listening — say "Ultron …"' : s; },
   onPending: task => { $('pending').hidden = !task; $('pendingtext').textContent = task ? `Run as engineering task: ${task}` : ''; },
 });

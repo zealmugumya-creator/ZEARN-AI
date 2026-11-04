@@ -521,7 +521,7 @@ async function loadSavedVisionConversation() {
     visionChatHistory.splice(0, visionChatHistory.length, ...messages.slice(-8)
       .map(({ role, content }) => ({ role, content })));
     for (const item of messages.slice(-30)) {
-      addResult(item.role === 'user' ? 'user' : 'ai', item.role === 'user' ? 'ðŸ’¬ You asked' : 'âš¡ ZEARN', esc(item.content));
+      addResult(item.role === 'user' ? 'user' : 'ai', item.role === 'user' ? '💬 You asked' : '⚡ ZEARN', esc(item.content));
     }
   } catch (error) {
     console.warn('[Vision] Saved conversation could not be restored:', error.message);
