@@ -8,7 +8,10 @@ import { createPhoneClient } from './phone.js';
 import { createPcClient, createPhoneRelayClient, createPhoneRouter } from './pc.js';
 
 const API = 'https://zearn-backend.onrender.com';
-const $ = (id) => document.getElementById(id);
+let floatWin = null;                                   // the always-on-top window while floating
+/** Elements move into the floating window, so look there first. */
+const $ = (id) => floatWin?.document.getElementById(id) || document.getElementById(id);
+const bodies = () => [document.body, floatWin?.document.body].filter(Boolean);
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* storage blocked */ } return null; };
 
 export const greeting = (date = new Date()) => { const h = date.getHours(); return h < 12 ? 'Good morning!' : h < 18 ? 'Good afternoon!' : 'Good evening!'; };
@@ -18,6 +21,17 @@ export function orbState({ voice, approvals, working, error }) {
   if (approvals > 0) return 'approval';
   if (working) return 'working';
   return voice === 'off' ? 'off' : voice;
+}
+
+/** Document Picture-in-Picture: Chrome and Edge 116+. It is the only way a web page gets a window that stays above other apps. */
+export const floatSupported = (w = typeof window === 'undefined' ? undefined : window) => Boolean(w && 'documentPictureInPicture' in w);
+export const FLOAT_SIZE = Object.freeze({ width: 360, height: 540 });
+export const NO_FLOAT_HELP = 'This browser cannot float a window. Use Chrome or Edge (version 116 or newer). On any browser, Windows PowerToys "Always On Top" (Win+Ctrl+T) also keeps this window above others.';
+/** The floating window starts empty, so the page's own styles are copied into it. */
+export function copyStyles(fromDoc, toDoc) {
+  for (const el of fromDoc.querySelectorAll('style')) toDoc.head.append(el.cloneNode(true));
+  toDoc.documentElement.lang = fromDoc.documentElement.lang || 'en';
+  const meta = toDoc.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1'; toDoc.head.append(meta);
 }
 
 function authHeaders() {
@@ -31,10 +45,10 @@ function authHeaders() {
 function init() {
   $('greet').textContent = greeting();
   if (store('zearn_orb_style') === 'char') document.body.classList.add('char');
-  $('avatar').addEventListener('click', () => { const on = document.body.classList.toggle('char'); store('zearn_orb_style', on ? 'char' : 'orb'); });
+  $('avatar').addEventListener('click', () => { const on = document.body.classList.toggle('char'); bodies().forEach((b) => b.classList.toggle('char', on)); store('zearn_orb_style', on ? 'char' : 'orb'); });
 
   let voiceState = 'off', approvals = 0, working = false, error = false;
-  const paint = () => { document.body.dataset.s = orbState({ voice: voiceState, approvals, working, error }); };
+  const paint = () => { const st = orbState({ voice: voiceState, approvals, working, error }); bodies().forEach((b) => { b.dataset.s = st; }); };
   const logEl = $('log');
   const addLog = (who, text) => {
     const row = document.createElement('div'); row.textContent = `${who === 'you' ? 'You' : 'ZEARN'}: ${String(text).slice(0, 300)}`;
@@ -82,7 +96,7 @@ function init() {
     }
     approvals = shown.size; paint();
   }
-  setInterval(() => { if (!document.hidden) refreshApprovals(); }, 4000);
+  setInterval(() => { if (!document.hidden || floatWin) refreshApprovals(); }, 4000);
 
   const session = createVoiceSession({
     recognition: {}, synth: speechSynthesis, makeUtterance: (t) => { const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; return u; },
@@ -109,6 +123,27 @@ function init() {
   const sendTyped = () => { const v = $('ask').value.trim(); if (!v) return; $('ask').value = ''; if (!want) session.start(); session.handleFinal(/^(?:ultron|zearn|hey zearn)\b/i.test(v) ? v : `zearn ${v}`); };
   $('send').addEventListener('click', sendTyped); $('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendTyped(); });
   addEventListener('pagehide', micOff);
+
+  /* Float on top: move the whole orb UI into a Picture-in-Picture window. The voice session and mic stay in this page. */
+  const mainEl = document.querySelector('main');
+  const note = document.createElement('p'); note.className = 'note'; note.style.padding = '14px'; note.hidden = true;
+  note.textContent = 'ZEARN is floating above your other windows. Keep this tab open (it can be minimised). Close the floating window to bring ZEARN back here.';
+  document.body.append(note);
+  const dockBack = () => { if (!floatWin) return; floatWin = null; document.body.insertBefore(mainEl, note); note.hidden = true; $('float').textContent = 'Float on top'; paint(); };
+  async function floatToggle() {
+    if (floatWin) { floatWin.close(); return; }
+    if (!floatSupported()) { $('status').textContent = NO_FLOAT_HELP; return; }
+    try {
+      const w = await window.documentPictureInPicture.requestWindow({ ...FLOAT_SIZE });
+      copyStyles(document, w.document); w.document.title = 'ZEARN';
+      w.document.body.className = document.body.className; w.document.body.dataset.s = document.body.dataset.s || 'off';
+      floatWin = w; w.document.body.append(mainEl); note.hidden = false; $('float').textContent = 'Dock back';
+      w.addEventListener('pagehide', dockBack, { once: true });
+      paint();
+    } catch (e) { floatWin = null; $('status').textContent = `Could not float: ${String(e.message || e).slice(0, 100)}`; }
+  }
+  $('float').addEventListener('click', floatToggle);
+  if (!floatSupported()) $('float').title = NO_FLOAT_HELP;
   refreshApprovals();
 }
 

@@ -14,7 +14,7 @@ Updated: 2026-11-04. One list so nothing from earlier chats and specs is lost. "
 - Companion start at login (`companion-install.mjs`).
 
 ## Not built (from the specs)
-1. Native always-on-top Windows app (Tauri) with a global shortcut and an offline wake word. The orb is a browser window: it cannot float above other windows or start by itself.
+1. Native always-on-top Windows app (Tauri) with a global shortcut and an offline wake word. Today the orb floats above other windows through the browser's Picture-in-Picture window (the Float on top button, Chrome or Edge 116+), but it needs the orb tab open, a click each time, and it cannot start with Windows. A native app (built by a GitHub Actions Windows runner, then downloaded) would fix all three.
 2. Android companion app.
 3. Automation engine: saved routines and triggers.
 4. Computer use / screen observation on the PC.
