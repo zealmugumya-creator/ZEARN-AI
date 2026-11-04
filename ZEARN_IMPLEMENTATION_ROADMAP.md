@@ -1,4 +1,95 @@
-﻿# ZEARN Implementation Roadmap
+# ZEARN Implementation Roadmap — Unified Cognitive Architecture
+
+**Governing revision: 2026-11-04.** This sequence supersedes the earlier proposal below where phases conflict. It is grounded in the active code paths at commit `236759b`; it describes a target architecture, not completed functionality.
+
+## Current architecture map
+
+| Concern | Current implementation and live path | State and consequence |
+|---|---|---|
+| Executive request path | `server/index.js` `POST /api/chat/:conversationId` authenticates, claims an idempotent turn through `chatTurnStore.js`, loads canonical history, retrieves knowledge, assembles context, calls a provider, optionally critiques selected modes and completes the turn. | Active baseline. Single-model execution with retrieval/review stages, not general delegation. Preserve and measure it. |
+| Standalone orchestrator | `server/orchestrator.js` exports `orchestrate()`. `server/index.js` explicitly says `orchestrator.js` and `agentRouter.js` are not used by main chat. | Present but disconnected from canonical chat execution. Do not switch chat wholesale. |
+| Task specialization | `taskRouter.js` classifies task/provider; `agentRouter.js` identifies specialist domains; `/api/agent/build` performs staged project planning, generation, review and repair. | Routing and staged model calls exist, but no general coordinator shares findings through canonical task state. |
+| Working evidence | `workspace.js` builds an in-memory per-turn claims/contradictions/admission view; active chat fills it from retrieval and traces a compact summary. | Useful transient evidence model, not a durable cross-interface workspace; no plan, assignment, tool, approval or verification state. |
+| Turn observability | `turnTrace.js` captures bounded stage names, durations, primitive details and failures. | In-process/response trace, not a durable event stream; it omits user text/output and does not cover every execution stage. |
+| Persistent conversation | `chatTurnStore.js` and `conversationHistory.js` own canonical chat messages and idempotent turns. | Persistent chat is separate from project tasks/runs. Keep as an integration anchor. |
+| Project lifecycle | `taskStore.js` owns project tasks; `projectRunStore.js` persists versioned run state/checkpoints/leases; run routes handle pause/resume/cancel. | Durable project lifecycle exists but is not correlated with chat-turn evidence/events. |
+| Knowledge and memory | `knowledgeLoader.js`, `retrieval.js`, and chat implement hybrid lexical/vector retrieval, ranking, admission and provenance; profile/episodic/user-memory paths remain separate. | Retrieval-to-chat and project-build knowledge propagation improved in `236759b`; scope and lifecycle unification remain incomplete. |
+| File intelligence | `fileIntelligenceService.js` and `fileIntelligenceStore.js` provide shared document/code intake, owner-scoped identities, explicit associations, bounded text and ZIP inventory. Chat and Notebook consume it. | Partial integration. Migration unapplied; project import, task-agent use, knowledge promotion and media processors are missing. |
+| Tool permissions | `mcpGateway.js` and approval/audit modules centralize parts of MCP; sandbox/runtime and Project Builder have separate policy paths. | Partial central authorization, not one policy contract across tools, agents and sandboxes. |
+| Experience/evaluation | Knowledge promotion, self-audit, project checks and tests exist in separate modules. | No unified outcome record links objective, evidence, actions, failures, tests, verification and approved lessons. |
+
+### Dependency sketch
+
+```text
+Chat UI -> conversation + active chat route -> retrieval / transient Workspace -> provider
+  |                                            -> turnTrace / critique / response
+  +-> shared file intake -> owner file + conversation association -----------+
+  +-> Project Builder -> project tasks + project runs -> sandbox / artifacts
+Notebook UI -> shared file intake -> owner file + notebook association -> notebook ask resolver
+Knowledge / memory / orchestrator / agent routers / MCP / sandbox / monitor
+  currently connect through separate or partial paths, not one durable task/evidence lifecycle.
+```
+
+The gap is primarily **shared state and lifecycle integration**, not a lack of modules. Add small canonical contracts and adapters around proven paths; avoid broad schema replacement.
+
+## Governing implementation sequence
+
+| Phase | Objective | Deliverables | Exit evidence |
+|---|---|---|---|
+| 0. Release and baseline readiness | Make the branch reproducible and establish safe rollout facts. | Reconcile branch non-destructively; install from lockfiles in CI/disposable environment; green or classified full tests; disposable PostgreSQL migration test; migration/rollback plan; chat/build quality, latency and cost baselines. | Exact candidate passes CI; migration works against empty and representative schema; repair/rollback documented. |
+| 1. Canonical cognitive contracts | Define common identity, scope, task, context, evidence and activity types without replacing stores. | `TaskRef`, `ScopeRef`, `EvidenceRef`, `ContextSnapshot`, `ExecutionEvent`, `CapabilityRequest`, `VerificationResult`; validators, size limits and redaction; adapters for chat, project task/run, Notebook and file associations. | Round-trip/provenance tests; caller cannot widen scope; existing APIs remain compatible. |
+| 2. Shared task lifecycle and executive adapter | Correlate chat and project operations while retaining current executors. | Stable task/execution ID across conversation, project/task/run; lifecycle transitions; events for plan, retrieval, delegation, tool, approval, failure, test and verification; adapter selects current chat or project path by policy. | Chat-origin task continues into selected project run with the same authorized context; task monitor/API agree; chat baseline does not regress. |
+| 3. Shared context, evidence and memory | Make retrieval, memory and file sources available to one task as authorized evidence references. | Adapt hybrid retrieval and `workspace.js` into canonical `EvidenceRef`; scope-aware file chunks/provenance; explicit task/project/personal promotion; memory lifecycle fields; known-answer/no-answer evaluation. | Isolation tests; citations survive prompt budgets; retrieval metrics published; reuse requires explicit association. |
+| 4. Shared file and perception services | Expand ingestion after contracts and lifecycle stabilize. | Project import manifest and conflict/merge UI; isolated safe ZIP extraction; task-agent references; attachment-to-library promotion without reupload; processing jobs/status/cancellation/previews; later Office/OCR/image/audio/video workers. | Chat, Notebook, project, task and knowledge use the same service; paths/exclusions/provenance visible; security and authorization tests pass. |
+| 5. Unified capability and authorization gateway | Apply one policy path to tools and specialist requests. | Capability metadata (schema, risk, grants, budgets, network); adapters for MCP, sandbox, file, Git, browser and APIs; approvals/revocation; task-linked audit. | Cross-tool policy tests; content cannot grant authority; cancellation and sandbox limits verified. |
+| 6. Measured specialist coordination | Add specialists only where paired evaluation shows value. | Typed worker request/result with objective, minimal context, evidence, allowed tools, constraints and verification; coordinator resolves dependencies/conflicts and owns synthesis; start read-only, then gated mutation. | Measurable success/grounding gains without security/cost/latency regression; safe degradation and write leases. |
+| 7. Verification, debugging and recovery | Connect real execution evidence to repair and completion state. | Redacted bounded errors with file/line/stack/exit/stdout/stderr; repair proposal, approval, bounded retry, regression run and artifact rollback. | Injected failures diagnosed; retries cancellable; completion requires checks; rollback restores prior artifact. |
+| 8. Coordinated interfaces, observability and experience | Make interfaces views over shared state and promote only verified lessons. | Chat/Notebook/project/tasks/Command Centre share task/event/evidence IDs; role-scoped traces; verified experience records and reviewed procedural promotion; cost/performance views. | Cross-system workflows pass; events attributable/redacted/retained; lessons trace to outcomes and can be superseded. |
+
+### Why this order differs from the original proposal
+
+The initial proposal put broad knowledge/file expansion before executive/task state. Shared file identity and chat/Notebook adapters now exist, while the durable cross-interface lifecycle remains missing. The directive makes that foundation. Define contracts and lifecycle adapters next, then attach file/knowledge services. This preserves current implementations and avoids deepening feature-specific islands. Media expansion follows because there is no shared processing-job/cancellation contract yet.
+
+## Cross-system acceptance tests
+
+1. Start in chat, continue in Coding on an authorized project task, and prove objective, constraints, task ID, evidence and progress remain correlated.
+2. Upload once, explicitly associate to another authorized scope, reuse without duplicate bytes, and prove cross-owner/project access fails.
+3. Run known-answer/no-answer retrieval and expose ranks, thresholds, source IDs, scope, admitted/dropped evidence and citation fidelity.
+4. Let two specialists exchange typed findings; test conflict resolution and prove neither exceeds its grant.
+5. Deny or require approval for unsafe tool requests; test cancellation for every execution provider.
+6. Show the same plan, events, agent state, test failure and verification in Chat and task monitor.
+7. Inject a command/test failure with file, line, stack, exit code and bounded output; repair, rerun and test rollback.
+8. Verify only tasks with passing checks can complete or be proposed for procedural learning.
+9. Test user/project isolation across chat, task, project file, Notebook and knowledge scopes.
+10. Run API, browser, retrieval, Project Builder, sandbox, migration, security and cancellation regression suites on the candidate commit.
+
+## Immediate next work
+
+1. Reconcile `claude/build-part1` with current `origin/main` using a non-destructive integration branch; do not reset or overwrite history.
+2. Restore reproducible dependencies from lockfiles in CI/disposable workspace; get full suites green or classify every failure before merge/deploy.
+3. Add contract-only adapters/tests around `chatTurnStore`, `projectRunStore`, `taskStore`, `workspace`, `turnTrace` and file associations; do not migrate all persistence at once.
+4. Add disposable PostgreSQL tests for the file migration/store, authorization, folder paths and identical-content deduplication.
+5. Correlate lifecycle events and show identical state in chat/task monitor before adding specialist or media execution.
+
+## Release status
+
+Commit `236759b` is local on `claude/build-part1`; the branch was observed 91 commits behind `origin/main`. The local full suite reported 384 passed, 25 failed and 3 skipped; missing dependencies (including `pg`) prevent treating this as a release pass. Migration `20261104_001_platform_file_intelligence.sql` is unapplied, absent from `services/database/schema.sql`, and the workflow deploys only pushes to `main` after test/client jobs. No deployment occurred. Reconcile the branch, obtain green CI and plan/apply the additive migration before enabling stored file intake in production.
+
+## Preserve
+
+- Owner-scoped canonical chat history, idempotent turns and provider failover baseline.
+- Hybrid retrieval, evidence admission, prompt budgets and source provenance from `236759b`.
+- Project task/run leases, version checks, cancellation and artifact ownership.
+- User-memory consent, promotion gates, MCP approvals/audit and existing sandbox adapters.
+- Domain incident/staff graph as a domain capability; add a general evidence graph rather than replacing it.
+- Existing edits and branch history. Resolve conflicts deliberately; never reset, clean or bulk-rewrite.
+
+## Historical audit plan and implementation log
+
+The original audit sequencing and progress notes follow for traceability. Where they conflict with this governing unified sequence, this revision controls.
+
+---
+# ZEARN Implementation Roadmap
 
 **Prepared from the read-only audit of `claude/build-part1` / `5bdc2fb` on 2026-11-04.** This is a proposed order, not authorization to implement. No application changes were made during the audit.
 
@@ -151,3 +242,15 @@ Verification on this tranche: Node syntax check for `server/index.js` passed; sh
 ### Folder reference preservation follow-up
 
 Main-chat upload references now carry each original relative path alongside the owner-scoped file ID. The server associates and resolves by both file identity and path, so identical-content files can share stored bytes without collapsing distinct folder entries. This preserves the uploaded manifest relationship in conversation context; project import into the authorized project tree and conflict review are still unimplemented.
+
+## Unified cognitive contract implementation � foundation slice (2026-11-04)
+
+The first additive contract slice is now implemented in `server/cognitiveContracts.js` and used by the active chat and Project Builder routes. It defines versioned task context, explicit scope references, evidence references without copied evidence text, flat redacted execution events, a context byte cap, and adapters from chat turns, admitted Workspace claims, and persisted project runs. Chat emits a bounded cognitive-context SSE record with file/knowledge provenance references and stage events; Project Builder's existing `Run` event carries the same contract version and task/run identity, and its retrieved engineering sources are represented as project-scoped evidence references.
+
+This is a compatibility adapter, not yet a shared durable workspace: task events remain request-scoped and are not persisted; the task monitor does not yet consume them; chat-to-project continuation does not yet map a conversation task to a project task/run; no specialist delegation has been activated. Existing chat history, project tasks, run/checkpoint persistence, and the single-model baseline remain the source of truth.
+
+Focused evidence for this slice: cognitive-contract unit/adapter tests and existing project knowledge propagation tests; server syntax and browser-script regression checks. Next: add lifecycle correlation between conversation turns and project runs through an explicit authorized link, then persist bounded task events and expose them to the task monitor under owner/project authorization.
+
+### Lifecycle event adapter follow-up (2026-11-04)
+
+The Project Builder now adapts each persisted `projectRunStore` checkpoint/status update into a bounded `task.state_changed` cognitive event and streams it on the same run SSE connection. Chat emits a correlated task context, attached file evidence references, admitted knowledge references, and compact stage events. The Project Builder `Run` marker carries the context schema version and task/run ID. These additions are additive to current response contracts and leave the existing run database/checkpoint and chat-turn stores unchanged. Events are streamed only; durable event storage and Command Centre rendering are future work.

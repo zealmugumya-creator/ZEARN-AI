@@ -38,4 +38,10 @@ test('project build retrieves guidance before planning and reuses it in every mo
     'planner, coder, reviewer, and both repair paths must receive selected guidance');
   assert.match(buildRoute, /knowledge_sources: projectKnowledge\.sources/,
     'selected source references should be persisted with the build run');
+  assert.match(buildRoute, /taskContextFromProjectRun\(/,
+    'the existing persisted project run should be adapted into the shared cognitive task contract');
+  assert.match(buildRoute, /context_version: projectCognitiveContext\?\.schemaVersion/,
+    'the existing run event should expose the versioned task context identifier');
+  assert.match(buildRoute, /projectKnowledgeEvidence/,
+    'project engineering evidence references should be attached to the shared context');
 });

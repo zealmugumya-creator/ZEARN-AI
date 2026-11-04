@@ -89,6 +89,10 @@ import { rankKnowledge } from './retrievalRank.js';
 import {
   createWorkspace, addClaim, admit, claimsToFacts, admissionDetail,
 } from './workspace.js';
+import {
+  addEvidenceRefs, createExecutionEvent, evidenceRefsFromWorkspaceClaims, taskContextFromChatTurn,
+  taskContextFromProjectRun,
+} from './cognitiveContracts.js';
 import { evaluatePromotion } from './promotionGate.js';
 import { appendLedgerEntry, readLedger, verifyChain } from './auditLedger.js';
 import { estimateTokens, composeTurnPrompt } from './promptBudget.js';
@@ -655,6 +659,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   let activeProjectTasks = [];
   const payloadHash = hashChatPayload({ message: trimmedMsg, mode, image, imageMime, fileRefs });
   let attachedFiles = [];
+  let cognitiveContext = null;
+  const cognitiveEvents = [];
   try {
     if (fileIds.length) {
       const association = await associateFiles({
@@ -703,6 +709,27 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
           });
       }
     }
+    cognitiveContext = taskContextFromChatTurn({
+      ownerKey: sid, conversationId, requestId, objective: trimmedMsg,
+      projectId: claim.projectId || null,
+    });
+    const fileEvidence = attachedFiles.map(file => ({
+      id: file.id,
+      kind: 'file',
+      scope: { type: 'conversation', id: conversationId },
+      label: file.relative_path || file.original_name || 'Attached file',
+      locator: file.relative_path || '',
+      trust: 'untrusted_data',
+    }));
+    if (fileEvidence.length) cognitiveContext = addEvidenceRefs(cognitiveContext, fileEvidence);
+    cognitiveEvents.push(createExecutionEvent({
+      taskId: requestId, ownerKey: sid, scope: { type: 'conversation', id: conversationId },
+      type: 'task.created', actor: 'executive', status: 'running', details: { source: 'chat' },
+    }));
+    if (fileEvidence.length) cognitiveEvents.push(createExecutionEvent({
+      taskId: requestId, ownerKey: sid, scope: { type: 'conversation', id: conversationId },
+      type: 'evidence.attached', actor: 'system', status: 'succeeded', details: { count: fileEvidence.length },
+    }));
   } catch (error) {
     console.error('[ConversationStore] history load/save failed:', error.message);
     return res.status(503).json({ error: 'Conversation storage is temporarily unavailable' });
@@ -774,6 +801,17 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       const admission = admit(workspace, { budgetChars: 4000 });
       admittedClaims = admission.admitted;
       ragContext = claimsToFacts(admittedClaims);
+      const knowledgeEvidence = evidenceRefsFromWorkspaceClaims(admittedClaims, {
+        type: 'conversation', id: conversationId,
+      });
+      if (cognitiveContext && knowledgeEvidence.length) {
+        cognitiveContext = addEvidenceRefs(cognitiveContext, knowledgeEvidence);
+      }
+      cognitiveEvents.push(createExecutionEvent({
+        taskId: requestId, ownerKey: sid, scope: { type: 'conversation', id: conversationId },
+        type: 'knowledge.retrieved', actor: 'executive', status: 'succeeded',
+        details: { candidates: selection.candidates, admitted: ragContext.length },
+      }));
       retrieveMs = Date.now() - retrieveStartedAt;
       addStep(turnTrace, 'retrieve', retrieveMs, {
         path: getLastRetrievalPath(),
@@ -782,6 +820,11 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
         sources: [...new Set(ragContext.map(item => item.source).filter(Boolean))].join(', '),
       });
       addStep(turnTrace, 'workspace', 0, admissionDetail(workspace));
+      addStep(turnTrace, 'cognitive_context', 0, {
+        schema_version: cognitiveContext?.schemaVersion || 0,
+        evidence_refs: cognitiveContext?.evidence.length || 0,
+        activity_events: cognitiveEvents.length,
+      });
       latestSelfAudit = audit;
     } catch(ragErr) {
       console.warn('[RAG] retrieval error:', ragErr.message);
@@ -1118,6 +1161,19 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     });
 
     res.write(`data: ${JSON.stringify({ type: 'model_metadata', model_calls: modelCalls })}\n\n`);
+    res.write(`data: ${JSON.stringify({
+      type: 'cognitive_context',
+      context: cognitiveContext ? {
+        schemaVersion: cognitiveContext.schemaVersion,
+        taskId: cognitiveContext.taskId,
+        executionId: cognitiveContext.executionId,
+        scope: cognitiveContext.scope,
+        projectId: cognitiveContext.projectId,
+        state: cognitiveContext.state,
+        evidence: cognitiveContext.evidence,
+      } : null,
+      events: cognitiveEvents.map(({ ownerKey: _ownerKey, ...event }) => event),
+    })}\n\n`);
     const finishedTrace = finishTurn(turnTrace, { provider: usedProvider, responseChars: fullResponse.length });
     turnBaseline.record(finishedTrace);
     res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: finishedTrace })}\n\n`);
@@ -1163,6 +1219,10 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   } catch (e) {
     console.error('[Chat]', e.message);
     addFailure(turnTrace, 'turn', e);
+    if (cognitiveContext) cognitiveEvents.push(createExecutionEvent({
+      taskId: requestId, ownerKey: sid, scope: cognitiveContext.scope,
+      type: 'task.failed', actor: 'executive', status: 'failed', details: { error: String(e.message || 'unknown') },
+    }));
     if (aiRequestTrace) recordAIRequestTrace({
       requestId, mode: aiRequestTrace.mode, taskType: aiRequestTrace.taskType,
       outcome: 'error', imageAttached: Boolean(image),
@@ -1201,6 +1261,19 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       console.warn('[DocAgent] Auto-gen failed:', fileErr.message);
     }
 
+    if (cognitiveContext) res.write(`data: ${JSON.stringify({
+      type: 'cognitive_context',
+      context: {
+        schemaVersion: cognitiveContext.schemaVersion,
+        taskId: cognitiveContext.taskId,
+        executionId: cognitiveContext.executionId,
+        scope: cognitiveContext.scope,
+        projectId: cognitiveContext.projectId,
+        state: 'failed',
+        evidence: cognitiveContext.evidence,
+      },
+      events: cognitiveEvents.map(({ ownerKey: _ownerKey, ...event }) => event),
+    })}\n\n`);
     const failedTrace = finishTurn(turnTrace, { provider: 'error' });
     turnBaseline.record(failedTrace);
     res.write(`data: ${JSON.stringify({ type: 'turn_trace', trace: failedTrace })}\n\n`);
@@ -2744,6 +2817,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
   let stopCancellationMonitor = () => {};
   let projectRunVersion = projectRun.version;
   let currentBuildPhase = projectRun.checkpoint?.phase || 'queued';
+  let projectCognitiveContext = null;
+  const projectCognitiveEvents = [];
   const persistProjectRun = async patch => {
     const updated = await updateProjectRun({
       query, ownerKey: sid, projectId, runId: projectRun.id,
@@ -2752,6 +2827,23 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     if (!updated.ok) throw new Error(updated.error || 'Project run state changed or could not be persisted');
     projectRunVersion = updated.run.version;
     if (typeof patch.checkpoint?.phase === 'string') currentBuildPhase = patch.checkpoint.phase;
+    if (projectCognitiveContext) {
+      projectCognitiveContext = taskContextFromProjectRun({
+        ownerKey: sid, taskId: projectCognitiveContext.taskId, project, run: updated.run,
+        objective: safeTaskSummary, evidence: projectCognitiveContext.evidence,
+      });
+      const eventStatus = ({ queued: 'queued', running: 'running', paused: 'skipped', blocked: 'denied', completed: 'succeeded', failed: 'failed', cancelled: 'cancelled' })[updated.run.status] || 'running';
+      const event = createExecutionEvent({
+        taskId: projectCognitiveContext.taskId, ownerKey: sid, scope: projectCognitiveContext.scope,
+        type: 'task.state_changed', actor: 'system', status: eventStatus,
+        details: { state: updated.run.status, phase: updated.run.checkpoint?.phase || '', version: updated.run.version },
+      });
+      projectCognitiveEvents.push(event);
+      if (res.headersSent && !res.writableEnded) {
+        const { ownerKey: _ownerKey, ...publicEvent } = event;
+        res.write(`data: ${JSON.stringify({ type: 'cognitive_activity', event: publicEvent })}\n\n`);
+      }
+    }
     return updated.run;
   };
   const projectTaskContext = project
@@ -2799,6 +2891,27 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     return [];
   });
   const projectKnowledge = buildTaskKnowledgeContext(projectKnowledgeHits, task, { limit: 8 });
+  try {
+    projectCognitiveContext = taskContextFromProjectRun({
+      ownerKey: sid, taskId: projectRun.id, project, run: projectRun, objective: safeTaskSummary,
+    });
+    const projectKnowledgeEvidence = projectKnowledge.facts
+      .filter(fact => fact.id != null)
+      .map(fact => ({
+        id: `knowledge:${fact.id}`, kind: 'knowledge',
+        scope: { type: 'project', id: projectId },
+        label: (fact.sources || [fact.source]).filter(Boolean).join('; ') || 'Project engineering reference',
+        trust: 'untrusted_data', confidence: fact.confidence,
+      }));
+    if (projectKnowledgeEvidence.length) projectCognitiveContext = addEvidenceRefs(projectCognitiveContext, projectKnowledgeEvidence);
+    projectCognitiveEvents.push(createExecutionEvent({
+      taskId: projectCognitiveContext.taskId, ownerKey: sid, scope: projectCognitiveContext.scope,
+      type: 'task.created', actor: 'executive', status: projectCognitiveContext.state === 'queued' ? 'queued' : 'running',
+      details: { source: 'project_builder' },
+    }));
+  } catch (error) {
+    console.warn('[AgentBuild] cognitive context adapter unavailable:', error.message);
+  }
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -2824,7 +2937,12 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     const assertNotCancelled = () => {
       if (buildController.signal.aborted) throw buildController.signal.reason || new DOMException('Project build cancelled', 'AbortError');
     };
-    res.write(`data: ${JSON.stringify({ phase: 'Run', run_id: projectRun.id, project_id: projectId })}\n\n`);
+    res.write(`data: ${JSON.stringify({
+      phase: 'Run', run_id: projectRun.id, project_id: projectId,
+      task_id: projectCognitiveContext?.taskId || projectRun.id,
+      context_version: projectCognitiveContext?.schemaVersion || null,
+      cognitive_event_count: projectCognitiveEvents.length,
+    })}\n\n`);
     res.write(`data: ${JSON.stringify({ phase: 'Planning', text: '📋 Planning the project...\n' })}\n\n`);
     if (projectKnowledge.facts.length) {
       res.write(`data: ${JSON.stringify({ phase: 'Knowledge', count: projectKnowledge.facts.length, sources: projectKnowledge.sources.slice(0, 20) })}\n\n`);
