@@ -40,8 +40,10 @@ test('the two index.html copies stay identical (deploy copies client over server
 test('More menu sits above chat bubbles, opens tools inside ZEARN, and includes the Ultron HUD', () => {
   assert.match(html, /#topbar\{position:relative;z-index:var\(--z-panel\)\}/);
   const menu = /<div id="tb-more-menu"[\s\S]*?<\/div>\s*<\/div>/.exec(html)?.[0] ?? '';
-  for (const page of ['ultron', 'notebook', 'zearn-home', 'vision-panel', 'mcp-panel', 'zearn-monitor', 'command-center', 'devices']) {
+  for (const page of ['ultron', 'notebook', 'control', 'vision-panel', 'mcp-panel', 'devices']) {
     assert.match(menu, new RegExp(`openEmbedded\\('/${page}\\.html'`), page);
   }
+  // Dashboard, Command monitor and Command center were merged into the Control Center.
+  for (const gone of ['zearn-home', 'zearn-monitor', 'command-center']) assert.doesNotMatch(menu, new RegExp(gone), gone);
   assert.match(html, /id="embed-frame"[^>]*allow="camera; microphone/);
 });
