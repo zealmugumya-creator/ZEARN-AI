@@ -47,6 +47,7 @@ function normaliseClaim(input) {
   const confidence = Number(input.confidence);
   return {
     id: input.id || null,
+    sourceId: typeof input.sourceId === 'string' ? input.sourceId.slice(0, 200) : null,
     text,
     key: factKey(text),
     status,
@@ -194,6 +195,8 @@ export function claimsToFacts(claims = []) {
     fact: c.text,
     category: c.category,
     confidence: c.confidence,
+    ...(c.sourceId ? { id: c.sourceId } : {}),
+    ...(c.source ? { source: c.source } : {}),
   }));
 }
 

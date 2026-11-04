@@ -10,6 +10,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { inspectZipArchive } from './archiveSafety.js';
 
 const execFileAsync = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -24,6 +25,12 @@ export async function extractProjectArchive(content) {
   if (!Buffer.isBuffer(content) || content.length === 0 || content.length > 6 * 1024 * 1024) {
     throw new Error('Project archive is missing or exceeds the 6 MB limit');
   }
+  inspectZipArchive(content, {
+    maxEntries: 250,
+    maxExpandedBytes: 16 * 1024 * 1024,
+    maxEntryBytes: 6 * 1024 * 1024,
+    maxCompressionRatio: 100,
+  });
   const JSZip = require('jszip');
   const zip = await JSZip.loadAsync(content, { checkCRC32: false, createFolders: false });
   const entries = Object.values(zip.files).filter(file => !file.dir && PROJECT_TEXT_EXTENSIONS.test(file.name));

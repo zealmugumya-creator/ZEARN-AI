@@ -11,6 +11,9 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     'zearn_tasks',
     'zearn_project_runs',
     'zearn_artifacts',
+    'zearn_files',
+    'zearn_file_associations',
+    'zearn_file_extractions',
   ]),
   columns: Object.freeze({
     conversations: Object.freeze([
@@ -36,6 +39,16 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     zearn_artifacts: Object.freeze([
       'id', 'owner_key', 'project_id', 'filename', 'format', 'size_bytes', 'content', 'created_at',
     ]),
+    zearn_files: Object.freeze([
+      'id', 'owner_key', 'sha256', 'original_name', 'detected_kind', 'media_type', 'size_bytes',
+      'content', 'processing_status', 'processing_metadata', 'created_at', 'expires_at',
+    ]),
+    zearn_file_associations: Object.freeze([
+      'id', 'file_id', 'owner_key', 'context_type', 'context_id', 'relative_path', 'purpose', 'created_at',
+    ]),
+    zearn_file_extractions: Object.freeze([
+      'id', 'file_id', 'owner_key', 'processor', 'status', 'extracted_text', 'metadata', 'created_at',
+    ]),
   }),
   indexes: Object.freeze([
     'idx_convmsgs_request_role',
@@ -48,6 +61,9 @@ export const REQUIRED_DATABASE_SCHEMA = Object.freeze({
     'idx_zearn_project_runs_owner_project_created',
     'idx_zearn_project_runs_lease_expiry',
     'idx_zearn_artifacts_owner_project_created',
+    'idx_zearn_files_owner_created',
+    'idx_zearn_file_associations_context',
+    'idx_zearn_file_extractions_owner_file',
   ]),
 });
 

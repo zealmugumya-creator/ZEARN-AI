@@ -1020,7 +1020,8 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
       </div>
       <div class="input-row">
         <div class="input-extra">
-          <button class="icon-btn" onclick="triggerImg()" title="Upload image">🖼</button>
+          <button class="icon-btn" onclick="triggerImg()" title="Attach files">🖼</button>
+          <button class="icon-btn" onclick="triggerFolder()" title="Upload a project folder">📁</button>
           <button class="icon-btn" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input">🎤</button>
         </div>
         <button class="icon-btn" id="build-btn" onclick="toggleProjectBuild()" title="Toggle complete project builder" aria-pressed="false">⌘</button>
@@ -1028,7 +1029,8 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
         <button class="send-btn" id="send-btn" onclick="sendMsg()" aria-label="Send message">↑</button>
       </div>
       <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
-      <input type="file" id="img-file" accept="image/*,.txt,.md,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.php,.rb,.sql,.html,.css,.json,.xml,.yaml,.yml,.sh,.ps1,.log,.csv,.pdf,.docx" style="display:none" onchange="onImgFile(event)"/>
+      <input type="file" id="img-file" multiple accept="image/*,.txt,.md,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.php,.rb,.sql,.html,.css,.json,.xml,.yaml,.yml,.sh,.ps1,.log,.csv,.pdf,.docx,.zip" style="display:none" onchange="onImgFile(event)"/>
+      <input type="file" id="folder-input" webkitdirectory directory multiple style="display:none" onchange="onImgFile(event)"/>
     </div>
   </div>
 
@@ -1397,7 +1399,7 @@ function skipIntro(){
 
 // ── App ───────────────────────────────────────────────────────
 let convId=null,convs=[],projects=[],activeProjectId=null,activeProjectName='',busy=false,activeMode='chat',autoSpeak=false,convLoadGeneration=0,pendingRecovery=false;
-let imgData=null,imgMime=null,attachmentText='',attachmentName='';
+let imgData=null,imgMime=null,attachmentText='',attachmentName='',attachmentFileIds=[];
 let avListening=false,avSpeaking=false,avMuted=false,avRec=null,avHistory=[];
 
 function enterApp(){
@@ -1581,10 +1583,10 @@ function newChat(){
 function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
 async function sendMsg(){
   const inp=document.getElementById('inp');
-  const text=inp.value.trim();if(!text&&!imgData&&!attachmentText)return;if(busy||pendingRecovery)return;
+  const text=inp.value.trim();if(!text&&!imgData&&!attachmentText&&!attachmentFileIds.length)return;if(busy||pendingRecovery)return;
   if(!buildMode&&!isDocumentRequest(text)&&(isProjectBuildRequest(text)||isProjectChangeRequest(text)))toggleProjectBuild();
   inp.value='';autoResize();
-  const promptText=attachmentText?`${text||'Please read and analyze this attached file.'}\n\n[Attached file: ${attachmentName}]\n<file_content>\n${attachmentText}\n</file_content>`:text;
+  const promptText=attachmentName?`${text||'Please read and analyze the attached files.'}\n\n[Attached files: ${attachmentName}]${attachmentText?`\n\n<file_content>\n${attachmentText}\n</file_content>`:''}`:text;
   const shownText=attachmentText?`${text||'Please read and analyze this attached file.'}\nFile: ${attachmentName}`:text;
   await sendText(promptText,null,shownText);
 }
@@ -1805,6 +1807,7 @@ async function sendText(text,retryState=null,displayText=text){
     // Build body
     const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':activeMode,requestId:crypto.randomUUID()});
     if(!retryState&&!requestIsProjectBuild&&imgData)body.image=imgData,body.imageMime=imgMime;
+    if(!retryState&&!requestIsProjectBuild&&attachmentFileIds.length)body.fileIds=[...attachmentFileIds];
     submittedBody=body;
 
     let res;
@@ -2265,38 +2268,48 @@ function toggleVoiceInput(){
 
 // ── Image ─────────────────────────────────────────────────────
 function triggerImg(){document.getElementById('img-file').click()}
-function clearImg(){imgData=null;imgMime=null;attachmentText='';attachmentName='';const p=document.getElementById('img-preview');p.style.display='none';document.getElementById('img-prev-img').style.display='';const label=document.getElementById('file-preview');if(label)label.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent=''}
+function triggerFolder(){document.getElementById('folder-input').click()}
+function clearImg(){imgData=null;imgMime=null;attachmentText='';attachmentName='';attachmentFileIds=[];const p=document.getElementById('img-preview');p.style.display='none';document.getElementById('img-prev-img').style.display='';const label=document.getElementById('file-preview');if(label)label.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent=''}
+function readChatImage(file){return new Promise((resolve,reject)=>{
+  if(file.size>15*1024*1024)return reject(new Error('An image is larger than 15 MB.'));
+  const reader=new FileReader();reader.onerror=()=>reject(new Error('I could not read that image. Please try another file.'));
+  reader.onload=event=>{const photo=new Image();photo.onerror=()=>reject(new Error('That image format could not be opened. Use JPEG, PNG, or WebP.'));
+    photo.onload=()=>{const scale=Math.min(1,1600/Math.max(photo.naturalWidth,photo.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale));canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale));canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',0.84))};photo.src=event.target.result};reader.readAsDataURL(file);
+})}
 async function onImgFile(e){
-  const f=e.target.files[0];if(!f)return;
-  if(f.size>12*1024*1024){addMsg('assistant','That file is larger than 12 MB. Please choose a smaller file.');e.target.value='';return}
-  if(!f.type.startsWith('image/')){
-    try{
-      const form=new FormData();form.append('file',f,f.name);
+  const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
+  if(files.length>10){addMsg('assistant','Choose no more than 10 attachments at once.');return}
+  const images=files.filter(file=>file.type.startsWith('image/')),documents=files.filter(file=>!file.type.startsWith('image/'));
+  if(images.length>1){addMsg('assistant','Attach one image per message; you can include multiple documents with it.');return}
+  const total=files.reduce((sum,file)=>sum+file.size,0);
+  if(files.some(file=>file.size>12*1024*1024)||total>24*1024*1024){addMsg('assistant','Attachments are limited to 12 MB each and 24 MB total.');return}
+  try{
+    let nextText='',nextName='',nextFileIds=[];
+    if(documents.length){
+      const form=new FormData();documents.forEach(file=>form.append('file',file,file.webkitRelativePath||file.name));
       const headers=H();delete headers['Content-Type'];
-      const response=await fetch(API+'/api/notebook/extract',{method:'POST',headers,body:form,signal:AbortSignal.timeout(45000)});
+      const response=await fetch(API+'/api/files/inspect',{method:'POST',headers,body:form,signal:AbortSignal.timeout(90000)});
       const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||`Upload failed (${response.status})`);
-      if(!data.text?.trim())throw new Error('No readable text was extracted from this file.');
-      attachmentText=String(data.text).slice(0,50000);attachmentName=data.filename||f.name;
-      imgData=null;imgMime=null;document.getElementById('img-prev-img').style.display='none';
-      const label=document.getElementById('attachment-name');if(label)label.textContent='File: '+attachmentName+' — ready to send';
-      const fileLabel=document.getElementById('file-preview');if(fileLabel)fileLabel.style.display='block';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent='Attached: '+attachmentName+' — ready to send';
-    }catch(error){addMsg('assistant','Could not read that file: '+error.message)}finally{e.target.value=''}
-    return;
-  }
-  if(f.size>15*1024*1024){addMsg('assistant','That image is larger than 15 MB. Please choose a smaller image.');e.target.value='';return}
-  const r=new FileReader();r.onerror=()=>addMsg('assistant','I could not read that image. Please try another file.');
-  r.onload=ev=>{
-    const source=ev.target.result,photo=new Image();
-    photo.onerror=()=>addMsg('assistant','That image format could not be opened. Please try JPEG, PNG, or WebP.');
-    photo.onload=()=>{
-      const scale=Math.min(1,1600/Math.max(photo.naturalWidth,photo.naturalHeight));
-      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(photo.naturalWidth*scale));canvas.height=Math.max(1,Math.round(photo.naturalHeight*scale));
-      canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height);
-      const compressed=canvas.toDataURL('image/jpeg',0.84);imgData=compressed.split(',')[1];imgMime='image/jpeg';attachmentText='';attachmentName='';const fileLabel=document.getElementById('file-preview');if(fileLabel)fileLabel.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent='';
-      document.getElementById('img-prev-img').src=compressed;document.getElementById('img-preview').style.display='block';
-    };
-    photo.src=source;
-  };r.readAsDataURL(f);
+      const processedFiles=data.files||[];
+      const blocks=processedFiles.map(file=>{
+        if(file.text?.trim())return `[FILE: ${file.filename}]\n${file.text}`;
+        if(file.kind==='archive'&&file.entries?.length)return `[ZIP INVENTORY ONLY: ${file.filename}]\n${file.entries.join('\n')}\nFiles were not extracted.`;
+        if(file.status==='ocr_required')return `[${file.filename}: OCR is not available for this scanned PDF.]`;
+        return `[${file.filename}: ${file.warnings?.join(' ')||'No supported content was extracted.'}]`;
+      });
+      nextFileIds=processedFiles.filter(file=>file.fileId).slice(0,10).map(file=>({fileId:file.fileId,relativePath:file.relativePath||file.filename}));
+      nextText=processedFiles.filter(file=>!file.fileId).map(file=>blocks[processedFiles.indexOf(file)]).join('\n\n---\n\n').slice(0,50000);
+      if(!nextText.trim()&&!nextFileIds.length)throw new Error('No readable content was extracted from the selected files.');
+      nextName=documents.map(file=>file.webkitRelativePath||file.name).join(', ');
+    }
+    let preview=null;
+    if(images.length)preview=await readChatImage(images[0]);
+    attachmentText=nextText;attachmentName=nextName;attachmentFileIds=nextFileIds;imgData=preview?preview.split(',')[1]:null;imgMime=preview?'image/jpeg':null;
+    const imagePreview=document.getElementById('img-preview'),imageElement=document.getElementById('img-prev-img');
+    imageElement.style.display=preview?'':'none';if(preview){imageElement.src=preview;imagePreview.style.display='block'}else imagePreview.style.display='none';
+    const fileLabel=document.getElementById('file-preview'),caption=document.getElementById('file-preview-label');
+    if(fileLabel)fileLabel.style.display=nextName?'block':'none';if(caption)caption.textContent=nextName?`Attached: ${nextName} — ${attachmentFileIds.length?'saved for this account':'temporary for this message'}`:'';
+  }catch(error){addMsg('assistant','Could not inspect those files: '+error.message)}
 }
 
 // ── Avatar ────────────────────────────────────────────────────
