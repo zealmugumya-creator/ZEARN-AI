@@ -24,13 +24,24 @@ Updated: 2026-11-04. One list so nothing from earlier chats and specs is lost. "
 8. "Run agent" button in the Workspace UI for the brain (the endpoint exists).
 
 ## Known problems to fix
-- **Brain learning does not persist.** The outcome log (`server/cognition/outcomeLog.js`) is in memory only, so a Render restart erases it. It records a result only after a verified brain run (`POST /api/brain/runs`). Nothing starts a run by itself, so "active runs 0/1" and "No verified attempts recorded yet" are the true state, not a fault. To make it learn: store outcomes in Postgres, set `ZEARN_BRAIN_LOG_TASKS=true` so the router can train, and run real tasks through it.
+- **Brain shows no learning.** The live brain is `server/brainRoutes.js` (`server/brain/routes.js` is not wired in). It does nothing until a goal is sent to `POST /api/brain/runs`, so "active runs 0/1" and "No verified attempts recorded yet" are the true state. Two records exist: the self-knowledge list is in memory and resets on restart; saved outcomes go to Postgres (`zearn_neural_outcomes`) only when `ZEARN_NEURAL_LEARNING_ENABLED=true` is set on Render. To make it learn: set that flag, then send real tasks through it. The Control Center Brain tab shows both.
 - **Vision gestures.** In a headless browser with a fake camera and a stand-in model, the Vision page detects a gesture and runs its action. The gesture panel only appears after choosing "Gesture Control" mode, needs the consent box ticked and "Start local tracking" pressed, and the default action is "No action". Still to confirm on Zeal's real camera.
 - **Stale Ultron page.** On 2026-11-04 Zeal's Ultron screen was an old copy without the PC panel. The GitHub workflow only builds the client; Cloudflare Pages publishes it separately, so check the latest Cloudflare deployment if a page looks old.
+
+## Architecture notes from Zeal's other chats (2026-11-04), not built
+- **Brain Observatory:** one view of a task from start to finish: request, knowledge retrieved, security checks, agents, tests and evidence. The Control Center Brain tab is only a first slice.
+- **Secure file pipeline:** intake, real file-type detection, malware and secret scanning, safe ZIP extraction (ZipSlip, bombs, symlinks), OCR and transcription in isolated workers, trust labels that keep document text separate from instructions. Candidate tools (safezip, upload-guard, gitleaks, Presidio, Tesseract, FFmpeg) must be checked for existence, licence and maintenance before use.
+- **Structured errors and controlled repair:** run id, step, error type, file and line, exit code, stdout and stderr, then plan, repair in isolation, retest, and stop when repairs stop helping.
+- **Knowledge graph, provenance and confidence** for what the brain retrieves; temporary task knowledge kept apart from reusable knowledge.
+- **Cloudflare edge protection:** rate limits on login and expensive AI routes, bot protection, OWASP-style WAF rules.
+- **"Brain Engineering Constitution":** one master document every implementation follows, plus a security and recovery test suite that runs continuously.
+- Order proposed in those notes: audit, foundation, reasoning, trust and security, file and media, debugging and recovery, specialist agents, learning and evaluation, observatory and hardening. Fits the existing `roadmap/ZEARN_MASTER_DEVELOPMENT_ROADMAP.md`.
+- The older Phase 2 companion zip (`companion/`, read-only) is superseded by `server/companion`, which already runs approved commands and relays the phone.
 
 ## Housekeeping for Zeal
 - Rotate the phone helper token (`node scripts/phone-helper-install.mjs --rotate-token`). Never paste tokens into chat.
 - Keep exactly one companion running, in a normal (non-admin) PowerShell, and install it at login.
 - Revoke old and test devices on the Devices page.
 - Review and delete the accidental untracked `server/node` and `server/set` in the repo folder.
-- Decide whether Render should keep `ZEARN_BRAIN_ENABLED=true` (needs a sandbox and costs money when used).
+- Decide whether Render should keep `ZEARN_BRAIN_ENABLED=true` (needs a sandbox and costs money when used), and whether to set `ZEARN_NEURAL_LEARNING_ENABLED=true`.
+- The old pages `zearn-home.html`, `zearn-monitor.html` and `command-center.html` are no longer in the menu (Control Center replaced them). Delete them once you are happy with it.
