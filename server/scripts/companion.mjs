@@ -6,6 +6,7 @@
  *   node scripts/companion.mjs folders add <folder> | list | remove <folder>
  *   node scripts/companion.mjs commands on | off   (off by default)
  *   node scripts/companion.mjs phone on | off      (off by default; needs the phone helper installed)
+ *   node scripts/companion.mjs orb                 (opens the small ZEARN orb window)
  *   node scripts/companion.mjs run
  *   node scripts/companion.mjs status
  */
@@ -13,7 +14,9 @@ import { hostname } from 'node:os';
 import path from 'node:path';
 import { loadState, saveState, defaultStatePath } from '../companion/state.js';
 import { protectSecret, unprotectSecret } from '../companion/secretStore.js';
+import { spawn } from 'node:child_process';
 import { createCompanion } from '../companion/runner.js';
+import { findBrowser, orbArgs, ORB_URL } from '../companion/orbLauncher.js';
 import { createAdbClient } from '../phone/adbClient.js';
 import { createController } from '../phone/controller.js';
 import { readConfigFile, resolveHelperSettings } from '../phone/config.js';
@@ -47,6 +50,13 @@ async function commands() {
   if (sub === 'on') { await saveState({ ...state, allow_commands: true }); console.log('Commands are ON. ZEARN can run a command here only after you approve it in ZEARN, and only inside approved folders.'); }
   else if (sub === 'off') { await saveState({ ...state, allow_commands: false }); console.log('Commands are OFF. This PC will refuse every command.'); }
   else console.log(`Commands are ${state.allow_commands ? 'ON' : 'OFF'}. Use: commands on | off`);
+}
+
+async function orb() {
+  const url = args[0] || ORB_URL; const browser = findBrowser();
+  if (!browser) { console.log(`Could not find Edge or Chrome. Open this address yourself: ${url}`); return; }
+  spawn(browser, orbArgs(url), { detached: true, stdio: 'ignore' }).unref();
+  console.log('The ZEARN orb window is opening. Sign in there once if asked. It stays beside your work; it cannot float above other windows.');
 }
 
 async function phoneSwitch() {
@@ -83,7 +93,8 @@ try {
   else if (cmd === 'folders') await folders();
   else if (cmd === 'commands') await commands();
   else if (cmd === 'phone') await phoneSwitch();
+  else if (cmd === 'orb') await orb();
   else if (cmd === 'run') await run();
   else if (cmd === 'status') console.log(JSON.stringify({ paired: Boolean(state.device_id), base: state.base, device_id: state.device_id, folders: state.folders || [], commands: state.allow_commands === true, phone: state.allow_phone === true }, null, 2));
-  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | commands on|off | phone on|off | run | status'); process.exit(2); }
+  else { console.log('usage: pair <baseUrl> <CODE> [name] | folders add|list|remove | commands on|off | phone on|off | orb | run | status'); process.exit(2); }
 } catch (e) { console.error(e.message); process.exit(1); }

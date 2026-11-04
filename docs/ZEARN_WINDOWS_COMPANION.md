@@ -36,3 +36,9 @@ Off by default. Four gates must all pass before anything runs on your PC:
 While it runs: output streams back with secrets redacted, a time limit applies (default 120 s, max 600 s), Cancel kills the whole process tree, secrets in environment variables (TOKEN, SECRET, PASSWORD, KEY...) are not passed to the command, and PowerShell is started with `-NoProfile -NonInteractive` (execution policy RemoteSigned for that process only).
 
 Limits, honestly: the never-allowed list is a safety net, not a sandbox. An approved command runs with your Windows user's rights, so read what you approve. Windows behaviour (PowerShell quoting, `taskkill`) is covered by code but has only been tested on Linux so far; try `git status` first.
+
+## The ZEARN orb (small assistant window)
+
+`node scripts/companion.mjs orb` opens `orb.html` as a small app-style Edge/Chrome window: an orb (or a robot face, tap it to switch) that shows idle / listening / thinking / speaking / working / needs-approval / error, a Listen button for "Hey Zearn…", a typing box, and Approve/Reject buttons for anything waiting on you. It reuses your ZEARN login and the same safety rules (commands never run without an on-screen Approve).
+
+Honest limits: it is a browser window, so it cannot float above other windows or start at login by itself, and there is no global keyboard shortcut. Voice recognition is your browser's speech service (Chrome/Edge send audio to it while the mic is on); ZEARN records nothing and there is no offline wake-word engine yet. A native always-on-top Windows app (Tauri) with a local wake word is the next step if you want those.
