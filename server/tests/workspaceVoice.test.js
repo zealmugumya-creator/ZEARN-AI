@@ -43,6 +43,7 @@ test('More menu sits above chat bubbles, opens tools inside ZEARN, and includes 
   for (const page of ['ultron', 'notebook', 'control', 'mcp-panel', 'devices']) {
     assert.match(menu, new RegExp(`openEmbedded\\('/${page}\\.html'`), page);
   }
+  assert.match(menu, /openPage\('\/orb\.html'\)/, 'the floating companion opens in its own tab');
   // Dashboard, Command monitor and Command center were merged into the Control Center.
   for (const gone of ['zearn-home', 'zearn-monitor', 'command-center', 'vision-panel']) assert.doesNotMatch(menu, new RegExp(gone), gone);
   assert.match(html, /id="embed-frame"[^>]*allow="camera; microphone/);

@@ -54,13 +54,14 @@ pre{margin:4px 0;white-space:pre-wrap;word-break:break-word;font:13px ui-monospa
   <div class="row">
     <button class="b" id="mic" type="button" aria-pressed="false">Listen</button>
     <button class="b" id="stop" type="button">Stop speaking</button>
+    <button class="b" id="float" type="button">Float on top</button>
     <a class="b" style="text-decoration:none;display:inline-flex;align-items:center" href="devices.html">Devices</a>
   </div>
   <div class="row"><input id="ask" type="text" autocomplete="off" placeholder='Type: "is my PC online" or "run the tests on my PC"' aria-label="Type a request"><button class="b" id="send" type="button">Send</button></div>
   <div id="approvals"></div>
   <div id="log" aria-live="polite"></div>
   <pre id="out" hidden></pre>
-  <p class="note">Voice uses your browser's speech service (Chrome or Edge send speech to it while the mic is on). ZEARN records nothing. Commands never run until you press Approve here. A browser window cannot stay above other windows; pin it or keep it beside your work.</p>
+  <p class="note">Voice uses your browser's speech service (Chrome or Edge send speech to it while the mic is on). ZEARN records nothing. Commands never run until you press Approve here. Float on top keeps a small window above your other apps (Chrome or Edge 116+). Keep this tab open; it can be minimised. It is a browser feature, not an installed app, so it will not start with Windows.</p>
 </main>
 <script type="module" src="./ultron/orb.js"></script>
 </body>

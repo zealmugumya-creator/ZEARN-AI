@@ -478,7 +478,7 @@ test('Home is the conversation and the diagnostics it lost are still reachable',
   const menu = menuMatch[0];
   const names = new Set([...script.matchAll(/(?:function |async function )([A-Za-z0-9_]+)/g)].map((m) => m[1]));
   const called = [...menu.matchAll(/onclick="closeMoreMenu\(\);([A-Za-z]+)\(/g)].map((m) => m[1]);
-  assert.equal(called.length, 7, 'every overflow item is listed (Ultron HUD with Vision inside it, Devices and the merged Control Center)');
+  assert.equal(called.length, 8, 'every overflow item is listed (Ultron HUD with Vision inside it, Floating companion, Devices and the merged Control Center)');
   for (const name of called) assert.ok(names.has(name), `overflow item calls ${name}, which the script does not define`);
   assert.match(html, /\.tb-actions \.tb-btn:not\(#talk-btn\):not\(#tb-more\)\{display:none\}/,
     'the More control survives the mobile rule that hides the other top-bar buttons');
