@@ -156,6 +156,10 @@ pre{background:#0a1424;border:1px solid var(--line);border-radius:8px;padding:10
         el('button', { type: 'button', text: 'Request command', onclick: async () => {
           const command = cmdBox.value.trim(); const cwd = folder.value.trim();
           if (!command || !cwd) { msg.textContent = 'Type the command and the folder above.'; return; }
+          if (/^(run|execute)\s/i.test(command) || /\b(on|in) my (pc|computer|laptop)\b/i.test(command)) {
+            msg.textContent = 'This box takes only the command itself, for example: git status. Sentences like "run git status on my PC" go in the typing box on the Ultron screen.';
+            return;
+          }
           msg.textContent = 'Sending…';
           const r = await api('POST', `/api/devices/${d.id}/tasks`, { kind: 'command', payload: { command, cwd } });
           if (r.status === 403) { msg.textContent = 'Not allowed yet: press “Allow commands” first.'; return; }
