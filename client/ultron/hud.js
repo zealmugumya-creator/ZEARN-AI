@@ -5,6 +5,7 @@
 import { createGestureController, HAND_CONNECTIONS } from '../vision-gesture.js';
 import { createPullApartUnlock, createHoldUnlock } from './unlock.js';
 import { createPhoneClient } from './phone.js';
+import { createPcClient } from './pc.js';
 import { createVoiceSession, createSseTextParser, summariseBrainOutcome } from './voice.js';
 
 const API = 'https://zearn-backend.onrender.com';
@@ -218,8 +219,37 @@ async function phoneConnect() {
 }
 $('pconnect').addEventListener('click', phoneConnect);
 if (readToken()) phoneConnect();
+const pc = createPcClient({ base: API, getHeaders: authHeaders });
+const FOLDER_KEY = 'zearn_pc_default_folder';
+try { $('pcfolder').value = localStorage.getItem(FOLDER_KEY) || ''; } catch { /* storage blocked */ }
+$('pcfolder').addEventListener('change', () => { try { localStorage.setItem(FOLDER_KEY, $('pcfolder').value.trim()); } catch { /* ignore */ } });
+function showPcOutput(text) { const o = $('pcout'); o.textContent = String(text).slice(0, 8000); o.hidden = false; }
+const shownApprovals = new Map();
+async function refreshPcApprovals() {
+  if (!unlocked) return;
+  let waiting = [];
+  try { waiting = await pc.listAwaiting(); } catch { return; }
+  const ids = new Set(waiting.map(t => t.id));
+  for (const [id, node] of shownApprovals) if (!ids.has(id)) { node.remove(); shownApprovals.delete(id); }
+  for (const t of waiting) {
+    if (shownApprovals.has(t.id)) continue;
+    const box = document.createElement('div'); box.style.cssText = 'border:1px solid var(--a);padding:8px;margin-top:6px';
+    const head = document.createElement('div'); head.textContent = `${t.device_name || 'PC'} wants to run:`;
+    const cmd = document.createElement('pre'); cmd.textContent = t.payload.command; cmd.style.margin = '4px 0';
+    const where = document.createElement('div'); where.textContent = `in ${t.payload.cwd || '(no folder)'}`; where.style.color = 'var(--dim)';
+    const warn = document.createElement('div'); const chk = t.command_check || { notes: [] };
+    warn.textContent = chk.blocked ? chk.reason : (chk.notes || []).map(n => `Heads up: ${n}`).join(' '); warn.style.color = 'var(--b, orange)';
+    const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'justify-content:flex-start;margin-top:6px';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'APPROVE'; ok.disabled = !!chk.blocked;
+    const no = document.createElement('button'); no.type = 'button'; no.textContent = 'REJECT';
+    ok.addEventListener('click', async () => { ok.disabled = no.disabled = true; const r = await pc.approve(t); if (r.status !== 200) { warn.textContent = 'Could not approve (it may have expired or been changed).'; refreshPcApprovals(); } });
+    no.addEventListener('click', async () => { ok.disabled = no.disabled = true; await pc.reject(t.id); refreshPcApprovals(); });
+    row.append(ok, no); box.append(head, cmd, where, warn, row); $('pcapprovals').append(box); shownApprovals.set(t.id, box);
+  }
+}
+setInterval(() => { if (!document.hidden) refreshPcApprovals(); }, 4000);
 const session = createVoiceSession({
-  phone, onPhoneImage: showPhoneImage,
+  phone, onPhoneImage: showPhoneImage, pc, getDefaultFolder: () => $('pcfolder').value.trim(), onPcOutput: showPcOutput, onPcApproval: () => setTimeout(refreshPcApprovals, 300),
   recognition: {}, synth: speechSynthesis, makeUtterance: t => { const u = new SpeechSynthesisUtterance(t); u.rate = 1.02; return u; },
   send: chatSend, runBrain: brainRun, onLock: () => setUnlocked(false), onTranscript: addLog,
   onState: s => { $('vstate').textContent = s === 'off' ? 'off' : s === 'listening' ? 'listening — say "Ultron …"' : s; },
@@ -244,6 +274,13 @@ function voiceOff() {
   $('mic').textContent = 'START LISTENING'; $('mic').setAttribute('aria-pressed', 'false');
 }
 $('mic').addEventListener('click', () => (wantListening ? voiceOff() : voiceOn()));
+function askTyped() {                                           // typed commands use the same path as spoken ones
+  const v = $('ask').value.trim(); if (!v) return; $('ask').value = '';
+  if (!wantListening) session.start();
+  session.handleFinal(/^(?:ultron|zearn)\b/i.test(v) ? v : `zearn ${v}`);
+}
+$('asksend').addEventListener('click', askTyped);
+$('ask').addEventListener('keydown', e => { if (e.key === 'Enter') askTyped(); });
 $('pconfirm').addEventListener('click', () => session.confirmPending());
 $('pcancel').addEventListener('click', () => session.handleFinal('zearn no'));
 addEventListener('pagehide', voiceOff);
