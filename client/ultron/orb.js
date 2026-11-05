@@ -5,6 +5,7 @@
  */
 import { createVoiceSession, createSseTextParser } from './voice.js';
 import { createPhoneClient } from './phone.js';
+import { createHologram } from './hologram.js';
 import { createPcClient, createPhoneRelayClient, createPhoneRouter } from './pc.js';
 
 const API = 'https://zearn-backend.onrender.com';
@@ -25,7 +26,7 @@ export function orbState({ voice, approvals, working, error }) {
 
 /** Document Picture-in-Picture: Chrome and Edge 116+. It is the only way a web page gets a window that stays above other apps. */
 export const floatSupported = (w = typeof window === 'undefined' ? undefined : window) => Boolean(w && 'documentPictureInPicture' in w);
-export const FLOAT_SIZE = Object.freeze({ width: 360, height: 540 });
+export const FLOAT_SIZE = Object.freeze({ width: 380, height: 720 });
 export const NO_FLOAT_HELP = 'This browser cannot float a window. Use Chrome or Edge (version 116 or newer). On any browser, Windows PowerToys "Always On Top" (Win+Ctrl+T) also keeps this window above others.';
 /** The floating window starts empty, so the page's own styles are copied into it. */
 export function copyStyles(fromDoc, toDoc) {
@@ -44,8 +45,14 @@ function authHeaders() {
 
 function init() {
   $('greet').textContent = greeting();
-  if (store('zearn_orb_style') === 'char') document.body.classList.add('char');
-  $('avatar').addEventListener('click', () => { const on = document.body.classList.toggle('char'); bodies().forEach((b) => b.classList.toggle('char', on)); store('zearn_orb_style', on ? 'char' : 'orb'); });
+  /* Three looks, tap the figure to cycle: hologram (default), character, orb. */
+  const STYLES = ['holo', 'char', 'orb'];
+  let style = STYLES.includes(store('zearn_orb_style')) ? store('zearn_orb_style') : 'holo';
+  const applyStyle = () => bodies().forEach((b) => { b.classList.toggle('holo', style === 'holo'); b.classList.toggle('char', style === 'char'); });
+  applyStyle();
+  $('avatar').addEventListener('click', () => { style = STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]; applyStyle(); store('zearn_orb_style', style); });
+  const holo = createHologram($('holo'), { getState: () => (floatWin?.document.body || document.body).dataset.s || 'idle', reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  holo.start();
 
   let voiceState = 'off', approvals = 0, working = false, error = false;
   const paint = () => { const st = orbState({ voice: voiceState, approvals, working, error }); bodies().forEach((b) => { b.dataset.s = st; }); };
