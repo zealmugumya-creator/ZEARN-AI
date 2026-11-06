@@ -1,5 +1,7 @@
 # ZEARN Brain & Neural Net
 
+> **Status (audit 2026-11-06): DORMANT.** `server/brain/*` and `server/neural/*` are not mounted by `server/index.js`, so nothing here runs in production, and `ZEARN_BRAIN_ENABLED` only gates `server/brain/routes.js` (which is never registered). The live brain is the `server/brain*.js` stack (`brainRoutes`, `brainOrchestrator`, `brainPlanner`, `brainExecutor`, `brainRuntime`, `brainVerifier`), gated by `ZEARN_PROJECT_EXECUTION_ENABLED` and a configured sandbox. Setting `ZEARN_BRAIN_ENABLED` on Render does nothing. See `docs/DORMANT_CODE.md`.
+
 Native Node port and hardening of the "Cognitive Core" Python package. Additive: no existing route or module was replaced.
 
 ## What it is
@@ -47,7 +49,7 @@ node scripts/train-router.mjs your-data.jsonl neural/data/router-model.json
 
 ## Turning it on (nothing runs by default)
 
-Set on Render: `ZEARN_BRAIN_ENABLED=true`, plus the existing `ZEARN_PROJECT_EXECUTION_ENABLED=true`, `E2B_API_KEY`, `E2B_PROJECT_TEMPLATE` and the budget/concurrency variables. E2B usage is billed by E2B; set a spending limit in their dashboard first. The sandbox has no internet by default, so `npm install` needs a template with dependencies preinstalled or a deliberate decision to allow internet.
+(Applies only if this dormant code is ever mounted. For the live brain skip `ZEARN_BRAIN_ENABLED`.) Set on Render: `ZEARN_BRAIN_ENABLED=true`, plus the existing `ZEARN_PROJECT_EXECUTION_ENABLED=true`, `E2B_API_KEY`, `E2B_PROJECT_TEMPLATE` and the budget/concurrency variables. E2B usage is billed by E2B; set a spending limit in their dashboard first. The sandbox has no internet by default, so `npm install` needs a template with dependencies preinstalled or a deliberate decision to allow internet.
 
 ## Not done / limits
 
