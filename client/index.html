@@ -3029,7 +3029,7 @@ async function setupWhatsApp(phone, apiKey) {
 // Parse WhatsApp setup command from chat
 function checkSpecialCommands(text) {
   const lower = text.toLowerCase();
-  // "setup whatsapp alerts for +256755966690 with apikey abc123"
+  // "setup whatsapp alerts for +256700000000 with apikey abc123"
   const waMatch = text.match(/whatsapp.*?(\+\d{10,15}).*?apikey\s+(\S+)/i);
   if (waMatch) { setupWhatsApp(waMatch[1], waMatch[2]); return true; }
   // "install zearn" or "add to home screen"

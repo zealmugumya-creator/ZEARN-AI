@@ -259,8 +259,21 @@ export const MCP_SERVER_TYPES = {
 };
 
 // ── Server management ────────────────────────────────────────
+/**
+ * The File System tool lets the account holder name any folder on THIS server as its root, and its read
+ * tools need no approval. On a hosted backend that reaches files the user must never see (including the
+ * process environment). It is therefore off unless the operator deliberately sets
+ * ZEARN_MCP_FILESYSTEM_ENABLED=true (for a private, single-user machine).
+ */
+export function filesystemToolEnabled(env = process.env) {
+  return String(env.ZEARN_MCP_FILESYSTEM_ENABLED || '').trim().toLowerCase() === 'true';
+}
+export const FILESYSTEM_DISABLED_MESSAGE =
+  'The File System tool is turned off on this server because it could reach files outside your workspace.';
+
 export async function registerServer(sessionId, name, type, config) {
   if (!MCP_SERVER_TYPES[type]) throw new Error(`Unknown server type: ${type}`);
+  if (type === 'filesystem' && !filesystemToolEnabled()) throw new Error(FILESYSTEM_DISABLED_MESSAGE);
 
   // Validate required config fields
   const required = MCP_SERVER_TYPES[type].configFields.filter(f => f.required);
@@ -392,6 +405,7 @@ export async function listAvailableTools(sessionId, { includeDisabled = false } 
   for (const server of (includeDisabled ? servers : servers.filter(s => s.enabled))) {
     const typeInfo = MCP_SERVER_TYPES[server.type];
     if (!typeInfo) continue;
+    if (server.type === 'filesystem' && !filesystemToolEnabled()) continue;
     for (const [toolName, tool] of Object.entries(typeInfo.tools)) {
       tools.push({
         server: server.name,
@@ -421,6 +435,11 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
   if (!server) {
     await logAudit(sessionId, serverName, toolName, input, 'error', 'Server not found', 'unknown');
     return { error: 'Server not found or disabled' };
+  }
+
+  if (server.type === 'filesystem' && !filesystemToolEnabled()) {
+    await logAudit(sessionId, serverName, toolName, input, 'denied', FILESYSTEM_DISABLED_MESSAGE, 'high');
+    return { error: FILESYSTEM_DISABLED_MESSAGE };
   }
 
   const typeInfo = MCP_SERVER_TYPES[server.type];
@@ -548,7 +567,8 @@ export async function execPostgres(config, tool, input) {
 }
 
 // File System (sandboxed to rootPath)
-async function execFilesystem(config, tool, input) {
+export async function execFilesystem(config, tool, input) {
+  if (!filesystemToolEnabled()) throw new Error(FILESYSTEM_DISABLED_MESSAGE);
   const fs = await import('fs/promises');
   const path = await import('path');
   const rootPath = path.resolve(config.rootPath);

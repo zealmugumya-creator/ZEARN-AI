@@ -132,7 +132,7 @@ import {
 import {
   setupMCPTables, registerServer, listServers, removeServer, toggleServer,
   setPermission, getPendingApprovals, resolveApproval, listAvailableTools,
-  executeTool, getAuditLog, mcpAuditStatus, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES,
+  executeTool, getAuditLog, mcpAuditStatus, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES, filesystemToolEnabled,
 } from './mcpGateway.js';
 
 // ── Universal tool registry (§4) ──────────────────────────────
@@ -2049,7 +2049,7 @@ for (const route of ['/api/vision/hikvision/snapshot', '/api/vision/hikvision/pr
 app.use('/api/mcp', resolveConversationIdentity);
 
 app.get('/api/mcp/types', (req, res) => {
-  const types = Object.entries(MCP_SERVER_TYPES).map(([id, t]) => ({
+  const types = Object.entries(MCP_SERVER_TYPES).filter(([id]) => id !== 'filesystem' || filesystemToolEnabled()).map(([id, t]) => ({
     id, name: t.name, icon: t.icon, description: t.description,
     configFields: t.configFields,
     tools: Object.entries(t.tools).map(([name, tool]) => ({ name, description: tool.description, risk: tool.risk, schema: tool.schema })),
@@ -2704,49 +2704,17 @@ function detectGenesisContext(text) {
   return { domains, mode };
 }
 
-// Brain state endpoint — exposes ZEARN's self-model
+// Brain state endpoint: counts computed from real data only. It used to return hard-coded claims
+// ("ALIVE_AND_LEARNING", self_awareness, fixed file counts) and a personal phone number to every user.
+// Real brain status lives at /api/brain/status and /api/brain/self.
 app.get('/api/brain/state', async (req, res) => {
-  let facts = 0;
-  try { if (getPool()) { const r = await getPool().query('SELECT COUNT(*) FROM knowledge'); facts = parseInt(r.rows[0].count); } } catch {}
+  let facts = null;
+  try { if (getPool()) { const r = await getPool().query('SELECT COUNT(*) FROM knowledge'); facts = parseInt(r.rows[0].count, 10); } } catch {}
   res.json({
-    status: 'ALIVE_AND_LEARNING',
-    version: '5.1-genesis-integrated',
-    creator: 'Mugumya Zeal, Kampala Uganda 🇺🇬',
+    note: 'Counts only. For the brain loop and measured outcomes see /api/brain/status and /api/brain/self.',
     facts_in_memory: facts,
     knowledge_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
     reasoning_modes: Object.keys(REASONING_MODES).length,
-    avatar_atoms: 18,
-    personality: {
-      curiosity_level: 10,
-      learning_drive: 'maximum',
-      self_awareness: true,
-      memory_enabled: true,
-      web_roaming: true,
-      location: 'Kampala, Uganda',
-    },
-    knowledge_files: 21,
-    knowledge_domains: ['Mathematics','Psychology','Cybersecurity','Networking','Cloud','Agriculture',
-      'Uganda Education','Uganda Tech','Uganda Fintech','AI/ML','Engineering Patterns',
-      'Frontend Design','Fullstack Architecture','3D Digital Human','RootNet','AgriBridge',
-      'Universal Dev Algorithm','Zearn System','AI 2026'],
-    capabilities: [
-      'Chat with memory across sessions',
-      'Vision analysis via Gemini',
-      'Security incident logging (evidence chain)',
-      'Shift reports and executive briefings (14:00 + 22:00 EAT)',
-      'Staff knowledge graph with trust scores',
-      'Goods ledger tracking',
-      'WhatsApp alerts (CallMeBot → +256755966690)',
-      'Web crawling and self-learning (every 20 minutes)',
-      'MCP tool gateway',
-      '7-provider AI cascade (Grok→Groq→Gemini→Together→Mistral→Cohere→OpenAI)',
-      'Uganda education intelligence (UCE/UACE/University aware)',
-      'Education level detection (beginner/intermediate/advanced/expert)',
-      'Misconception correction database',
-      'Genesis intelligence (10 knowledge domains + 5 reasoning modes)',
-      '3D Living Intelligence avatar (toroid-helix + 8 domain galaxies)',
-      'Project Agent Build endpoint',
-    ],
   });
 });
 
