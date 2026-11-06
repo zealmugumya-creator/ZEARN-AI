@@ -145,12 +145,12 @@ export const MCP_SERVER_TYPES = {
     tools: {
       listFiles: {
         description: 'List files and folders in a directory',
-        risk: 'low',
+        risk: 'medium',
         schema: { path: 'string' },
       },
       readFile: {
         description: 'Read the contents of a file',
-        risk: 'low',
+        risk: 'medium',
         schema: { path: 'string' },
       },
       writeFile: {
@@ -165,7 +165,7 @@ export const MCP_SERVER_TYPES = {
       },
       searchFiles: {
         description: 'Search for files by name or content',
-        risk: 'low',
+        risk: 'medium',
         schema: { query: 'string', path: 'string (optional)' },
       },
     },
@@ -567,22 +567,58 @@ export async function execPostgres(config, tool, input) {
 }
 
 // File System (sandboxed to rootPath)
+/**
+ * Folders the operator allows File System servers to use, from ZEARN_MCP_FILESYSTEM_ROOTS (separated by
+ * commas or the platform path delimiter). Empty means nothing is allowed, even when the tool is enabled.
+ */
+export function filesystemAllowedRoots(env = process.env) {
+  return String(env.ZEARN_MCP_FILESYSTEM_ROOTS || '')
+    .split(process.platform === 'win32' ? /[,;]/ : /[,:;]/)
+    .map(x => x.trim())
+    .filter(Boolean);
+}
+
+/** True when `child` is `parent` or inside it. Compares whole path segments, not string prefixes. */
+export function isInsidePath(parent, child, sep = '/') {
+  if (child === parent) return true;
+  return child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
+}
+
 export async function execFilesystem(config, tool, input) {
   if (!filesystemToolEnabled()) throw new Error(FILESYSTEM_DISABLED_MESSAGE);
   const fs = await import('fs/promises');
   const path = await import('path');
-  const rootPath = path.resolve(config.rootPath);
 
-  function safePath(p) {
-    const resolved = path.resolve(rootPath, p || '.');
-    if (!resolved.startsWith(rootPath)) {
-      throw new Error('Path traversal denied — must stay within allowed root path');
+  const allowed = filesystemAllowedRoots();
+  if (!allowed.length) throw new Error('File System tool has no allowed folders configured on this server (ZEARN_MCP_FILESYSTEM_ROOTS).');
+  if (!config || typeof config.rootPath !== 'string' || !config.rootPath.trim()) throw new Error('File System server has no root path');
+
+  // Resolve symlinks for the allowed folders and for this server's root, then require the root to sit inside one.
+  const allowedReal = [];
+  for (const a of allowed) { try { allowedReal.push(await fs.realpath(path.resolve(a))); } catch { /* missing folder: ignore */ } }
+  let rootPath;
+  try { rootPath = await fs.realpath(path.resolve(config.rootPath)); }
+  catch { throw new Error('Root path does not exist'); }
+  if (!allowedReal.some(a => isInsidePath(a, rootPath, path.sep))) {
+    throw new Error('Root path is not inside a folder this server allows');
+  }
+
+  // Resolve the real location of a target (for new files, the real location of its folder) and keep it inside the root.
+  async function safePath(p, { mayNotExist = false } = {}) {
+    const lexical = path.resolve(rootPath, p || '.');
+    if (!isInsidePath(rootPath, lexical, path.sep)) throw new Error('Path traversal denied — must stay within allowed root path');
+    let real;
+    try { real = await fs.realpath(lexical); }
+    catch (e) {
+      if (!mayNotExist || e.code !== 'ENOENT') throw e;
+      real = path.join(await fs.realpath(path.dirname(lexical)), path.basename(lexical));
     }
-    return resolved;
+    if (!isInsidePath(rootPath, real, path.sep)) throw new Error('Path traversal denied — must stay within allowed root path');
+    return real;
   }
 
   if (tool === 'listFiles') {
-    const dir = safePath(input.path || '.');
+    const dir = await safePath(input.path || '.');
     const entries = await fs.readdir(dir, { withFileTypes: true });
     return {
       files: entries.map(e => ({
@@ -592,24 +628,24 @@ export async function execFilesystem(config, tool, input) {
     };
   }
   if (tool === 'readFile') {
-    const file = safePath(input.path);
+    const file = await safePath(input.path);
     const content = await fs.readFile(file, 'utf8');
     return { content: content.slice(0, 50000), truncated: content.length > 50000 };
   }
   if (tool === 'writeFile') {
     if (config.allowWrite === false) throw new Error('Write access disabled for this server');
-    const file = safePath(input.path);
+    const file = await safePath(input.path, { mayNotExist: true });
     await fs.writeFile(file, input.content, 'utf8');
     return { success: true, path: input.path };
   }
   if (tool === 'deleteFile') {
     if (config.allowWrite === false) throw new Error('Write access disabled for this server');
-    const file = safePath(input.path);
+    const file = await safePath(input.path);
     await fs.unlink(file);
     return { success: true, path: input.path };
   }
   if (tool === 'searchFiles') {
-    const dir = safePath(input.path || '.');
+    const dir = await safePath(input.path || '.');
     const results = [];
     async function walk(d, depth = 0) {
       if (depth > 4 || results.length > 50) return;
