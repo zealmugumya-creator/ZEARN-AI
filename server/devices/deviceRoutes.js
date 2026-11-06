@@ -19,6 +19,7 @@
  * without changing the task contract.
  */
 
+import { safeEqual } from '../authUtils.js';
 import { checkCommand } from './commandPolicy.js';
 import { describe as describePhone } from '../phone/policy.js';
 import {
@@ -99,7 +100,7 @@ export function registerDeviceRoutes(app, {
       if (!uid) {
         const header = req.headers?.authorization;
         const token = (header?.startsWith('Bearer ') ? header.slice(7) : null) || req.headers?.['x-zearn-token'];
-        if (token && token !== adminToken) {
+        if (token && !safeEqual(token, adminToken)) {
           const session = await validateSession(token, req);
           if (session?.uid) { req.user = session; uid = session.uid; }
         }

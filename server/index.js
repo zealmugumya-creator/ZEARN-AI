@@ -72,7 +72,7 @@ import { registerBrainRoutes } from './brainRoutes.js';
 import { createNeuralRouter } from './neuralRouter.js';
 import { ensureNeuralTables, loadGateCheckpoint, neuralLearningEnabled, recordNeuralOutcome } from './neuralOutcomes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
-import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
+import { getApiCredential, safeEqual, weakAdminTokenReason, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
@@ -210,6 +210,9 @@ const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
 if (IS_PROD && !ADMIN_TOKEN) {
   console.error('[FATAL] ADMIN_TOKEN not set. Set it in Render environment variables.');
   process.exit(1);
+}
+if (IS_PROD && weakAdminTokenReason(ADMIN_TOKEN)) {
+  console.warn(`[SECURITY] ADMIN_TOKEN is ${weakAdminTokenReason(ADMIN_TOKEN)}. It is a master key; replace it with 40+ random characters.`);
 }
 
 // Gemini is optional; vision may instead use a configured local, Cloudflare,
@@ -362,7 +365,7 @@ if (REQUIRE_LOGIN) {
     if (DEVICE_FEATURE.enabled && isDeviceCompanionPath(req.path)) return next(); // companion endpoints verify their own device token
     const token = getApiCredential(req);
     if (!token) return res.status(401).json({ error: 'Login required' });
-    if (ADMIN_TOKEN && token === ADMIN_TOKEN) { req.isAdmin = true; return next(); }
+    if (ADMIN_TOKEN && safeEqual(token, ADMIN_TOKEN)) { req.isAdmin = true; return next(); }
     try {
       const session = await validateSession(token, req);
       if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
@@ -383,7 +386,7 @@ async function resolveConversationIdentity(req, res, next) {
     const auth = req.headers.authorization;
     const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : null)
       || req.headers['x-zearn-token'];
-    if (!userId && token && token !== ADMIN_TOKEN) {
+    if (!userId && token && !safeEqual(token, ADMIN_TOKEN)) {
       const session = await validateSession(token, req);
       if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
       userId = session.uid;
