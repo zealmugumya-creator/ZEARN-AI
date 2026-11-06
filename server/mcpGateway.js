@@ -13,6 +13,9 @@
 
 import { getPool } from './db.js';
 import { Pool } from 'pg';
+import { lookup as dnsLookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
+import { isPublicIp } from './urlSafety.js';
 import { protectConfig, revealConfig, hasPlaintextSecrets } from './secretBox.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
@@ -524,36 +527,107 @@ export async function getAuditLog(sessionId, limit = 50) {
 // ── Server type executors ──────────────────────────────────────
 
 // PostgreSQL
-export async function execPostgres(config, tool, input) {
-  const clientPool = new Pool({
-    connectionString: config.connectionString,
-    ssl: { rejectUnauthorized: false },
+/**
+ * Resolves a stored connection string to a connection target that is safe to use from this server:
+ * a postgres:// URL whose host resolves only to public addresses. We then connect to the resolved
+ * address (so the name cannot be re-resolved to a private one) and verify TLS against the real name.
+ */
+export async function resolvePostgresTarget(connectionString, lookupHost = dnsLookup) {
+  let url;
+  try { url = new URL(String(connectionString || '')); } catch { throw new Error('Invalid PostgreSQL connection string'); }
+  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') throw new Error('Connection string must start with postgresql://');
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Private or local database hosts are not allowed');
+  }
+  const addresses = isIP(host) ? [{ address: host }] : await lookupHost(host, { all: true, verbatim: true });
+  if (!addresses.length || addresses.some(({ address }) => !isPublicIp(address))) {
+    throw new Error('Private or reserved database addresses are not allowed');
+  }
+  return {
+    host: addresses[0].address,
+    servername: isIP(host) ? undefined : host,
+    port: url.port ? Number(url.port) : 5432,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database: decodeURIComponent(url.pathname.replace(/^\//, '')) || undefined,
+  };
+}
+
+/** Allows exactly one SQL statement (a trailing semicolon is fine). Understands quotes, comments and $$ strings. */
+export function assertSingleStatement(sql) {
+  const t = String(sql || '');
+  let i = 0; let sawEnd = false;
+  while (i < t.length) {
+    const c = t[i]; const n = t[i + 1];
+    if (c === "'" || c === '"') {
+      const q = c; i++;
+      while (i < t.length && !(t[i] === q && t[i + 1] !== q)) i += t[i] === q ? 2 : 1;
+      i++;
+    } else if (c === '-' && n === '-') { while (i < t.length && t[i] !== '\n') i++; }
+    else if (c === '/' && n === '*') { const e = t.indexOf('*/', i + 2); i = e < 0 ? t.length : e + 2; }
+    else if (c === '$') {
+      const m = /^\$[A-Za-z_]*\$/.exec(t.slice(i));
+      if (m) { const e = t.indexOf(m[0], i + m[0].length); i = e < 0 ? t.length : e + m[0].length; } else i++;
+    } else if (c === ';') { sawEnd = true; i++; }
+    else { if (sawEnd && !/\s/.test(c)) throw new Error('Only one SQL statement is allowed per call'); i++; }
+  }
+}
+
+export async function execPostgres(config, tool, input, deps = {}) {
+  const target = await resolvePostgresTarget(config.connectionString, deps.lookupHost);
+  const insecureTls = String(process.env.ZEARN_MCP_POSTGRES_ALLOW_UNVERIFIED_TLS || '').trim().toLowerCase() === 'true';
+  const makePool = deps.createPool || (c => new Pool(c));
+  const clientPool = makePool({
+    ...target,
+    ssl: { rejectUnauthorized: !insecureTls, servername: target.servername },
     max: 1,
+    connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+    idle_in_transaction_session_timeout: 15_000,
   });
+  const serverReadOnly = config.readOnly !== false;
+
+  // Every call runs in its own transaction; read-only servers get a transaction the database itself enforces.
+  async function run(sql, params, readOnly = true) {
+    const client = await clientPool.connect();
+    try {
+      await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
+      const r = await client.query(sql, params);
+      await client.query('COMMIT');
+      return r;
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch { /* connection already gone */ }
+      throw e;
+    } finally { client.release(); }
+  }
 
   try {
     if (tool === 'query' || tool === 'execute') {
       const sql = input.sql || '';
-      if (config.readOnly !== false && tool === 'execute') {
+      // `query` is auto-approved, so it is read-only even on a writable server; only `execute` may write.
+      const readOnly = tool === 'query' || serverReadOnly;
+      if (serverReadOnly && tool === 'execute') {
         throw new Error('This database is read-only. Cannot execute write operations.');
       }
-      if (config.readOnly !== false) {
+      assertSingleStatement(sql);
+      if (readOnly) {
         const trimmed = sql.trim().toUpperCase();
         if (!trimmed.startsWith('SELECT') && !trimmed.startsWith('WITH')) {
           throw new Error('Read-only mode: only SELECT/WITH queries allowed');
         }
       }
-      const r = await clientPool.query(sql, input.params || []);
+      const r = await run(sql, input.params || [], readOnly);
       return { rows: r.rows.slice(0, 100), rowCount: r.rowCount, fields: r.fields?.map(f => f.name) };
     }
     if (tool === 'listTables') {
-      const r = await clientPool.query(`
+      const r = await run(`
         SELECT table_name FROM information_schema.tables
-        WHERE table_schema='public' ORDER BY table_name`);
+        WHERE table_schema='public' ORDER BY table_name`, []);
       return { tables: r.rows.map(row => row.table_name) };
     }
     if (tool === 'describeTable') {
-      const r = await clientPool.query(`
+      const r = await run(`
         SELECT column_name, data_type, is_nullable, column_default
         FROM information_schema.columns
         WHERE table_schema='public' AND table_name=$1

@@ -31,7 +31,7 @@ test('postgres tools reach the connection stage instead of dying on an undefined
 
 test('read-only mode refuses writes before touching the network', async () => {
   await assert.rejects(
-    () => execPostgres({ connectionString: UNREACHABLE, readOnly: true }, 'query', { sql: 'DELETE FROM knowledge' }),
+    () => execPostgres({ connectionString: 'postgresql://x@8.8.8.8:1/x', readOnly: true }, 'query', { sql: 'DELETE FROM knowledge' }),
     /only SELECT\/WITH queries allowed/,
     'a write must be rejected by the guard, not attempted against the database',
   );
