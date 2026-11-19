@@ -2,6 +2,8 @@
  * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
  */
 
+import { safeEqual } from './authUtils.js';
+
 const MAX_IMAGE_BASE64_CHARS = Math.ceil((4 * 1024 * 1024) / 3) * 4;
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_HISTORY_MESSAGES = 8;
@@ -13,7 +15,7 @@ export function createRequireVisionSession(validateSession, adminToken = '') {
     const auth = req.headers.authorization;
     const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : null)
       || req.headers['x-zearn-token'];
-    if (!token || token === adminToken) {
+    if (!token || safeEqual(token, adminToken)) {
       return res.status(401).json({ error: 'Sign in to use camera analysis.' });
     }
     try {
