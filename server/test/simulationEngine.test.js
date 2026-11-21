@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerSimulationRoutes, runMarketplaceExperiment, validateMarketplaceExperiment } from '../simulationEngine.js';
+import { registerSimulationRoutes, runMarketplaceExperiment, validateMarketplaceExperiment, verifyMarketplaceResult } from '../simulationEngine.js';
 
 const input = {
   title: 'Marketplace comparison', seed: 481516, trials: 100, horizonDays: 14, demandOrdersPerDay: 12,
@@ -17,6 +17,12 @@ const input = {
     { id: 'managed', name: 'Managed logistics', managedLogistics: true, dailyLogisticsCapacity: 18, cancellationProbability: 0.06, collectionFailureProbability: 0.04, paymentDelayProbability: 0.08, operatingCostPerOrder: 1500, logisticsCostPerOrder: 900 },
   ],
 };
+
+function reorderKeys(value) {
+  if (Array.isArray(value)) return value.map(reorderKeys);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, reorderKeys(value[key])]));
+  return value;
+}
 
 test('seeded marketplace runs reproduce their result hash and metrics', async () => {
   const first = await runMarketplaceExperiment(input);
@@ -48,6 +54,20 @@ test('input validation enforces trial, scenario, probability, and work-unit budg
   assert.throws(() => validateMarketplaceExperiment({ ...input, trials: 5000, horizonDays: 365, demandOrdersPerDay: 100 }), /work-unit budget/);
 });
 
+test('result verifier checks hash and metric structure without claiming model validity', async () => {
+  const run = await runMarketplaceExperiment(input);
+  assert.deepEqual(verifyMarketplaceResult(run.experiment, run.result, run.resultHash), {
+    verified: true, scope: 'integrity-and-shape', errors: [],
+  });
+  assert.equal(verifyMarketplaceResult(reorderKeys(run.experiment), reorderKeys(run.result), run.resultHash).verified, true);
+  const tampered = structuredClone(run.result);
+  tampered.results[0].scenarios[0].metrics.orders.mean += 1;
+  const invalid = verifyMarketplaceResult(run.experiment, tampered, run.resultHash);
+  assert.equal(invalid.verified, false);
+  assert.ok(invalid.errors.some(error => error.includes('hash')));
+  assert.ok(verifyMarketplaceResult(run.experiment, { ...run.result, assumptions: [] }, run.resultHash).errors.includes('Model assumptions are missing.'));
+});
+
 function responseRecorder() {
   return {
     code: 200, body: null,
@@ -60,9 +80,16 @@ test('simulation routes persist and retrieve records within owner scope', async 
   const routes = new Map();
   const app = { post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }, get(path, ...handlers) { routes.set(`GET ${path}`, handlers); } };
   const queries = [];
+  let persisted;
   const query = async (sql, values) => {
     queries.push({ sql, values });
-    if (sql.includes('INSERT INTO zearn_simulations')) return { rowCount: 1, rows: [{ id: values[0], title: values[2], seed: values[5], result: JSON.parse(values[7]), result_hash: values[8] }] };
+    if (sql.includes('INSERT INTO zearn_simulations')) {
+      persisted = { experiment: JSON.parse(values[6]), result: JSON.parse(values[7]), result_hash: values[8] };
+      return { rowCount: 1, rows: [{ id: values[0], title: values[2], seed: values[5], result: persisted.result, result_hash: values[8] }] };
+    }
+    if (sql.includes('SELECT experiment, result, result_hash')) return values[1] === 'owner-a'
+      ? { rowCount: 1, rows: [persisted] }
+      : { rowCount: 0, rows: [] };
     if (sql.includes('WHERE owner_key=$1 ORDER BY')) return { rowCount: 1, rows: [{ id: 'sim-1', title: 'Mine' }] };
     if (sql.includes('WHERE id=$1 AND owner_key=$2')) return values[1] === 'owner-a'
       ? { rowCount: 1, rows: [{ id: values[0], owner_key: values[1] }] }
@@ -76,6 +103,15 @@ test('simulation routes persist and retrieve records within owner scope', async 
   await post({ conversationOwnerKey: 'owner-a', body: input }, postRes);
   assert.equal(postRes.code, 201);
   assert.equal(queries[0].values[1], 'owner-a');
+
+  const verify = routes.get('GET /api/simulations/:id/verify')[1];
+  const verifyRes = responseRecorder();
+  await verify({ conversationOwnerKey: 'owner-a', params: { id: 'sim-1' } }, verifyRes);
+  assert.equal(verifyRes.body.verified, true);
+  assert.equal(verifyRes.body.scope, 'integrity-and-shape');
+  const otherVerifyRes = responseRecorder();
+  await verify({ conversationOwnerKey: 'owner-b', params: { id: 'sim-1' } }, otherVerifyRes);
+  assert.equal(otherVerifyRes.code, 404);
 
   const get = routes.get('GET /api/simulations/:id')[1];
   const ownerRes = responseRecorder();

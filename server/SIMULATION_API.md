@@ -58,5 +58,6 @@ Each alternative reports mean, 5th percentile and 95th percentile for orders, fu
 
 - `GET /api/simulations?limit=20` lists the caller's recent experiments (maximum 50).
 - `GET /api/simulations/:id` returns a saved experiment and result only when owned by the caller.
+- `GET /api/simulations/:id/verify` checks the saved input/result hash and required report shape, only for the owner. `verified: true` means integrity and structure passed; it does not replay the model or validate its assumptions or real-world accuracy.
 
 Limits: 2–4 alternatives, 1–8 scenarios, at most 5,000 trials, 365 days, a 5,000,000 generated-demand work budget and a 15-second runtime budget. Scenario multipliers can vary demand and event probabilities, which are capped at 1. This version uses Poisson order arrivals and independent cancellation, collection-failure and payment-delay events. It does not model prices, farmer inventory, transport routes, payment balances, network outages, agent strategies, or real system measurements. Cost amounts are estimates in the submitter's chosen currency. Results are illustrative conditional simulations, not forecasts.

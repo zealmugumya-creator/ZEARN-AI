@@ -114,6 +114,67 @@ function summarize(values) {
 
 function round(value) { return Math.round(value * 1000) / 1000; }
 
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+const METRIC_NAMES = ['orders', 'fulfilled', 'cancellations', 'collectionFailures', 'delayedPayments', 'endingBacklog', 'estimatedOperatingCost', 'fulfillmentRate'];
+
+/**
+ * Verify persisted result integrity and report shape. This does not rerun the
+ * stochastic model or validate its scientific assumptions.
+ */
+export function verifyMarketplaceResult(experiment, result, resultHash) {
+  const errors = [];
+  if (!experiment || typeof experiment !== 'object' || !result || typeof result !== 'object') {
+    return { verified: false, scope: 'integrity-and-shape', errors: ['Experiment or result is missing.'] };
+  }
+  const expectedHash = createHash('sha256').update(stableStringify({ experiment, result })).digest('hex');
+  if (typeof resultHash !== 'string' || expectedHash !== resultHash) errors.push('Stored result hash does not match the experiment and result.');
+  if (result.model !== SIMULATION_MODEL || result.modelVersion !== SIMULATION_MODEL_VERSION || result.status !== 'completed') {
+    errors.push('Model identity, version, or completion status is invalid.');
+  }
+  const expectedScenarioIds = Array.isArray(experiment.scenarios) ? experiment.scenarios.map(s => s.id) : [];
+  const expectedAlternativeIds = Array.isArray(experiment.alternatives) ? experiment.alternatives.map(a => a.id) : [];
+  if (!expectedScenarioIds.length || !expectedAlternativeIds.length || !Array.isArray(result.results) || result.results.length !== expectedAlternativeIds.length) {
+    errors.push('Alternative or scenario structure does not match the experiment.');
+  } else {
+    for (const alternative of result.results) {
+      if (!expectedAlternativeIds.includes(alternative.alternativeId) || !Array.isArray(alternative.scenarios) || alternative.scenarios.length !== expectedScenarioIds.length) {
+        errors.push('An alternative or its scenarios do not match the experiment.');
+        continue;
+      }
+      for (const scenario of alternative.scenarios) {
+        if (!expectedScenarioIds.includes(scenario.scenarioId) || !scenario.metrics || typeof scenario.metrics !== 'object') {
+          errors.push('A scenario or its metrics do not match the experiment.');
+          continue;
+        }
+        for (const metricName of METRIC_NAMES) {
+          const metric = scenario.metrics[metricName];
+          if (!metric || !['mean', 'p05', 'p95'].every(key => Number.isFinite(metric[key])) || metric.p05 > metric.p95) {
+            errors.push(`Metric ${metricName} is missing or malformed.`);
+            break;
+          }
+          if (metricName === 'fulfillmentRate' && (metric.p05 < 0 || metric.p95 > 1)) {
+            errors.push('Fulfillment rate is outside the 0–1 range.');
+            break;
+          }
+          if (metricName !== 'fulfillmentRate' && metricName !== 'estimatedOperatingCost' && metric.p05 < 0) {
+            errors.push(`Metric ${metricName} cannot be negative.`);
+            break;
+          }
+        }
+      }
+    }
+  }
+  if (!Array.isArray(result.assumptions) || result.assumptions.length === 0) errors.push('Model assumptions are missing.');
+  return { verified: errors.length === 0, scope: 'integrity-and-shape', errors };
+}
+
 export async function runMarketplaceExperiment(rawInput) {
   const experiment = validateMarketplaceExperiment(rawInput);
   const startedAt = Date.now();
@@ -210,7 +271,7 @@ export async function runMarketplaceExperiment(rawInput) {
     ],
     results,
   };
-  const canonical = JSON.stringify({ experiment, result });
+  const canonical = stableStringify({ experiment, result });
   return { id: randomUUID(), experiment, result, resultHash: createHash('sha256').update(canonical).digest('hex') };
 }
 
@@ -259,6 +320,20 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
     } catch (error) {
       logger.error('[Simulation] get failed:', error.message);
       return res.status(500).json({ error: 'Could not load simulation.' });
+    }
+  });
+
+  app.get('/api/simulations/:id/verify', resolveIdentity, async (req, res) => {
+    try {
+      const rows = await query(
+        `SELECT experiment, result, result_hash FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
+        [req.params.id, req.conversationOwnerKey]
+      );
+      if (!rows.rowCount) return res.status(404).json({ error: 'Simulation not found.' });
+      return res.json(verifyMarketplaceResult(rows.rows[0].experiment, rows.rows[0].result, rows.rows[0].result_hash));
+    } catch (error) {
+      logger.error('[Simulation] verify failed:', error.message);
+      return res.status(500).json({ error: 'Could not verify simulation.' });
     }
   });
 }

@@ -3338,10 +3338,15 @@ const SCREENS={
       const data=await fetchJson(API+'/api/simulations?limit=20');
       if(!data.simulations?.length){history.append(mk('div','notice','No saved simulations for this browser/account yet.'));return}
       for(const item of data.simulations){
+        const row=mk('div','card');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
         const button=miniAction(String(item.title)+' · seed '+String(item.seed)+' · '+ago(item.created_at),async()=>{
           try{present(await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)))}
           catch(error){output.replaceChildren(mk('div','notice danger','Saved result could not load: '+error.message))}
-        });button.style.justifySelf='start';history.append(button);
+        });button.style.justifySelf='start';row.append(button);
+        const verify=miniAction('Verify saved result',async()=>{
+          try{const report=await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)+'/verify');output.replaceChildren(mk('div','notice '+(report.verified?'':'warn'),report.verified?'Integrity and report structure verified. This does not validate the model assumptions.':'Verification failed: '+report.errors.join(' ')))}
+          catch(error){output.replaceChildren(mk('div','notice danger','Verification unavailable: '+error.message))}
+        });row.append(verify);history.append(row);
       }
     }catch(error){history.append(mk('div','notice warn','Saved simulations are unavailable: '+error.message))}
   },
