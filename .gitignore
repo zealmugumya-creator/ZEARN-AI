@@ -33,3 +33,6 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+
+# Isolated upstream source-review checkouts; never included in app builds
+.research/upstream/

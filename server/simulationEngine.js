@@ -10,6 +10,8 @@ export const SIMULATION_MODEL_VERSION = '1.0.0';
 const MAX_TRIALS = 5000;
 const MAX_HORIZON_DAYS = 365;
 const MAX_WORK_UNITS = 5_000_000;
+const MAX_RUNTIME_MS = 15_000;
+const YIELD_EVERY_TRIALS = 25;
 
 function finiteNumber(value, label, min, max) {
   const n = Number(value);
@@ -112,21 +114,36 @@ function summarize(values) {
 
 function round(value) { return Math.round(value * 1000) / 1000; }
 
-export function runMarketplaceExperiment(rawInput) {
+export async function runMarketplaceExperiment(rawInput) {
   const experiment = validateMarketplaceExperiment(rawInput);
+  const startedAt = Date.now();
+  let workUnits = 0;
   const arrivalsByScenario = experiment.scenarios.map((scenario, scenarioIndex) => {
     const scenarioSeed = (experiment.seed + (scenarioIndex + 1) * 13007) % 2_147_483_646 || 1;
     const scenarioRandom = randomGenerator(scenarioSeed);
     return Array.from({ length: experiment.trials }, () =>
-      Array.from({ length: experiment.horizonDays }, () => poisson(experiment.demandOrdersPerDay * scenario.demandMultiplier, scenarioRandom))
+      Array.from({ length: experiment.horizonDays }, () => {
+        const arrivals = poisson(experiment.demandOrdersPerDay * scenario.demandMultiplier, scenarioRandom);
+        workUnits += (1 + 2 * experiment.alternatives.length) * (1 + arrivals);
+        if (workUnits > MAX_WORK_UNITS) {
+          throw new TypeError('Generated demand exceeds the 5,000,000 work-unit budget. Reduce trials, horizon, demand, or scenario stress.');
+        }
+        return arrivals;
+      })
     );
   });
-  const results = experiment.alternatives.map((option, optionIndex) => {
-    const scenarioResults = experiment.scenarios.map((scenario, scenarioIndex) => {
+  const results = [];
+  for (const [optionIndex, option] of experiment.alternatives.entries()) {
+    const scenarioResults = [];
+    for (const [scenarioIndex, scenario] of experiment.scenarios.entries()) {
       const optionSeed = (experiment.seed + (scenarioIndex + 1) * 13007 + (optionIndex + 1) * 104729) % 2_147_483_646 || 1;
       const random = randomGenerator(optionSeed);
       const metrics = { orders: [], fulfilled: [], cancellations: [], collectionFailures: [], delayedPayments: [], endingBacklog: [], estimatedOperatingCost: [], fulfillmentRate: [] };
       for (let trial = 0; trial < experiment.trials; trial++) {
+        if (trial > 0 && trial % YIELD_EVERY_TRIALS === 0) await new Promise(resolve => setImmediate(resolve));
+        if (Date.now() - startedAt > MAX_RUNTIME_MS) {
+          throw new TypeError('Simulation exceeded the 15-second runtime budget. Reduce trials, horizon, alternatives, scenarios, or demand.');
+        }
         let orders = 0, fulfilled = 0, cancellations = 0, collectionFailures = 0, delayedPayments = 0;
         let backlog = 0, estimatedOperatingCost = 0;
         for (let day = 0; day < experiment.horizonDays; day++) {
@@ -170,16 +187,16 @@ export function runMarketplaceExperiment(rawInput) {
         metrics.estimatedOperatingCost.push(estimatedOperatingCost);
         metrics.fulfillmentRate.push(orders ? fulfilled / orders : 0);
       }
-      return {
+      scenarioResults.push({
         scenarioId: scenario.id, scenarioName: scenario.name,
         metrics: Object.fromEntries(Object.entries(metrics).map(([key, values]) => [key, summarize(values)])),
-      };
-    });
-    return {
+      });
+    }
+    results.push({
       alternativeId: option.id, name: option.name,
       scenarios: scenarioResults,
-    };
-  });
+    });
+  }
   const result = {
     model: SIMULATION_MODEL, modelVersion: SIMULATION_MODEL_VERSION,
     status: 'completed', seed: experiment.seed, trials: experiment.trials, horizonDays: experiment.horizonDays,
@@ -200,7 +217,7 @@ export function runMarketplaceExperiment(rawInput) {
 export function registerSimulationRoutes(app, { query, resolveIdentity, logger = console }) {
   app.post('/api/simulations/marketplace', resolveIdentity, async (req, res) => {
     try {
-      const simulation = runMarketplaceExperiment(req.body);
+      const simulation = await runMarketplaceExperiment(req.body);
       const saved = await query(
         `INSERT INTO zearn_simulations (id, owner_key, title, model_id, model_version, seed, experiment, result, result_hash)
          VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) RETURNING id, title, model_id, model_version, seed, result, result_hash, created_at`,

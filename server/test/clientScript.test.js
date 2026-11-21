@@ -269,7 +269,7 @@ test('the workspace shell routes to real screens and never renders a status the 
   // in the router must have a control. A dead icon fails this test.
   const rail = html.slice(html.indexOf('<nav id="nav-rail"'), html.indexOf('</nav>', html.indexOf('<nav id="nav-rail"')));
   const railViews = [...rail.matchAll(/data-view="([a-z]+)" onclick="go\('([a-z]+)'\)" aria-label="([^"]+)"/g)];
-  assert.equal(railViews.length, 9, 'the rail exposes nine destinations');
+  assert.equal(railViews.length, 10, 'the rail exposes ten destinations');
   for (const [, attribute, handler, label] of railViews) {
     assert.equal(attribute, handler, `the ${label} button's data-view and its go() target agree`);
     assert.match(script, new RegExp(`const VIEWS=\\[[^\\]]*?'${attribute}'`),

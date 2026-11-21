@@ -3375,9 +3375,9 @@ Filenames starting with `proposed:` do not exist yet.
 |---|---|---|---|---|---|
 | SIM-001 | Experiment contracts, model registry, owner scope, budgets and cancellation | In progress | High | M | FND-001, SEC-001 |
 | SIM-002 | Seeded deterministic runner, scenario validation and provenance | In progress | High | M | SIM-001 |
-| SIM-003 | Baseline, boundary, failure and sampled scenario planner | Not started | High | M | SIM-002 |
-| SIM-004 | Queue/workflow/availability/cost model family with uncertainty reporting | Not started | High | M | SIM-002, SIM-003 |
-| SIM-005 | Result verifier and honest report distinguishing assumptions, simulations and measurements | Not started | High | M | SIM-004 |
+| SIM-003 | Baseline, boundary, failure and sampled scenario planner | In progress | High | M | SIM-002 |
+| SIM-004 | Queue/workflow/availability/cost model family with uncertainty reporting | In progress | High | M | SIM-002, SIM-003 |
+| SIM-005 | Result verifier and honest report distinguishing assumptions, simulations and measurements | In progress | High | M | SIM-004 |
 | SIM-006 | Isolated software-under-test adapter using existing project runtime gates | Not started | Medium | L | SIM-001, SIM-005, project runtime safety tasks |
 | SIM-007 | Competing designs, red-team scenarios and independent shared-metric scoring | Not started | Medium | L | SIM-005, agent governance tasks |
 | SIM-008 | Reviewed experience-memory integration and later specialist model adapters | Not started | Low | L | SIM-005, memory scope and evaluation tasks |

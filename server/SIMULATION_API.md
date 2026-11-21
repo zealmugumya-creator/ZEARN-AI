@@ -15,6 +15,17 @@ All endpoints require ZEARN's normal account or private chat-session identity (`
   "trials": 500,
   "horizonDays": 30,
   "demandOrdersPerDay": 12,
+  "scenarios": [
+    { "id": "baseline", "name": "Baseline" },
+    {
+      "id": "stress",
+      "name": "Stress scenario",
+      "demandMultiplier": 1.5,
+      "cancellationMultiplier": 1.3,
+      "collectionFailureMultiplier": 2,
+      "paymentDelayMultiplier": 1.5
+    }
+  ],
   "alternatives": [
     {
       "id": "central",
@@ -41,11 +52,11 @@ All endpoints require ZEARN's normal account or private chat-session identity (`
 }
 ```
 
-The response includes per-alternative mean, 5th percentile and 95th percentile for orders, fulfillment, cancellations, collection failures, delayed payments, ending backlog, estimated operating cost and fulfillment rate. It includes assumptions, model version and a SHA-256 result hash. Repeating the same input and seed reproduces the same result hash.
+Each alternative reports mean, 5th percentile and 95th percentile for orders, fulfillment, cancellations, collection failures, delayed payments, ending backlog, estimated operating cost and fulfillment rate, split by scenario. All alternatives in a scenario share the same seeded order-arrival stream. The response includes assumptions, model version and a SHA-256 result hash. Repeating the same input and seed reproduces the same result hash.
 
 ## Retrieve saved runs
 
 - `GET /api/simulations?limit=20` lists the caller's recent experiments (maximum 50).
 - `GET /api/simulations/:id` returns a saved experiment and result only when owned by the caller.
 
-Limits: 2–4 alternatives, at most 5,000 trials, 365 days and 5,000,000 bounded work units across all alternatives. This version uses a Poisson arrival process and independent event probabilities. It does not model prices, farmer inventory, transport routes, payment balances, network outages, agent strategies, or real system measurements. Cost amounts are unitless estimates in the submitter's chosen currency. Results are illustrative conditional simulations, not forecasts.
+Limits: 2–4 alternatives, 1–8 scenarios, at most 5,000 trials, 365 days, a 5,000,000 generated-demand work budget and a 15-second runtime budget. Scenario multipliers can vary demand and event probabilities, which are capped at 1. This version uses Poisson order arrivals and independent cancellation, collection-failure and payment-delay events. It does not model prices, farmer inventory, transport routes, payment balances, network outages, agent strategies, or real system measurements. Cost amounts are estimates in the submitter's chosen currency. Results are illustrative conditional simulations, not forecasts.
