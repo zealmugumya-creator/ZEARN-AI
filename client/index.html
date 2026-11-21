@@ -907,6 +907,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
     <button type="button" class="rail-btn" data-view="workspace" onclick="go('workspace')" aria-label="Workspace" aria-current="page"><svg><use href="#i-workspace"/></svg>Workspace</button>
     <button type="button" class="rail-btn" data-view="projects" onclick="go('projects')" aria-label="Projects"><svg><use href="#i-projects"/></svg>Projects</button>
     <button type="button" class="rail-btn" data-view="agents" onclick="go('agents')" aria-label="Agents"><svg><use href="#i-agents"/></svg>Agents</button>
+    <button type="button" class="rail-btn" data-view="simulations" onclick="go('simulations')" aria-label="Simulations">◌<span>Simulate</span></button>
     <div class="rail-sep" aria-hidden="true"></div>
     <button type="button" class="rail-btn" data-view="knowledge" onclick="go('knowledge')" aria-label="Knowledge"><svg><use href="#i-knowledge"/></svg>Knowledge</button>
     <button type="button" class="rail-btn" data-view="models" onclick="go('models')" aria-label="Models"><svg><use href="#i-models"/></svg>Models</button>
@@ -2886,7 +2887,7 @@ async function zearnDownload(url, filename) {
    already exists. Where no endpoint exists (deployment, file writes,
    model configuration) the screen says so rather than pretending.
    ══════════════════════════════════════════════════════════════ */
-const VIEWS=['home','workspace','projects','agents','knowledge','models','tools','deployments','settings'];
+const VIEWS=['home','workspace','projects','agents','simulations','knowledge','models','tools','deployments','settings'];
 const PANES=['ask','progress','files','preview'];
 const EVIDENCE_STAGES=[['planned','Planned'],['implemented','Implemented'],['tested','Tested'],['verified','Verified']];
 let activeView='workspace',activePane='progress',paneWidth=460,lastContentPane='progress';
@@ -3261,6 +3262,90 @@ const SCREENS={
     if(h.db!=='ok')body.append(mk('div','notice warn','The API reports its database as unavailable, so saved projects, conversations and knowledge counts will not load until it answers.'));
   },
 
+  async simulations(body){
+    body.append(mk('div','notice','Run a bounded, seeded marketplace operations comparison. Results are conditional on these illustrative assumptions; they are not forecasts or real-world measurements.'));
+    const form=mk('form','card');form.style.cssText='display:grid;gap:12px;max-width:900px';
+    const field=(label,type,value,min,max,step)=>{
+      const wrap=mk('label','card-meta',label);wrap.style.cssText='display:grid;gap:5px';
+      const el=document.createElement('input');el.type=type;el.value=String(value);el.required=true;
+      if(type==='number'){el.min=String(min);el.max=String(max);el.step=String(step)}
+      el.style.cssText='padding:8px;border:1px solid var(--border-hi);border-radius:var(--r-sm);background:var(--inset);color:var(--text);font:inherit';
+      wrap.append(el);form.append(wrap);return el;
+    };
+    const title=field('Experiment title','text','Marketplace logistics comparison');
+    const seed=field('Random seed (same inputs and seed reproduce results)','number',481516,1,2147483646,1);
+    const trials=field('Trials','number',500,1,5000,1);
+    const days=field('Horizon (days)','number',30,1,365,1);
+    const demand=field('Mean orders per day','number',12,0,100,0.1);
+    form.append(mk('h2','card-title','Central marketplace assumptions'));
+    const cancel=field('Cancellation probability','number',0.08,0,1,0.01);
+    const failure=field('Collection failure probability','number',0.12,0,1,0.01);
+    const delay=field('Payment delay probability','number',0.1,0,1,0.01);
+    const centralCost=field('Central option operating cost per order (chosen currency)','number',1200,0,1000000,1);
+    const managedCost=field('Managed option operating cost per order','number',1500,0,1000000,1);
+    const logisticsCost=field('Managed logistics cost per order','number',900,0,1000000,1);
+    const capacity=field('Managed logistics capacity per day','number',16,1,1000,1);
+    form.append(mk('h2','card-title','Managed logistics assumptions'));
+    const managedCancel=field('Managed cancellation probability','number',0.06,0,1,0.01);
+    const managedFailure=field('Managed collection failure probability','number',0.04,0,1,0.01);
+    const managedDelay=field('Managed payment delay probability','number',0.08,0,1,0.01);
+    form.append(mk('h2','card-title','Stress scenario'));
+    const demandMultiplier=field('Order volume multiplier','number',1.5,0,10,0.1);
+    const cancellationMultiplier=field('Cancellation multiplier','number',1.3,0,10,0.1);
+    const failureMultiplier=field('Collection failure multiplier','number',2,0,10,0.1);
+    const paymentMultiplier=field('Payment delay multiplier','number',1.5,0,10,0.1);
+    const submit=mk('button','mini-btn','Run simulation');submit.type='submit';submit.style.justifySelf='start';
+    form.append(submit);body.append(form);
+    const output=mk('div');output.style.cssText='display:grid;gap:12px;margin-top:16px';body.append(output);
+    const present=record=>{
+      output.replaceChildren();
+      const result=record.result||{};
+      output.append(mk('div','notice ok','Completed · model '+String(record.model_id||result.model||'marketplace-operations')+' v'+String(record.model_version||result.modelVersion||'unknown')+' · seed '+String(record.seed)+' · result hash '+String(record.result_hash||'').slice(0,16)));
+      const grid=mk('div','grid');
+      for(const option of (result.results||[])){
+        const card=mk('div','card');card.append(mk('h2','card-title',option.name));
+        for(const scenario of (option.scenarios||[])){
+          const rows=Object.entries(scenario.metrics||{}).map(([key,value])=>[
+            key.replace(/[A-Z]/g,m=>' '+m.toLowerCase()).replace(/^./,m=>m.toUpperCase()),
+            'mean '+value.mean+' · 5th–95th percentile '+value.p05+'–'+value.p95,
+          ]);
+          card.append(statBlock(scenario.scenarioName,[],rows));
+        }
+        grid.append(card);
+      }
+      output.append(grid);
+      const assumptions=mk('div','notice warn');assumptions.append(mk('strong',null,'Model assumptions: '),mk('span',null,(result.assumptions||[]).join(' ')));output.append(assumptions);
+    };
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();submit.disabled=true;submit.textContent='Running…';output.replaceChildren(loadLine('Running the bounded local simulation…'));
+      const p=(input)=>Number(input.value);
+      const shared={cancellationProbability:p(cancel),collectionFailureProbability:p(failure),paymentDelayProbability:p(delay)};
+      const managedRisk={cancellationProbability:p(managedCancel),collectionFailureProbability:p(managedFailure),paymentDelayProbability:p(managedDelay)};
+      const payload={title:title.value,seed:p(seed),trials:p(trials),horizonDays:p(days),demandOrdersPerDay:p(demand),scenarios:[
+        {id:'baseline',name:'Baseline'},
+        {id:'stress',name:'Stress scenario',demandMultiplier:p(demandMultiplier),cancellationMultiplier:p(cancellationMultiplier),collectionFailureMultiplier:p(failureMultiplier),paymentDelayMultiplier:p(paymentMultiplier)},
+      ],alternatives:[
+        {id:'central',name:'Central marketplace',managedLogistics:false,...shared,operatingCostPerOrder:p(centralCost),logisticsCostPerOrder:0},
+        {id:'managed',name:'Managed logistics',managedLogistics:true,dailyLogisticsCapacity:p(capacity),...managedRisk,operatingCostPerOrder:p(managedCost),logisticsCostPerOrder:p(logisticsCost)},
+      ]};
+      try{present(await fetchJson(API+'/api/simulations/marketplace',{method:'POST',headers:Object.assign({},H(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)}))}
+      catch(error){output.replaceChildren(mk('div','notice danger','Simulation could not run: '+error.message+' The API may need the simulation feature update.'))}
+      finally{submit.disabled=false;submit.textContent='Run simulation'}
+    });
+    const history=mk('div');history.style.cssText='display:grid;gap:8px;margin-top:18px';
+    history.append(mk('h2','card-title','Saved simulations'));body.append(history);
+    try{
+      const data=await fetchJson(API+'/api/simulations?limit=20');
+      if(!data.simulations?.length){history.append(mk('div','notice','No saved simulations for this browser/account yet.'));return}
+      for(const item of data.simulations){
+        const button=miniAction(String(item.title)+' · seed '+String(item.seed)+' · '+ago(item.created_at),async()=>{
+          try{present(await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)))}
+          catch(error){output.replaceChildren(mk('div','notice danger','Saved result could not load: '+error.message))}
+        });button.style.justifySelf='start';history.append(button);
+      }
+    }catch(error){history.append(mk('div','notice warn','Saved simulations are unavailable: '+error.message))}
+  },
+
   async projects(body){
     const wait=loadLine('Reading GET /api/projects…');body.append(wait);
     let list=[],fail='';
@@ -3520,6 +3605,7 @@ const SCREEN_META={
   home:['Home','Live status read from the ZEARN API on this visit, and where to pick work back up.'],
   projects:['Projects','The project rows the API returns for this session.'],
   agents:['Agents','Build runs the server stored for the selected project.'],
+  simulations:['Simulations','Compare marketplace operating designs with a bounded, reproducible model.'],
   knowledge:['Knowledge','Counts reported by GET /api/knowledge/stats.'],
   models:['Models','Provider key and status information the server is willing to share.'],
   tools:['Tools','MCP servers and tools registered against this session.'],

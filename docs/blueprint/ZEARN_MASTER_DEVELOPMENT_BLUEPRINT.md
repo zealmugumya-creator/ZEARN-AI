@@ -833,3 +833,7 @@ A phase is **complete** only when all of these hold:
 **External pointers (names only; I did not fetch or verify these pages in this session, so check before relying on them):** OWASP Top 10 for LLM Applications; OWASP Top 10 (web); Google MediaPipe Tasks (hand/gesture); W3C Web Speech API; ONVIF specifications; FlyWire connectome project; NeuroMechFly and FlyBody simulation projects; Model Context Protocol specification.
 
 Research claims in the ZCDA memo shared earlier remain **unverified**. Nothing in Parts 10–11 relies on them.
+
+## Simulation and experimentation engine
+
+The cross-cutting simulation capability is specified in [`ZEARN_SIMULATION_ENGINE.md`](../architecture/ZEARN_SIMULATION_ENGINE.md) and tracked in [`ZEARN_TASK_REGISTER.md`](ZEARN_TASK_REGISTER.md), section 20. It is proposed work, not an existing ZEARN feature. The first implementation is a bounded, reproducible software and operations experiment runner. Sensor replay and robotics simulation remain specialized tracks that can adopt shared experiment contracts; they do not define the general engine.

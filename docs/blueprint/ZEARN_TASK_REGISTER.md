@@ -3366,3 +3366,32 @@ Filenames starting with `proposed:` do not exist yet.
 - **Rollback:** Redeploy the previous Render/Pages build; restore the database from backup.
 - **Priority:** Medium
 - **Estimated effort:** L (estimate)
+
+## 20. Simulation and experimentation engine (SIM)
+
+**Capability status:** First marketplace model and API in progress; broad engine remains proposed. Design contract: [`ZEARN_SIMULATION_ENGINE.md`](../architecture/ZEARN_SIMULATION_ENGINE.md); first API: [`SIMULATION_API.md`](../../server/SIMULATION_API.md).
+
+| ID | Task | Status | Priority | Effort | Depends |
+|---|---|---|---|---|---|
+| SIM-001 | Experiment contracts, model registry, owner scope, budgets and cancellation | In progress | High | M | FND-001, SEC-001 |
+| SIM-002 | Seeded deterministic runner, scenario validation and provenance | In progress | High | M | SIM-001 |
+| SIM-003 | Baseline, boundary, failure and sampled scenario planner | Not started | High | M | SIM-002 |
+| SIM-004 | Queue/workflow/availability/cost model family with uncertainty reporting | Not started | High | M | SIM-002, SIM-003 |
+| SIM-005 | Result verifier and honest report distinguishing assumptions, simulations and measurements | Not started | High | M | SIM-004 |
+| SIM-006 | Isolated software-under-test adapter using existing project runtime gates | Not started | Medium | L | SIM-001, SIM-005, project runtime safety tasks |
+| SIM-007 | Competing designs, red-team scenarios and independent shared-metric scoring | Not started | Medium | L | SIM-005, agent governance tasks |
+| SIM-008 | Reviewed experience-memory integration and later specialist model adapters | Not started | Low | L | SIM-005, memory scope and evaluation tasks |
+
+### SIM-001 — Experiment contracts and governance
+
+- **Phase:** Cross-cutting capability; integrates with the cognitive brain and existing project/runtime workflow.
+- **Status:** In progress; owner-scoped persisted marketplace experiment endpoint and input validation are implemented. Persistent cancellation, project scope, scheduling and cross-worker quotas are not.
+- **Implementation:** Extend the first `marketplace-operations` model with a versioned experiment registry, cancellation and scheduling; add project linkage and durable per-owner budgets before enabling more expensive model families. Current synchronous model has a hard input work-unit ceiling.
+- **Permissions:** Owner-scoped read/write; compute/network execution denied by default. Any external runtime remains explicitly opted in and capped.
+- **Tests:** Validate authorization, malformed/bounded inputs, deterministic reruns, budget exhaustion, cancellation, model-version provenance and tenant isolation.
+- **Acceptance criteria:** An experiment can be created, validated, run within a hard budget, cancelled, retrieved by its owner and reproduced from its stored input snapshot; another owner cannot access it.
+- **Cost/resources:** Local deterministic models first; explicit limits before any hosted model/runtime use.
+- **Evidence (completion):** None yet. Record implementation and verification evidence when scheduled.
+- **Rollback:** Disable experiment routes/worker and preserve versioned result records for inspection.
+- **Priority:** High
+- **Estimated effort:** M (estimate)

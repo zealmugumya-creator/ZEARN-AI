@@ -1,0 +1,247 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ * Small, deterministic simulation foundations. Models are conditional on inputs.
+ */
+import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+
+export const SIMULATION_MODEL = 'marketplace-operations';
+export const SIMULATION_MODEL_VERSION = '1.0.0';
+const MAX_TRIALS = 5000;
+const MAX_HORIZON_DAYS = 365;
+const MAX_WORK_UNITS = 5_000_000;
+
+function finiteNumber(value, label, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max) throw new TypeError(`${label} must be between ${min} and ${max}.`);
+  return n;
+}
+
+function probability(value, label) {
+  return finiteNumber(value, label, 0, 1);
+}
+
+export function validateMarketplaceExperiment(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Experiment must be an object.');
+  const title = String(input.title ?? '').trim();
+  if (!title || title.length > 120) throw new TypeError('Title must contain 1–120 characters.');
+  const seed = Number(input.seed);
+  if (!Number.isSafeInteger(seed) || seed < 1 || seed > 2_147_483_646) throw new TypeError('Seed must be an integer from 1 to 2147483646.');
+  const trials = finiteNumber(input.trials, 'Trials', 1, MAX_TRIALS);
+  const horizonDays = finiteNumber(input.horizonDays, 'Horizon days', 1, MAX_HORIZON_DAYS);
+  if (!Number.isInteger(trials) || !Number.isInteger(horizonDays)) throw new TypeError('Trials and horizon days must be whole numbers.');
+  const demandOrdersPerDay = finiteNumber(input.demandOrdersPerDay, 'Demand orders per day', 0, 100);
+  if (!Array.isArray(input.alternatives) || input.alternatives.length < 2 || input.alternatives.length > 4) {
+    throw new TypeError('Provide 2–4 alternatives to compare.');
+  }
+  const scenariosInput = input.scenarios ?? [{ id: 'baseline', name: 'Baseline' }];
+  if (!Array.isArray(scenariosInput) || scenariosInput.length < 1 || scenariosInput.length > 8) {
+    throw new TypeError('Provide 1–8 scenarios.');
+  }
+  const scenarioIds = new Set();
+  const scenarios = scenariosInput.map((scenario, index) => {
+    if (!scenario || typeof scenario !== 'object' || Array.isArray(scenario)) throw new TypeError(`Scenario ${index + 1} must be an object.`);
+    const id = String(scenario.id ?? `scenario-${index + 1}`).trim();
+    const name = String(scenario.name ?? '').trim();
+    if (!/^[a-zA-Z0-9_-]{1,40}$/.test(id) || scenarioIds.has(id)) throw new TypeError(`Scenario ${index + 1} has an invalid or duplicate id.`);
+    if (!name || name.length > 80) throw new TypeError(`Scenario ${index + 1} name must contain 1–80 characters.`);
+    scenarioIds.add(id);
+    return {
+      id, name,
+      demandMultiplier: finiteNumber(scenario.demandMultiplier ?? 1, `${name} demand multiplier`, 0, 10),
+      cancellationMultiplier: finiteNumber(scenario.cancellationMultiplier ?? 1, `${name} cancellation multiplier`, 0, 10),
+      collectionFailureMultiplier: finiteNumber(scenario.collectionFailureMultiplier ?? 1, `${name} collection-failure multiplier`, 0, 10),
+      paymentDelayMultiplier: finiteNumber(scenario.paymentDelayMultiplier ?? 1, `${name} payment-delay multiplier`, 0, 10),
+    };
+  });
+  const peakDemand = Math.max(...scenarios.map(s => demandOrdersPerDay * s.demandMultiplier));
+  if (trials * horizonDays * Math.max(1, peakDemand) * input.alternatives.length * scenarios.length > MAX_WORK_UNITS) {
+    throw new TypeError('Requested experiment exceeds the 5,000,000 work-unit budget. Reduce trials, horizon, or demand.');
+  }
+  const ids = new Set();
+  const alternatives = input.alternatives.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError(`Alternative ${index + 1} must be an object.`);
+    const id = String(item.id ?? `option-${index + 1}`).trim();
+    const name = String(item.name ?? '').trim();
+    if (!/^[a-zA-Z0-9_-]{1,40}$/.test(id) || ids.has(id)) throw new TypeError(`Alternative ${index + 1} has an invalid or duplicate id.`);
+    if (!name || name.length > 80) throw new TypeError(`Alternative ${index + 1} name must contain 1–80 characters.`);
+    ids.add(id);
+    return {
+      id, name,
+      managedLogistics: item.managedLogistics === true,
+      dailyLogisticsCapacity: finiteNumber(item.dailyLogisticsCapacity ?? 0, `${name} daily logistics capacity`, 0, 1000),
+      cancellationProbability: probability(item.cancellationProbability ?? 0, `${name} cancellation probability`),
+      collectionFailureProbability: probability(item.collectionFailureProbability ?? 0, `${name} collection failure probability`),
+      paymentDelayProbability: probability(item.paymentDelayProbability ?? 0, `${name} payment delay probability`),
+      operatingCostPerOrder: finiteNumber(item.operatingCostPerOrder ?? 0, `${name} operating cost per order`, 0, 1_000_000),
+      logisticsCostPerOrder: finiteNumber(item.logisticsCostPerOrder ?? 0, `${name} logistics cost per order`, 0, 1_000_000),
+    };
+  });
+  if (alternatives.some(a => a.managedLogistics && a.dailyLogisticsCapacity < 1)) {
+    throw new TypeError('Managed-logistics alternatives need capacity of at least 1 order per day.');
+  }
+  return { title, seed, trials, horizonDays, demandOrdersPerDay, scenarios, alternatives };
+}
+
+function randomGenerator(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 48271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+function poisson(mean, random) {
+  if (mean === 0) return 0;
+  const threshold = Math.exp(-mean);
+  let product = 1;
+  let count = 0;
+  do { count++; product *= random(); } while (product > threshold);
+  return count - 1;
+}
+
+function percentile(sorted, p) {
+  return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))];
+}
+
+function summarize(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mean = values.reduce((sum, n) => sum + n, 0) / values.length;
+  return { mean: round(mean), p05: round(percentile(sorted, 0.05)), p95: round(percentile(sorted, 0.95)) };
+}
+
+function round(value) { return Math.round(value * 1000) / 1000; }
+
+export function runMarketplaceExperiment(rawInput) {
+  const experiment = validateMarketplaceExperiment(rawInput);
+  const arrivalsByScenario = experiment.scenarios.map((scenario, scenarioIndex) => {
+    const scenarioSeed = (experiment.seed + (scenarioIndex + 1) * 13007) % 2_147_483_646 || 1;
+    const scenarioRandom = randomGenerator(scenarioSeed);
+    return Array.from({ length: experiment.trials }, () =>
+      Array.from({ length: experiment.horizonDays }, () => poisson(experiment.demandOrdersPerDay * scenario.demandMultiplier, scenarioRandom))
+    );
+  });
+  const results = experiment.alternatives.map((option, optionIndex) => {
+    const scenarioResults = experiment.scenarios.map((scenario, scenarioIndex) => {
+      const optionSeed = (experiment.seed + (scenarioIndex + 1) * 13007 + (optionIndex + 1) * 104729) % 2_147_483_646 || 1;
+      const random = randomGenerator(optionSeed);
+      const metrics = { orders: [], fulfilled: [], cancellations: [], collectionFailures: [], delayedPayments: [], endingBacklog: [], estimatedOperatingCost: [], fulfillmentRate: [] };
+      for (let trial = 0; trial < experiment.trials; trial++) {
+        let orders = 0, fulfilled = 0, cancellations = 0, collectionFailures = 0, delayedPayments = 0;
+        let backlog = 0, estimatedOperatingCost = 0;
+        for (let day = 0; day < experiment.horizonDays; day++) {
+          const arrivals = arrivalsByScenario[scenarioIndex][trial][day];
+          orders += arrivals;
+          let active = 0;
+          const cancellationProbability = Math.min(1, option.cancellationProbability * scenario.cancellationMultiplier);
+          for (let i = 0; i < arrivals; i++) {
+            if (random() < cancellationProbability) cancellations++;
+            else active++;
+          }
+          if (option.managedLogistics) {
+            const ready = backlog + active;
+            const processed = Math.min(ready, option.dailyLogisticsCapacity);
+            backlog = ready - processed;
+            for (let i = 0; i < processed; i++) {
+              estimatedOperatingCost += option.operatingCostPerOrder + option.logisticsCostPerOrder;
+              if (random() < Math.min(1, option.collectionFailureProbability * scenario.collectionFailureMultiplier)) collectionFailures++;
+              else {
+                fulfilled++;
+                if (random() < Math.min(1, option.paymentDelayProbability * scenario.paymentDelayMultiplier)) delayedPayments++;
+              }
+            }
+          } else {
+            for (let i = 0; i < active; i++) {
+              estimatedOperatingCost += option.operatingCostPerOrder;
+              if (random() < Math.min(1, option.collectionFailureProbability * scenario.collectionFailureMultiplier)) collectionFailures++;
+              else {
+                fulfilled++;
+                if (random() < Math.min(1, option.paymentDelayProbability * scenario.paymentDelayMultiplier)) delayedPayments++;
+              }
+            }
+          }
+        }
+        metrics.orders.push(orders);
+        metrics.fulfilled.push(fulfilled);
+        metrics.cancellations.push(cancellations);
+        metrics.collectionFailures.push(collectionFailures);
+        metrics.delayedPayments.push(delayedPayments);
+        metrics.endingBacklog.push(backlog);
+        metrics.estimatedOperatingCost.push(estimatedOperatingCost);
+        metrics.fulfillmentRate.push(orders ? fulfilled / orders : 0);
+      }
+      return {
+        scenarioId: scenario.id, scenarioName: scenario.name,
+        metrics: Object.fromEntries(Object.entries(metrics).map(([key, values]) => [key, summarize(values)])),
+      };
+    });
+    return {
+      alternativeId: option.id, name: option.name,
+      scenarios: scenarioResults,
+    };
+  });
+  const result = {
+    model: SIMULATION_MODEL, modelVersion: SIMULATION_MODEL_VERSION,
+    status: 'completed', seed: experiment.seed, trials: experiment.trials, horizonDays: experiment.horizonDays,
+    assumptions: [
+      'Order arrivals follow a seeded Poisson process; every alternative within a scenario uses the same generated arrival stream.',
+      'Scenario multipliers scale demand and event probabilities; scaled probabilities are capped at 1.',
+      'Cancellation, collection failure and payment delay are independent Bernoulli events using the supplied probabilities.',
+      'One simulation day is one capacity window; unpaid delayed payments do not reduce modeled capacity.',
+      'Cost values are supplied estimates in the submitter’s chosen currency; no currency conversion is applied.',
+      'This is an illustrative model, not a validated forecast or real-world measurement.',
+    ],
+    results,
+  };
+  const canonical = JSON.stringify({ experiment, result });
+  return { id: randomUUID(), experiment, result, resultHash: createHash('sha256').update(canonical).digest('hex') };
+}
+
+export function registerSimulationRoutes(app, { query, resolveIdentity, logger = console }) {
+  app.post('/api/simulations/marketplace', resolveIdentity, async (req, res) => {
+    try {
+      const simulation = runMarketplaceExperiment(req.body);
+      const saved = await query(
+        `INSERT INTO zearn_simulations (id, owner_key, title, model_id, model_version, seed, experiment, result, result_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) RETURNING id, title, model_id, model_version, seed, result, result_hash, created_at`,
+        [simulation.id, req.conversationOwnerKey, simulation.experiment.title, SIMULATION_MODEL, SIMULATION_MODEL_VERSION,
+          simulation.experiment.seed, JSON.stringify(simulation.experiment), JSON.stringify(simulation.result), simulation.resultHash]
+      );
+      return res.status(201).json(saved.rows[0]);
+    } catch (error) {
+      if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+      logger.error('[Simulation] run failed:', error.message);
+      return res.status(500).json({ error: 'Could not run simulation.' });
+    }
+  });
+
+  app.get('/api/simulations', resolveIdentity, async (req, res) => {
+    try {
+      const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+      const rows = await query(
+        `SELECT id, title, model_id, model_version, seed, result_hash, created_at
+         FROM zearn_simulations WHERE owner_key=$1 ORDER BY created_at DESC LIMIT $2`,
+        [req.conversationOwnerKey, limit]
+      );
+      return res.json({ simulations: rows.rows });
+    } catch (error) {
+      logger.error('[Simulation] list failed:', error.message);
+      return res.status(500).json({ error: 'Could not load simulations.' });
+    }
+  });
+
+  app.get('/api/simulations/:id', resolveIdentity, async (req, res) => {
+    try {
+      const rows = await query(
+        `SELECT id, title, model_id, model_version, seed, experiment, result, result_hash, created_at
+         FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
+        [req.params.id, req.conversationOwnerKey]
+      );
+      if (!rows.rowCount) return res.status(404).json({ error: 'Simulation not found.' });
+      return res.json(rows.rows[0]);
+    } catch (error) {
+      logger.error('[Simulation] get failed:', error.message);
+      return res.status(500).json({ error: 'Could not load simulation.' });
+    }
+  });
+}

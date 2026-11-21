@@ -54,6 +54,7 @@ import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js'
 import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
+import { registerSimulationRoutes } from './simulationEngine.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
 import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
@@ -519,6 +520,23 @@ async function setupConversationTables() {
   await query(`CREATE INDEX IF NOT EXISTS idx_convmsgs_conversation ON conversation_messages(conversation_id, id)`);
 }
 
+async function setupSimulationTables() {
+  await query(`CREATE TABLE IF NOT EXISTS zearn_simulations (
+    id TEXT PRIMARY KEY,
+    owner_key TEXT NOT NULL,
+    title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+    model_id TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    seed INTEGER NOT NULL CHECK (seed > 0),
+    experiment JSONB NOT NULL CHECK (jsonb_typeof(experiment)='object' AND pg_column_size(experiment) <= 65536),
+    result JSONB NOT NULL CHECK (jsonb_typeof(result)='object' AND pg_column_size(result) <= 262144),
+    result_hash TEXT NOT NULL CHECK (result_hash ~ '^[a-f0-9]{64}$'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulations_owner_created
+    ON zearn_simulations(owner_key, created_at DESC)`);
+}
+
 async function startupFast() {
   console.log('🚀 ZEARN OS v4.0 starting...');
 
@@ -544,6 +562,7 @@ async function startupFast() {
     setupAnalyticsTables(),
     setupNetworkTables(),
     setupConversationTables(),
+    setupSimulationTables(),
     setupVectorStore(),   // no-op unless EMBED_URL is set + pgvector available
   ]);
   for (const result of setupResults) {
@@ -1738,6 +1757,7 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 });
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
+registerSimulationRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
