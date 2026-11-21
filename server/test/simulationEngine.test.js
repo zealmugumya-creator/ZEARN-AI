@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerSimulationRoutes, runMarketplaceExperiment, validateMarketplaceExperiment, verifyMarketplaceResult } from '../simulationEngine.js';
+import { planMarketplaceScenarios, registerSimulationRoutes, runMarketplaceExperiment, validateMarketplaceExperiment, verifyMarketplaceResult } from '../simulationEngine.js';
 
 const input = {
   title: 'Marketplace comparison', seed: 481516, trials: 100, horizonDays: 14, demandOrdersPerDay: 12,
@@ -45,6 +45,22 @@ test('all alternatives use baseline and stress scenarios with bounded percentile
       }
     }
   }
+  assert.equal(run.result.scenarioSensitivity.baselineScenarioId, 'baseline');
+  assert.equal(run.result.scenarioSensitivity.comparisons.length, 2);
+});
+
+test('resilience planner produces a bounded baseline, demand boundaries, and event stresses', () => {
+  const planned = planMarketplaceScenarios(input);
+  assert.equal(planned.planner, 'marketplace-resilience-v1');
+  assert.equal(planned.scenarios.length, 7);
+  assert.equal(planned.scenarios[0].id, 'baseline');
+  assert.ok(planned.scenarios.some(scenario => scenario.id === 'low-demand'));
+  assert.ok(planned.scenarios.some(scenario => scenario.id === 'combined-stress'));
+  assert.ok(planned.estimatedWorkUnits < 5_000_000);
+  assert.doesNotThrow(() => validateMarketplaceExperiment({ ...input, scenarios: planned.scenarios }));
+  const budgeted = planMarketplaceScenarios({ ...input, trials: 500, horizonDays: 30 });
+  assert.ok(budgeted.omittedScenarios.length > 0);
+  assert.ok(budgeted.estimatedWorkUnits <= 4_000_000);
 });
 
 test('input validation enforces trial, scenario, probability, and work-unit budgets', () => {
@@ -98,6 +114,10 @@ test('simulation routes persist and retrieve records within owner scope', async 
   };
   const identity = (_req, _res, next) => next();
   registerSimulationRoutes(app, { query, resolveIdentity: identity, logger: { error() {} } });
+  const plan = routes.get('POST /api/simulations/marketplace/plan')[1];
+  const planRes = responseRecorder();
+  plan({ body: input }, planRes);
+  assert.equal(planRes.body.scenarios.length, 7);
   const post = routes.get('POST /api/simulations/marketplace')[1];
   const postRes = responseRecorder();
   await post({ conversationOwnerKey: 'owner-a', body: input }, postRes);

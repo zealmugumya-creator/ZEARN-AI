@@ -1,6 +1,6 @@
 # ZEARN Simulation and Experimentation Engine
 
-**Status: first implementation in progress.** ZEARN now has a seeded marketplace operations model and owner-scoped API persistence; broader orchestration, verification, software-under-test adapters and model families remain proposed work. See [`server/SIMULATION_API.md`](../../server/SIMULATION_API.md) for the first API contract.
+**Status: marketplace slice in progress.** ZEARN has a seeded model with owner-scoped persistence and a bounded resilience scenario planner. Reports include scenario-to-baseline mean deltas, while the saved-result verifier checks hash and report structure only. Durable jobs/cancellation, calculation replay, software-under-test adapters and additional model families remain unimplemented. See [`server/SIMULATION_API.md`](../../server/SIMULATION_API.md) for the API contract.
 
 ZEARN should investigate a proposed system before committing to an implementation. The engine turns a problem into a bounded, reproducible experiment, runs explicit models under shared scenarios, and reports simulated outcomes separately from real measurements, assumptions and model limits. It is a capability of the ZEARN brain, not a claim that arbitrary real-world futures can be predicted.
 
@@ -29,7 +29,7 @@ Every result records the experiment and model versions, exact parameters, seed, 
 - A deterministic planner selects an available model and respects user, time, compute and monetary budgets.
 - Specialist agents may propose competing model configurations, but all candidates use the same scenarios and declared metrics.
 - A red team proposes adverse cases; it cannot widen execution permissions.
-- A verifier checks bounds, reproducibility, metric calculations and whether conclusions follow from recorded outputs.
+- A verifier checks bounds, reproducibility, metric calculations and whether conclusions follow from recorded outputs. The first check only covers stored hash and report shape; it is not calculation-level or scientific validation.
 - Experience memory may store reviewed findings with model version, provenance, scope and expiry. Simulation outcomes never silently become universal facts or modify executable policies.
 
 Tool output is not authority. Experiments using generated code run only through ZEARN's opt-in isolated runtime. Security testing stays in owned or explicitly authorized targets and isolated environments. Physics or hardware control is out of scope for the first implementation.

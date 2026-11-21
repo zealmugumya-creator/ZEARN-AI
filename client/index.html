@@ -3294,6 +3294,24 @@ const SCREENS={
     const cancellationMultiplier=field('Cancellation multiplier','number',1.3,0,10,0.1);
     const failureMultiplier=field('Collection failure multiplier','number',2,0,10,0.1);
     const paymentMultiplier=field('Payment delay multiplier','number',1.5,0,10,0.1);
+    let plannedScenarios=null;
+    const buildPayload=scenarios=>{
+      const p=(input)=>Number(input.value);
+      const shared={cancellationProbability:p(cancel),collectionFailureProbability:p(failure),paymentDelayProbability:p(delay)};
+      const managedRisk={cancellationProbability:p(managedCancel),collectionFailureProbability:p(managedFailure),paymentDelayProbability:p(managedDelay)};
+      return {title:title.value,seed:p(seed),trials:p(trials),horizonDays:p(days),demandOrdersPerDay:p(demand),scenarios,alternatives:[
+        {id:'central',name:'Central marketplace',managedLogistics:false,...shared,operatingCostPerOrder:p(centralCost),logisticsCostPerOrder:0},
+        {id:'managed',name:'Managed logistics',managedLogistics:true,dailyLogisticsCapacity:p(capacity),...managedRisk,operatingCostPerOrder:p(managedCost),logisticsCostPerOrder:p(logisticsCost)},
+      ]};
+    };
+    const plan=mk('button','mini-btn','Plan resilience scenarios');plan.type='button';plan.style.justifySelf='start';
+    plan.addEventListener('click',async()=>{
+      plan.disabled=true;output.replaceChildren(loadLine('Planning bounded demand and failure scenarios…'));
+      try{const result=await fetchJson(API+'/api/simulations/marketplace/plan',{method:'POST',headers:Object.assign({},H(),{'Content-Type':'application/json'}),body:JSON.stringify(buildPayload([{id:'baseline',name:'Baseline'}]))});plannedScenarios=result.scenarios;output.replaceChildren(mk('div','notice ok','Planned '+plannedScenarios.length+' scenarios (estimated '+result.estimatedWorkUnits+' work units): '+plannedScenarios.map(s=>s.name).join(', ')+(result.omittedScenarios?.length?'. Budget omitted: '+result.omittedScenarios.join(', '):'')+'. Planning cases are illustrative; edit your assumptions before running.'))}
+      catch(error){plannedScenarios=null;output.replaceChildren(mk('div','notice danger','Scenario planning failed: '+error.message))}
+      finally{plan.disabled=false}
+    });
+    form.addEventListener('input',()=>{plannedScenarios=null});form.append(plan);
     const submit=mk('button','mini-btn','Run simulation');submit.type='submit';submit.style.justifySelf='start';
     form.append(submit);body.append(form);
     const output=mk('div');output.style.cssText='display:grid;gap:12px;margin-top:16px';body.append(output);
@@ -3314,20 +3332,29 @@ const SCREENS={
         grid.append(card);
       }
       output.append(grid);
+      const sensitivity=result.scenarioSensitivity;
+      if(sensitivity?.comparisons?.length){
+        const panel=mk('div','card');panel.append(mk('h2','card-title','Scenario sensitivity vs '+String(sensitivity.baselineScenarioId)));
+        const byOption=new Map((result.results||[]).map(option=>[option.alternativeId,option.name]));
+        for(const item of sensitivity.comparisons){
+          const name=byOption.get(item.alternativeId)||item.alternativeId;
+          const fulfillment=item.metrics.fulfillmentRate?.delta;
+          const cost=item.metrics.estimatedOperatingCost?.relativeChangePct;
+          const costText=cost===null?'cost baseline is zero':(cost>0?'+':'')+cost+'% mean cost';
+          panel.append(mk('div','card-meta',name+' · '+item.scenarioId+' · fulfillment '+(fulfillment>0?'+':'')+(fulfillment*100).toFixed(2)+' pp · '+costText));
+        }
+        output.append(panel);
+      }
       const assumptions=mk('div','notice warn');assumptions.append(mk('strong',null,'Model assumptions: '),mk('span',null,(result.assumptions||[]).join(' ')));output.append(assumptions);
     };
     form.addEventListener('submit',async event=>{
       event.preventDefault();submit.disabled=true;submit.textContent='Running…';output.replaceChildren(loadLine('Running the bounded local simulation…'));
       const p=(input)=>Number(input.value);
-      const shared={cancellationProbability:p(cancel),collectionFailureProbability:p(failure),paymentDelayProbability:p(delay)};
-      const managedRisk={cancellationProbability:p(managedCancel),collectionFailureProbability:p(managedFailure),paymentDelayProbability:p(managedDelay)};
-      const payload={title:title.value,seed:p(seed),trials:p(trials),horizonDays:p(days),demandOrdersPerDay:p(demand),scenarios:[
+      const scenarios=plannedScenarios||[
         {id:'baseline',name:'Baseline'},
         {id:'stress',name:'Stress scenario',demandMultiplier:p(demandMultiplier),cancellationMultiplier:p(cancellationMultiplier),collectionFailureMultiplier:p(failureMultiplier),paymentDelayMultiplier:p(paymentMultiplier)},
-      ],alternatives:[
-        {id:'central',name:'Central marketplace',managedLogistics:false,...shared,operatingCostPerOrder:p(centralCost),logisticsCostPerOrder:0},
-        {id:'managed',name:'Managed logistics',managedLogistics:true,dailyLogisticsCapacity:p(capacity),...managedRisk,operatingCostPerOrder:p(managedCost),logisticsCostPerOrder:p(logisticsCost)},
-      ]};
+      ];
+      const payload=buildPayload(scenarios);
       try{present(await fetchJson(API+'/api/simulations/marketplace',{method:'POST',headers:Object.assign({},H(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)}))}
       catch(error){output.replaceChildren(mk('div','notice danger','Simulation could not run: '+error.message+' The API may need the simulation feature update.'))}
       finally{submit.disabled=false;submit.textContent='Run simulation'}

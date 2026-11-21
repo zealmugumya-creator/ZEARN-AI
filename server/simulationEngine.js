@@ -85,6 +85,47 @@ export function validateMarketplaceExperiment(input) {
   return { title, seed, trials, horizonDays, demandOrdersPerDay, scenarios, alternatives };
 }
 
+export function planMarketplaceScenarios(rawInput) {
+  const baseInput = { ...rawInput, scenarios: [rawInput?.scenarios?.[0] ?? { id: 'baseline', name: 'Baseline' }] };
+  const experiment = validateMarketplaceExperiment(baseInput);
+  const base = experiment.scenarios[0];
+  const make = (id, name, multipliers = {}) => ({
+    id, name,
+    demandMultiplier: Math.min(10, base.demandMultiplier * (multipliers.demandMultiplier ?? 1)),
+    cancellationMultiplier: Math.min(10, base.cancellationMultiplier * (multipliers.cancellationMultiplier ?? 1)),
+    collectionFailureMultiplier: Math.min(10, base.collectionFailureMultiplier * (multipliers.collectionFailureMultiplier ?? 1)),
+    paymentDelayMultiplier: Math.min(10, base.paymentDelayMultiplier * (multipliers.paymentDelayMultiplier ?? 1)),
+  });
+  const candidates = [base];
+  candidates.push(make('low-demand', 'Low demand boundary', { demandMultiplier: 0.5 }));
+  candidates.push(make('peak-demand', 'Peak demand boundary', { demandMultiplier: 1.5 }));
+  const active = key => experiment.alternatives.some(option => option[key] > 0);
+  if (active('cancellationProbability')) candidates.push(make('cancellation-stress', 'Cancellation stress', { cancellationMultiplier: 2 }));
+  if (active('collectionFailureProbability')) candidates.push(make('collection-stress', 'Collection failure stress', { collectionFailureMultiplier: 2 }));
+  if (active('paymentDelayProbability')) candidates.push(make('payment-stress', 'Payment delay stress', { paymentDelayMultiplier: 2 }));
+  if (candidates.length < 8 && (active('cancellationProbability') || active('collectionFailureProbability') || active('paymentDelayProbability'))) {
+    candidates.push(make('combined-stress', 'Peak demand and combined failures', {
+      demandMultiplier: 1.5,
+      cancellationMultiplier: active('cancellationProbability') ? 2 : 1,
+      collectionFailureMultiplier: active('collectionFailureProbability') ? 2 : 1,
+      paymentDelayMultiplier: active('paymentDelayProbability') ? 2 : 1,
+    }));
+  }
+  const scenarios = [];
+  const omittedScenarios = [];
+  let estimatedWorkUnits = 0;
+  const workPerScenarioMultiplier = 1 + 2 * experiment.alternatives.length;
+  for (const scenario of candidates) {
+    const scenarioWork = experiment.trials * experiment.horizonDays * workPerScenarioMultiplier * (1 + experiment.demandOrdersPerDay * scenario.demandMultiplier);
+    if (scenarios.length >= 8 || estimatedWorkUnits + scenarioWork > MAX_WORK_UNITS * 0.8) omittedScenarios.push(scenario.name);
+    else { scenarios.push(scenario); estimatedWorkUnits += scenarioWork; }
+  }
+  return {
+    planner: 'marketplace-resilience-v1', scenarios, omittedScenarios, estimatedWorkUnits: Math.ceil(estimatedWorkUnits),
+    assumptions: ['Generated multipliers are illustrative boundary cases, not observed probabilities.', 'The planner keeps an estimated 20% work-budget margin; random arrivals can still exhaust the hard run budget.', 'Edit or remove generated cases to reflect user-prioritized scenarios.'],
+  };
+}
+
 function randomGenerator(seed) {
   let state = seed;
   return () => {
@@ -173,6 +214,26 @@ export function verifyMarketplaceResult(experiment, result, resultHash) {
   }
   if (!Array.isArray(result.assumptions) || result.assumptions.length === 0) errors.push('Model assumptions are missing.');
   return { verified: errors.length === 0, scope: 'integrity-and-shape', errors };
+}
+
+function scenarioSensitivity(results) {
+  const scenarioIds = results[0]?.scenarios?.map(scenario => scenario.scenarioId) ?? [];
+  const baselineId = scenarioIds[0];
+  const comparisons = [];
+  for (const alternative of results) {
+    const baseline = alternative.scenarios.find(scenario => scenario.scenarioId === baselineId);
+    for (const scenario of alternative.scenarios) {
+      if (scenario.scenarioId === baselineId) continue;
+      const metrics = {};
+      for (const [name, value] of Object.entries(scenario.metrics)) {
+        const baselineMean = baseline.metrics[name].mean;
+        const delta = round(value.mean - baselineMean);
+        metrics[name] = { baselineMean, scenarioMean: value.mean, delta, relativeChangePct: baselineMean === 0 ? null : round(delta / Math.abs(baselineMean) * 100) };
+      }
+      comparisons.push({ alternativeId: alternative.alternativeId, scenarioId: scenario.scenarioId, metrics });
+    }
+  }
+  return { baselineScenarioId: baselineId, comparisons };
 }
 
 export async function runMarketplaceExperiment(rawInput) {
@@ -269,6 +330,7 @@ export async function runMarketplaceExperiment(rawInput) {
       'Cost values are supplied estimates in the submitter’s chosen currency; no currency conversion is applied.',
       'This is an illustrative model, not a validated forecast or real-world measurement.',
     ],
+    scenarioSensitivity: scenarioSensitivity(results),
     results,
   };
   const canonical = stableStringify({ experiment, result });
@@ -276,6 +338,10 @@ export async function runMarketplaceExperiment(rawInput) {
 }
 
 export function registerSimulationRoutes(app, { query, resolveIdentity, logger = console }) {
+  app.post('/api/simulations/marketplace/plan', resolveIdentity, (req, res) => {
+    try { return res.json(planMarketplaceScenarios(req.body)); }
+    catch (error) { return res.status(400).json({ error: error.message }); }
+  });
   app.post('/api/simulations/marketplace', resolveIdentity, async (req, res) => {
     try {
       const simulation = await runMarketplaceExperiment(req.body);

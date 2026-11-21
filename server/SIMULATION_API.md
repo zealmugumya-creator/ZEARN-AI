@@ -8,6 +8,8 @@ All endpoints require ZEARN's normal account or private chat-session identity (`
 
 `POST /api/simulations/marketplace`
 
+The Simulations screen can build a scenario set before running. API clients can call `POST /api/simulations/marketplace/plan` with the run fields and alternatives; it returns a bounded illustrative baseline, low/peak demand boundaries, and active cancellation/collection/payment stresses. The plan route does not save or run an experiment. Review the returned cases and submit them as `scenarios` to the run endpoint.
+
 ```json
 {
   "title": "Marketplace logistics comparison",
@@ -52,7 +54,7 @@ All endpoints require ZEARN's normal account or private chat-session identity (`
 }
 ```
 
-Each alternative reports mean, 5th percentile and 95th percentile for orders, fulfillment, cancellations, collection failures, delayed payments, ending backlog, estimated operating cost and fulfillment rate, split by scenario. All alternatives in a scenario share the same seeded order-arrival stream. The response includes assumptions, model version and a SHA-256 result hash. Repeating the same input and seed reproduces the same result hash.
+Each alternative reports mean, 5th percentile and 95th percentile for orders, fulfillment, cancellations, collection failures, delayed payments, ending backlog, estimated operating cost and fulfillment rate, split by scenario. `scenarioSensitivity` reports paired mean differences against the first scenario for each alternative. These are conditional comparisons of supplied cases, not causal estimates. All alternatives in a scenario share the same seeded order-arrival stream. The response includes assumptions, model version and a SHA-256 result hash. Repeating the same input and seed reproduces the same result hash.
 
 ## Retrieve saved runs
 
