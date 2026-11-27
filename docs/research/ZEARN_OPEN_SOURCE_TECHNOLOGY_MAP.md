@@ -55,6 +55,8 @@ Initial source review set:
 
 Pristine shallow, blob-filtered checkouts for the five shortlist candidates have been staged under [.research/upstream](../../.research/upstream) with selected source, package metadata and license paths materialized. This directory is Git-ignored and is not part of app builds, deploy artifacts, dependencies or source packages. The exact source URLs, fetched commits, license observations, paths and limitations are recorded in [the acquisition manifest](ZEARN_UPSTREAM_RESEARCH_MANIFEST.json). Static inspection only: no repository code, install hooks, scripts, containers or binaries were run. Filtered checkouts do not include every upstream dependency, submodule, model or asset.
 
+The acquisition workflow is repeatable with `cd server && npm run research:acquire -- --list`, then `npm run research:acquire -- --dry-run owner__repo` to inspect the exact commands. Running `npm run research:acquire -- owner__repo` stages only a manifest-listed canonical GitHub URL at its pinned commit, with manifest-listed sparse paths, under `.research/upstream`. It refuses to overwrite a different existing checkout and never installs or runs upstream code. Extend the reviewed manifest before acquiring a new repository.
+
 ### Reject or defer
 
 - Do not adopt Microsoft AutoGen as a new dependency; upstream is archived.
