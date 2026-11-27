@@ -3395,3 +3395,11 @@ Filenames starting with `proposed:` do not exist yet.
 - **Rollback:** Disable experiment routes/worker and preserve versioned result records for inspection.
 - **Priority:** High
 - **Estimated effort:** M (estimate)
+
+### Current simulation delivery checkpoint
+
+- **Implemented in the marketplace slice:** model metadata registry; owner-scoped run/list/get/verify routes; deterministic seed and input snapshot; hard work/runtime bounds; baseline, demand-boundary and event-stress planning; paired scenario deltas; normalized ranking over submitted alternatives; hash and derived-report verification.
+- **SIM-001/002 remain in progress:** experiments still run inline; no durable queue/cancel endpoint, cross-worker execution quota or project linkage.
+- **SIM-003/004 remain in progress:** planner is deterministic and bounded; the model covers marketplace arrivals, cancellations, collection/payment failures, managed capacity/backlog and costs. Sampling/adaptive selection, general availability/queue families and broader business actors remain open.
+- **SIM-005 remains in progress:** saved verification recomputes ranking and sensitivity from saved means. Raw trials are not retained, so it cannot independently recompute statistical summaries or validate the model scientifically.
+- **SIM-006/007/008:** Project Builder has a separate opt-in isolated test adapter, but its measured outcomes are not yet linked into simulation records. Alternatives are caller-supplied and independently scored; no competing AI teams run. No reviewed simulation-memory promotion workflow exists.

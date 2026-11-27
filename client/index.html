@@ -3264,6 +3264,9 @@ const SCREENS={
 
   async simulations(body){
     body.append(mk('div','notice','Run a bounded, seeded marketplace operations comparison. Results are conditional on these illustrative assumptions; they are not forecasts or real-world measurements.'));
+    const modelList=mk('div','card');modelList.append(mk('h2','card-title','Simulation model registry'));body.append(modelList);
+    try{const catalog=await fetchJson(API+'/api/simulations/models');for(const model of catalog.models||[])modelList.append(mk('div','card-meta',model.id+' v'+model.version+' · '+model.execution+' · '+model.summary))}
+    catch(error){modelList.append(mk('div','card-meta','Model registry unavailable: '+error.message))}
     const form=mk('form','card');form.style.cssText='display:grid;gap:12px;max-width:900px';
     const field=(label,type,value,min,max,step)=>{
       const wrap=mk('label','card-meta',label);wrap.style.cssText='display:grid;gap:5px';
@@ -3332,6 +3335,12 @@ const SCREENS={
         grid.append(card);
       }
       output.append(grid);
+      const evaluation=result.designEvaluation;
+      if(evaluation?.ranking?.length){
+        const panel=mk('div','card');panel.append(mk('h2','card-title','Design ranking · model-relative score'));
+        for(const [index,item] of evaluation.ranking.entries())panel.append(mk('div','card-meta',(index+1)+'. '+item.name+' · '+item.overallScore+'/100'));
+        panel.append(mk('div','notice warn',evaluation.interpretation));output.append(panel);
+      }
       const sensitivity=result.scenarioSensitivity;
       if(sensitivity?.comparisons?.length){
         const panel=mk('div','card');panel.append(mk('h2','card-title','Scenario sensitivity vs '+String(sensitivity.baselineScenarioId)));
@@ -3371,7 +3380,7 @@ const SCREENS={
           catch(error){output.replaceChildren(mk('div','notice danger','Saved result could not load: '+error.message))}
         });button.style.justifySelf='start';row.append(button);
         const verify=miniAction('Verify saved result',async()=>{
-          try{const report=await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)+'/verify');output.replaceChildren(mk('div','notice '+(report.verified?'':'warn'),report.verified?'Integrity and report structure verified. This does not validate the model assumptions.':'Verification failed: '+report.errors.join(' ')))}
+          try{const report=await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)+'/verify');output.replaceChildren(mk('div','notice '+(report.verified?'':'warn'),report.verified?'Record integrity, report structure and derived ranking/sensitivity checks passed. This does not replay or scientifically validate the model.':'Verification failed: '+report.errors.join(' ')))}
           catch(error){output.replaceChildren(mk('div','notice danger','Verification unavailable: '+error.message))}
         });row.append(verify);history.append(row);
       }

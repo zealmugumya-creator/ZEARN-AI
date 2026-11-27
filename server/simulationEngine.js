@@ -6,12 +6,23 @@ import { createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 
 export const SIMULATION_MODEL = 'marketplace-operations';
-export const SIMULATION_MODEL_VERSION = '1.0.0';
+export const SIMULATION_MODEL_VERSION = '1.1.0';
 const MAX_TRIALS = 5000;
 const MAX_HORIZON_DAYS = 365;
 const MAX_WORK_UNITS = 5_000_000;
 const MAX_RUNTIME_MS = 15_000;
 const YIELD_EVERY_TRIALS = 25;
+const DEFAULT_CRITERIA = Object.freeze({ fulfillmentRate: 0.55, estimatedOperatingCost: 0.2, endingBacklog: 0.15, delayedPayments: 0.1 });
+
+export const SIMULATION_MODEL_REGISTRY = Object.freeze([
+  Object.freeze({
+    id: SIMULATION_MODEL, version: SIMULATION_MODEL_VERSION, status: 'available',
+    execution: 'bounded-local-monte-carlo', externalCalls: false,
+    summary: 'Compare explicitly parameterized marketplace workflows under seeded demand and failure scenarios.',
+    limits: Object.freeze({ minAlternatives: 2, maxAlternatives: 4, maxScenarios: 8, maxTrials: MAX_TRIALS, maxHorizonDays: MAX_HORIZON_DAYS, maxWorkUnits: MAX_WORK_UNITS, maxRuntimeMs: MAX_RUNTIME_MS }),
+    metrics: Object.freeze(['orders', 'fulfilled', 'cancellations', 'collectionFailures', 'delayedPayments', 'endingBacklog', 'estimatedOperatingCost', 'fulfillmentRate']),
+  }),
+]);
 
 function finiteNumber(value, label, min, max) {
   const n = Number(value);
@@ -82,7 +93,18 @@ export function validateMarketplaceExperiment(input) {
   if (alternatives.some(a => a.managedLogistics && a.dailyLogisticsCapacity < 1)) {
     throw new TypeError('Managed-logistics alternatives need capacity of at least 1 order per day.');
   }
-  return { title, seed, trials, horizonDays, demandOrdersPerDay, scenarios, alternatives };
+  let criteria = { ...DEFAULT_CRITERIA };
+  if (input.criteria !== undefined) {
+    if (!input.criteria || typeof input.criteria !== 'object' || Array.isArray(input.criteria)) throw new TypeError('Criteria must be an object of nonnegative weights.');
+    const keys = Object.keys(input.criteria);
+    if (keys.some(key => !Object.hasOwn(DEFAULT_CRITERIA, key))) throw new TypeError('Criteria contains an unsupported metric.');
+    criteria = { ...DEFAULT_CRITERIA };
+    for (const key of keys) criteria[key] = finiteNumber(input.criteria[key], `${key} criterion weight`, 0, 1);
+    const weightSum = Object.values(criteria).reduce((sum, weight) => sum + weight, 0);
+    if (weightSum <= 0) throw new TypeError('At least one criterion weight must be greater than zero.');
+    criteria = Object.fromEntries(Object.entries(criteria).map(([key, weight]) => [key, weight / weightSum]));
+  }
+  return { title, seed, trials, horizonDays, demandOrdersPerDay, scenarios, alternatives, criteria };
 }
 
 export function planMarketplaceScenarios(rawInput) {
@@ -213,7 +235,32 @@ export function verifyMarketplaceResult(experiment, result, resultHash) {
     }
   }
   if (!Array.isArray(result.assumptions) || result.assumptions.length === 0) errors.push('Model assumptions are missing.');
-  return { verified: errors.length === 0, scope: 'integrity-and-shape', errors };
+  const evaluation = result.designEvaluation;
+  const rankedIds = Array.isArray(evaluation?.ranking) ? evaluation.ranking.map(row => row.alternativeId) : [];
+  if (!evaluation || rankedIds.length !== expectedAlternativeIds.length
+    || new Set(rankedIds).size !== rankedIds.length
+    || expectedAlternativeIds.some(id => !rankedIds.includes(id))
+    || evaluation.recommendedAlternativeId !== rankedIds[0]) {
+    errors.push('Design ranking does not match the submitted alternatives.');
+  } else if (evaluation.ranking.some(row => !Number.isFinite(row.overallScore) || row.overallScore < 0 || row.overallScore > 100
+    || !Array.isArray(row.scenarioScores) || row.scenarioScores.length !== expectedScenarioIds.length
+    || row.scenarioScores.some(scenario => !Number.isFinite(scenario.score) || scenario.score < 0 || scenario.score > 100))) {
+    errors.push('Design score or scenario score is malformed.');
+  }
+  try {
+    const validatedExperiment = validateMarketplaceExperiment(experiment);
+    if (result.results && Array.isArray(result.results)) {
+      if (stableStringify(result.designEvaluation) !== stableStringify(evaluateDesigns(result.results, validatedExperiment.criteria))) {
+        errors.push('Derived design ranking does not match the recorded metric summaries.');
+      }
+      if (stableStringify(result.scenarioSensitivity) !== stableStringify(scenarioSensitivity(result.results))) {
+        errors.push('Derived scenario sensitivity does not match the recorded metric summaries.');
+      }
+    }
+  } catch {
+    errors.push('Stored experiment parameters are invalid for report verification.');
+  }
+  return { verified: errors.length === 0, scope: 'hash-report-shape-and-derived-score-checks', errors };
 }
 
 function scenarioSensitivity(results) {
@@ -234,6 +281,41 @@ function scenarioSensitivity(results) {
     }
   }
   return { baselineScenarioId: baselineId, comparisons };
+}
+
+function evaluateDesigns(results, criteria) {
+  const maximize = new Set(['fulfillmentRate']);
+  const scenarioIds = results[0]?.scenarios?.map(scenario => scenario.scenarioId) ?? [];
+  const scores = new Map(results.map(alternative => [alternative.alternativeId, { alternativeId: alternative.alternativeId, name: alternative.name, scenarioScores: [], overallScore: 0 }]));
+  for (const scenarioId of scenarioIds) {
+    const rows = results.map(alternative => ({ alternative, scenario: alternative.scenarios.find(item => item.scenarioId === scenarioId) }));
+    const weighted = new Map(rows.map(row => [row.alternative.alternativeId, 0]));
+    const contributions = new Map(rows.map(row => [row.alternative.alternativeId, {}]));
+    for (const [metric, weight] of Object.entries(criteria)) {
+      if (weight === 0) continue;
+      const values = rows.map(row => row.scenario.metrics[metric].mean);
+      const minimum = Math.min(...values), maximum = Math.max(...values), span = maximum - minimum;
+      for (const { alternative, scenario } of rows) {
+        const value = scenario.metrics[metric].mean;
+        const fit = span === 0 ? 1 : maximize.has(metric) ? (value - minimum) / span : (maximum - value) / span;
+        const points = fit * weight * 100;
+        weighted.set(alternative.alternativeId, weighted.get(alternative.alternativeId) + points);
+        contributions.get(alternative.alternativeId)[metric] = { normalizedFit: round(fit), weightedPoints: round(points) };
+      }
+    }
+    for (const { alternative } of rows) scores.get(alternative.alternativeId).scenarioScores.push({
+      scenarioId, score: round(weighted.get(alternative.alternativeId)), criterionScores: contributions.get(alternative.alternativeId),
+    });
+  }
+  for (const score of scores.values()) score.overallScore = round(score.scenarioScores.reduce((sum, row) => sum + row.score, 0) / Math.max(1, score.scenarioScores.length));
+  const ranking = [...scores.values()].sort((a, b) => b.overallScore - a.overallScore || a.alternativeId.localeCompare(b.alternativeId));
+  return {
+    criteria,
+    method: 'per-scenario min-max normalization across submitted alternatives, then equal averaging across scenarios',
+    interpretation: 'Scores rank only the submitted alternatives under this model and scenario set. They are not global optima or real-world predictions.',
+    ranking,
+    recommendedAlternativeId: ranking[0]?.alternativeId ?? null,
+  };
 }
 
 export async function runMarketplaceExperiment(rawInput) {
@@ -330,6 +412,7 @@ export async function runMarketplaceExperiment(rawInput) {
       'Cost values are supplied estimates in the submitter’s chosen currency; no currency conversion is applied.',
       'This is an illustrative model, not a validated forecast or real-world measurement.',
     ],
+    designEvaluation: evaluateDesigns(results, experiment.criteria),
     scenarioSensitivity: scenarioSensitivity(results),
     results,
   };
@@ -338,6 +421,7 @@ export async function runMarketplaceExperiment(rawInput) {
 }
 
 export function registerSimulationRoutes(app, { query, resolveIdentity, logger = console }) {
+  app.get('/api/simulations/models', resolveIdentity, (_req, res) => res.json({ models: SIMULATION_MODEL_REGISTRY }));
   app.post('/api/simulations/marketplace/plan', resolveIdentity, (req, res) => {
     try { return res.json(planMarketplaceScenarios(req.body)); }
     catch (error) { return res.status(400).json({ error: error.message }); }

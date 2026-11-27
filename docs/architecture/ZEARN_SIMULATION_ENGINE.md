@@ -1,6 +1,6 @@
 # ZEARN Simulation and Experimentation Engine
 
-**Status: marketplace slice in progress.** ZEARN has a seeded model with owner-scoped persistence and a bounded resilience scenario planner. Reports include scenario-to-baseline mean deltas, while the saved-result verifier checks hash and report structure only. Durable jobs/cancellation, calculation replay, software-under-test adapters and additional model families remain unimplemented. See [`server/SIMULATION_API.md`](../../server/SIMULATION_API.md) for the API contract.
+**Status: marketplace slice in progress.** ZEARN has an owner-scoped model registry, seeded marketplace model, bounded resilience planner, normalized design ranking, scenario-to-baseline deltas and saved-run API. The verifier checks the stored hash and recalculates derived ranking/sensitivity reports from saved metrics. Raw trial samples are not retained, so it cannot replay or independently validate the Monte Carlo calculations. Project Builder has a separate opt-in isolated test runner; linking its measurements into simulation records, durable jobs/cancellation, cross-worker quotas and more model families remain open work. See [`server/SIMULATION_API.md`](../../server/SIMULATION_API.md) for the API contract.
 
 ZEARN should investigate a proposed system before committing to an implementation. The engine turns a problem into a bounded, reproducible experiment, runs explicit models under shared scenarios, and reports simulated outcomes separately from real measurements, assumptions and model limits. It is a capability of the ZEARN brain, not a claim that arbitrary real-world futures can be predicted.
 
@@ -29,7 +29,7 @@ Every result records the experiment and model versions, exact parameters, seed, 
 - A deterministic planner selects an available model and respects user, time, compute and monetary budgets.
 - Specialist agents may propose competing model configurations, but all candidates use the same scenarios and declared metrics.
 - A red team proposes adverse cases; it cannot widen execution permissions.
-- A verifier checks bounds, reproducibility, metric calculations and whether conclusions follow from recorded outputs. The first check only covers stored hash and report shape; it is not calculation-level or scientific validation.
+- A verifier checks bounds, reproducibility, metric calculations and whether conclusions follow from recorded outputs. The marketplace verifier checks stored hash, report shape, and derived ranking/sensitivity calculations; it cannot recompute trial metrics because raw samples are not retained, and it is not scientific validation.
 - Experience memory may store reviewed findings with model version, provenance, scope and expiry. Simulation outcomes never silently become universal facts or modify executable policies.
 
 Tool output is not authority. Experiments using generated code run only through ZEARN's opt-in isolated runtime. Security testing stays in owned or explicitly authorized targets and isolated environments. Physics or hardware control is out of scope for the first implementation.

@@ -4,6 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { planMarketplaceScenarios, registerSimulationRoutes, runMarketplaceExperiment, validateMarketplaceExperiment, verifyMarketplaceResult } from '../simulationEngine.js';
 
 const input = {
@@ -22,6 +23,16 @@ function reorderKeys(value) {
   if (Array.isArray(value)) return value.map(reorderKeys);
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, reorderKeys(value[key])]));
   return value;
+}
+
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  return JSON.stringify(value);
+}
+
+function resultHash(experiment, result) {
+  return createHash('sha256').update(stableStringify({ experiment, result })).digest('hex');
 }
 
 test('seeded marketplace runs reproduce their result hash and metrics', async () => {
@@ -47,6 +58,9 @@ test('all alternatives use baseline and stress scenarios with bounded percentile
   }
   assert.equal(run.result.scenarioSensitivity.baselineScenarioId, 'baseline');
   assert.equal(run.result.scenarioSensitivity.comparisons.length, 2);
+  assert.equal(run.result.designEvaluation.ranking.length, 2);
+  assert.equal(run.result.designEvaluation.recommendedAlternativeId, run.result.designEvaluation.ranking[0].alternativeId);
+  assert.ok(run.result.designEvaluation.ranking.every(row => Number.isFinite(row.overallScore)));
 });
 
 test('resilience planner produces a bounded baseline, demand boundaries, and event stresses', () => {
@@ -67,13 +81,15 @@ test('input validation enforces trial, scenario, probability, and work-unit budg
   assert.throws(() => validateMarketplaceExperiment({ ...input, trials: 5001 }), /Trials/);
   assert.throws(() => validateMarketplaceExperiment({ ...input, scenarios: Array(9).fill(input.scenarios[0]) }), /1–8 scenarios/);
   assert.throws(() => validateMarketplaceExperiment({ ...input, alternatives: input.alternatives.map((a, i) => i ? a : { ...a, cancellationProbability: 1.1 }) }), /cancellation probability/);
+  assert.throws(() => validateMarketplaceExperiment({ ...input, criteria: { unknownMetric: 1 } }), /unsupported metric/);
+  assert.throws(() => validateMarketplaceExperiment({ ...input, criteria: { fulfillmentRate: 0, estimatedOperatingCost: 0, endingBacklog: 0, delayedPayments: 0 } }), /greater than zero/);
   assert.throws(() => validateMarketplaceExperiment({ ...input, trials: 5000, horizonDays: 365, demandOrdersPerDay: 100 }), /work-unit budget/);
 });
 
 test('result verifier checks hash and metric structure without claiming model validity', async () => {
   const run = await runMarketplaceExperiment(input);
   assert.deepEqual(verifyMarketplaceResult(run.experiment, run.result, run.resultHash), {
-    verified: true, scope: 'integrity-and-shape', errors: [],
+    verified: true, scope: 'hash-report-shape-and-derived-score-checks', errors: [],
   });
   assert.equal(verifyMarketplaceResult(reorderKeys(run.experiment), reorderKeys(run.result), run.resultHash).verified, true);
   const tampered = structuredClone(run.result);
@@ -81,6 +97,10 @@ test('result verifier checks hash and metric structure without claiming model va
   const invalid = verifyMarketplaceResult(run.experiment, tampered, run.resultHash);
   assert.equal(invalid.verified, false);
   assert.ok(invalid.errors.some(error => error.includes('hash')));
+  const badRanking = structuredClone(run.result);
+  badRanking.designEvaluation.ranking[0].overallScore = 0;
+  const derivedFailure = verifyMarketplaceResult(run.experiment, badRanking, resultHash(run.experiment, badRanking));
+  assert.ok(derivedFailure.errors.some(error => error.includes('Derived design ranking')));
   assert.ok(verifyMarketplaceResult(run.experiment, { ...run.result, assumptions: [] }, run.resultHash).errors.includes('Model assumptions are missing.'));
 });
 
@@ -114,6 +134,10 @@ test('simulation routes persist and retrieve records within owner scope', async 
   };
   const identity = (_req, _res, next) => next();
   registerSimulationRoutes(app, { query, resolveIdentity: identity, logger: { error() {} } });
+  const models = routes.get('GET /api/simulations/models')[1];
+  const modelsRes = responseRecorder();
+  models({}, modelsRes);
+  assert.equal(modelsRes.body.models[0].id, 'marketplace-operations');
   const plan = routes.get('POST /api/simulations/marketplace/plan')[1];
   const planRes = responseRecorder();
   plan({ body: input }, planRes);
@@ -128,7 +152,7 @@ test('simulation routes persist and retrieve records within owner scope', async 
   const verifyRes = responseRecorder();
   await verify({ conversationOwnerKey: 'owner-a', params: { id: 'sim-1' } }, verifyRes);
   assert.equal(verifyRes.body.verified, true);
-  assert.equal(verifyRes.body.scope, 'integrity-and-shape');
+  assert.equal(verifyRes.body.scope, 'hash-report-shape-and-derived-score-checks');
   const otherVerifyRes = responseRecorder();
   await verify({ conversationOwnerKey: 'owner-b', params: { id: 'sim-1' } }, otherVerifyRes);
   assert.equal(otherVerifyRes.code, 404);
