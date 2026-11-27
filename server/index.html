@@ -3368,6 +3368,17 @@ const SCREENS={
         output.append(panel);
       }
       const assumptions=mk('div','notice warn');assumptions.append(mk('strong',null,'Model assumptions: '),mk('span',null,(result.assumptions||[]).join(' ')));output.append(assumptions);
+      if(activeProjectId&&record.id&&result.designEvaluation?.ranking?.length){
+        const saveFinding=miniAction('Review and save finding to this project',async()=>{
+          const recommendation=result.designEvaluation.ranking[0];
+          const summary=`Model ${String(result.model)} v${String(result.modelVersion)} ranked ${recommendation.name} highest (${recommendation.overallScore}/100) for seed ${String(record.seed)} across ${String(result.results?.[0]?.scenarios?.length||0)} supplied scenarios. This is a conditional simulation result, not a real-world measurement.`;
+          if(!window.confirm('Save this model-relative result as a 90-day, project-scoped finding? It will be included as untrusted project context in later builds.'))return;
+          saveFinding.disabled=true;
+          try{const saved=await fetchJson(API+'/api/simulations/'+encodeURIComponent(record.id)+'/findings',{method:'POST',headers:Object.assign({},H(),{'Content-Type':'application/json'}),body:JSON.stringify({projectId:activeProjectId,summary,acknowledgeConditionalModel:true})});output.append(mk('div','notice ok','Reviewed finding saved for '+String(activeProjectName||activeProjectId)+' until '+String(saved.finding.expires_at)+'.'))}
+          catch(error){output.append(mk('div','notice danger','Reviewed finding was not saved: '+error.message))}
+          finally{saveFinding.disabled=false}
+        });output.append(saveFinding);
+      }
     };
     form.addEventListener('submit',async event=>{
       event.preventDefault();submit.disabled=true;submit.textContent='Running…';output.replaceChildren(loadLine('Running the bounded local simulation…'));

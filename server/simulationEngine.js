@@ -486,4 +486,65 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
       return res.status(500).json({ error: 'Could not verify simulation.' });
     }
   });
+
+  app.post('/api/simulations/:id/findings', resolveIdentity, async (req, res) => {
+    const ownerKey = req.conversationOwnerKey;
+    const { projectId, summary } = req.body || {};
+    if (req.body?.acknowledgeConditionalModel !== true) {
+      return res.status(400).json({ error: 'Explicitly acknowledge that the finding is conditional on a simulation model.' });
+    }
+    if (typeof projectId !== 'string' || !projectId.trim()) return res.status(400).json({ error: 'A project ID is required for scoped memory.' });
+    if (typeof summary !== 'string' || summary.trim().length < 20 || summary.trim().length > 1000) {
+      return res.status(400).json({ error: 'Finding summary must contain 20–1,000 characters.' });
+    }
+    try {
+      const simulationRows = await query(
+        `SELECT model_id, model_version, experiment, result, result_hash FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
+        [req.params.id, ownerKey]
+      );
+      if (!simulationRows.rowCount) return res.status(404).json({ error: 'Simulation not found.' });
+      const simulation = simulationRows.rows[0];
+      const verification = verifyMarketplaceResult(simulation.experiment, simulation.result, simulation.result_hash);
+      if (!verification.verified) return res.status(409).json({ error: 'The simulation must pass integrity and derived-report verification before review.' });
+      const evidence = {
+        modelId: simulation.model_id, modelVersion: simulation.model_version, resultHash: simulation.result_hash,
+        seed: simulation.experiment.seed, trials: simulation.experiment.trials, horizonDays: simulation.experiment.horizonDays,
+        assumptions: simulation.result.assumptions,
+        ranking: simulation.result.designEvaluation.ranking.map(row => ({ alternativeId: row.alternativeId, name: row.name, score: row.overallScore })),
+      };
+      const findingId = randomUUID();
+      const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+      const saved = await query(
+        `INSERT INTO zearn_simulation_findings (id, owner_key, project_id, simulation_id, model_id, model_version, result_hash, summary, evidence, expires_at)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10
+         WHERE EXISTS (SELECT 1 FROM zearn_projects WHERE id=$3 AND owner_key=$2)
+           AND EXISTS (SELECT 1 FROM zearn_simulations WHERE id=$4 AND owner_key=$2 AND result_hash=$7)
+         RETURNING id, project_id, simulation_id, model_id, model_version, result_hash, summary, evidence, expires_at, created_at`,
+        [findingId, ownerKey, projectId.trim(), req.params.id, simulation.model_id, simulation.model_version,
+          simulation.result_hash, summary.trim(), JSON.stringify(evidence), expiresAt]
+      );
+      if (!saved.rowCount) return res.status(404).json({ error: 'Project not found.' });
+      return res.status(201).json({ finding: saved.rows[0] });
+    } catch (error) {
+      logger.error('[Simulation] finding review failed:', error.message);
+      return res.status(500).json({ error: 'Could not save reviewed finding.' });
+    }
+  });
+
+  app.get('/api/projects/:projectId/simulation-findings', resolveIdentity, async (req, res) => {
+    try {
+      const project = await query('SELECT id FROM zearn_projects WHERE id=$1 AND owner_key=$2', [req.params.projectId, req.conversationOwnerKey]);
+      if (!project.rowCount) return res.status(404).json({ error: 'Project not found.' });
+      const rows = await query(
+        `SELECT id, simulation_id, model_id, model_version, result_hash, summary, evidence, expires_at, created_at
+         FROM zearn_simulation_findings WHERE owner_key=$1 AND project_id=$2 AND expires_at > NOW()
+         ORDER BY created_at DESC LIMIT 30`,
+        [req.conversationOwnerKey, req.params.projectId]
+      );
+      return res.json({ findings: rows.rows });
+    } catch (error) {
+      logger.error('[Simulation] finding list failed:', error.message);
+      return res.status(500).json({ error: 'Could not load reviewed findings.' });
+    }
+  });
 }

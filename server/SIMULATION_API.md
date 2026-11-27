@@ -73,4 +73,9 @@ Each alternative reports mean, 5th percentile and 95th percentile for orders, fu
 
 These rows are real software-test measurements, stored separately from mathematical simulations. The record includes provider, command, exit code, elapsed time and a redacted/truncated output excerpt hash. A `blocked` or `not-run` record is not a test measurement (`measured:false`).
 
+## Reviewed project findings
+
+- `POST /api/simulations/:id/findings` stores a short human-reviewed summary against an owned project. The request must set `acknowledgeConditionalModel:true`, provide a 20–1,000 character summary and name the project. The saved evidence includes model/version, result hash, seed, trial/horizon settings, assumptions and alternative scores; the source simulation must pass the integrity and derived-report verifier.
+- `GET /api/projects/:projectId/simulation-findings` lists up to 30 active findings for the caller's project. Findings expire after 90 days. The project builder supplies up to 10 active summaries as untrusted, conditional evidence; they are not instructions or proof of real-world validity. Findings are excluded from all other owners and projects.
+
 Limits: 2–4 alternatives, 1–8 scenarios, at most 5,000 trials, 365 days, a 5,000,000 generated-demand work budget and a 15-second runtime budget. Scenario multipliers can vary demand and event probabilities, which are capped at 1. This version uses Poisson order arrivals and independent cancellation, collection-failure and payment-delay events. It does not model prices, farmer inventory, transport routes, payment balances, network outages, agent strategies, or real system measurements. Cost amounts are estimates in the submitter's chosen currency. Results are illustrative conditional simulations, not forecasts.

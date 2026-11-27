@@ -165,3 +165,40 @@ test('simulation routes persist and retrieve records within owner scope', async 
   await get({ conversationOwnerKey: 'owner-b', params: { id: 'sim-1' } }, otherRes);
   assert.equal(otherRes.code, 404);
 });
+
+test('reviewed findings require acknowledgement and stay owner and project scoped', async () => {
+  const routes = new Map();
+  const app = { post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }, get(path, ...handlers) { routes.set(`GET ${path}`, handlers); } };
+  const run = await runMarketplaceExperiment(input);
+  const queries = [];
+  const query = async (sql, values) => {
+    queries.push({ sql, values });
+    if (sql.includes('FROM zearn_simulations WHERE id=$1 AND owner_key=$2')) {
+      return values[1] === 'owner-a' ? { rowCount: 1, rows: [{ model_id: 'marketplace-operations', model_version: '1.1.0', experiment: run.experiment, result: run.result, result_hash: run.resultHash }] } : { rowCount: 0, rows: [] };
+    }
+    if (sql.includes('INSERT INTO zearn_simulation_findings')) return { rowCount: 1, rows: [{ id: values[0], project_id: values[2], summary: values[7], expires_at: values[9] }] };
+    if (sql.includes('SELECT id FROM zearn_projects')) return values[1] === 'owner-a' ? { rowCount: 1, rows: [{ id: values[0] }] } : { rowCount: 0, rows: [] };
+    if (sql.includes('FROM zearn_simulation_findings')) return { rowCount: 1, rows: [{ summary: 'Reviewed, conditional finding.' }] };
+    throw new Error('Unexpected query');
+  };
+  registerSimulationRoutes(app, { query, resolveIdentity: (_req, _res, next) => next(), logger: { error() {} } });
+  const save = routes.get('POST /api/simulations/:id/findings')[1];
+  const base = { conversationOwnerKey: 'owner-a', params: { id: 'sim-a' }, body: { projectId: 'project-a', summary: 'Managed logistics lowers modeled backlog under stress.', acknowledgeConditionalModel: true } };
+  const unacknowledged = responseRecorder();
+  await save({ ...base, body: { ...base.body, acknowledgeConditionalModel: false } }, unacknowledged);
+  assert.equal(unacknowledged.code, 400);
+  assert.equal(queries.length, 0);
+  const saved = responseRecorder();
+  await save(base, saved);
+  assert.equal(saved.code, 201);
+  assert.match(queries.find(entry => entry.sql.includes('INSERT INTO zearn_simulation_findings')).sql, /zearn_projects WHERE id=\$3 AND owner_key=\$2/);
+  const list = routes.get('GET /api/projects/:projectId/simulation-findings')[1];
+  const otherOwner = responseRecorder();
+  await list({ conversationOwnerKey: 'owner-b', params: { projectId: 'project-a' } }, otherOwner);
+  assert.equal(otherOwner.code, 404);
+  const owner = responseRecorder();
+  await list({ conversationOwnerKey: 'owner-a', params: { projectId: 'project-a' } }, owner);
+  assert.equal(owner.body.findings[0].summary, 'Reviewed, conditional finding.');
+  const listSql = queries.find(entry => entry.sql.includes('FROM zearn_simulation_findings')).sql;
+  assert.match(listSql, /owner_key=\$1 AND project_id=\$2 AND expires_at > NOW\(\)/);
+});

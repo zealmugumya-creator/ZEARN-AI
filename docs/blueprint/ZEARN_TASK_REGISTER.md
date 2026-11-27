@@ -3380,7 +3380,7 @@ Filenames starting with `proposed:` do not exist yet.
 | SIM-005 | Result verifier and honest report distinguishing assumptions, simulations and measurements | In progress | High | M | SIM-004 |
 | SIM-006 | Isolated software-under-test adapter using existing project runtime gates | In progress | Medium | L | SIM-001, SIM-005, project runtime safety tasks |
 | SIM-007 | Competing designs, red-team scenarios and independent shared-metric scoring | Not started | Medium | L | SIM-005, agent governance tasks |
-| SIM-008 | Reviewed experience-memory integration and later specialist model adapters | Not started | Low | L | SIM-005, memory scope and evaluation tasks |
+| SIM-008 | Reviewed experience-memory integration and later specialist model adapters | In progress | Low | L | SIM-005, memory scope and evaluation tasks |
 
 ### SIM-001 — Experiment contracts and governance
 
