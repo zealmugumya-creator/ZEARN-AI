@@ -120,13 +120,13 @@ test('simulation routes persist and retrieve records within owner scope', async 
   const query = async (sql, values) => {
     queries.push({ sql, values });
     if (sql.includes('INSERT INTO zearn_simulations')) {
-      persisted = { experiment: JSON.parse(values[6]), result: JSON.parse(values[7]), result_hash: values[8] };
-      return { rowCount: 1, rows: [{ id: values[0], title: values[2], seed: values[5], result: persisted.result, result_hash: values[8] }] };
+      persisted = { experiment: JSON.parse(values[7]), result: JSON.parse(values[8]), result_hash: values[9] };
+      return { rowCount: 1, rows: [{ id: values[0], project_id: values[2], title: values[3], seed: values[6], result: persisted.result, result_hash: values[9] }] };
     }
     if (sql.includes('SELECT experiment, result, result_hash')) return values[1] === 'owner-a'
       ? { rowCount: 1, rows: [persisted] }
       : { rowCount: 0, rows: [] };
-    if (sql.includes('WHERE owner_key=$1 ORDER BY')) return { rowCount: 1, rows: [{ id: 'sim-1', title: 'Mine' }] };
+    if (sql.includes('WHERE owner_key=$1 AND ($3::text IS NULL OR project_id=$3)')) return { rowCount: 1, rows: [{ id: 'sim-1', title: 'Mine' }] };
     if (sql.includes('WHERE id=$1 AND owner_key=$2')) return values[1] === 'owner-a'
       ? { rowCount: 1, rows: [{ id: values[0], owner_key: values[1] }] }
       : { rowCount: 0, rows: [] };
@@ -147,6 +147,20 @@ test('simulation routes persist and retrieve records within owner scope', async 
   await post({ conversationOwnerKey: 'owner-a', body: input }, postRes);
   assert.equal(postRes.code, 201);
   assert.equal(queries[0].values[1], 'owner-a');
+  assert.equal(queries[0].values[2], null);
+
+  const projectRunRes = responseRecorder();
+  const projectRunQueryStart = queries.length;
+  const projectQuery = async (sql, values) => {
+    if (sql.includes('FROM zearn_projects')) return values[1] === 'owner-a' ? { rowCount: 1, rows: [{ id: 'project-a' }] } : { rowCount: 0, rows: [] };
+    return query(sql, values);
+  };
+  // Use a second route registration to isolate the project lookup from the run persistence mock.
+  const projectRoutes = new Map();
+  registerSimulationRoutes({ post(path, ...handlers) { projectRoutes.set(`POST ${path}`, handlers); }, get(path, ...handlers) { projectRoutes.set(`GET ${path}`, handlers); } }, { query: projectQuery, resolveIdentity: identity, logger: { error() {} } });
+  await projectRoutes.get('POST /api/simulations/marketplace')[1]({ conversationOwnerKey: 'owner-a', body: { ...input, projectId: 'project-a' } }, projectRunRes);
+  assert.equal(projectRunRes.code, 201);
+  assert.equal(queries[projectRunQueryStart].values[2], 'project-a');
 
   const verify = routes.get('GET /api/simulations/:id/verify')[1];
   const verifyRes = responseRecorder();

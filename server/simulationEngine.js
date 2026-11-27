@@ -428,11 +428,16 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
   });
   app.post('/api/simulations/marketplace', resolveIdentity, async (req, res) => {
     try {
+      const projectId = typeof req.body?.projectId === 'string' && req.body.projectId.trim() ? req.body.projectId.trim() : null;
+      if (projectId) {
+        const project = await query('SELECT id FROM zearn_projects WHERE id=$1 AND owner_key=$2', [projectId, req.conversationOwnerKey]);
+        if (!project.rowCount) return res.status(404).json({ error: 'Project not found.' });
+      }
       const simulation = await runMarketplaceExperiment(req.body);
       const saved = await query(
-        `INSERT INTO zearn_simulations (id, owner_key, title, model_id, model_version, seed, experiment, result, result_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) RETURNING id, title, model_id, model_version, seed, result, result_hash, created_at`,
-        [simulation.id, req.conversationOwnerKey, simulation.experiment.title, SIMULATION_MODEL, SIMULATION_MODEL_VERSION,
+        `INSERT INTO zearn_simulations (id, owner_key, project_id, title, model_id, model_version, seed, experiment, result, result_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10) RETURNING id, project_id, title, model_id, model_version, seed, result, result_hash, created_at`,
+        [simulation.id, req.conversationOwnerKey, projectId, simulation.experiment.title, SIMULATION_MODEL, SIMULATION_MODEL_VERSION,
           simulation.experiment.seed, JSON.stringify(simulation.experiment), JSON.stringify(simulation.result), simulation.resultHash]
       );
       return res.status(201).json(saved.rows[0]);
@@ -446,10 +451,15 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
   app.get('/api/simulations', resolveIdentity, async (req, res) => {
     try {
       const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+      const projectId = typeof req.query.projectId === 'string' && req.query.projectId.trim() ? req.query.projectId.trim() : null;
+      if (projectId) {
+        const project = await query('SELECT id FROM zearn_projects WHERE id=$1 AND owner_key=$2', [projectId, req.conversationOwnerKey]);
+        if (!project.rowCount) return res.status(404).json({ error: 'Project not found.' });
+      }
       const rows = await query(
-        `SELECT id, title, model_id, model_version, seed, result_hash, created_at
-         FROM zearn_simulations WHERE owner_key=$1 ORDER BY created_at DESC LIMIT $2`,
-        [req.conversationOwnerKey, limit]
+        `SELECT id, project_id, title, model_id, model_version, seed, result_hash, created_at
+         FROM zearn_simulations WHERE owner_key=$1 AND ($3::text IS NULL OR project_id=$3) ORDER BY created_at DESC LIMIT $2`,
+        [req.conversationOwnerKey, limit, projectId]
       );
       return res.json({ simulations: rows.rows });
     } catch (error) {

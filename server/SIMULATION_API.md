@@ -12,6 +12,8 @@ All endpoints require ZEARN's normal account or private chat-session identity (`
 
 `POST /api/simulations/marketplace`
 
+An optional `projectId` links the run to a caller-owned project. When omitted, the run remains owner-scoped without project association. `GET /api/simulations?limit=20&projectId=...` filters history to that owned project; an unknown or another owner's project returns 404.
+
 The Simulations screen can build a scenario set before running. API clients can call `POST /api/simulations/marketplace/plan` with the run fields and alternatives; it returns a bounded illustrative baseline, low/peak demand boundaries, and active cancellation/collection/payment stresses. The plan route does not save or run an experiment. Review the returned cases and submit them as `scenarios` to the run endpoint.
 
 ```json

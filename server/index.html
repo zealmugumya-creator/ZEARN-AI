@@ -3315,7 +3315,7 @@ const SCREENS={
       const p=(input)=>Number(input.value);
       const shared={cancellationProbability:p(cancel),collectionFailureProbability:p(failure),paymentDelayProbability:p(delay)};
       const managedRisk={cancellationProbability:p(managedCancel),collectionFailureProbability:p(managedFailure),paymentDelayProbability:p(managedDelay)};
-      return {title:title.value,seed:p(seed),trials:p(trials),horizonDays:p(days),demandOrdersPerDay:p(demand),scenarios,alternatives:[
+      return {title:title.value,projectId:activeProjectId||undefined,seed:p(seed),trials:p(trials),horizonDays:p(days),demandOrdersPerDay:p(demand),scenarios,alternatives:[
         {id:'central',name:'Central marketplace',managedLogistics:false,...shared,operatingCostPerOrder:p(centralCost),logisticsCostPerOrder:0},
         {id:'managed',name:'Managed logistics',managedLogistics:true,dailyLogisticsCapacity:p(capacity),...managedRisk,operatingCostPerOrder:p(managedCost),logisticsCostPerOrder:p(logisticsCost)},
       ]};
@@ -3395,7 +3395,7 @@ const SCREENS={
     const history=mk('div');history.style.cssText='display:grid;gap:8px;margin-top:18px';
     history.append(mk('h2','card-title','Saved simulations'));body.append(history);
     try{
-      const data=await fetchJson(API+'/api/simulations?limit=20');
+      const data=await fetchJson(API+'/api/simulations?limit=20'+(activeProjectId?'&projectId='+encodeURIComponent(activeProjectId):''));
       if(!data.simulations?.length){history.append(mk('div','notice','No saved simulations for this browser/account yet.'));return}
       for(const item of data.simulations){
         const row=mk('div','card');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';

@@ -524,6 +524,7 @@ async function setupSimulationTables() {
   await query(`CREATE TABLE IF NOT EXISTS zearn_simulations (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
+    project_id TEXT,
     title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
     model_id TEXT NOT NULL,
     model_version TEXT NOT NULL,
@@ -533,8 +534,11 @@ async function setupSimulationTables() {
     result_hash TEXT NOT NULL CHECK (result_hash ~ '^[a-f0-9]{64}$'),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await query('ALTER TABLE zearn_simulations ADD COLUMN IF NOT EXISTS project_id TEXT');
   await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulations_owner_created
     ON zearn_simulations(owner_key, created_at DESC)`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulations_owner_project_created
+    ON zearn_simulations(owner_key, project_id, created_at DESC)`);
   await query(`CREATE TABLE IF NOT EXISTS zearn_simulation_measurements (
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,

@@ -3385,7 +3385,7 @@ Filenames starting with `proposed:` do not exist yet.
 ### SIM-001 — Experiment contracts and governance
 
 - **Phase:** Cross-cutting capability; integrates with the cognitive brain and existing project/runtime workflow.
-- **Status:** In progress; owner-scoped persisted marketplace experiment endpoint and input validation are implemented. Persistent cancellation, project scope, scheduling and cross-worker quotas are not.
+- **Status:** In progress; owner-scoped persisted marketplace experiments now support an optional, owner-validated project association and project-filtered history. Persistent cancellation, scheduling and cross-worker quotas are not.
 - **Implementation:** Extend the first `marketplace-operations` model with a versioned experiment registry, cancellation and scheduling; add project linkage and durable per-owner budgets before enabling more expensive model families. Current synchronous model has a hard input work-unit ceiling.
 - **Permissions:** Owner-scoped read/write; compute/network execution denied by default. Any external runtime remains explicitly opted in and capped.
 - **Tests:** Validate authorization, malformed/bounded inputs, deterministic reruns, budget exhaustion, cancellation, model-version provenance and tenant isolation.
@@ -3399,7 +3399,7 @@ Filenames starting with `proposed:` do not exist yet.
 ### Current simulation delivery checkpoint
 
 - **Implemented in the marketplace slice:** model metadata registry; owner-scoped run/list/get/verify routes; deterministic seed and input snapshot; hard work/runtime bounds; baseline, demand-boundary and event-stress planning; paired scenario deltas; normalized ranking over submitted alternatives; hash and derived-report verification.
-- **SIM-001/002 remain in progress:** experiments still run inline; no durable queue/cancel endpoint, cross-worker execution quota or project linkage.
+- **SIM-001/002 remain in progress:** experiments still run inline; no durable queue/cancel endpoint or cross-worker execution quota. Runs can now link to an owner-validated project and history can be filtered to that scope.
 - **SIM-003/004 remain in progress:** planner is deterministic and bounded; the model covers marketplace arrivals, cancellations, collection/payment failures, managed capacity/backlog and costs. Sampling/adaptive selection, general availability/queue families and broader business actors remain open.
 - **SIM-005 remains in progress:** saved verification recomputes ranking and sensitivity from saved means. Raw trials are not retained, so it cannot independently recompute statistical summaries or validate the model scientifically.
 - **SIM-006/007/008:** Owner-scoped project test measurements now use the existing opt-in sandbox selector and persist separately from modeled simulations. They do not yet share a common lifecycle or replay contract. Alternatives are caller-supplied and independently scored; no competing AI teams run. SIM-008 now supports explicit review and project-scoped findings: a saved simulation must pass integrity/derived-report checks, the reviewer must acknowledge the conditional model, and the finding expires after 90 days. Active findings are provided only to later builds in that project as untrusted evidence. No automatic promotion occurs. Red-team scenarios and independent shared-metric scoring across competing agents remain open under SIM-007.
