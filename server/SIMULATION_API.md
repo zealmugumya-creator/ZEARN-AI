@@ -66,4 +66,11 @@ Each alternative reports mean, 5th percentile and 95th percentile for orders, fu
 - `GET /api/simulations/:id` returns a saved experiment and result only when owned by the caller.
 - `GET /api/simulations/:id/verify` checks the saved input/result hash, report shape, and recomputes the derived ranking and sensitivity fields, only for the owner. It does not retain raw trial samples, replay the Monte Carlo run, or validate scientific assumptions or real-world accuracy.
 
+## Measure an owned software project
+
+- `POST /api/projects/:projectId/simulation-checks` accepts `{"execute":true,"provider":"auto"}` and loads only the caller's latest saved project archive. It uses ZEARN's existing opt-in runtime selector and test-command allowlist, with a 60-second command timeout; it never falls back to executing code in the ZEARN server process. The explicit `execute:true` is required. A configured runtime, enabled execution flag, budget and provider limits are still required.
+- `GET /api/projects/:projectId/simulation-checks` returns the caller's last 20 records for that project.
+
+These rows are real software-test measurements, stored separately from mathematical simulations. The record includes provider, command, exit code, elapsed time and a redacted/truncated output excerpt hash. A `blocked` or `not-run` record is not a test measurement (`measured:false`).
+
 Limits: 2–4 alternatives, 1–8 scenarios, at most 5,000 trials, 365 days, a 5,000,000 generated-demand work budget and a 15-second runtime budget. Scenario multipliers can vary demand and event probabilities, which are capped at 1. This version uses Poisson order arrivals and independent cancellation, collection-failure and payment-delay events. It does not model prices, farmer inventory, transport routes, payment balances, network outages, agent strategies, or real system measurements. Cost amounts are estimates in the submitter's chosen currency. Results are illustrative conditional simulations, not forecasts.

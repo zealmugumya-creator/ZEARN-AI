@@ -28,6 +28,8 @@ function makeRoute(overrides = {}) {
   return {
     route: routes.get('GET /api/projects/:projectId/source'),
     previewRoute: routes.get('POST /api/projects/:projectId/interactive-preview'),
+    simulationCheckRoute: routes.get('POST /api/projects/:projectId/simulation-checks'),
+    listMeasurementsRoute: routes.get('GET /api/projects/:projectId/simulation-checks'),
     resolveIdentity,
   };
 }
@@ -102,4 +104,60 @@ test('interactive preview hides another owner project and fails clearly if previ
   const unavailableResponse = response();
   await unavailable.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' } }, unavailableResponse);
   assert.equal(unavailableResponse.code, 503);
+});
+
+test('software test measurement requires explicit execution opt-in and uses only owner-validated archived files', async () => {
+  let input;
+  let persistedResult;
+  const result = { id: 'measurement-1', project_id: 'project-1', source_artifact_id: 'archive-2', status: 'passed' };
+  const { simulationCheckRoute, resolveIdentity } = makeRoute({
+    runChecks: async request => { input = request; return { status: 'passed', provider: 'e2b', command: 'npm test', exitCode: 0, output: 'password=secret-value' }; },
+    query: async (sql, values) => {
+      if (sql.includes('INSERT INTO zearn_simulation_measurements')) {
+        persistedResult = JSON.parse(values[5]);
+        return { rowCount: 1, rows: [result] };
+      }
+      return { rowCount: 1, rows: [result] };
+    },
+  });
+  assert.equal(simulationCheckRoute.middleware, resolveIdentity);
+  const denied = response();
+  await simulationCheckRoute.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' }, body: {} }, denied);
+  assert.equal(denied.code, 400);
+  assert.equal(input, undefined);
+
+  const res = response();
+  await simulationCheckRoute.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' }, body: { execute: true } }, res);
+  assert.equal(res.code, 201);
+  assert.deepEqual(input.files, [{ path: 'index.html', content: '<h1>App</h1>' }]);
+  assert.equal(input.requested, true);
+  assert.equal(res.body.status, 'passed');
+  assert.equal(persistedResult.measured, true);
+  assert.equal(persistedResult.outputExcerpt.includes('secret-value'), false);
+  assert.equal(persistedResult.outputHash.length, 64);
+});
+
+test('software test measurement hides projects owned by another user', async () => {
+  let executed = false;
+  const { simulationCheckRoute } = makeRoute({
+    getProject: async () => null,
+    runChecks: async () => { executed = true; return { status: 'passed' }; },
+  });
+  const res = response();
+  await simulationCheckRoute.handler({ conversationOwnerKey: 'user:owner-b', params: { projectId: 'project-1' }, body: { execute: true } }, res);
+  assert.equal(res.code, 404);
+  assert.equal(executed, false);
+});
+
+test('software measurement history remains scoped to its project owner', async () => {
+  const { listMeasurementsRoute } = makeRoute({ query: async () => ({ rows: [{ id: 'measurement-1', status: 'passed' }] }) });
+  const owner = response();
+  await listMeasurementsRoute.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' } }, owner);
+  assert.equal(owner.code, 200);
+  assert.equal(owner.body.measurements[0].id, 'measurement-1');
+
+  const { listMeasurementsRoute: deniedRoute } = makeRoute({ getProject: async () => null, query: async () => { throw new Error('Should not query another tenant'); } });
+  const denied = response();
+  await deniedRoute.handler({ conversationOwnerKey: 'user:owner-b', params: { projectId: 'project-1' } }, denied);
+  assert.equal(denied.code, 404);
 });

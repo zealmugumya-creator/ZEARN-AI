@@ -3378,7 +3378,7 @@ Filenames starting with `proposed:` do not exist yet.
 | SIM-003 | Baseline, boundary, failure and sampled scenario planner | In progress | High | M | SIM-002 |
 | SIM-004 | Queue/workflow/availability/cost model family with uncertainty reporting | In progress | High | M | SIM-002, SIM-003 |
 | SIM-005 | Result verifier and honest report distinguishing assumptions, simulations and measurements | In progress | High | M | SIM-004 |
-| SIM-006 | Isolated software-under-test adapter using existing project runtime gates | Not started | Medium | L | SIM-001, SIM-005, project runtime safety tasks |
+| SIM-006 | Isolated software-under-test adapter using existing project runtime gates | In progress | Medium | L | SIM-001, SIM-005, project runtime safety tasks |
 | SIM-007 | Competing designs, red-team scenarios and independent shared-metric scoring | Not started | Medium | L | SIM-005, agent governance tasks |
 | SIM-008 | Reviewed experience-memory integration and later specialist model adapters | Not started | Low | L | SIM-005, memory scope and evaluation tasks |
 
@@ -3402,4 +3402,4 @@ Filenames starting with `proposed:` do not exist yet.
 - **SIM-001/002 remain in progress:** experiments still run inline; no durable queue/cancel endpoint, cross-worker execution quota or project linkage.
 - **SIM-003/004 remain in progress:** planner is deterministic and bounded; the model covers marketplace arrivals, cancellations, collection/payment failures, managed capacity/backlog and costs. Sampling/adaptive selection, general availability/queue families and broader business actors remain open.
 - **SIM-005 remains in progress:** saved verification recomputes ranking and sensitivity from saved means. Raw trials are not retained, so it cannot independently recompute statistical summaries or validate the model scientifically.
-- **SIM-006/007/008:** Project Builder has a separate opt-in isolated test adapter, but its measured outcomes are not yet linked into simulation records. Alternatives are caller-supplied and independently scored; no competing AI teams run. No reviewed simulation-memory promotion workflow exists.
+- **SIM-006/007/008:** Owner-scoped project test measurements now use the existing opt-in sandbox selector and persist separately from modeled simulations. They do not yet share a common lifecycle or replay contract. Alternatives are caller-supplied and independently scored; no competing AI teams run. No reviewed simulation-memory promotion workflow exists.

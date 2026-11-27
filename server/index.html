@@ -3267,6 +3267,19 @@ const SCREENS={
     const modelList=mk('div','card');modelList.append(mk('h2','card-title','Simulation model registry'));body.append(modelList);
     try{const catalog=await fetchJson(API+'/api/simulations/models');for(const model of catalog.models||[])modelList.append(mk('div','card-meta',model.id+' v'+model.version+' · '+model.execution+' · '+model.summary))}
     catch(error){modelList.append(mk('div','card-meta','Model registry unavailable: '+error.message))}
+    const measurements=mk('div','card');measurements.append(mk('h2','card-title','Real software test measurements'));
+    if(activeProjectId){
+      measurements.append(mk('div','notice warn','Runs the latest saved project test command in ZEARN’s explicitly enabled isolated runtime. Provider charges may apply; the configured monthly budget is an operator declaration, not a per-run billing cap. Set limits with the provider. This is a real test measurement, separate from simulated outcomes.'));
+      const runChecks=miniAction('Run isolated project tests',async()=>{
+        runChecks.disabled=true;output.replaceChildren(loadLine('Running the archived project test command in its configured isolated runtime…'));
+        try{const saved=await fetchJson(API+'/api/projects/'+encodeURIComponent(activeProjectId)+'/simulation-checks',{method:'POST',headers:Object.assign({},H(),{'Content-Type':'application/json'}),body:JSON.stringify({execute:true,provider:'auto'})});const m=saved.result||{};const card=statBlock('Isolated software test · '+String(m.status||saved.status),[[m.measured?'executed':'not measured',m.measured?'ok':'warn']],[['provider',String(m.provider||'none')],['command',String(m.command||'none')],['exit code',String(m.exitCode??'none')],['duration',String(m.durationMs??0)+' ms'],['output hash',String(m.outputHash||'').slice(0,16)]]);if(m.outputExcerpt)card.append(mk('div','notice warn',String(m.outputExcerpt)));output.replaceChildren(card)}
+        catch(error){output.replaceChildren(mk('div','notice danger','Project tests were not run: '+error.message))}
+        finally{runChecks.disabled=false}
+      });measurements.append(runChecks);
+      try{const history=await fetchJson(API+'/api/projects/'+encodeURIComponent(activeProjectId)+'/simulation-checks');for(const item of history.measurements||[])measurements.append(mk('div','card-meta',String(item.result?.status||item.status)+' · '+String(item.result?.command||'no command')+' · '+ago(item.created_at)))}
+      catch(error){measurements.append(mk('div','card-meta','Prior test measurements unavailable: '+error.message))}
+    }else measurements.append(mk('div','notice','Open a project before running its archived test command.'));
+    body.append(measurements);
     const form=mk('form','card');form.style.cssText='display:grid;gap:12px;max-width:900px';
     const field=(label,type,value,min,max,step)=>{
       const wrap=mk('label','card-meta',label);wrap.style.cssText='display:grid;gap:5px';

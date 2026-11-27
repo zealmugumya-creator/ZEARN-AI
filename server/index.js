@@ -535,6 +535,17 @@ async function setupSimulationTables() {
   )`);
   await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulations_owner_created
     ON zearn_simulations(owner_key, created_at DESC)`);
+  await query(`CREATE TABLE IF NOT EXISTS zearn_simulation_measurements (
+    id TEXT PRIMARY KEY,
+    owner_key TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    source_artifact_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('passed','failed','blocked','not-run','cancelled')),
+    result JSONB NOT NULL CHECK (jsonb_typeof(result)='object' AND pg_column_size(result) <= 16384),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulation_measurements_owner_project
+    ON zearn_simulation_measurements(owner_key, project_id, created_at DESC)`);
 }
 
 async function startupFast() {
@@ -1761,7 +1772,7 @@ registerSimulationRoutes(app, { query, resolveIdentity: resolveConversationIdent
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
-  previewRuntime: e2bProjectPreviewRuntime,
+  previewRuntime: e2bProjectPreviewRuntime, adapters: projectRuntimeAdapters,
 });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {

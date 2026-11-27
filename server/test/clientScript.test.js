@@ -322,6 +322,8 @@ test('the redesign reads only endpoints the server actually registers', async ()
     ["+'/resolve'", 'app.post(\'/api/mcp/approvals/:id/resolve\''],
     ["+'/source'", 'app.get(\'/api/projects/:projectId/source\''],
     ["+'/interactive-preview'", 'app.post(\'/api/projects/:projectId/interactive-preview\''],
+    ["+'/simulation-checks'", 'app.post(\'/api/projects/:projectId/simulation-checks\''],
+    ["+'/simulation-checks'", 'app.get(\'/api/projects/:projectId/simulation-checks\''],
     ["'/api/project-previews/'", 'app.delete(\'/api/project-previews/:id\''],
     ["API+'/api/projects'", 'app.get(\'/api/projects\''],
     ["+'/runs'", 'app.get(\'/api/projects/:projectId/runs\''],
