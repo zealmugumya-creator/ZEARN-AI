@@ -1,13 +1,17 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN AI — Service Worker v4.1
  * KEY CHANGE: HTML pages now use NETWORK-FIRST (not cache-first).
  * This means every page load always gets the latest version from the server.
  * The cache only serves as a fallback when offline.
- * The version string is updated on every deploy via fix.cjs.
+ * The version string is derived from server build inputs via fix.cjs.
  */
 
-// SW_VERSION is injected by fix.cjs on every build — forces SW update
-const SW_VERSION = 'zearn-v4-mrkhaa6w';
+// SW_VERSION is injected by fix.cjs from the build inputs — forces SW update on change
+const SW_VERSION = 'zearn-v4-30bc5e13a6d0';
 const CACHE_NAME = SW_VERSION;
 
 // ── Install: skip waiting immediately so new SW activates right away ──

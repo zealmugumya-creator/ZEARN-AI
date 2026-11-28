@@ -57,6 +57,8 @@ Pristine shallow, blob-filtered checkouts for the five shortlist candidates have
 
 The acquisition workflow is repeatable with `cd server && npm run research:acquire -- --list`, then `npm run research:acquire -- --dry-run owner__repo` to inspect the exact commands. Running `npm run research:acquire -- owner__repo` stages only a manifest-listed canonical GitHub URL at its pinned commit, with manifest-listed sparse paths, under `.research/upstream`. It refuses to overwrite a different existing checkout and never installs or runs upstream code. Extend the reviewed manifest before acquiring a new repository.
 
+The production page copier now preserves every differing existing client HTML page until it is reconciled with its server counterpart. Service-worker build IDs are derived from the source assets, so rerunning a build on the same inputs is reproducible. These guards prevent the previous content-loss warnings and endless build-stamp diffs; they do not replace the full production test and deployment gates.
+
 ### Reject or defer
 
 - Do not adopt Microsoft AutoGen as a new dependency; upstream is archived.
