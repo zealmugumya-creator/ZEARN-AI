@@ -104,6 +104,13 @@ test('result verifier checks hash and metric structure without claiming model va
   assert.ok(verifyMarketplaceResult(run.experiment, { ...run.result, assumptions: [] }, run.resultHash).errors.includes('Model assumptions are missing.'));
 });
 
+test('marketplace runner yields cooperatively and observes cancellation signals', async () => {
+  const controller = new AbortController();
+  const run = runMarketplaceExperiment({ ...input, trials: 3000, horizonDays: 30, demandOrdersPerDay: 0.1, scenarios: [{ id: 'baseline', name: 'Baseline' }] }, { signal: controller.signal });
+  setImmediate(() => controller.abort());
+  await assert.rejects(run, error => error.name === 'AbortError');
+});
+
 function responseRecorder() {
   return {
     code: 200, body: null,
@@ -117,18 +124,24 @@ test('simulation routes persist and retrieve records within owner scope', async 
   const app = { post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }, get(path, ...handlers) { routes.set(`GET ${path}`, handlers); } };
   const queries = [];
   let persisted;
+  const runId = '11111111-1111-4111-8111-111111111111';
   const query = async (sql, values) => {
     queries.push({ sql, values });
     if (sql.includes('INSERT INTO zearn_simulations')) {
-      persisted = { experiment: JSON.parse(values[7]), result: JSON.parse(values[8]), result_hash: values[9] };
-      return { rowCount: 1, rows: [{ id: values[0], project_id: values[2], title: values[3], seed: values[6], result: persisted.result, result_hash: values[9] }] };
+      persisted = { status: 'running', experiment: JSON.parse(values[7]), result: null, result_hash: null };
+      return { rowCount: 1, rows: [] };
     }
-    if (sql.includes('SELECT experiment, result, result_hash')) return values[1] === 'owner-a'
+    if (sql.includes('SELECT cancel_requested_at')) return { rowCount: 1, rows: [{ cancel_requested_at: null }] };
+    if (sql.includes("SET status='completed'")) {
+      persisted = { ...persisted, status: 'completed', result: JSON.parse(values[2]), result_hash: values[3] };
+      return { rowCount: 1, rows: [{ id: values[0], project_id: null, status: 'completed', result: persisted.result, result_hash: persisted.result_hash }] };
+    }
+    if (sql.includes('SELECT status, experiment, result, result_hash')) return values[1] === 'owner-a'
       ? { rowCount: 1, rows: [persisted] }
       : { rowCount: 0, rows: [] };
     if (sql.includes('WHERE owner_key=$1 AND ($3::text IS NULL OR project_id=$3)')) return { rowCount: 1, rows: [{ id: 'sim-1', title: 'Mine' }] };
     if (sql.includes('WHERE id=$1 AND owner_key=$2')) return values[1] === 'owner-a'
-      ? { rowCount: 1, rows: [{ id: values[0], owner_key: values[1] }] }
+      ? { rowCount: 1, rows: [{ ...persisted, id: values[0], owner_key: values[1] }] }
       : { rowCount: 0, rows: [] };
     throw new Error('Unexpected query');
   };
@@ -144,7 +157,7 @@ test('simulation routes persist and retrieve records within owner scope', async 
   assert.equal(planRes.body.scenarios.length, 7);
   const post = routes.get('POST /api/simulations/marketplace')[1];
   const postRes = responseRecorder();
-  await post({ conversationOwnerKey: 'owner-a', body: input }, postRes);
+  await post({ conversationOwnerKey: 'owner-a', body: { ...input, runId } }, postRes);
   assert.equal(postRes.code, 201);
   assert.equal(queries[0].values[1], 'owner-a');
   assert.equal(queries[0].values[2], null);
@@ -158,25 +171,25 @@ test('simulation routes persist and retrieve records within owner scope', async 
   // Use a second route registration to isolate the project lookup from the run persistence mock.
   const projectRoutes = new Map();
   registerSimulationRoutes({ post(path, ...handlers) { projectRoutes.set(`POST ${path}`, handlers); }, get(path, ...handlers) { projectRoutes.set(`GET ${path}`, handlers); } }, { query: projectQuery, resolveIdentity: identity, logger: { error() {} } });
-  await projectRoutes.get('POST /api/simulations/marketplace')[1]({ conversationOwnerKey: 'owner-a', body: { ...input, projectId: 'project-a' } }, projectRunRes);
+  await projectRoutes.get('POST /api/simulations/marketplace')[1]({ conversationOwnerKey: 'owner-a', body: { ...input, runId: '22222222-2222-4222-8222-222222222222', projectId: 'project-a' } }, projectRunRes);
   assert.equal(projectRunRes.code, 201);
   assert.equal(queries[projectRunQueryStart].values[2], 'project-a');
 
   const verify = routes.get('GET /api/simulations/:id/verify')[1];
   const verifyRes = responseRecorder();
-  await verify({ conversationOwnerKey: 'owner-a', params: { id: 'sim-1' } }, verifyRes);
+  await verify({ conversationOwnerKey: 'owner-a', params: { id: runId } }, verifyRes);
   assert.equal(verifyRes.body.verified, true);
   assert.equal(verifyRes.body.scope, 'hash-report-shape-and-derived-score-checks');
   const otherVerifyRes = responseRecorder();
-  await verify({ conversationOwnerKey: 'owner-b', params: { id: 'sim-1' } }, otherVerifyRes);
+  await verify({ conversationOwnerKey: 'owner-b', params: { id: runId } }, otherVerifyRes);
   assert.equal(otherVerifyRes.code, 404);
 
   const get = routes.get('GET /api/simulations/:id')[1];
   const ownerRes = responseRecorder();
-  await get({ conversationOwnerKey: 'owner-a', params: { id: 'sim-1' } }, ownerRes);
+  await get({ conversationOwnerKey: 'owner-a', params: { id: runId } }, ownerRes);
   assert.equal(ownerRes.code, 200);
   const otherRes = responseRecorder();
-  await get({ conversationOwnerKey: 'owner-b', params: { id: 'sim-1' } }, otherRes);
+  await get({ conversationOwnerKey: 'owner-b', params: { id: runId } }, otherRes);
   assert.equal(otherRes.code, 404);
 });
 
@@ -188,7 +201,7 @@ test('reviewed findings require acknowledgement and stay owner and project scope
   const query = async (sql, values) => {
     queries.push({ sql, values });
     if (sql.includes('FROM zearn_simulations WHERE id=$1 AND owner_key=$2')) {
-      return values[1] === 'owner-a' ? { rowCount: 1, rows: [{ model_id: 'marketplace-operations', model_version: '1.1.0', experiment: run.experiment, result: run.result, result_hash: run.resultHash }] } : { rowCount: 0, rows: [] };
+      return values[1] === 'owner-a' ? { rowCount: 1, rows: [{ status: 'completed', model_id: 'marketplace-operations', model_version: '1.1.0', experiment: run.experiment, result: run.result, result_hash: run.resultHash }] } : { rowCount: 0, rows: [] };
     }
     if (sql.includes('INSERT INTO zearn_simulation_findings')) return { rowCount: 1, rows: [{ id: values[0], project_id: values[2], summary: values[7], expires_at: values[9] }] };
     if (sql.includes('SELECT id FROM zearn_projects')) return values[1] === 'owner-a' ? { rowCount: 1, rows: [{ id: values[0] }] } : { rowCount: 0, rows: [] };
@@ -215,4 +228,36 @@ test('reviewed findings require acknowledgement and stay owner and project scope
   assert.equal(owner.body.findings[0].summary, 'Reviewed, conditional finding.');
   const listSql = queries.find(entry => entry.sql.includes('FROM zearn_simulation_findings')).sql;
   assert.match(listSql, /owner_key=\$1 AND project_id=\$2 AND expires_at > NOW\(\)/);
+});
+
+test('an owner can cancel a running simulation and the run is persisted as cancelled', async () => {
+  const routes = new Map();
+  const app = { post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }, get(path, ...handlers) { routes.set(`GET ${path}`, handlers); } };
+  const runId = '33333333-3333-4333-8333-333333333333';
+  let state = { status: 'running', cancel_requested_at: null };
+  let insertedResolve;
+  const inserted = new Promise(resolve => { insertedResolve = resolve; });
+  const query = async (sql, values) => {
+    if (sql.includes('INSERT INTO zearn_simulations')) { insertedResolve(); return { rowCount: 1, rows: [] }; }
+    if (sql.includes("SET status='cancelling'")) {
+      if (values[1] !== 'owner-a' || state.status !== 'running') return { rowCount: 0, rows: [] };
+      state = { status: 'cancelling', cancel_requested_at: new Date().toISOString() };
+      return { rowCount: 1, rows: [{ id: values[0], status: state.status }] };
+    }
+    if (sql.includes('SELECT cancel_requested_at')) return { rowCount: 1, rows: [state] };
+    if (sql.includes("SET status='cancelled'")) { state.status = 'cancelled'; return { rowCount: 1, rows: [] }; }
+    throw new Error(`Unexpected query: ${sql}`);
+  };
+  const identity = (_req, _res, next) => next();
+  registerSimulationRoutes(app, { query, resolveIdentity: identity, logger: { error() {}, warn() {} } });
+  const runRes = responseRecorder();
+  const runPromise = routes.get('POST /api/simulations/marketplace')[1]({ conversationOwnerKey: 'owner-a', body: { ...input, trials: 3000, horizonDays: 30, demandOrdersPerDay: 0.1, scenarios: [{ id: 'baseline', name: 'Baseline' }], runId } }, runRes);
+  await inserted;
+  await new Promise(resolve => setImmediate(resolve));
+  const cancelRes = responseRecorder();
+  await routes.get('POST /api/simulations/:id/cancel')[1]({ conversationOwnerKey: 'owner-a', params: { id: runId } }, cancelRes);
+  assert.equal(cancelRes.code, 202);
+  await runPromise;
+  assert.equal(state.status, 'cancelled');
+  assert.equal(runRes.code, 409);
 });

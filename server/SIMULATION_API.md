@@ -12,13 +12,16 @@ All endpoints require ZEARN's normal account or private chat-session identity (`
 
 `POST /api/simulations/marketplace`
 
-An optional `projectId` links the run to a caller-owned project. When omitted, the run remains owner-scoped without project association. `GET /api/simulations?limit=20&projectId=...` filters history to that owned project; an unknown or another owner's project returns 404.
+Requests include a client-generated UUID `runId`, allowing cancellation while the run request is still in progress. An optional `projectId` links the run to a caller-owned project. When omitted, the run remains owner-scoped without project association. `GET /api/simulations?limit=20&projectId=...` filters history to that owned project; an unknown or another owner's project returns 404.
+
+- `POST /api/simulations/:id/cancel` records a cancellation request only for an owned `running` simulation. The active runner checks cancellation cooperatively and persists `cancelled`; unsupported or completed runs return 409. The runner checks the shared database flag, so another application instance can request cancellation. This is still an inline execution model, not a durable queue; a process crash can leave a run marked `running` until operational recovery handles it.
 
 The Simulations screen can build a scenario set before running. API clients can call `POST /api/simulations/marketplace/plan` with the run fields and alternatives; it returns a bounded illustrative baseline, low/peak demand boundaries, and active cancellation/collection/payment stresses. The plan route does not save or run an experiment. Review the returned cases and submit them as `scenarios` to the run endpoint.
 
 ```json
 {
   "title": "Marketplace logistics comparison",
+  "runId": "11111111-1111-4111-8111-111111111111",
   "seed": 481516,
   "trials": 500,
   "horizonDays": 30,

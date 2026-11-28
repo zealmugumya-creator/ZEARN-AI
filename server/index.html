@@ -3388,8 +3388,11 @@ const SCREENS={
         {id:'stress',name:'Stress scenario',demandMultiplier:p(demandMultiplier),cancellationMultiplier:p(cancellationMultiplier),collectionFailureMultiplier:p(failureMultiplier),paymentDelayMultiplier:p(paymentMultiplier)},
       ];
       const payload=buildPayload(scenarios);
+      const runId=crypto.randomUUID();payload.runId=runId;
+      let cancellationRequested=false;
+      const cancel=miniAction('Cancel this simulation',async()=>{cancel.disabled=true;try{await fetchJson(API+'/api/simulations/'+encodeURIComponent(runId)+'/cancel',{method:'POST',headers:H()});cancellationRequested=true;output.append(mk('div','notice warn','Cancellation requested. The run will be marked cancelled when the worker acknowledges it.'))}catch(error){output.append(mk('div','notice warn','Cancellation was not accepted: '+error.message))}finally{cancel.disabled=false}});output.append(cancel);
       try{present(await fetchJson(API+'/api/simulations/marketplace',{method:'POST',headers:Object.assign({},H(),{'Content-Type':'application/json'}),body:JSON.stringify(payload)}))}
-      catch(error){output.replaceChildren(mk('div','notice danger','Simulation could not run: '+error.message+' The API may need the simulation feature update.'))}
+      catch(error){output.replaceChildren(mk('div',cancellationRequested?'notice warn':'notice danger',cancellationRequested?'Simulation cancelled.':'Simulation could not run: '+error.message+' The API may need the simulation feature update.'))}
       finally{submit.disabled=false;submit.textContent='Run simulation'}
     });
     const history=mk('div');history.style.cssText='display:grid;gap:8px;margin-top:18px';
@@ -3400,13 +3403,13 @@ const SCREENS={
       for(const item of data.simulations){
         const row=mk('div','card');row.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
         const button=miniAction(String(item.title)+' · seed '+String(item.seed)+' · '+ago(item.created_at),async()=>{
-          try{present(await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)))}
+          try{const saved=await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id));if(saved.status!=='completed'){output.replaceChildren(mk('div','notice warn','Simulation status: '+String(saved.status)+'. No completed result is available.'));return}present(saved)}
           catch(error){output.replaceChildren(mk('div','notice danger','Saved result could not load: '+error.message))}
         });button.style.justifySelf='start';row.append(button);
-        const verify=miniAction('Verify saved result',async()=>{
+        if(item.status==='completed'){const verify=miniAction('Verify saved result',async()=>{
           try{const report=await fetchJson(API+'/api/simulations/'+encodeURIComponent(item.id)+'/verify');output.replaceChildren(mk('div','notice '+(report.verified?'':'warn'),report.verified?'Record integrity, report structure and derived ranking/sensitivity checks passed. This does not replay or scientifically validate the model.':'Verification failed: '+report.errors.join(' ')))}
           catch(error){output.replaceChildren(mk('div','notice danger','Verification unavailable: '+error.message))}
-        });row.append(verify);history.append(row);
+        });row.append(verify)}else row.append(mk('span','notice warn','Status: '+String(item.status||'unknown')));history.append(row);
       }
     }catch(error){history.append(mk('div','notice warn','Saved simulations are unavailable: '+error.message))}
   },

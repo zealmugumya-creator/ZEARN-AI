@@ -318,24 +318,45 @@ function evaluateDesigns(results, criteria) {
   };
 }
 
-export async function runMarketplaceExperiment(rawInput) {
+function throwIfAborted(signal) {
+  if (!signal?.aborted) return;
+  const error = new Error('Simulation was cancelled.');
+  error.name = 'AbortError';
+  throw error;
+}
+
+export async function runMarketplaceExperiment(rawInput, { signal } = {}) {
   const experiment = validateMarketplaceExperiment(rawInput);
   const startedAt = Date.now();
   let workUnits = 0;
-  const arrivalsByScenario = experiment.scenarios.map((scenario, scenarioIndex) => {
+  const arrivalsByScenario = [];
+  let generatedTrials = 0;
+  let generatedDays = 0;
+  for (const [scenarioIndex, scenario] of experiment.scenarios.entries()) {
     const scenarioSeed = (experiment.seed + (scenarioIndex + 1) * 13007) % 2_147_483_646 || 1;
     const scenarioRandom = randomGenerator(scenarioSeed);
-    return Array.from({ length: experiment.trials }, () =>
-      Array.from({ length: experiment.horizonDays }, () => {
+    const scenarioArrivals = [];
+    for (let trial = 0; trial < experiment.trials; trial++) {
+      const days = [];
+      for (let day = 0; day < experiment.horizonDays; day++) {
+        throwIfAborted(signal);
         const arrivals = poisson(experiment.demandOrdersPerDay * scenario.demandMultiplier, scenarioRandom);
         workUnits += (1 + 2 * experiment.alternatives.length) * (1 + arrivals);
         if (workUnits > MAX_WORK_UNITS) {
           throw new TypeError('Generated demand exceeds the 5,000,000 work-unit budget. Reduce trials, horizon, demand, or scenario stress.');
         }
-        return arrivals;
-      })
-    );
-  });
+        days.push(arrivals);
+        if (++generatedDays % 1000 === 0) {
+          if (Date.now() - startedAt > MAX_RUNTIME_MS) throw new TypeError('Simulation exceeded the 15-second runtime budget. Reduce trials, horizon, alternatives, scenarios, or demand.');
+          await new Promise(resolve => setImmediate(resolve));
+          throwIfAborted(signal);
+        }
+      }
+      scenarioArrivals.push(days);
+      if (++generatedTrials % YIELD_EVERY_TRIALS === 0) await new Promise(resolve => setImmediate(resolve));
+    }
+    arrivalsByScenario.push(scenarioArrivals);
+  }
   const results = [];
   for (const [optionIndex, option] of experiment.alternatives.entries()) {
     const scenarioResults = [];
@@ -344,6 +365,7 @@ export async function runMarketplaceExperiment(rawInput) {
       const random = randomGenerator(optionSeed);
       const metrics = { orders: [], fulfilled: [], cancellations: [], collectionFailures: [], delayedPayments: [], endingBacklog: [], estimatedOperatingCost: [], fulfillmentRate: [] };
       for (let trial = 0; trial < experiment.trials; trial++) {
+        throwIfAborted(signal);
         if (trial > 0 && trial % YIELD_EVERY_TRIALS === 0) await new Promise(resolve => setImmediate(resolve));
         if (Date.now() - startedAt > MAX_RUNTIME_MS) {
           throw new TypeError('Simulation exceeded the 15-second runtime budget. Reduce trials, horizon, alternatives, scenarios, or demand.');
@@ -421,30 +443,93 @@ export async function runMarketplaceExperiment(rawInput) {
 }
 
 export function registerSimulationRoutes(app, { query, resolveIdentity, logger = console }) {
+  const activeRuns = new Map();
   app.get('/api/simulations/models', resolveIdentity, (_req, res) => res.json({ models: SIMULATION_MODEL_REGISTRY }));
   app.post('/api/simulations/marketplace/plan', resolveIdentity, (req, res) => {
     try { return res.json(planMarketplaceScenarios(req.body)); }
     catch (error) { return res.status(400).json({ error: error.message }); }
   });
   app.post('/api/simulations/marketplace', resolveIdentity, async (req, res) => {
+    const ownerKey = req.conversationOwnerKey;
+    const projectId = typeof req.body?.projectId === 'string' && req.body.projectId.trim() ? req.body.projectId.trim() : null;
+    let experiment;
     try {
-      const projectId = typeof req.body?.projectId === 'string' && req.body.projectId.trim() ? req.body.projectId.trim() : null;
+      experiment = validateMarketplaceExperiment(req.body);
       if (projectId) {
-        const project = await query('SELECT id FROM zearn_projects WHERE id=$1 AND owner_key=$2', [projectId, req.conversationOwnerKey]);
+        const project = await query('SELECT id FROM zearn_projects WHERE id=$1 AND owner_key=$2', [projectId, ownerKey]);
         if (!project.rowCount) return res.status(404).json({ error: 'Project not found.' });
       }
-      const simulation = await runMarketplaceExperiment(req.body);
-      const saved = await query(
-        `INSERT INTO zearn_simulations (id, owner_key, project_id, title, model_id, model_version, seed, experiment, result, result_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10) RETURNING id, project_id, title, model_id, model_version, seed, result, result_hash, created_at`,
-        [simulation.id, req.conversationOwnerKey, projectId, simulation.experiment.title, SIMULATION_MODEL, SIMULATION_MODEL_VERSION,
-          simulation.experiment.seed, JSON.stringify(simulation.experiment), JSON.stringify(simulation.result), simulation.resultHash]
+      const simulationId = req.body?.runId;
+      if (typeof simulationId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(simulationId)) {
+        return res.status(400).json({ error: 'A client-generated UUID runId is required.' });
+      }
+      await query(
+        `INSERT INTO zearn_simulations (id, owner_key, project_id, status, title, model_id, model_version, seed, experiment, result, result_hash)
+         VALUES ($1,$2,$3,'running',$4,$5,$6,$7,$8::jsonb,NULL,NULL)`,
+        [simulationId, ownerKey, projectId, experiment.title, SIMULATION_MODEL, SIMULATION_MODEL_VERSION,
+          experiment.seed, JSON.stringify(experiment)]
       );
-      return res.status(201).json(saved.rows[0]);
+      const controller = new AbortController();
+      activeRuns.set(simulationId, controller);
+      let polling = false;
+      const cancelPoll = setInterval(async () => {
+        if (polling || controller.signal.aborted) return;
+        polling = true;
+        try {
+          const state = await query('SELECT cancel_requested_at FROM zearn_simulations WHERE id=$1 AND owner_key=$2', [simulationId, ownerKey]);
+          if (state.rows[0]?.cancel_requested_at) controller.abort();
+        } catch (error) { logger.warn?.('[Simulation] cancellation poll failed:', error.message); }
+        finally { polling = false; }
+      }, 500);
+      cancelPoll.unref?.();
+      try {
+        const simulation = await runMarketplaceExperiment(experiment, { signal: controller.signal });
+        throwIfAborted(controller.signal);
+        const saved = await query(
+          `UPDATE zearn_simulations SET status='completed', result=$3::jsonb, result_hash=$4
+           WHERE id=$1 AND owner_key=$2 AND status='running' AND cancel_requested_at IS NULL
+           RETURNING id, project_id, title, model_id, model_version, seed, status, result, result_hash, created_at`,
+          [simulationId, ownerKey, JSON.stringify(simulation.result), simulation.resultHash]
+        );
+        if (!saved.rowCount) {
+          await query("UPDATE zearn_simulations SET status='cancelled' WHERE id=$1 AND owner_key=$2 AND status='cancelling'", [simulationId, ownerKey]);
+          return res.status(409).json({ id: simulationId, status: 'cancelled', error: 'Simulation was cancelled.' });
+        }
+        return res.status(201).json(saved.rows[0]);
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          await query("UPDATE zearn_simulations SET status='cancelled' WHERE id=$1 AND owner_key=$2 AND status IN ('running','cancelling')", [simulationId, ownerKey]);
+          return res.status(409).json({ id: simulationId, status: 'cancelled', error: 'Simulation was cancelled.' });
+        }
+        await query("UPDATE zearn_simulations SET status='failed' WHERE id=$1 AND owner_key=$2 AND status IN ('running','cancelling')", [simulationId, ownerKey]);
+        if (error instanceof TypeError) return res.status(400).json({ id: simulationId, status: 'failed', error: error.message });
+        throw error;
+      } finally {
+        clearInterval(cancelPoll);
+        activeRuns.delete(simulationId);
+      }
     } catch (error) {
+      if (error.code === '23505') return res.status(409).json({ error: 'That simulation run ID has already been used.' });
       if (error instanceof TypeError) return res.status(400).json({ error: error.message });
       logger.error('[Simulation] run failed:', error.message);
       return res.status(500).json({ error: 'Could not run simulation.' });
+    }
+  });
+
+  app.post('/api/simulations/:id/cancel', resolveIdentity, async (req, res) => {
+    try {
+      const cancelled = await query(
+        `UPDATE zearn_simulations SET status='cancelling', cancel_requested_at=NOW()
+         WHERE id=$1 AND owner_key=$2 AND status='running'
+         RETURNING id, status`,
+        [req.params.id, req.conversationOwnerKey]
+      );
+      if (!cancelled.rowCount) return res.status(409).json({ error: 'Simulation is not running or is not owned by this caller.' });
+      activeRuns.get(req.params.id)?.abort();
+      return res.status(202).json({ simulation: cancelled.rows[0] });
+    } catch (error) {
+      logger.error('[Simulation] cancellation failed:', error.message);
+      return res.status(500).json({ error: 'Could not cancel simulation.' });
     }
   });
 
@@ -457,7 +542,7 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
         if (!project.rowCount) return res.status(404).json({ error: 'Project not found.' });
       }
       const rows = await query(
-        `SELECT id, project_id, title, model_id, model_version, seed, result_hash, created_at
+        `SELECT id, project_id, status, title, model_id, model_version, seed, result_hash, created_at
          FROM zearn_simulations WHERE owner_key=$1 AND ($3::text IS NULL OR project_id=$3) ORDER BY created_at DESC LIMIT $2`,
         [req.conversationOwnerKey, limit, projectId]
       );
@@ -471,7 +556,7 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
   app.get('/api/simulations/:id', resolveIdentity, async (req, res) => {
     try {
       const rows = await query(
-        `SELECT id, title, model_id, model_version, seed, experiment, result, result_hash, created_at
+        `SELECT id, project_id, status, title, model_id, model_version, seed, experiment, result, result_hash, created_at
          FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
         [req.params.id, req.conversationOwnerKey]
       );
@@ -486,10 +571,11 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
   app.get('/api/simulations/:id/verify', resolveIdentity, async (req, res) => {
     try {
       const rows = await query(
-        `SELECT experiment, result, result_hash FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
+        `SELECT status, experiment, result, result_hash FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
         [req.params.id, req.conversationOwnerKey]
       );
       if (!rows.rowCount) return res.status(404).json({ error: 'Simulation not found.' });
+      if (rows.rows[0].status !== 'completed' || !rows.rows[0].result) return res.status(409).json({ error: `Simulation is ${rows.rows[0].status}; only completed runs can be verified.` });
       return res.json(verifyMarketplaceResult(rows.rows[0].experiment, rows.rows[0].result, rows.rows[0].result_hash));
     } catch (error) {
       logger.error('[Simulation] verify failed:', error.message);
@@ -509,11 +595,12 @@ export function registerSimulationRoutes(app, { query, resolveIdentity, logger =
     }
     try {
       const simulationRows = await query(
-        `SELECT model_id, model_version, experiment, result, result_hash FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
+        `SELECT status, model_id, model_version, experiment, result, result_hash FROM zearn_simulations WHERE id=$1 AND owner_key=$2`,
         [req.params.id, ownerKey]
       );
       if (!simulationRows.rowCount) return res.status(404).json({ error: 'Simulation not found.' });
       const simulation = simulationRows.rows[0];
+      if (simulation.status !== 'completed' || !simulation.result) return res.status(409).json({ error: 'Only completed simulations can be reviewed.' });
       const verification = verifyMarketplaceResult(simulation.experiment, simulation.result, simulation.result_hash);
       if (!verification.verified) return res.status(409).json({ error: 'The simulation must pass integrity and derived-report verification before review.' });
       const evidence = {

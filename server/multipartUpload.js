@@ -99,4 +99,4 @@ export function parseMultipartFiles(body, contentType, options = {}) {
 /** Compatibility adapter for existing single-file upload consumers. */
 export function parseMultipartFile(body, contentType) {
   return parseParts(body, contentType, { maxFiles: 1 })[0];
-}\n
+}

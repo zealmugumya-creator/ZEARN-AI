@@ -525,6 +525,8 @@ async function setupSimulationTables() {
     id TEXT PRIMARY KEY,
     owner_key TEXT NOT NULL,
     project_id TEXT,
+    status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('running','cancelling','completed','failed','cancelled')),
+    cancel_requested_at TIMESTAMPTZ,
     title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
     model_id TEXT NOT NULL,
     model_version TEXT NOT NULL,
@@ -535,6 +537,10 @@ async function setupSimulationTables() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await query('ALTER TABLE zearn_simulations ADD COLUMN IF NOT EXISTS project_id TEXT');
+  await query("ALTER TABLE zearn_simulations ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed'");
+  await query('ALTER TABLE zearn_simulations ADD COLUMN IF NOT EXISTS cancel_requested_at TIMESTAMPTZ');
+  await query('ALTER TABLE zearn_simulations ALTER COLUMN result DROP NOT NULL');
+  await query('ALTER TABLE zearn_simulations ALTER COLUMN result_hash DROP NOT NULL');
   await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulations_owner_created
     ON zearn_simulations(owner_key, created_at DESC)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_zearn_simulations_owner_project_created
