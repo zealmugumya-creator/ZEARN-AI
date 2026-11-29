@@ -47,12 +47,29 @@ jobs:
           test -n "$ZEARN_ADMIN_TOKEN" || { echo "::error::ADMIN_TOKEN secret is not configured"; exit 1; }
           echo "Requesting research on: $TOPIC"
           PAYLOAD=$(TOPIC="$TOPIC" python3 -c 'import json,os; print(json.dumps({"topic": os.environ["TOPIC"]}))')
-          RESPONSE=$(curl --fail-with-body --silent --show-error --max-time 30 -X POST \
-            -H "x-admin-token: $ZEARN_ADMIN_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data "$PAYLOAD" \
-            https://zearn-backend.onrender.com/api/admin/learn)
-          echo "$RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("Accepted:", d.get("accepted", False)); print("Status:", d.get("status", "unknown")); print("Message:", d.get("message", "")); sys.exit(0 if d.get("accepted") else 1)'
+          # Retry once: Render free instances can still be waking up and answer 502/503 on the first try.
+          for ATTEMPT in 1 2; do
+            HTTP=$(curl --silent --show-error --max-time 30 -o response.json -w '%{http_code}' -X POST \
+              -H "x-admin-token: $ZEARN_ADMIN_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data "$PAYLOAD" \
+              https://zearn-backend.onrender.com/api/admin/learn || echo "000")
+            case "$HTTP" in 502|503|504|000) [ "$ATTEMPT" = 1 ] && { echo "Backend answered $HTTP; retrying in 30s"; sleep 30; continue; } ;; esac
+            break
+          done
+          echo "HTTP status: $HTTP"
+          case "$HTTP" in
+            200|202)
+              python3 -c 'import json; d=json.load(open("response.json")); print("Accepted:", d.get("accepted", False)); print("Status:", d.get("status", "unknown")); print("Message:", d.get("message", ""))' ;;
+            401|403)
+              echo "::error::The backend rejected the admin token (HTTP $HTTP). The ADMIN_TOKEN GitHub secret does not match the ADMIN_TOKEN set on Render. Set both to the same value."; exit 1 ;;
+            429)
+              echo "::notice::Daily research limit reached (HTTP 429). Not a failure; the cycle was intentionally skipped."; cat response.json; echo ;;
+            400)
+              echo "::error::The backend rejected the topic (HTTP 400)."; cat response.json; echo; exit 1 ;;
+            *)
+              echo "::error::Research request failed (HTTP $HTTP). The backend may be down or restarting."; head -c 400 response.json 2>/dev/null; echo; exit 1 ;;
+          esac
 
       - name: Report measured knowledge and research status
         if: steps.health.outputs.status == 'healthy'

@@ -1,0 +1,121 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02050c">
+<title>ZEARN Command HUD</title>
+<style>
+:root{--bg:#02050c;--ink:#d6ecff;--dim:#6f8fb0;--a:#2fa8ff;--panel:rgba(8,20,36,.72);--line:rgba(47,168,255,.35);--safe-b:env(safe-area-inset-bottom,0px)}
+body.unlocked{--a:#ff8a2a;--ink:#ffe9d6;--dim:#b08a6f;--panel:rgba(36,18,6,.72);--line:rgba(255,138,42,.4)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden}
+canvas#core{position:fixed;inset:0;width:100%;height:100%;display:block}
+.lock,.hud{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:16px 16px calc(16px + var(--safe-b))}
+.lock{justify-content:flex-end;gap:10px;text-align:center;transition:opacity .6s}
+body.unlocked .lock{opacity:0;pointer-events:none}
+.title{position:fixed;top:18px;left:0;right:0;text-align:center;letter-spacing:.35em;font-size:12px;color:var(--dim)}
+.state{letter-spacing:.3em;font-size:clamp(14px,3.6vw,20px);color:var(--a);text-shadow:0 0 14px var(--a)}
+.hint{color:var(--dim);max-width:34em;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button,a.btn{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);padding:10px 14px;min-height:44px;border-radius:2px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;letter-spacing:.08em}
+button:hover,a.btn:hover,button:focus-visible,a.btn:focus-visible{border-color:var(--a);box-shadow:0 0 12px var(--line);outline:none}
+#hold{position:relative;overflow:hidden;touch-action:none;user-select:none}
+#holdbar{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--a)}
+.pip{position:fixed;right:12px;top:44px;width:min(34vw,170px);aspect-ratio:3/4;border:1px solid var(--line);background:#000;display:none;overflow:hidden}
+.pip.on{display:block}.pip video,.pip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.hud{justify-content:flex-start;opacity:0;pointer-events:none;transition:opacity .8s .4s;overflow:auto;padding-top:250px}
+body.unlocked .hud{opacity:1;pointer-events:auto}
+.grid{display:grid;gap:12px;width:min(920px,100%);grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.panel{background:var(--panel);border:1px solid var(--line);padding:12px 14px;backdrop-filter:blur(6px)}
+.panel h2{margin:0 0 6px;font-size:11px;letter-spacing:.3em;color:var(--a);font-weight:600}
+.panel pre{margin:0;white-space:pre-wrap;word-break:break-word;color:var(--ink);font:inherit;font-size:12px}
+.note{margin-top:14px;font-size:11px;color:var(--dim);max-width:60em;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="core" aria-hidden="true"></canvas>
+<div class="title">ZEARN · COMMAND HUD</div>
+
+<section class="lock" aria-label="Locked">
+  <div class="state" id="state" role="status" aria-live="polite">SYSTEM LOCKED</div>
+  <div class="hint" id="hint">Pinch with both hands, then pull them apart — or hold an open palm. No camera? Press and hold the button.</div>
+  <div class="row">
+    <button id="cam" type="button">ENABLE CAMERA</button>
+    <button id="hold" type="button" aria-label="Press and hold to unlock">HOLD TO UNLOCK<span id="holdbar"></span></button>
+  </div>
+</section>
+
+<div class="pip" id="pip"><video id="video" playsinline muted></video><canvas id="hands"></canvas></div>
+
+<main class="hud" aria-label="ZEARN command HUD">
+  <div class="grid">
+    <section class="panel"><h2>BRAIN</h2><pre id="brain">checking…</pre></section>
+    <section class="panel"><h2>SELF-KNOWLEDGE</h2><pre id="self">checking…</pre></section>
+    <section class="panel" style="grid-column:1/-1"><h2>VOICE</h2>
+      <div class="row" style="justify-content:flex-start;align-items:center">
+        <button id="mic" type="button" aria-pressed="false">START LISTENING</button>
+        <span id="vstate" role="status" aria-live="polite" style="color:var(--dim)">off — say "Ultron …" or "Zearn …" once listening</span>
+      </div>
+      <div id="pending" hidden style="margin-top:10px;border:1px solid var(--a);padding:10px">
+        <div id="pendingtext"></div>
+        <div class="row" style="justify-content:flex-start;margin-top:8px"><button id="pconfirm" type="button">CONFIRM RUN</button><button id="pcancel" type="button">CANCEL</button></div>
+      </div>
+      <div id="log" style="margin-top:10px;max-height:180px;overflow:auto;font-size:12px" aria-live="polite"></div>
+    </section>
+    <section class="panel" style="grid-column:1/-1"><h2>PHONE</h2>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px;margin-bottom:8px">
+        <label for="pmode" style="color:var(--dim)">Connection</label>
+        <select id="pmode" style="background:#000;color:inherit;border:1px solid var(--a);padding:6px"><option value="relay">Via ZEARN (no token, works from anywhere)</option><option value="direct">Direct to the helper on this PC</option></select>
+      </div>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px">
+        <input id="ptoken" type="password" autocomplete="off" placeholder="direct mode only: phone helper token" aria-label="Phone helper token" style="flex:1;min-width:200px;background:#000;color:inherit;border:1px solid var(--a);padding:6px">
+        <button id="pconnect" type="button">CONNECT</button>
+      </div>
+      <div id="pstate" role="status" style="color:var(--dim);margin-top:6px;font-size:12px">not connected. Say "Zearn, what is my phone battery" once connected.</div>
+      <img id="phoneshot" alt="Latest phone screenshot" hidden style="margin-top:8px;max-height:260px;border:1px solid var(--a)">
+    </section>
+    <section class="panel" style="grid-column:1/-1"><h2>VISION</h2>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px">
+        <button id="camtoggle" type="button" aria-pressed="false">CAMERA ON</button>
+        <span id="camstate" role="status" style="color:var(--dim);font-size:12px">off</span>
+      </div>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px;margin-top:8px">
+        <input id="lookq" type="text" autocomplete="off" placeholder='Ask about what the camera sees, or just press LOOK' aria-label="Question about the camera picture" style="flex:1;min-width:200px;background:#000;color:inherit;border:1px solid var(--a);padding:8px">
+        <select id="lookmode" aria-label="What to look for" style="background:#000;color:inherit;border:1px solid var(--a);padding:6px"></select>
+        <button id="look" type="button">LOOK</button>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px"><input id="lookconsent" type="checkbox"> I agree to send one picture to ZEARN when I ask (button, voice or a gesture I chose). Live video never leaves this device.</label>
+      <div id="lookstate" role="status" style="color:var(--dim);font-size:12px;margin-top:4px"></div>
+      <pre id="lookout" hidden style="margin-top:8px;max-height:200px;overflow:auto;white-space:pre-wrap"></pre>
+      <h2 style="margin-top:12px">GESTURES</h2>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12px"><input id="gestureson" type="checkbox"> Gestures do actions while unlocked</label>
+      <div id="gesturemap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin-top:6px"></div>
+      <div id="gesturestate" role="status" style="color:var(--dim);font-size:12px;margin-top:4px"></div>
+      <div style="color:var(--dim);margin-top:6px;font-size:12px">Gestures can only look, stop talking, lock, or switch the mic. They can never approve a command; approvals are buttons only. Say "Zearn, what do you see" to look by voice. Need the screen, a phone camera, an IP camera, an uploaded picture or code reading? Open the <a href="vision-panel.html" style="color:var(--a)">classic Vision page</a>.</div>
+    </section>
+    <section class="panel" style="grid-column:1/-1"><h2>PC</h2>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px">
+        <input id="pcfolder" type="text" autocomplete="off" placeholder="default folder on your PC, e.g. C:\\dev\\ZEARN-AI" aria-label="Default folder on your PC" style="flex:1;min-width:200px;background:#000;color:inherit;border:1px solid var(--a);padding:6px">
+      </div>
+      <div class="row" style="justify-content:flex-start;align-items:center;gap:8px;margin-top:8px">
+        <input id="ask" type="text" autocomplete="off" placeholder='Type a command, e.g. "run the tests on my PC"' aria-label="Type a command for Ultron" style="flex:1;min-width:200px;background:#000;color:inherit;border:1px solid var(--a);padding:6px">
+        <button id="asksend" type="button">SEND</button>
+      </div>
+      <div id="pcapprovals" style="margin-top:8px"></div>
+      <pre id="pcout" hidden style="margin-top:8px;max-height:200px;overflow:auto;white-space:pre-wrap"></pre>
+      <div style="color:var(--dim);margin-top:6px;font-size:12px">Commands never run until you press Approve here (or on the Devices page). Speech cannot approve them.</div>
+    </section>
+    <section class="panel"><h2>GO TO</h2>
+      <div class="row" style="justify-content:flex-start">
+        <a class="btn" href="index.html">WORKSPACE</a><a class="btn" href="zearn-voice.html">VOICE</a><a class="btn" href="control.html">CONTROL CENTER</a><a class="btn" href="orb.html" target="_blank" rel="noopener">FLOATING ORB</a><a class="btn" href="devices.html">DEVICES</a>
+        <button id="relock" type="button">LOCK</button>
+      </div>
+    </section>
+  </div>
+  <p class="note">The gesture lock only hides this screen. It is not authentication — your ZEARN login and the server still decide who can do what. Hand tracking runs on this device; no camera video is sent anywhere.</p>
+</main>
+<script type="module" src="./ultron/hud.js"></script>
+</body>
+</html>

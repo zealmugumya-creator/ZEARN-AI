@@ -54,16 +54,25 @@ import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js'
 import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
-import { registerSimulationRoutes } from './simulationEngine.js';
+import { deviceFeatureStatus, isDeviceCompanionPath, registerDeviceRoutes } from './devices/deviceRoutes.js';
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
+import { createOutcomeLog } from './cognition/outcomeLog.js';
+import { forecastFor } from './cognition/capabilityLedger.js';
 import { registerProjectSourceRoute } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
+import { createDockerProjectRuntime } from './dockerProjectRuntime.js';
 import { createE2BProjectPreview } from './e2bProjectPreview.js';
+import { createBrainRuntime } from './brainRuntime.js';
+import { createBrainPlanner } from './brainPlanner.js';
+import { createBrainExecutor } from './brainExecutor.js';
+import { createBrainOrchestrator } from './brainOrchestrator.js';
+import { registerBrainRoutes } from './brainRoutes.js';
+import { createNeuralRouter } from './neuralRouter.js';
+import { ensureNeuralTables, loadGateCheckpoint, neuralLearningEnabled, recordNeuralOutcome } from './neuralOutcomes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
-import { associateFiles, getFileInContext } from './fileIntelligenceStore.js';
-import { getApiCredential, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
+import { getApiCredential, safeEqual, weakAdminTokenReason, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
@@ -71,10 +80,10 @@ import {
 } from './localStore.js';
 
 // ── AI Providers ──────────────────────────────────────────────
-import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError } from './aiProviders.js';
+import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError, getUnsupportedCredentials } from './aiProviders.js';
 import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
-import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
+import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, diffProjectFiles, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
 
 // ── Knowledge & Memory ────────────────────────────────────────
 import {
@@ -128,8 +137,11 @@ import {
 import {
   setupMCPTables, registerServer, listServers, removeServer, toggleServer,
   setPermission, getPendingApprovals, resolveApproval, listAvailableTools,
-  executeTool, getAuditLog, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES,
+  executeTool, getAuditLog, mcpAuditStatus, buildMCPContext, processMCPToolCalls, MCP_SERVER_TYPES, filesystemToolEnabled,
 } from './mcpGateway.js';
+
+// ── Universal tool registry (§4) ──────────────────────────────
+import { buildRegistry } from './toolRegistry.js';
 
 // ── Web Crawler ───────────────────────────────────────────────
 import {
@@ -166,6 +178,8 @@ import {
 
 // ── Server Patch Routes (notebook, files, preview) ────────────
 import { createProjectPreview } from './projectPreview.js';
+import { detectProjectStack, describePreviewFailure } from './projectPreviewRouting.js';
+import { scanProjectFilesForSecrets } from './projectSecretScan.js';
 import { registerPatchRoutes } from './serverPatch.js';
 
 // ── Phase 5: Business Security OS ─────────────────────────────
@@ -202,6 +216,9 @@ if (IS_PROD && !ADMIN_TOKEN) {
   console.error('[FATAL] ADMIN_TOKEN not set. Set it in Render environment variables.');
   process.exit(1);
 }
+if (IS_PROD && weakAdminTokenReason(ADMIN_TOKEN)) {
+  console.warn(`[SECURITY] ADMIN_TOKEN is ${weakAdminTokenReason(ADMIN_TOKEN)}. It is a master key; replace it with 40+ random characters.`);
+}
 
 // Gemini is optional; vision may instead use a configured local, Cloudflare,
 // OpenRouter, or Together multimodal provider.
@@ -212,8 +229,83 @@ if (!process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY_1) {
 // ── Express setup ─────────────────────────────────────────────
 const daytonaProjectRuntime = createDaytonaProjectRuntime({ logger: console });
 const e2bProjectRuntime = createE2BProjectRuntime({ logger: console });
+const dockerProjectRuntime = createDockerProjectRuntime({ logger: console });
 const e2bProjectPreviewRuntime = createE2BProjectPreview({ logger: console });
-const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime };
+const projectRuntimeAdapters = { daytona: daytonaProjectRuntime, e2b: e2bProjectRuntime, docker: dockerProjectRuntime };
+const brainRuntime = createBrainRuntime({ env: process.env, adapters: projectRuntimeAdapters, logger: console });
+
+/**
+ * Process-local ledger of what this brain has verifiably achieved. `/api/brain/self` reports from it, and each
+ * row carries the success probability ZEARN predicted *before* the attempt, so its own accuracy can be scored.
+ * Goal text is never stored — only the capability, the expert, the verdict and the repair count.
+ */
+const brainSelfKnowledge = createOutcomeLog({ capacity: 5000 });
+
+/**
+ * One brain per request, so the learned gate and the outcome log are always
+ * scoped to the verified owner. Routing is advisory: it names a preferred model
+ * and ZEARN's existing provider chain still decides what actually answers.
+ */
+async function createBrain({ ownerKey, projectId = null }) {
+  const learning = neuralLearningEnabled(process.env);
+  let checkpoint = null;
+  if (learning) {
+    try {
+      await ensureNeuralTables(query);
+      checkpoint = (await loadGateCheckpoint({ query, ownerKey }))?.checkpoint ?? null;
+    } catch (error) {
+      console.warn('[Brain] stored gate checkpoint unavailable; routing stays on the existing order:', error.message);
+    }
+  }
+  const router = createNeuralRouter({ checkpoint, env: process.env, logger: console });
+  const callModel = ({ messages, signal, purpose }) => callAI(
+    messages.filter(message => message.role === 'system').map(message => message.content).join('\n'),
+    [...messages].reverse().find(message => message.role === 'user')?.content ?? '',
+    messages.filter(message => message.role === 'assistant').map(message => ({ role: 'assistant', content: message.content })),
+    {
+      taskType: purpose === 'brain-plan' ? 'planning' : 'coding',
+      sessionId: `${ownerKey}:brain:${purpose}`,
+      temperature: purpose === 'brain-plan' ? 0.2 : 0.1,
+      signal,
+    }
+  );
+  return createBrainOrchestrator({
+    planner: createBrainPlanner({ callModel, logger: console }),
+    executor: createBrainExecutor({ callModel }),
+    runtime: brainRuntime,
+    router,
+    onOutcome: async (payload) => {
+      const goal = payload.run?.goal ?? payload.goal ?? '';
+      const capability = classifyTask(goal) || 'general';
+      // An `unverified` verdict means no check earned a real exit code, so it is not evidence either way and
+      // is left out of the ledger rather than counted as a failure.
+      if (payload.verdict === 'verified' || payload.verdict === 'failed') {
+        const rows = brainSelfKnowledge.all();
+        brainSelfKnowledge.record({
+          capability,
+          expert: payload.model ?? null,
+          task: '',
+          success: payload.verdict === 'verified',
+          forecast: forecastFor(rows, capability),
+          repairs: payload.run?.repairRounds ?? 0,
+        });
+      }
+      if (!learning) return { stored: false, reason: 'ZEARN_NEURAL_LEARNING_ENABLED is not true, so no owner-scoped outcome row was written.' };
+      return recordNeuralOutcome({
+        query,
+        ownerKey,
+        runId: payload.run?.id ?? null,
+        projectId,
+        goal,
+        taskType: payload.run?.routing?.taskType ?? capability,
+        expert: payload.model ?? 'unknown',
+        outcome: payload.verdict,
+        exitCode: payload.exitCode ?? null,
+        latencyMs: payload.latencyMs ?? null,
+      });
+    },
+  });
+}
 const app = express();
 
 app.use(cors({
@@ -275,9 +367,10 @@ if (REQUIRE_LOGIN) {
   app.use(async (req, res, next) => {
     if (!req.path.startsWith('/api/')) return next();
     if (isPublicAuthPath(req.path)) return next();
+    if (DEVICE_FEATURE.enabled && isDeviceCompanionPath(req.path)) return next(); // companion endpoints verify their own device token
     const token = getApiCredential(req);
     if (!token) return res.status(401).json({ error: 'Login required' });
-    if (ADMIN_TOKEN && token === ADMIN_TOKEN) { req.isAdmin = true; return next(); }
+    if (ADMIN_TOKEN && safeEqual(token, ADMIN_TOKEN)) { req.isAdmin = true; return next(); }
     try {
       const session = await validateSession(token, req);
       if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
@@ -298,7 +391,7 @@ async function resolveConversationIdentity(req, res, next) {
     const auth = req.headers.authorization;
     const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : null)
       || req.headers['x-zearn-token'];
-    if (!userId && token && token !== ADMIN_TOKEN) {
+    if (!userId && token && !safeEqual(token, ADMIN_TOKEN)) {
       const session = await validateSession(token, req);
       if (!session) return res.status(401).json({ error: 'Invalid or expired session' });
       userId = session.uid;
@@ -351,6 +444,13 @@ const ipKey = getClientIp;
 
 // Auth: 8 attempts / 10 min / IP — stops credential stuffing while
 // leaving room for a real user's typos.
+// Device companions (Phase 1). Off unless ZEARN_DEVICES_ENABLED=true AND a distinct
+// ZEARN_DEVICE_TOKEN_SECRET is set; otherwise no device route is registered at all.
+const DEVICE_FEATURE = deviceFeatureStatus(process.env);
+if (!DEVICE_FEATURE.enabled && process.env.ZEARN_DEVICES_ENABLED === 'true') {
+  console.error('[Devices] disabled:', DEVICE_FEATURE.reason);
+}
+
 const authLimiter = makeLimiter({
   windowMs: 10 * 60 * 1000, max: 8, keyFn: ipKey,
   message: 'Too many attempts. Please wait a few minutes and try again.',
@@ -475,6 +575,9 @@ async function setupConversationTables() {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     )`);
   await query('ALTER TABLE conversations ADD COLUMN IF NOT EXISTS project_id TEXT');
+  // Additive only: every existing conversation stays unarchived, so the history
+  // list reads exactly as it did before this column existed.
+  await query('ALTER TABLE conversations ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE');
   await query(`DO $$ BEGIN
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint
@@ -1793,11 +1896,30 @@ app.get('/api/projects/:projectId/runs/:runId', resolveConversationIdentity, asy
 });
 
 registerProjectRunActionRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
-registerSimulationRoutes(app, { query, resolveIdentity: resolveConversationIdentity });
+if (DEVICE_FEATURE.enabled) {
+  registerDeviceRoutes(app, {
+    query, validateSession, getOwnerKey: getConversationOwnerKey,
+    adminToken: ADMIN_TOKEN, deviceTokenSecret: DEVICE_FEATURE.secret,
+    limiters: {
+      pair: makeLimiter({ windowMs: 10 * 60 * 1000, max: 10, keyFn: ipKey, message: 'Too many pairing attempts. Please wait and try again.' }),
+      token: makeLimiter({ windowMs: 60 * 1000, max: 30, keyFn: ipKey, message: 'Too many token requests.' }),
+      write: makeLimiter({ windowMs: 60 * 1000, max: 60, keyFn: req => req.deviceOwnerKey || ipKey(req), message: 'Too many device actions. Please slow down.' }),
+    },
+  });
+  console.log('[Devices] companion routes enabled');
+}
 registerProjectRuntimeStatusRoute(app, { resolveIdentity: resolveConversationIdentity, adapters: projectRuntimeAdapters, previewRuntime: e2bProjectPreviewRuntime });
+
+// One brain surface: /api/brain/* is served by server/brainRoutes.js, which reaches the sandbox only through
+// the audited selectProjectRuntime gate. The second loop that arrived on main (server/brain/*) stays available
+// and tested, but is not registered, so no endpoint is claimed twice.
 registerProjectSourceRoute(app, {
   resolveIdentity: resolveConversationIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive,
   previewRuntime: e2bProjectPreviewRuntime, adapters: projectRuntimeAdapters,
+});
+registerBrainRoutes(app, {
+  query, resolveIdentity: resolveConversationIdentity, createBrain, runtime: brainRuntime, env: process.env, logger: console,
+  selfKnowledge: brainSelfKnowledge,
 });
 
 app.get('/api/artifacts', resolveConversationIdentity, async (req, res) => {
@@ -1842,22 +1964,54 @@ app.get('/api/conversations', resolveConversationIdentity, async (req, res) => {
   try {
     const sid = req.conversationOwnerKey;
     const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : '';
+    // Archived conversations are hidden unless they are what was asked for, so
+    // archiving removes a row from the list without deleting anything.
+    const archived = req.query.archived === '1';
     if (projectId) {
       const r = await query(
-        `SELECT id, title, project_id, updated_at FROM conversations
-         WHERE session_id=$1 AND project_id=$2 ORDER BY updated_at DESC LIMIT 100`,
-        [sid, projectId]
+        `SELECT id, title, project_id, archived, updated_at FROM conversations
+         WHERE session_id=$1 AND project_id=$2 AND archived=$3 ORDER BY updated_at DESC LIMIT 100`,
+        [sid, projectId, archived]
       );
       return res.json(r.rows);
     }
     const r = await query(
-      'SELECT id, title, project_id, updated_at FROM conversations WHERE session_id = $1 ORDER BY updated_at DESC LIMIT 50',
-      [sid]
+      'SELECT id, title, project_id, archived, updated_at FROM conversations WHERE session_id=$1 AND archived=$2 ORDER BY updated_at DESC LIMIT 50',
+      [sid, archived]
     );
     res.json(r.rows);
   } catch(e) {
     console.error('[Conversations] List failed:', e.message);
     res.status(500).json({ error: 'Conversation history is temporarily unavailable' });
+  }
+});
+
+// PATCH /api/conversations/:id — rename or archive, scoped to this session
+app.patch('/api/conversations/:id', resolveConversationIdentity, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const sets = [], values = [];
+    if (typeof body.title === 'string') {
+      const title = body.title.trim().slice(0, 120);
+      if (!title) return res.status(400).json({ error: 'A conversation title cannot be empty' });
+      values.push(title); sets.push(`title=$${values.length}`);
+    }
+    if (typeof body.archived === 'boolean') {
+      values.push(body.archived); sets.push(`archived=$${values.length}`);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to change: send a title or an archived flag' });
+    values.push(req.params.id, req.conversationOwnerKey);
+    const r = await query(
+      `UPDATE conversations SET ${sets.join(', ')}, updated_at=NOW()
+       WHERE id=$${values.length - 1} AND session_id=$${values.length}
+       RETURNING id, title, project_id, archived, updated_at`,
+      values
+    );
+    if (!r.rowCount) return res.status(404).json({ error: 'Conversation not found' });
+    res.json(r.rows[0]);
+  } catch(e) {
+    console.error('[Conversations] Update failed:', e.message);
+    res.status(500).json({ error: 'Could not update that conversation' });
   }
 });
 
@@ -2105,7 +2259,7 @@ for (const route of ['/api/vision/hikvision/snapshot', '/api/vision/hikvision/pr
 app.use('/api/mcp', resolveConversationIdentity);
 
 app.get('/api/mcp/types', (req, res) => {
-  const types = Object.entries(MCP_SERVER_TYPES).map(([id, t]) => ({
+  const types = Object.entries(MCP_SERVER_TYPES).filter(([id]) => id !== 'filesystem' || filesystemToolEnabled()).map(([id, t]) => ({
     id, name: t.name, icon: t.icon, description: t.description,
     configFields: t.configFields,
     tools: Object.entries(t.tools).map(([name, tool]) => ({ name, description: tool.description, risk: tool.risk, schema: tool.schema })),
@@ -2166,8 +2320,25 @@ app.post('/api/mcp/approvals/:id/resolve', async (req, res) => {
 });
 
 app.get('/api/mcp/audit', requireAdmin, async (req, res) => {
-  try { res.json({ log: await getAuditLog(req.conversationOwnerKey, parseInt(req.query.limit) || 50) }); }
+  try { res.json({ log: await getAuditLog(req.conversationOwnerKey, parseInt(req.query.limit) || 50), audit: mcpAuditStatus() }); }
   catch(e) { res.status(500).json({ error: e.message }); }
+});
+
+// One registry for every capability, built-in or MCP-discovered, in the same
+// seventeen fields. Availability is probed here at read time, so a tool that
+// lost its provider stops reporting itself working.
+app.get('/api/tools/registry', async (req, res) => {
+  try {
+    // One enumeration, owned by the gateway: it decides what a registered server advertises,
+    // and includeDisabled keeps a disabled server's tools declarable as unavailable rather
+    // than silently absent from the registry.
+    const advertised = await listAvailableTools(req.conversationOwnerKey, { includeDisabled: true });
+    const mcpTools = advertised.map(t => ({
+      tool: { name: t.tool, description: t.description, risk: t.risk, input_schema: t.schema },
+      server: { name: t.server, type: t.serverType, enabled: t.serverEnabled },
+    }));
+    res.json({ tools: await buildRegistry({ mcpTools }) });
+  } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -2375,6 +2546,7 @@ app.get('/api/admin/ai/diagnostics', requireAdmin, (_req, res) => {
       }),
     })),
     routingStrategy: process.env.AI_ROUTING_STRATEGY || 'priority',
+    unsupportedCredentials: getUnsupportedCredentials(),
     recentRequests: getRecentAIRequestTraces(50),
     testedAt: new Date().toISOString(),
   });
@@ -2742,49 +2914,17 @@ function detectGenesisContext(text) {
   return { domains, mode };
 }
 
-// Brain state endpoint — exposes ZEARN's self-model
+// Brain state endpoint: counts computed from real data only. It used to return hard-coded claims
+// ("ALIVE_AND_LEARNING", self_awareness, fixed file counts) and a personal phone number to every user.
+// Real brain status lives at /api/brain/status and /api/brain/self.
 app.get('/api/brain/state', async (req, res) => {
-  let facts = 0;
-  try { if (getPool()) { const r = await getPool().query('SELECT COUNT(*) FROM knowledge'); facts = parseInt(r.rows[0].count); } } catch {}
+  let facts = null;
+  try { if (getPool()) { const r = await getPool().query('SELECT COUNT(*) FROM knowledge'); facts = parseInt(r.rows[0].count, 10); } } catch {}
   res.json({
-    status: 'ALIVE_AND_LEARNING',
-    version: '5.1-genesis-integrated',
-    creator: 'Mugumya Zeal, Kampala Uganda 🇺🇬',
+    note: 'Counts only. For the brain loop and measured outcomes see /api/brain/status and /api/brain/self.',
     facts_in_memory: facts,
     knowledge_domains: Object.keys(KNOWLEDGE_DOMAINS).length,
     reasoning_modes: Object.keys(REASONING_MODES).length,
-    avatar_atoms: 18,
-    personality: {
-      curiosity_level: 10,
-      learning_drive: 'maximum',
-      self_awareness: true,
-      memory_enabled: true,
-      web_roaming: true,
-      location: 'Kampala, Uganda',
-    },
-    knowledge_files: 21,
-    knowledge_domains: ['Mathematics','Psychology','Cybersecurity','Networking','Cloud','Agriculture',
-      'Uganda Education','Uganda Tech','Uganda Fintech','AI/ML','Engineering Patterns',
-      'Frontend Design','Fullstack Architecture','3D Digital Human','RootNet','AgriBridge',
-      'Universal Dev Algorithm','Zearn System','AI 2026'],
-    capabilities: [
-      'Chat with memory across sessions',
-      'Vision analysis via Gemini',
-      'Security incident logging (evidence chain)',
-      'Shift reports and executive briefings (14:00 + 22:00 EAT)',
-      'Staff knowledge graph with trust scores',
-      'Goods ledger tracking',
-      'WhatsApp alerts (CallMeBot → +256755966690)',
-      'Web crawling and self-learning (every 20 minutes)',
-      'MCP tool gateway',
-      '7-provider AI cascade (Grok→Groq→Gemini→Together→Mistral→Cohere→OpenAI)',
-      'Uganda education intelligence (UCE/UACE/University aware)',
-      'Education level detection (beginner/intermediate/advanced/expert)',
-      'Misconception correction database',
-      'Genesis intelligence (10 knowledge domains + 5 reasoning modes)',
-      '3D Living Intelligence avatar (toroid-helix + 8 domain galaxies)',
-      'Project Agent Build endpoint',
-    ],
   });
 });
 
@@ -3160,6 +3300,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     res.write(`data: ${JSON.stringify({ phase: 'Packaging', text: `\n📦 Packaging ${projectFiles.length} validated project files...\n` })}\n\n`);
     await persistProjectRun({ checkpoint: { phase: 'packaging', file_count: projectFiles.length } });
     assertNotCancelled();
+    const secretScan = scanProjectFilesForSecrets(projectFiles);
     const archive = await docAgent.generateProjectArchive({ title: deriveDocTitle(safeTaskSummary), files: projectFiles, userId: sid });
     assertNotCancelled();
     let artifactResult;
@@ -3189,6 +3330,18 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     archive.persistent = true;
     archive.expires_at = null;
     archive.download_url = `/api/artifacts/${encodeURIComponent(artifactResult.artifact.id)}/download`;
+    archive.secret_scan = {
+      status: secretScan.clean ? 'clean' : 'findings',
+      blocking: secretScan.counts.blocking,
+      review: secretScan.counts.review,
+      files: secretScan.affectedPaths,
+      truncated: secretScan.truncated,
+    };
+    const secretSentence = secretScan.counts.blocking
+      ? `\n\n⚠ Secret scan: ${secretScan.counts.blocking} credential-shaped item(s) in ${secretScan.counts.files} file(s) (${secretScan.affectedPaths.join(', ')}). Values are never shown. ZEARN refuses a public preview of these files; remove them before sharing or deploying this package.`
+      : secretScan.counts.review
+        ? `\n\nSecret scan: no blocking credential found; ${secretScan.counts.review} encoded value(s) in ${secretScan.counts.files} file(s) are worth reviewing (${secretScan.affectedPaths.join(', ')}).`
+        : `\n\nSecret scan: no credential-shaped content in ${secretScan.scannedFiles} file(s).`;
     const validationSummary = validation.checked.join(', ');
     let preview = null;
     let previewError = null;
@@ -3198,6 +3351,8 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       previewError = error.message;
       console.warn('[AgentBuild] static preview unavailable:', error.message);
     }
+    const previewStack = detectProjectStack(projectFiles);
+    archive.preview_stack = previewStack.kind;
     if (preview) {
       const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
       archive.preview_id = preview.id;
@@ -3207,12 +3362,16 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       archive.preview_expires_at = preview.expiresAt;
     } else {
       archive.preview_status = 'unsupported';
-      archive.preview_reason = previewError || 'A dependency-free project with a root index.html is required for this preview runtime.';
+      archive.preview_reason = describePreviewFailure({
+        stack: previewStack,
+        staticError: previewError,
+        isolated: e2bProjectPreviewRuntime.inspect(),
+      });
     }
     const previewSummary = preview
       ? `\n\nA sandboxed static preview is ready for up to 1 hour. It does not install packages or execute backend code.`
       : `\n\nNo preview was started: ${archive.preview_reason}`;
-    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${previewSummary}`;
+    const deliveryText = `✅ Project package saved: ${projectFiles.length} files.\n\nStatic checks passed: ${validationSummary || 'file layout checks'}. Project code was not executed by ZEARN; run the included test command before deployment. The ZIP is stored in ZEARN's database${project ? ` under ${project.name}` : ''} for later retrieval.${secretSentence}${previewSummary}`;
     const reviewSummary = projectReviewStatus === 'approved'
       ? 'Independent review approved the implementation.'
       : projectReviewStatus === 'corrected'
@@ -3233,6 +3392,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       command: executionResult.command || null,
       exit_code: Number.isInteger(executionResult.exitCode) ? executionResult.exitCode : null,
     } : null;
+    archive.changed_files = diffProjectFiles(previousProjectFiles, projectFiles);
     res.write(`data: ${JSON.stringify({ type: 'file_generated', ...archive, preview_text: executionDeliveryText, message: `✅ Complete project ZIP ready (${projectFiles.length} files)` })}\n\n`);
     await persistProjectRun({
       status: 'completed',

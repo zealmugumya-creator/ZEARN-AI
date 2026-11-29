@@ -112,6 +112,12 @@ function getGeminiKey(ignoreCooldown = false) {
   return null;
 }
 
+// xAI documents the credential as XAI_API_KEY. GROK_API_KEY is the older name
+// this deployment already used, so both are read and either one works alone.
+function getGrokKey() {
+  return e('GROK_API_KEY') || e('XAI_API_KEY') || null;
+}
+
 // ── CONTEXT-AWARE TEMPERATURE ─────────────────────────────────
 function getTemperature(userMessage, systemPrompt = '') {
   const m = (userMessage + systemPrompt).toLowerCase();
@@ -142,7 +148,7 @@ const SINGLE_PROVIDERS = [
     return openrouter(k, s, u, h, t, getConfiguredModel('openrouter', task), task, opts.sessionId, opts);
   } },
   { name: 'OpenAI',     key: () => e('OPENAI_API_KEY'),     fn: (k, s, u, h, t, opts = {}) => openai(k, s, u, h, t, opts) },
-  { name: 'Grok',       key: () => e('GROK_API_KEY'),       fn: (k, s, u, h, t, opts = {}) => grok(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime, opts) },
+  { name: 'Grok',       key: () => getGrokKey(),             fn: (k, s, u, h, t, opts = {}) => grok(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime, opts) },
   { name: 'Anthropic',  key: () => e('ANTHROPIC_API_KEY'),  fn: (k, s, u, h, t, opts = {}) => anthropic(k, s, u, h, t, opts.taskType || classifyTask(u), opts.image, opts.imageMime, opts) },
 ];
 
@@ -182,7 +188,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     const gem = firstGeminiKey();
     const orKey = e('OPENROUTER_API_KEY');
     const togKey = e('TOGETHER_API_KEY');
-    const grokKey = e('GROK_API_KEY');
+    const grokKey = getGrokKey();
     const anthropicKey = e('ANTHROPIC_API_KEY');
     const openaiKey = e('OPENAI_API_KEY');
 
@@ -462,9 +468,12 @@ export function getProviderStatus() {
     const requiredEnv = ({
       CompatibleLLM: ['CUSTOM_LLM_BASE_URL'], Together: ['TOGETHER_API_KEY'], Mistral: ['MISTRAL_API_KEY'],
       Cohere: ['COHERE_API_KEY'], OpenRouter: ['OPENROUTER_API_KEY'], OpenAI: ['OPENAI_API_KEY'],
-      Grok: ['GROK_API_KEY'], Anthropic: ['ANTHROPIC_API_KEY'],
+      Grok: ['GROK_API_KEY', 'XAI_API_KEY'], Anthropic: ['ANTHROPIC_API_KEY'],
     })[p.name];
-    rows.push({ id, name: p.name, configured: isConfigured, status: state(id, p.name, isConfigured), model: models[id], requiredEnv });
+    const hint = p.name === 'Grok'
+      ? { setupHint: 'xAI documents this credential as XAI_API_KEY; GROK_API_KEY is also accepted.' }
+      : {};
+    rows.push({ id, name: p.name, configured: isConfigured, status: state(id, p.name, isConfigured), model: models[id], requiredEnv, ...hint });
   }
   const visionConfigured = !!(e('CUSTOM_LLM_BASE_URL') && e('CUSTOM_LLM_MODEL_VISION'));
   rows.push({ id: 'custom_llm_vision', name: 'CompatibleLLM Vision', configured: visionConfigured, status: state('custom_llm_vision', 'CompatibleLLMVision', visionConfigured), model: e('CUSTOM_LLM_MODEL_VISION') || null, requiredEnv: ['CUSTOM_LLM_BASE_URL', 'CUSTOM_LLM_MODEL_VISION'] });
@@ -482,6 +491,24 @@ export function getProviderStatus() {
       lastTest,
     };
   });
+}
+
+// Credentials ZEARN detects but deliberately does not route chat to. Cursor's
+// public APIs cover team/admin, analytics, Bugbot and Cloud Agents; Cursor's
+// docs state they are not a standalone model-inference or chat-completions API.
+// Adding an adapter would mean inventing an endpoint, so this only reports.
+const UNSUPPORTED_CREDENTIALS = [
+  {
+    env: 'CURSOR_API_KEY',
+    name: 'Cursor',
+    reason: "Cursor's public APIs are team/admin, analytics, Bugbot and Cloud Agents APIs; Cursor documents that they are not a standalone model-inference or chat-completions API. ZEARN does not route chat to Cursor and does not invent an endpoint.",
+    docs: 'https://cursor.com/docs/api',
+  },
+];
+
+export function getUnsupportedCredentials() {
+  return UNSUPPORTED_CREDENTIALS.filter(item => Boolean(e(item.env)))
+    .map(({ env, name, reason, docs }) => ({ env, name, configured: true, usableForChat: false, reason, docs }));
 }
 
 function validateEndpoint(value, { production = process.env.NODE_ENV === 'production' } = {}) {

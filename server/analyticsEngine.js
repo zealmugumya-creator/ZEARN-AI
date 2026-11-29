@@ -19,7 +19,8 @@ import { getPool } from './db.js';
 const pool = getPool();
 
 export async function setupAnalyticsTables() {
-  await pool.query(`
+  try {
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS analytics_events (
       id BIGSERIAL PRIMARY KEY,
       session_id TEXT NOT NULL,
@@ -74,8 +75,12 @@ export async function setupAnalyticsTables() {
     CREATE INDEX IF NOT EXISTS idx_events_type ON analytics_events(event_type);
     CREATE INDEX IF NOT EXISTS idx_events_created ON analytics_events(created_at);
     CREATE INDEX IF NOT EXISTS idx_daily_date ON analytics_daily(date);
-  `).catch(e => console.error('[Analytics] Setup:', e.message));
-  console.log('✅ Analytics tables ready');
+  `);
+    console.log('✅ Analytics tables ready');
+  } catch (e) {
+    console.error('[Analytics] Table setup failed — analytics events are not being stored:', e.message);
+    throw e;
+  }
 }
 
 // ── Track event ───────────────────────────────────────────────

@@ -57,6 +57,28 @@ export async function extractProjectArchive(content) {
   return normalizeProjectFiles(files);
 }
 
+/**
+ * Compare two project file sets by path so the interface can mark what a build
+ * actually changed instead of implying it. A missing baseline is reported as such
+ * rather than counting every file as new.
+ */
+export function diffProjectFiles(previous, next) {
+  const pairs = (list) => (Array.isArray(list) ? list : [])
+    .filter((file) => file && typeof file.path === 'string' && typeof file.content === 'string')
+    .map((file) => [file.path, file.content]);
+  const before = new Map(pairs(previous));
+  const after = pairs(next);
+  if (!before.size) return { baseline: 'none', added: [], modified: [], removed: [] };
+  const afterPaths = new Set(after.map(([filePath]) => filePath));
+  const added = [], modified = [], removed = [];
+  for (const [filePath, content] of after) {
+    if (!before.has(filePath)) added.push(filePath);
+    else if (before.get(filePath) !== content) modified.push(filePath);
+  }
+  for (const filePath of before.keys()) if (!afterPaths.has(filePath)) removed.push(filePath);
+  return { baseline: before.size ? 'previous_archive' : 'none', added, modified, removed };
+}
+
 export function normalizeProjectPath(input) {
   if (typeof input !== 'string' || !input.trim() || input.length > 240 || input.includes('\0')) {
     throw new Error('Project file path is missing or too long');

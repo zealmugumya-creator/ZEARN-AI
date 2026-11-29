@@ -10,8 +10,8 @@
  * The version string is derived from server build inputs via fix.cjs.
  */
 
-// SW_VERSION is injected by fix.cjs from the build inputs — forces SW update on change
-const SW_VERSION = 'zearn-v4-__BUILD__';
+// SW_VERSION is injected by fix.cjs on every build — forces SW update
+const SW_VERSION = 'zearn-v5-__BUILD__';
 const CACHE_NAME = SW_VERSION;
 
 // ── Install: skip waiting immediately so new SW activates right away ──

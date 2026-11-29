@@ -6,7 +6,7 @@ import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
 import https from 'node:https';
 
-function isPublicIp(address) {
+export function isPublicIp(address) {
   const version = isIP(address);
   if (version === 4) {
     const octets = address.split('.').map(Number);

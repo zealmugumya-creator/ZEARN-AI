@@ -357,4 +357,4 @@ Content: ${content.slice(0, 6000)}`,
   });
 
   console.log('âœ… Patch routes registered: notebook/extract, notebook/teach, vision/ask, fetch-url, build/preview, files/create');
-}\n
+}

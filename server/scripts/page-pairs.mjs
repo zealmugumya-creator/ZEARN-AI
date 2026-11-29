@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 // Read-only report: which server/*.html pages differ from their client/ copy and need reconciliation.
 // Usage: npm run pages:check            (always exits 0)
 //        npm run pages:check -- --strict (exit 1 if any pair differs; for the owner, once pairs are reconciled)

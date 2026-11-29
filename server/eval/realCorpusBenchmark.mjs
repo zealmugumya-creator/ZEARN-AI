@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 // Opt-in end-to-end retrieval benchmark over the real knowledge/ files (not part of `npm test`).
 // Uses the same selectChatKnowledge() the chat route uses, so the numbers describe production behaviour.
 //   DATABASE_URL=postgres://... node eval/realCorpusBenchmark.mjs

@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractToolCalls, MAX_TOOL_CALLS_PER_REPLY } from '../mcpGateway.js';

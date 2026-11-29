@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getProviderOrder, getConfiguredModel, getPrimaryProvider, getOpenRouterPlugins, getOfficeGuidance, buildOfficeReviewPrompt } from '../taskRouter.js';
 import { analyzeIntent, parseEvaluationResult, buildOperationalAwareness, assembleContext } from '../contextEngine.js';
-import { addProjectAcceptanceReport, addProjectManifest, buildProjectAcceptanceReport, classifyProjectReview, extractAcceptanceCriteria, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
+import { addProjectAcceptanceReport, addProjectManifest, buildProjectAcceptanceReport, classifyProjectReview, diffProjectFiles, extractAcceptanceCriteria, parseProjectFiles, normalizeProjectPath, requireProjectModelResponse, validateProjectFiles } from '../projectBuilder.js';
 import { getClientIp, getConversationOwnerKey, normalizeUsername } from '../authUtils.js';
 import { buildCompatibleMessages, getSelectedModelForProvider, isCloudflareWorkersAI } from '../aiProviders.js';
 import { generate as generateDocument, generateProjectArchive, parsePresentationContent, removeFile as removeGeneratedFile } from '../docAgent.js';
@@ -93,7 +93,7 @@ test('provider credentials supported by the runtime are documented in the server
     'TOGETHER_API_KEY', 'COHERE_API_KEY',
     'GROQ_API_KEY_1', 'GROQ_API_KEY_2', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4',
     'GEMINI_API_KEY_1', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4',
-    'GEMINI_API_KEY_5', 'GEMINI_API_KEY_6', 'GEMINI_API_KEY_7',
+    'GEMINI_API_KEY_5', 'GEMINI_API_KEY_6', 'GEMINI_API_KEY_7', 'XAI_API_KEY',
   ]) assert.match(example, new RegExp(`^${key}=`, 'm'), `${key} should be documented`);
 });
 
@@ -182,6 +182,27 @@ test('a saved project ZIP can be safely reopened as the source context for its n
   } finally {
     if (archive) removeGeneratedFile(archive.filename, userId);
   }
+});
+
+test('diffProjectFiles marks only real differences and names a missing baseline', () => {
+  const withoutBaseline = diffProjectFiles([], [{ path: 'index.html', content: 'a' }, { path: 'src/app.js', content: 'b' }]);
+  assert.equal(withoutBaseline.baseline, 'none');
+  assert.deepEqual([withoutBaseline.added, withoutBaseline.modified, withoutBaseline.removed], [[], [], []]);
+
+  const changed = diffProjectFiles(
+    [{ path: 'index.html', content: 'a' }, { path: 'src/app.js', content: 'b' }, { path: 'old.css', content: 'c' }],
+    [{ path: 'index.html', content: 'a' }, { path: 'src/app.js', content: 'CHANGED' }, { path: 'new.js', content: 'd' }]
+  );
+  assert.equal(changed.baseline, 'previous_archive');
+  assert.deepEqual(changed.added, ['new.js']);
+  assert.deepEqual(changed.modified, ['src/app.js']);
+  assert.deepEqual(changed.removed, ['old.css']);
+
+  // An unchanged rebuild must not claim edits it did not make.
+  const same = diffProjectFiles([{ path: 'a.js', content: 'x' }], [{ path: 'a.js', content: 'x' }]);
+  assert.deepEqual([same.added, same.modified, same.removed], [[], [], []]);
+  assert.equal(diffProjectFiles(null, undefined).baseline, 'none');
+  assert.equal(diffProjectFiles('junk', 42).baseline, 'none');
 });
 
 test('only treats a reviewer response beginning with APPROVED as approved', () => {

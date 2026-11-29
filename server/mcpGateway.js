@@ -12,6 +12,10 @@
  */
 
 import { getPool } from './db.js';
+import { Pool } from 'pg';
+import { lookup as dnsLookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
+import { isPublicIp } from './urlSafety.js';
 import { protectConfig, revealConfig, hasPlaintextSecrets } from './secretBox.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
@@ -20,8 +24,20 @@ import { protectConfig, revealConfig, hasPlaintextSecrets } from './secretBox.js
 const pool = getPool();
 
 // ── Setup MCP tables ──────────────────────────────────────────
+// 'unknown' until a setup attempt resolves. index.js runs every setup through
+// Promise.allSettled and logs rejections, so this one has to reject too: a
+// swallowed DDL error left the ✅ below claiming a readiness the database never
+// granted, and every later audit write then died in an empty catch.
+const schemaState = { status: 'unknown', error: '' };
+const auditWriter = { attempted: 0, written: 0, failed: 0, lastError: '' };
+
+export function mcpAuditStatus() {
+  return { schema: { ...schemaState }, writer: { ...auditWriter } };
+}
+
 export async function setupMCPTables() {
-  await pool.query(`
+  try {
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS mcp_servers (
       id SERIAL PRIMARY KEY,
       session_id TEXT NOT NULL,
@@ -71,8 +87,16 @@ export async function setupMCPTables() {
     CREATE INDEX IF NOT EXISTS idx_mcp_servers_session ON mcp_servers(session_id);
     CREATE INDEX IF NOT EXISTS idx_mcp_audit_session ON mcp_audit_log(session_id);
     CREATE INDEX IF NOT EXISTS idx_mcp_pending_session ON mcp_pending_approvals(session_id, status);
-  `).catch(e => console.error('[MCP] Table setup:', e.message));
-  console.log('✅ MCP tables ready');
+  `);
+    schemaState.status = 'ready';
+    schemaState.error = '';
+    console.log('✅ MCP tables ready');
+  } catch (e) {
+    schemaState.status = 'failed';
+    schemaState.error = e.message;
+    console.error('[MCP] Table setup failed — MCP servers, permissions and the audit log are unusable until this clears:', e.message);
+    throw e;
+  }
 }
 
 // ── Built-in tool catalog ──────────────────────────────────────
@@ -124,12 +148,12 @@ export const MCP_SERVER_TYPES = {
     tools: {
       listFiles: {
         description: 'List files and folders in a directory',
-        risk: 'low',
+        risk: 'medium',
         schema: { path: 'string' },
       },
       readFile: {
         description: 'Read the contents of a file',
-        risk: 'low',
+        risk: 'medium',
         schema: { path: 'string' },
       },
       writeFile: {
@@ -144,7 +168,7 @@ export const MCP_SERVER_TYPES = {
       },
       searchFiles: {
         description: 'Search for files by name or content',
-        risk: 'low',
+        risk: 'medium',
         schema: { query: 'string', path: 'string (optional)' },
       },
     },
@@ -238,8 +262,21 @@ export const MCP_SERVER_TYPES = {
 };
 
 // ── Server management ────────────────────────────────────────
+/**
+ * The File System tool lets the account holder name any folder on THIS server as its root, and its read
+ * tools need no approval. On a hosted backend that reaches files the user must never see (including the
+ * process environment). It is therefore off unless the operator deliberately sets
+ * ZEARN_MCP_FILESYSTEM_ENABLED=true (for a private, single-user machine).
+ */
+export function filesystemToolEnabled(env = process.env) {
+  return String(env.ZEARN_MCP_FILESYSTEM_ENABLED || '').trim().toLowerCase() === 'true';
+}
+export const FILESYSTEM_DISABLED_MESSAGE =
+  'The File System tool is turned off on this server because it could reach files outside your workspace.';
+
 export async function registerServer(sessionId, name, type, config) {
   if (!MCP_SERVER_TYPES[type]) throw new Error(`Unknown server type: ${type}`);
+  if (type === 'filesystem' && !filesystemToolEnabled()) throw new Error(FILESYSTEM_DISABLED_MESSAGE);
 
   // Validate required config fields
   const required = MCP_SERVER_TYPES[type].configFields.filter(f => f.required);
@@ -363,17 +400,21 @@ export async function resolveApproval(sessionId, approvalId, approved) {
 }
 
 // ── Tool execution ────────────────────────────────────────────
-export async function listAvailableTools(sessionId) {
+// includeDisabled keeps a disabled server's tools visible: the registry has to be able to
+// say "declared but unavailable", which is impossible if they disappear from the list.
+export async function listAvailableTools(sessionId, { includeDisabled = false } = {}) {
   const servers = await listServers(sessionId);
   const tools = [];
-  for (const server of servers.filter(s => s.enabled)) {
+  for (const server of (includeDisabled ? servers : servers.filter(s => s.enabled))) {
     const typeInfo = MCP_SERVER_TYPES[server.type];
     if (!typeInfo) continue;
+    if (server.type === 'filesystem' && !filesystemToolEnabled()) continue;
     for (const [toolName, tool] of Object.entries(typeInfo.tools)) {
       tools.push({
         server: server.name,
         serverType: server.type,
         serverIcon: typeInfo.icon,
+        serverEnabled: Boolean(server.enabled),
         tool: toolName,
         description: tool.description,
         risk: tool.risk,
@@ -397,6 +438,11 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
   if (!server) {
     await logAudit(sessionId, serverName, toolName, input, 'error', 'Server not found', 'unknown');
     return { error: 'Server not found or disabled' };
+  }
+
+  if (server.type === 'filesystem' && !filesystemToolEnabled()) {
+    await logAudit(sessionId, serverName, toolName, input, 'denied', FILESYSTEM_DISABLED_MESSAGE, 'high');
+    return { error: FILESYSTEM_DISABLED_MESSAGE };
   }
 
   const typeInfo = MCP_SERVER_TYPES[server.type];
@@ -452,13 +498,22 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
 }
 
 async function logAudit(sessionId, serverName, toolName, input, status, outputSummary, riskLevel) {
+  auditWriter.attempted++;
   try {
     await pool.query(
       `INSERT INTO mcp_audit_log (session_id, server_name, tool_name, input, output_summary, status, risk_level)
        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [sessionId, serverName, toolName, JSON.stringify(input), outputSummary, status, riskLevel]
     );
-  } catch {}
+    auditWriter.written++;
+  } catch (e) {
+    // The tool already ran. A silent catch would leave an unrecorded action
+    // looking audited, so the loss is named in the log and counted for the
+    // Tools screen to read.
+    auditWriter.failed++;
+    auditWriter.lastError = e.message;
+    console.error(`[MCP] audit write FAILED for ${serverName}.${toolName} — this call left no record:`, e.message);
+  }
 }
 
 export async function getAuditLog(sessionId, limit = 50) {
@@ -472,36 +527,107 @@ export async function getAuditLog(sessionId, limit = 50) {
 // ── Server type executors ──────────────────────────────────────
 
 // PostgreSQL
-async function execPostgres(config, tool, input) {
-  const clientPool = new Pool({
-    connectionString: config.connectionString,
-    ssl: { rejectUnauthorized: false },
+/**
+ * Resolves a stored connection string to a connection target that is safe to use from this server:
+ * a postgres:// URL whose host resolves only to public addresses. We then connect to the resolved
+ * address (so the name cannot be re-resolved to a private one) and verify TLS against the real name.
+ */
+export async function resolvePostgresTarget(connectionString, lookupHost = dnsLookup) {
+  let url;
+  try { url = new URL(String(connectionString || '')); } catch { throw new Error('Invalid PostgreSQL connection string'); }
+  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') throw new Error('Connection string must start with postgresql://');
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Private or local database hosts are not allowed');
+  }
+  const addresses = isIP(host) ? [{ address: host }] : await lookupHost(host, { all: true, verbatim: true });
+  if (!addresses.length || addresses.some(({ address }) => !isPublicIp(address))) {
+    throw new Error('Private or reserved database addresses are not allowed');
+  }
+  return {
+    host: addresses[0].address,
+    servername: isIP(host) ? undefined : host,
+    port: url.port ? Number(url.port) : 5432,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database: decodeURIComponent(url.pathname.replace(/^\//, '')) || undefined,
+  };
+}
+
+/** Allows exactly one SQL statement (a trailing semicolon is fine). Understands quotes, comments and $$ strings. */
+export function assertSingleStatement(sql) {
+  const t = String(sql || '');
+  let i = 0; let sawEnd = false;
+  while (i < t.length) {
+    const c = t[i]; const n = t[i + 1];
+    if (c === "'" || c === '"') {
+      const q = c; i++;
+      while (i < t.length && !(t[i] === q && t[i + 1] !== q)) i += t[i] === q ? 2 : 1;
+      i++;
+    } else if (c === '-' && n === '-') { while (i < t.length && t[i] !== '\n') i++; }
+    else if (c === '/' && n === '*') { const e = t.indexOf('*/', i + 2); i = e < 0 ? t.length : e + 2; }
+    else if (c === '$') {
+      const m = /^\$[A-Za-z_]*\$/.exec(t.slice(i));
+      if (m) { const e = t.indexOf(m[0], i + m[0].length); i = e < 0 ? t.length : e + m[0].length; } else i++;
+    } else if (c === ';') { sawEnd = true; i++; }
+    else { if (sawEnd && !/\s/.test(c)) throw new Error('Only one SQL statement is allowed per call'); i++; }
+  }
+}
+
+export async function execPostgres(config, tool, input, deps = {}) {
+  const target = await resolvePostgresTarget(config.connectionString, deps.lookupHost);
+  const insecureTls = String(process.env.ZEARN_MCP_POSTGRES_ALLOW_UNVERIFIED_TLS || '').trim().toLowerCase() === 'true';
+  const makePool = deps.createPool || (c => new Pool(c));
+  const clientPool = makePool({
+    ...target,
+    ssl: { rejectUnauthorized: !insecureTls, servername: target.servername },
     max: 1,
+    connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+    idle_in_transaction_session_timeout: 15_000,
   });
+  const serverReadOnly = config.readOnly !== false;
+
+  // Every call runs in its own transaction; read-only servers get a transaction the database itself enforces.
+  async function run(sql, params, readOnly = true) {
+    const client = await clientPool.connect();
+    try {
+      await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
+      const r = await client.query(sql, params);
+      await client.query('COMMIT');
+      return r;
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch { /* connection already gone */ }
+      throw e;
+    } finally { client.release(); }
+  }
 
   try {
     if (tool === 'query' || tool === 'execute') {
       const sql = input.sql || '';
-      if (config.readOnly !== false && tool === 'execute') {
+      // `query` is auto-approved, so it is read-only even on a writable server; only `execute` may write.
+      const readOnly = tool === 'query' || serverReadOnly;
+      if (serverReadOnly && tool === 'execute') {
         throw new Error('This database is read-only. Cannot execute write operations.');
       }
-      if (config.readOnly !== false) {
+      assertSingleStatement(sql);
+      if (readOnly) {
         const trimmed = sql.trim().toUpperCase();
         if (!trimmed.startsWith('SELECT') && !trimmed.startsWith('WITH')) {
           throw new Error('Read-only mode: only SELECT/WITH queries allowed');
         }
       }
-      const r = await clientPool.query(sql, input.params || []);
+      const r = await run(sql, input.params || [], readOnly);
       return { rows: r.rows.slice(0, 100), rowCount: r.rowCount, fields: r.fields?.map(f => f.name) };
     }
     if (tool === 'listTables') {
-      const r = await clientPool.query(`
+      const r = await run(`
         SELECT table_name FROM information_schema.tables
-        WHERE table_schema='public' ORDER BY table_name`);
+        WHERE table_schema='public' ORDER BY table_name`, []);
       return { tables: r.rows.map(row => row.table_name) };
     }
     if (tool === 'describeTable') {
-      const r = await clientPool.query(`
+      const r = await run(`
         SELECT column_name, data_type, is_nullable, column_default
         FROM information_schema.columns
         WHERE table_schema='public' AND table_name=$1
@@ -515,21 +641,58 @@ async function execPostgres(config, tool, input) {
 }
 
 // File System (sandboxed to rootPath)
-async function execFilesystem(config, tool, input) {
+/**
+ * Folders the operator allows File System servers to use, from ZEARN_MCP_FILESYSTEM_ROOTS (separated by
+ * commas or the platform path delimiter). Empty means nothing is allowed, even when the tool is enabled.
+ */
+export function filesystemAllowedRoots(env = process.env) {
+  return String(env.ZEARN_MCP_FILESYSTEM_ROOTS || '')
+    .split(process.platform === 'win32' ? /[,;]/ : /[,:;]/)
+    .map(x => x.trim())
+    .filter(Boolean);
+}
+
+/** True when `child` is `parent` or inside it. Compares whole path segments, not string prefixes. */
+export function isInsidePath(parent, child, sep = '/') {
+  if (child === parent) return true;
+  return child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
+}
+
+export async function execFilesystem(config, tool, input) {
+  if (!filesystemToolEnabled()) throw new Error(FILESYSTEM_DISABLED_MESSAGE);
   const fs = await import('fs/promises');
   const path = await import('path');
-  const rootPath = path.resolve(config.rootPath);
 
-  function safePath(p) {
-    const resolved = path.resolve(rootPath, p || '.');
-    if (!resolved.startsWith(rootPath)) {
-      throw new Error('Path traversal denied — must stay within allowed root path');
+  const allowed = filesystemAllowedRoots();
+  if (!allowed.length) throw new Error('File System tool has no allowed folders configured on this server (ZEARN_MCP_FILESYSTEM_ROOTS).');
+  if (!config || typeof config.rootPath !== 'string' || !config.rootPath.trim()) throw new Error('File System server has no root path');
+
+  // Resolve symlinks for the allowed folders and for this server's root, then require the root to sit inside one.
+  const allowedReal = [];
+  for (const a of allowed) { try { allowedReal.push(await fs.realpath(path.resolve(a))); } catch { /* missing folder: ignore */ } }
+  let rootPath;
+  try { rootPath = await fs.realpath(path.resolve(config.rootPath)); }
+  catch { throw new Error('Root path does not exist'); }
+  if (!allowedReal.some(a => isInsidePath(a, rootPath, path.sep))) {
+    throw new Error('Root path is not inside a folder this server allows');
+  }
+
+  // Resolve the real location of a target (for new files, the real location of its folder) and keep it inside the root.
+  async function safePath(p, { mayNotExist = false } = {}) {
+    const lexical = path.resolve(rootPath, p || '.');
+    if (!isInsidePath(rootPath, lexical, path.sep)) throw new Error('Path traversal denied — must stay within allowed root path');
+    let real;
+    try { real = await fs.realpath(lexical); }
+    catch (e) {
+      if (!mayNotExist || e.code !== 'ENOENT') throw e;
+      real = path.join(await fs.realpath(path.dirname(lexical)), path.basename(lexical));
     }
-    return resolved;
+    if (!isInsidePath(rootPath, real, path.sep)) throw new Error('Path traversal denied — must stay within allowed root path');
+    return real;
   }
 
   if (tool === 'listFiles') {
-    const dir = safePath(input.path || '.');
+    const dir = await safePath(input.path || '.');
     const entries = await fs.readdir(dir, { withFileTypes: true });
     return {
       files: entries.map(e => ({
@@ -539,24 +702,24 @@ async function execFilesystem(config, tool, input) {
     };
   }
   if (tool === 'readFile') {
-    const file = safePath(input.path);
+    const file = await safePath(input.path);
     const content = await fs.readFile(file, 'utf8');
     return { content: content.slice(0, 50000), truncated: content.length > 50000 };
   }
   if (tool === 'writeFile') {
     if (config.allowWrite === false) throw new Error('Write access disabled for this server');
-    const file = safePath(input.path);
+    const file = await safePath(input.path, { mayNotExist: true });
     await fs.writeFile(file, input.content, 'utf8');
     return { success: true, path: input.path };
   }
   if (tool === 'deleteFile') {
     if (config.allowWrite === false) throw new Error('Write access disabled for this server');
-    const file = safePath(input.path);
+    const file = await safePath(input.path);
     await fs.unlink(file);
     return { success: true, path: input.path };
   }
   if (tool === 'searchFiles') {
-    const dir = safePath(input.path || '.');
+    const dir = await safePath(input.path || '.');
     const results = [];
     async function walk(d, depth = 0) {
       if (depth > 4 || results.length > 50) return;

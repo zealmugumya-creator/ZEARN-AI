@@ -8,6 +8,8 @@
 
 import { randomBytes } from 'node:crypto';
 import { validateProjectRuntimeFiles } from './e2bProjectRuntime.js';
+import { detectProjectStack } from './projectPreviewRouting.js';
+import { assertNoSecretsForHosting } from './projectSecretScan.js';
 
 const WORKSPACE = '/home/user/zearn-project';
 const PREVIEW_PORT = 4173;
@@ -46,7 +48,11 @@ function validateViteProject(files) {
   let manifest;
   try { manifest = JSON.parse(packageFile.content); } catch { throw new Error('Project package.json is not valid JSON.'); }
   const dependencies = { ...(manifest.dependencies || {}), ...(manifest.devDependencies || {}) };
-  if (!Object.hasOwn(dependencies, 'vite')) throw new Error('Interactive preview currently supports Vite projects only.');
+  if (!Object.hasOwn(dependencies, 'vite')) {
+    const stack = detectProjectStack(validated);
+    const detected = stack.kind === 'vite' ? 'a Vite-managed project' : stack.kind === 'unrecognized' ? 'a layout ZEARN could not identify' : stack.label;
+    throw new Error(`Interactive preview currently supports Vite projects only; ZEARN detected ${detected}${stack.evidence.length ? ` (${stack.evidence.slice(0, 2).join('; ')})` : ''}.`);
+  }
   if (!validated.some(file => file.path === 'index.html')) throw new Error('Vite preview requires a root index.html file.');
   return validated;
 }
@@ -101,6 +107,7 @@ export function createE2BProjectPreview({
     if (typeof ownerKey !== 'string' || !ownerKey.trim()) throw new Error('A verified project owner is required.');
     if (typeof projectId !== 'string' || !projectId.trim()) throw new Error('A saved project ID is required.');
     const projectFiles = validateViteProject(files);
+    assertNoSecretsForHosting(projectFiles);
     for (const [id, session] of sessions) {
       if (session.expiresAt <= Date.now()) await stopSession(session);
       else if (session.ownerKey === ownerKey && session.projectId === projectId) {

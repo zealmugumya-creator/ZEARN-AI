@@ -1,3 +1,7 @@
+/**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
 // Usage: npm run deploy   (from server/). Pushes the CURRENT feature branch after checks. Never pushes main.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { planDeploy, suspiciousFiles } from '../safeDeploy.js';

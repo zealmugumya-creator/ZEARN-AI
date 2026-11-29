@@ -76,9 +76,26 @@ test('preview is disabled by default and rejects non-Vite, unsafe, and invalid p
   const noDedicatedTemplate = createE2BProjectPreview({ env: { ...readyEnv, E2B_PROJECT_PREVIEW_TEMPLATE: '' }, loadSdk: fake.loadSdk });
   await assert.rejects(noDedicatedTemplate.start({ files: projectFiles, ownerKey: 'user:one', projectId: 'project-1' }), /separate reviewed, secret-free preview template/);
   await assert.rejects(runtime.start({ files: [{ path: 'index.html', content: '<h1>no package</h1>' }], ownerKey: 'user:one', projectId: 'project-1' }), /package.json and Vite/);
+  const nextFiles = [
+    { path: 'package.json', content: JSON.stringify({ dependencies: { next: '^15.0.0', react: '^19.0.0' }, scripts: { dev: 'next dev' } }) },
+    { path: 'app/page.jsx', content: 'export default function Page() { return null }' },
+  ];
+  await assert.rejects(runtime.start({ files: nextFiles, ownerKey: 'user:one', projectId: 'project-1' }), /detected a Next\.js application \(package\.json declares "next"\)/);
   await assert.rejects(runtime.start({ files: [...projectFiles, { path: '../escape', content: 'x' }], ownerKey: 'user:one', projectId: 'project-1' }), /unsafe file path/);
   await assert.rejects(runtime.start({ files: projectFiles, ownerKey: 'user:one', projectId: 'project-1', signal: AbortSignal.abort() }), /cancelled/);
   assert.equal(fake.calls.length, 0);
+});
+
+test('the isolated preview refuses to host a project whose files carry a credential', async () => {
+  clearE2BProjectPreviewsForTest();
+  const fake = fakeSdk();
+  const runtime = createE2BProjectPreview({ env: readyEnv, loadSdk: fake.loadSdk });
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dQw4w9WgXcQ4hZk2';
+  await assert.rejects(runtime.start({
+    files: [...projectFiles, { path: 'src/session.js', content: `export const session = "${jwt}";` }],
+    ownerKey: 'user:one', projectId: 'project-1',
+  }), /Secret scan refused public hosting for 1 file\(s\): src\/session\.js/);
+  assert.equal(fake.calls.length, 0, 'no provider call may happen for a refused project');
 });
 
 test('preview sessions are reused per project and respect the configured active concurrency limit', async () => {
