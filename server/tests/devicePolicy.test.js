@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EVENT_EFFECTS, TASK_KINDS, canTransition, computeActionHash, decide,
+  CAPABILITIES, EVENT_EFFECTS, TASK_KINDS, canTransition, computeActionHash, decide, decideSensorObservation,
   displayStatus, isDeviceOnline, isUuid, validateTaskRequest,
 } from '../devices/devicePolicy.js';
 import {
@@ -36,6 +36,25 @@ test('only an implicit level-1 kind skips the permission lookup', () => {
   assert.equal(decide({ permission: null, level: 1, implicit: true }).decision, 'allow');
   assert.equal(decide({ permission: null, level: 3, implicit: true }).decision, 'deny');
   assert.equal(decide({ permission: granted(2), level: 9 }).decision, 'deny');
+});
+
+test('sensor permission requires fresh per-session consent, visible local processing, and forbids media upload', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  const base = {
+    capability: 'camera.observe', permission: granted(1), sessionConsent: true,
+    activeIndicator: true, localProcessing: true, mediaUpload: false,
+    expiresAt: now + 30_000, now,
+  };
+  assert.ok(CAPABILITIES.includes('camera.observe'));
+  assert.ok(CAPABILITIES.includes('microphone.observe'));
+  assert.equal(decideSensorObservation(base).decision, 'allow');
+  assert.equal(decideSensorObservation({ ...base, sessionConsent: false }).reason, 'session_consent_required');
+  assert.equal(decideSensorObservation({ ...base, activeIndicator: false }).reason, 'visible_indicator_required');
+  assert.equal(decideSensorObservation({ ...base, localProcessing: false }).reason, 'local_processing_required');
+  assert.equal(decideSensorObservation({ ...base, mediaUpload: true }).reason, 'media_upload_forbidden');
+  assert.equal(decideSensorObservation({ ...base, expiresAt: now }).reason, 'session_consent_expired');
+  assert.equal(decideSensorObservation({ ...base, permission: null }).reason, 'capability_not_granted');
+  assert.equal(decideSensorObservation({ ...base, capability: 'screen.observe' }).reason, 'not_a_sensor_capability');
 });
 
 test('the server owns task risk: a shell command is level 3 and a ping is level 1', () => {

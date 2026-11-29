@@ -29,8 +29,10 @@ export const PLATFORMS = Object.freeze(['windows', 'android', 'browser', 'other'
 export const CAPABILITIES = Object.freeze([
   'files.read', 'files.write', 'terminal.run', 'process.monitor',
   'screen.observe', 'input.control', 'browser.operate', 'app.launch', 'notify',
-  'phone.read', 'phone.control',
+  'phone.read', 'phone.control', 'camera.observe', 'microphone.observe',
 ]);
+
+export const SENSOR_CAPABILITIES = Object.freeze(['camera.observe', 'microphone.observe']);
 
 /**
  * Task kinds the server will accept. `level` is authoritative.
@@ -97,6 +99,24 @@ export function decide({ permission, level, implicit = false }) {
   if (level === 3) return { decision: 'needs_approval', reason: 'high_impact_always_requires_approval' };
   if (level <= Number(permission.auto_max_level || 0)) return { decision: 'allow', reason: 'within_auto_level' };
   return { decision: 'needs_approval', reason: 'above_auto_level' };
+}
+
+/**
+ * A durable device grant alone never starts a sensor. Each capture session must
+ * also have fresh in-session consent, an active indicator, local processing,
+ * and no media upload. This helper only decides eligibility; it does not capture.
+ */
+export function decideSensorObservation({ capability, permission, sessionConsent = false,
+  activeIndicator = false, localProcessing = false, mediaUpload = false, expiresAt, now = Date.now() } = {}) {
+  if (!SENSOR_CAPABILITIES.includes(capability)) return { decision: 'deny', reason: 'not_a_sensor_capability' };
+  if (!permission || permission.enabled !== true) return { decision: 'deny', reason: 'capability_not_granted' };
+  if (sessionConsent !== true) return { decision: 'deny', reason: 'session_consent_required' };
+  if (activeIndicator !== true) return { decision: 'deny', reason: 'visible_indicator_required' };
+  if (localProcessing !== true) return { decision: 'deny', reason: 'local_processing_required' };
+  if (mediaUpload !== false) return { decision: 'deny', reason: 'media_upload_forbidden' };
+  const expiry = typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt);
+  if (!Number.isFinite(expiry) || expiry <= now) return { decision: 'deny', reason: 'session_consent_expired' };
+  return { decision: 'allow', reason: 'explicit_local_session' };
 }
 
 export function validateTaskRequest(kind, payload) {
