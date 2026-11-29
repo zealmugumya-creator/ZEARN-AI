@@ -18,6 +18,13 @@ const visionEnvKeys = [
   'OPENAI_API_KEY', 'OPENAI_MODEL_VISION', 'OPENROUTER_API_KEY', 'TOGETHER_API_KEY',
 ];
 
+async function closeMockServer(server) {
+  if (!server.listening) return;
+  await new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
+}
+
 async function withVisionEnv(overrides, run) {
   const previous = new Map(visionEnvKeys.map((key) => [key, process.env[key]]));
   for (const key of visionEnvKeys) delete process.env[key];
@@ -71,8 +78,7 @@ test('real vision router sends image bytes and MIME to a compatible multimodal m
       assert.equal(providerAttempts[0].imageIncludedInAdapterRequest, true);
     });
   } finally {
-    server.close();
-    await once(server, 'close');
+    await closeMockServer(server);
   }
 
   assert.equal(received.path, '/v1/chat/completions');
@@ -235,8 +241,7 @@ test('vision router skips a text-only refusal and continues to the next vision p
       assert.match(result.provider, /CompatibleLLM Vision/);
     });
   } finally {
-    server.close();
-    await once(server, 'close');
+    await closeMockServer(server);
   }
   for (const request of requests) {
     assert.deepEqual(request.messages.at(-1).content[1], {
@@ -273,8 +278,7 @@ test('a pinned vision provider test never passes through a different fallback', 
       assert.match(routed.response, /text-only response/i);
     });
   } finally {
-    server.close();
-    await once(server, 'close');
+    await closeMockServer(server);
   }
 });
 
@@ -304,8 +308,7 @@ test('a text-only refusal never becomes a claimed visual finding', async () => {
       assert.equal(result.description, undefined);
     });
   } finally {
-    server.close();
-    await once(server, 'close');
+    await closeMockServer(server);
   }
 });
 
@@ -334,8 +337,7 @@ test('vision failures expose safe actionable categories without echoing provider
       assert.doesNotMatch(routed.response, /secret-test-token|invalid api key/i);
     });
   } finally {
-    server.close();
-    await once(server, 'close');
+    await closeMockServer(server);
   }
 });
 
