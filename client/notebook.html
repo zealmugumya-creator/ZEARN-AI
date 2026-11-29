@@ -180,71 +180,71 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 <canvas id="bg"></canvas>
 <div id="app">
   <div id="topbar">
-    <a href="/" class="tb-logo">âš¡ ZEARN</a>
-    <span style="color:var(--text3)">â€º</span>
+    <a href="/" class="tb-logo">⚡ ZEARN</a>
+    <span style="color:var(--text3)">›</span>
     <span style="font-size:11px;color:var(--text2)">Notebook</span>
     <div class="tb-right">
       <span id="nb-user" style="font-size:11px;color:var(--text2)"></span>
-      <button class="tb-btn" onclick="showUpload()">ï¼‹ Add Source</button>
-      <button class="tb-btn primary" onclick="window.location.href='/'">â† Chat</button>
+      <button class="tb-btn" onclick="showUpload()">＋ Add Source</button>
+      <button class="tb-btn primary" onclick="window.location.href='/'">← Chat</button>
     </div>
   </div>
   <div id="body">
     <div id="sidebar">
-      <button class="new-nb-btn" onclick="newNotebook()">ï¼‹ New Notebook</button>
+      <button class="new-nb-btn" onclick="newNotebook()">＋ New Notebook</button>
       <div class="sb-section">Notebooks</div>
       <div id="nb-list"></div>
       <div class="sb-sources">
         <div class="sb-section" style="padding:6px 6px 4px">Sources <span id="src-count" style="color:var(--cyan)">0</span></div>
         <div id="src-list"></div>
-        <button class="new-nb-btn" style="margin:4px 0 0" onclick="showUpload()">ï¼‹ Add Source</button>
+        <button class="new-nb-btn" style="margin:4px 0 0" onclick="showUpload()">＋ Add Source</button>
       </div>
     </div>
     <div id="content">
       <div id="tabs">
-        <div class="tab on" data-t="chat" onclick="switchTab('chat')">ðŸ’¬ Chat</div>
-        <div class="tab" data-t="overview" onclick="switchTab('overview')">ðŸ  Overview</div>
-        <div class="tab" data-t="audio" onclick="switchTab('audio')">ðŸŽ™ Podcast</div>
-        <div class="tab" data-t="study" onclick="switchTab('study')">ðŸ“š Study Guide</div>
-        <div class="tab" data-t="mindmap" onclick="switchTab('mindmap')">ðŸ•¸ Mind Map</div>
-        <div class="tab" data-t="timeline" onclick="switchTab('timeline')">ðŸ“… Timeline</div>
-        <div class="tab" data-t="briefing" onclick="switchTab('briefing')">ðŸ“‹ Briefing</div>
-        <div class="tab" data-t="faq" onclick="switchTab('faq')">â“ FAQ</div>
+        <div class="tab on" data-t="chat" onclick="switchTab('chat')">💬 Chat</div>
+        <div class="tab" data-t="overview" onclick="switchTab('overview')">🏠 Overview</div>
+        <div class="tab" data-t="audio" onclick="switchTab('audio')">🎙 Podcast</div>
+        <div class="tab" data-t="study" onclick="switchTab('study')">📚 Study Guide</div>
+        <div class="tab" data-t="mindmap" onclick="switchTab('mindmap')">🕸 Mind Map</div>
+        <div class="tab" data-t="timeline" onclick="switchTab('timeline')">📅 Timeline</div>
+        <div class="tab" data-t="briefing" onclick="switchTab('briefing')">📋 Briefing</div>
+        <div class="tab" data-t="faq" onclick="switchTab('faq')">❓ FAQ</div>
       </div>
       <div id="panels">
         <div class="gen-overlay" id="gen-overlay">
           <div class="gen-spin"></div>
-          <div class="gen-text" id="gen-text">ZEARN IS THINKINGâ€¦</div>
+          <div class="gen-text" id="gen-text">ZEARN IS THINKING…</div>
         </div>
         <!-- CHAT -->
         <div class="panel on" id="panel-chat">
           <div class="chat-msgs" id="chat-msgs">
             <div class="cmsg ai">
               <div class="ai-av"></div>
-              <div class="cbubble">Hello! Upload your documents and I'll answer questions with exact citations. I only use what's in your sources. ðŸ“Ž</div>
+              <div class="cbubble">Hello! Upload your documents and I'll answer questions with exact citations. I only use what's in your sources. 📎</div>
             </div>
           </div>
           <div class="chat-inp-wrap">
-            <textarea class="chat-inp" id="chat-inp" rows="1" placeholder="Ask about your documentsâ€¦" onkeydown="chatKey(event)" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px'"></textarea>
-            <button class="chat-send" onclick="sendChat()">â†‘</button>
+            <textarea class="chat-inp" id="chat-inp" rows="1" placeholder="Ask about your documents…" onkeydown="chatKey(event)" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,90)+'px'"></textarea>
+            <button class="chat-send" onclick="sendChat()">↑</button>
           </div>
         </div>
         <!-- OVERVIEW -->
         <div class="panel" id="panel-overview">
           <div class="panel-body" id="overview-body">
-            <div class="empty-state"><div class="es-icon">ðŸ“‚</div><h3>No sources yet</h3><p>Upload documents to get started</p></div>
+            <div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents to get started</p></div>
           </div>
         </div>
         <!-- AUDIO -->
         <div class="panel" id="panel-audio">
           <div class="panel-body">
-            <h2 style="font-size:17px;margin-bottom:5px">ðŸŽ™ Audio Podcast</h2>
+            <h2 style="font-size:17px;margin-bottom:5px">🎙 Audio Podcast</h2>
             <p style="font-size:12px;color:var(--text2);margin-bottom:16px">ZEARN converts your documents into a podcast-style conversation</p>
             <div class="feature-grid">
-              <div class="feat-card" onclick="generateAudio('deep-dive')"><div class="fc-icon">ðŸŽ§</div><div class="fc-title">Deep Dive</div><div class="fc-desc">Full exploration of all topics</div><div class="fc-badge">POPULAR</div></div>
-              <div class="feat-card" onclick="generateAudio('summary')"><div class="fc-icon">âš¡</div><div class="fc-title">Quick Summary</div><div class="fc-desc">2-minute highlight reel</div></div>
-              <div class="feat-card" onclick="generateAudio('debate')"><div class="fc-icon">âš”</div><div class="fc-title">Debate</div><div class="fc-desc">Two hosts argue the topics</div></div>
-              <div class="feat-card" onclick="generateAudio('interview')"><div class="fc-icon">ðŸŽ¤</div><div class="fc-title">Interview</div><div class="fc-desc">Host interviews the document</div></div>
+              <div class="feat-card" onclick="generateAudio('deep-dive')"><div class="fc-icon">🎧</div><div class="fc-title">Deep Dive</div><div class="fc-desc">Full exploration of all topics</div><div class="fc-badge">POPULAR</div></div>
+              <div class="feat-card" onclick="generateAudio('summary')"><div class="fc-icon">⚡</div><div class="fc-title">Quick Summary</div><div class="fc-desc">2-minute highlight reel</div></div>
+              <div class="feat-card" onclick="generateAudio('debate')"><div class="fc-icon">⚔</div><div class="fc-title">Debate</div><div class="fc-desc">Two hosts argue the topics</div></div>
+              <div class="feat-card" onclick="generateAudio('interview')"><div class="fc-icon">🎤</div><div class="fc-title">Interview</div><div class="fc-desc">Host interviews the document</div></div>
             </div>
             <div id="audio-result"></div>
           </div>
@@ -252,15 +252,15 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <!-- STUDY GUIDE -->
         <div class="panel" id="panel-study">
           <div class="panel-body">
-            <h2 style="font-size:17px;margin-bottom:5px">ðŸ“š Study Guide</h2>
+            <h2 style="font-size:17px;margin-bottom:5px">📚 Study Guide</h2>
             <p style="font-size:12px;color:var(--text2);margin-bottom:16px">Auto-generate study materials from your documents</p>
             <div class="feature-grid">
-              <div class="feat-card" onclick="generateStudy('summary')"><div class="fc-icon">ðŸ“</div><div class="fc-title">Summary</div><div class="fc-desc">Key points overview</div></div>
-              <div class="feat-card" onclick="generateStudy('key-topics')"><div class="fc-icon">ðŸ”‘</div><div class="fc-title">Key Topics</div><div class="fc-desc">Most important concepts</div></div>
-              <div class="feat-card" onclick="generateStudy('glossary')"><div class="fc-icon">ðŸ“–</div><div class="fc-title">Glossary</div><div class="fc-desc">Terms and definitions</div></div>
-              <div class="feat-card" onclick="generateStudy('flashcards')"><div class="fc-icon">ðŸƒ</div><div class="fc-title">Flashcards</div><div class="fc-desc">Q&A for memorization</div><div class="fc-badge">NEW</div></div>
-              <div class="feat-card" onclick="generateStudy('quiz')"><div class="fc-icon">âœ</div><div class="fc-title">Practice Quiz</div><div class="fc-desc">Multiple choice questions</div></div>
-              <div class="feat-card" onclick="generateStudy('outline')"><div class="fc-icon">ðŸ“‹</div><div class="fc-title">Outline</div><div class="fc-desc">Hierarchical structure</div></div>
+              <div class="feat-card" onclick="generateStudy('summary')"><div class="fc-icon">📝</div><div class="fc-title">Summary</div><div class="fc-desc">Key points overview</div></div>
+              <div class="feat-card" onclick="generateStudy('key-topics')"><div class="fc-icon">🔑</div><div class="fc-title">Key Topics</div><div class="fc-desc">Most important concepts</div></div>
+              <div class="feat-card" onclick="generateStudy('glossary')"><div class="fc-icon">📖</div><div class="fc-title">Glossary</div><div class="fc-desc">Terms and definitions</div></div>
+              <div class="feat-card" onclick="generateStudy('flashcards')"><div class="fc-icon">🃏</div><div class="fc-title">Flashcards</div><div class="fc-desc">Q&A for memorization</div><div class="fc-badge">NEW</div></div>
+              <div class="feat-card" onclick="generateStudy('quiz')"><div class="fc-icon">✏️</div><div class="fc-title">Practice Quiz</div><div class="fc-desc">Multiple choice questions</div></div>
+              <div class="feat-card" onclick="generateStudy('outline')"><div class="fc-icon">📋</div><div class="fc-title">Outline</div><div class="fc-desc">Hierarchical structure</div></div>
             </div>
             <div id="study-result"></div>
           </div>
@@ -269,8 +269,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <div class="panel" id="panel-mindmap">
           <div class="panel-body">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
-              <div><h2 style="font-size:17px;margin-bottom:3px">ðŸ•¸ Mind Map</h2><p style="font-size:11px;color:var(--text2)">Visual map of concept connections</p></div>
-              <button class="tb-btn" onclick="generateMindMap()">âš¡ Generate</button>
+              <div><h2 style="font-size:17px;margin-bottom:3px">🕸 Mind Map</h2><p style="font-size:11px;color:var(--text2)">Visual map of concept connections</p></div>
+              <button class="tb-btn" onclick="generateMindMap()">⚡ Generate</button>
             </div>
             <canvas id="mindmap-canvas"></canvas>
             <div id="mindmap-legend" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--text2)"></div>
@@ -280,30 +280,30 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <div class="panel" id="panel-timeline">
           <div class="panel-body">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
-              <div><h2 style="font-size:17px;margin-bottom:3px">ðŸ“… Timeline</h2><p style="font-size:11px;color:var(--text2)">Dates and events from your documents</p></div>
-              <button class="tb-btn" onclick="generateTimeline()">âš¡ Generate</button>
+              <div><h2 style="font-size:17px;margin-bottom:3px">📅 Timeline</h2><p style="font-size:11px;color:var(--text2)">Dates and events from your documents</p></div>
+              <button class="tb-btn" onclick="generateTimeline()">⚡ Generate</button>
             </div>
-            <div id="timeline-result"><div class="empty-state"><div class="es-icon">ðŸ“…</div><h3>Generate a timeline</h3><p>Extracts dates and events from your documents</p></div></div>
+            <div id="timeline-result"><div class="empty-state"><div class="es-icon">📅</div><h3>Generate a timeline</h3><p>Extracts dates and events from your documents</p></div></div>
           </div>
         </div>
         <!-- BRIEFING -->
         <div class="panel" id="panel-briefing">
           <div class="panel-body">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
-              <div><h2 style="font-size:17px;margin-bottom:3px">ðŸ“‹ Briefing</h2><p style="font-size:11px;color:var(--text2)">Executive summary ready to share</p></div>
-              <div style="display:flex;gap:7px"><button class="tb-btn" onclick="generateBriefing()">âš¡ Generate</button><button class="tb-btn" onclick="copyBriefing()">âŽ˜ Copy</button></div>
+              <div><h2 style="font-size:17px;margin-bottom:3px">📋 Briefing</h2><p style="font-size:11px;color:var(--text2)">Executive summary ready to share</p></div>
+              <div style="display:flex;gap:7px"><button class="tb-btn" onclick="generateBriefing()">⚡ Generate</button><button class="tb-btn" onclick="copyBriefing()">⎘ Copy</button></div>
             </div>
-            <div id="briefing-result"><div class="empty-state"><div class="es-icon">ðŸ“‹</div><h3>Generate a briefing</h3><p>Professional summary of all sources</p></div></div>
+            <div id="briefing-result"><div class="empty-state"><div class="es-icon">📋</div><h3>Generate a briefing</h3><p>Professional summary of all sources</p></div></div>
           </div>
         </div>
         <!-- FAQ -->
         <div class="panel" id="panel-faq">
           <div class="panel-body">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
-              <div><h2 style="font-size:17px;margin-bottom:3px">â“ FAQ</h2><p style="font-size:11px;color:var(--text2)">Auto-generated questions and answers</p></div>
-              <button class="tb-btn" onclick="generateFAQ()">âš¡ Generate</button>
+              <div><h2 style="font-size:17px;margin-bottom:3px">❓ FAQ</h2><p style="font-size:11px;color:var(--text2)">Auto-generated questions and answers</p></div>
+              <button class="tb-btn" onclick="generateFAQ()">⚡ Generate</button>
             </div>
-            <div id="faq-result"><div class="empty-state"><div class="es-icon">â“</div><h3>Generate FAQs</h3><p>The most important Q&As from your content</p></div></div>
+            <div id="faq-result"><div class="empty-state"><div class="es-icon">❓</div><h3>Generate FAQs</h3><p>The most important Q&As from your content</p></div></div>
           </div>
         </div>
       </div>
@@ -315,13 +315,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 <div class="modal" id="upload-modal">
   <div class="modal-box">
     <div class="modal-title">
-      ï¼‹ ADD SOURCE
-      <span onclick="hideUpload()" style="cursor:pointer;color:var(--text2);font-size:18px">âœ•</span>
+      ＋ ADD SOURCE
+      <span onclick="hideUpload()" style="cursor:pointer;color:var(--text2);font-size:18px">✕</span>
     </div>
     <div style="display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="tb-btn" id="ut-file" onclick="setUploadType('file')" style="background:rgba(0,212,255,.1);color:var(--cyan)">ðŸ“„ File</button>
-      <button class="tb-btn" id="ut-text" onclick="setUploadType('text')">âœ Text</button>
-      <button class="tb-btn" id="ut-url" onclick="setUploadType('url')">ðŸ”— URL</button>
+      <button class="tb-btn" id="ut-file" onclick="setUploadType('file')" style="background:rgba(0,212,255,.1);color:var(--cyan)">📄 File</button>
+      <button class="tb-btn" id="ut-text" onclick="setUploadType('text')">✏️ Text</button>
+      <button class="tb-btn" id="ut-url" onclick="setUploadType('url')">🔗 URL</button>
     </div>
     <div id="ut-file-area">
       <div class="upload-zone" id="drop-zone"
@@ -329,7 +329,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         ondragover="event.preventDefault();this.classList.add('drag')"
         ondragleave="this.classList.remove('drag')"
         ondrop="onDrop(event)">
-        <div class="uz-icon">ðŸ“</div>
+        <div class="uz-icon">📁</div>
         <div class="uz-title">Drop files or click to browse</div>
         <div class="uz-sub">Supports PDF, Word, TXT, Markdown, CSV, JSON</div>
         <div class="uz-types">
@@ -342,7 +342,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
     <div id="ut-text-area" style="display:none">
       <input class="minput" id="text-name" placeholder="Source name (optional)"/>
-      <textarea class="minput" id="text-content" rows="5" placeholder="Paste your text hereâ€¦" style="height:130px;resize:none"></textarea>
+      <textarea class="minput" id="text-content" rows="5" placeholder="Paste your text here…" style="height:130px;resize:none"></textarea>
       <button class="tb-btn primary" style="width:100%;height:36px;border-radius:8px" onclick="addTextSource()">Add Text</button>
     </div>
     <div id="ut-url-area" style="display:none">
@@ -379,7 +379,7 @@ function H() {
   return h;
 }
 
-// â”€â”€ BG Canvas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── BG Canvas ──────────────────────────────────────────────────────────────
 (function(){
   const c = document.getElementById('bg'), ctx = c.getContext('2d');
   let pts = [];
@@ -388,14 +388,14 @@ function H() {
   init(); draw(); window.addEventListener('resize', init);
 })();
 
-// â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Init ───────────────────────────────────────────────────────────────────
 window.addEventListener('load', () => {
-  if (currentUser) document.getElementById('nb-user').textContent = 'ðŸ‘¤ ' + (currentUser.displayName || currentUser.username);
+  if (currentUser) document.getElementById('nb-user').textContent = '👤 ' + (currentUser.displayName || currentUser.username);
   if (notebooks.length === 0) createDefaultNotebook();
   else openNotebook(notebooks[0].id);
 });
 
-// â”€â”€ Notebooks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Notebooks ──────────────────────────────────────────────────────────────
 function createDefaultNotebook() {
   const nb = { id:'nb_'+Date.now(), title:'My Notebook', created:Date.now(), sources:[], color:'#00d4ff' };
   notebooks.unshift(nb);
@@ -433,21 +433,21 @@ function renderNotebooks() {
     </div>`).join('');
 }
 
-// â”€â”€ Sources â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Sources ────────────────────────────────────────────────────────────────
 function renderSources() {
   document.getElementById('src-count').textContent = sources.length;
   document.getElementById('src-list').innerHTML = sources.slice(0,6).map((s,i) =>
     `<div class="src-item">
       <div class="src-icon">${srcIcon(s.type)}</div>
       <div class="src-name">${esc(s.name)}</div>
-      <div class="src-del" onclick="removeSource(${i})">âœ•</div>
+      <div class="src-del" onclick="removeSource(${i})">✕</div>
     </div>`).join('');
   updateOverview();
 }
-function srcIcon(t){ return t==='pdf'?'ðŸ“„':t==='text'?'ðŸ“':t==='url'?'ðŸ”—':t==='youtube'?'â–¶':'ðŸ“Ž'; }
+function srcIcon(t){ return t==='pdf'?'📄':t==='text'?'📝':t==='url'?'🔗':t==='youtube'?'▶':'📎'; }
 function removeSource(i){ sources.splice(i,1); saveNotebooks(); renderSources(); }
 
-// â”€â”€ Upload â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Upload ─────────────────────────────────────────────────────────────────
 function showUpload(){ document.getElementById('upload-modal').classList.add('show'); }
 function hideUpload(){ document.getElementById('upload-modal').classList.remove('show'); document.getElementById('upload-status').textContent=''; }
 function setUploadType(t) {
@@ -523,7 +523,7 @@ function addTextSource() {
   saveNotebooks(); renderSources();
   document.getElementById('text-content').value = '';
   document.getElementById('text-name').value = '';
-  document.getElementById('upload-status').textContent = 'âœ… Added';
+  document.getElementById('upload-status').textContent = '✅ Added';
   setTimeout(hideUpload, 1000);
 }
 
@@ -531,7 +531,7 @@ async function addUrlSource() {
   const url = document.getElementById('url-inp').value.trim();
   if (!url) return;
   const st = document.getElementById('upload-status');
-  st.textContent = 'Fetching URLâ€¦';
+  st.textContent = 'Fetching URL…';
   let content = `URL: ${url}\n\n[Content from this URL will be analyzed in chat]`;
   try {
     const r = await fetch(API + '/api/fetch-url', {
@@ -543,24 +543,24 @@ async function addUrlSource() {
   } catch {}
   sources.push({ id:'s_'+Date.now(), name: url.replace(/https?:\/\//,'').slice(0,40), type:'url', content, url, added:Date.now() });
   saveNotebooks(); renderSources();
-  st.textContent = 'âœ… URL added';
+  st.textContent = '✅ URL added';
   setTimeout(hideUpload, 1000);
 }
 
-// â”€â”€ Build context from sources â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Build context from sources ─────────────────────────────────────────────
 function buildContext() {
   if (!sources.length) return '';
   return sources.map((s,i) => `[SOURCE ${i+1}: ${s.name}]\n${s.content.slice(0,12000)}`).join('\n\n---\n\n').slice(0,48000);
 }
 
-// â”€â”€ API call â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── API call ───────────────────────────────────────────────────────────────
 async function callZearn(userMsg) {
   if (!sources.length) {
     return 'Please add at least one source (document or URL) first, then ask your question. The notebook answers strictly from your sources.';
   }
 
   // Grounded endpoint: answers ONLY from the uploaded sources with [Source N]
-  // citations â€” no web search, no outside knowledge (unlike /api/chat).
+  // citations — no web search, no outside knowledge (unlike /api/chat).
   const res = await fetch(`${API}/api/notebook/ask`, {
     method: 'POST',
     headers: H(),
@@ -595,7 +595,7 @@ async function callZearn(userMsg) {
   return full || 'No response received. Please try again.';
 }
 
-// â”€â”€ Chat â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Chat ───────────────────────────────────────────────────────────────────
 function chatKey(e) { if (e.key==='Enter'&&!e.shiftKey) { e.preventDefault(); sendChat(); } }
 
 async function sendChat() {
@@ -617,7 +617,7 @@ async function sendChat() {
     document.getElementById(tid).querySelector('.cbubble').innerHTML = mdChat(reply);
     tw.scrollIntoView({ block:'end' });
   } catch(e) {
-    document.getElementById(tid).querySelector('.cbubble').textContent = 'âš  Error: ' + e.message;
+    document.getElementById(tid).querySelector('.cbubble').textContent = '⚠ Error: ' + e.message;
   }
 }
 
@@ -634,7 +634,7 @@ function mdChat(t) {
     .replace(/```(\w*)\n([\s\S]*?)```/g, (_,l,c) => `<pre><code>${esc(c.trim())}</code></pre>`)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[Source (\d+)\]/g, '<span class="citation">ðŸ“Ž Source $1</span>')
+    .replace(/\[Source (\d+)\]/g, '<span class="citation">📎 Source $1</span>')
     .replace(/^### (.+)$/gm, '<h4>$1</h4>')
     .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
     .replace(/(<li>.*<\/li>\n?)+/g, '<ul style="padding-left:16px;margin:5px 0">$&</ul>')
@@ -642,11 +642,11 @@ function mdChat(t) {
     .replace(/^/, '<p>').replace(/$/, '</p>');
 }
 
-// â”€â”€ Overview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Overview ───────────────────────────────────────────────────────────────
 function updateOverview() {
   const body = document.getElementById('overview-body');
   if (!sources.length) {
-    body.innerHTML = `<div class="empty-state"><div class="es-icon">ðŸ“‚</div><h3>No sources yet</h3><p>Upload documents to get started</p><button class="tb-btn primary" onclick="showUpload()" style="margin:14px auto 0;display:flex">ï¼‹ Add Source</button></div>`;
+    body.innerHTML = `<div class="empty-state"><div class="es-icon">📂</div><h3>No sources yet</h3><p>Upload documents to get started</p><button class="tb-btn primary" onclick="showUpload()" style="margin:14px auto 0;display:flex">＋ Add Source</button></div>`;
     return;
   }
   body.innerHTML = `
@@ -662,25 +662,25 @@ function updateOverview() {
         <div class="sc-icon">${srcIcon(s.type)}</div>
         <div class="sc-name">${esc(s.name)}</div>
         <div class="sc-meta">${s.type.toUpperCase()} Â· ${Math.ceil((s.content||'').length/1000)}K chars</div>
-        <div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">âœ•</div>
+        <div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">✕</div>
       </div>`).join('')}
     </div>
     <h3 style="font-size:11px;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px">Quick Actions</h3>
     <div class="feature-grid">
-      <div class="feat-card" onclick="switchTab('chat');document.getElementById('chat-inp').focus()"><div class="fc-icon">ðŸ’¬</div><div class="fc-title">Ask a Question</div><div class="fc-desc">Chat with your documents</div></div>
-      <div class="feat-card" onclick="switchTab('audio');generateAudio('deep-dive')"><div class="fc-icon">ðŸŽ™</div><div class="fc-title">Audio Podcast</div><div class="fc-desc">Listen to your docs</div></div>
-      <div class="feat-card" onclick="switchTab('study');generateStudy('summary')"><div class="fc-icon">ðŸ“š</div><div class="fc-title">Study Guide</div><div class="fc-desc">Summarize everything</div></div>
-      <div class="feat-card" onclick="switchTab('mindmap');generateMindMap()"><div class="fc-icon">ðŸ•¸</div><div class="fc-title">Mind Map</div><div class="fc-desc">Visualize connections</div></div>
-      <div class="feat-card" onclick="teachZearnAll()" style="border-color:rgba(0,255,195,.2)"><div class="fc-icon">ðŸ§ </div><div class="fc-title">Teach ZEARN All</div><div class="fc-desc">Add all to ZEARN's brain</div><div class="fc-badge">LEARN</div></div>
+      <div class="feat-card" onclick="switchTab('chat');document.getElementById('chat-inp').focus()"><div class="fc-icon">💬</div><div class="fc-title">Ask a Question</div><div class="fc-desc">Chat with your documents</div></div>
+      <div class="feat-card" onclick="switchTab('audio');generateAudio('deep-dive')"><div class="fc-icon">🎙</div><div class="fc-title">Audio Podcast</div><div class="fc-desc">Listen to your docs</div></div>
+      <div class="feat-card" onclick="switchTab('study');generateStudy('summary')"><div class="fc-icon">📚</div><div class="fc-title">Study Guide</div><div class="fc-desc">Summarize everything</div></div>
+      <div class="feat-card" onclick="switchTab('mindmap');generateMindMap()"><div class="fc-icon">🕸</div><div class="fc-title">Mind Map</div><div class="fc-desc">Visualize connections</div></div>
+      <div class="feat-card" onclick="teachZearnAll()" style="border-color:rgba(0,255,195,.2)"><div class="fc-icon">🧠</div><div class="fc-title">Teach ZEARN All</div><div class="fc-desc">Add all to ZEARN's brain</div><div class="fc-badge">LEARN</div></div>
     </div>`;
 }
 
-// â”€â”€ Generate helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Generate helper ────────────────────────────────────────────────────────
 async function generate(prompt) {
   if (!sources.length) { alert('Please upload at least one source first.'); showUpload(); return null; }
   const overlay = document.getElementById('gen-overlay');
   overlay.classList.add('show');
-  const msgs = ['READING SOURCESâ€¦','ANALYSINGâ€¦','BUILDING INSIGHTSâ€¦','ALMOST DONEâ€¦'];
+  const msgs = ['READING SOURCES…','ANALYSING…','BUILDING INSIGHTS…','ALMOST DONE…'];
   let mi = 0;
   document.getElementById('gen-text').textContent = msgs[0];
   const ticker = setInterval(() => { document.getElementById('gen-text').textContent = msgs[++mi % msgs.length]; }, 1800);
@@ -694,7 +694,7 @@ async function generate(prompt) {
   }
 }
 
-// â”€â”€ Audio â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Audio ──────────────────────────────────────────────────────────────────
 async function generateAudio(type) {
   const prompts = {
     'deep-dive': 'Create a podcast conversation between two hosts "Alex" and "Jordan" about the content in these documents. Engaging, educational. 600+ words. Format: Alex: ...\nJordan: ...',
@@ -708,10 +708,10 @@ async function generateAudio(type) {
   const lines = result.split('\n').filter(l => l.trim());
   document.getElementById('audio-result').innerHTML = `
     <div class="audio-player">
-      <div class="ap-title">ðŸŽ™ ${type==='deep-dive'?'DEEP DIVE':type==='summary'?'QUICK SUMMARY':type==='debate'?'DEBATE':'INTERVIEW'}</div>
+      <div class="ap-title">🎙 ${type==='deep-dive'?'DEEP DIVE':type==='summary'?'QUICK SUMMARY':type==='debate'?'DEBATE':'INTERVIEW'}</div>
       <div class="ap-wave">${Array(30).fill(0).map((_,i)=>`<div class="ap-bar" style="animation-delay:${i*.05}s"></div>`).join('')}</div>
       <div class="ap-controls">
-        <button class="ap-btn play-main" id="ap-play" onclick="toggleAudio()">â–¶</button>
+        <button class="ap-btn play-main" id="ap-play" onclick="toggleAudio()">▶</button>
         <div class="ap-info">
           <div class="ap-name">${type==='deep-dive'?'Deep Dive Podcast':type}</div>
           <div class="ap-sub" id="ap-sub">Press play to listen</div>
@@ -732,7 +732,7 @@ async function generateAudio(type) {
 function toggleAudio() {
   if (audioPlaying) {
     speechSynthesis.cancel(); audioPlaying = false;
-    document.getElementById('ap-play').textContent = 'â–¶';
+    document.getElementById('ap-play').textContent = '▶';
     document.querySelectorAll('.ap-bar').forEach(b => b.classList.remove('active'));
   } else {
     if (!audioText) return;
@@ -741,14 +741,14 @@ function toggleAudio() {
     const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
     if (voices.length) u.voice = voices[0];
     u.rate = parseFloat(document.getElementById('ap-speed')?.value || '.95');
-    u.onstart = () => { audioPlaying = true; document.getElementById('ap-play').textContent = 'â¸'; document.querySelectorAll('.ap-bar').forEach(b => b.classList.add('active')); };
-    u.onend = () => { audioPlaying = false; document.getElementById('ap-play').textContent = 'â–¶'; document.querySelectorAll('.ap-bar').forEach(b => b.classList.remove('active')); };
-    u.onboundary = e => { if (e.name==='word') document.getElementById('ap-sub').textContent = audioText.slice(e.charIndex, e.charIndex+50)+'â€¦'; };
+    u.onstart = () => { audioPlaying = true; document.getElementById('ap-play').textContent = '⏸'; document.querySelectorAll('.ap-bar').forEach(b => b.classList.add('active')); };
+    u.onend = () => { audioPlaying = false; document.getElementById('ap-play').textContent = '▶'; document.querySelectorAll('.ap-bar').forEach(b => b.classList.remove('active')); };
+    u.onboundary = e => { if (e.name==='word') document.getElementById('ap-sub').textContent = audioText.slice(e.charIndex, e.charIndex+50)+'…'; };
     speechSynthesis.speak(u);
   }
 }
 
-// â”€â”€ Study Guide â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Study Guide ────────────────────────────────────────────────────────────
 async function generateStudy(type) {
   const prompts = {
     'summary': 'Write a comprehensive summary of all documents. Use headers and bullet points.',
@@ -758,7 +758,7 @@ async function generateStudy(type) {
     'quiz': 'Create a 10-question multiple choice quiz. Format:\nQ1. [question]\nA) B) C) D)\nAnswer: X\n',
     'outline': 'Create a hierarchical outline using I. II. A. B. 1. 2. format.'
   };
-  const titles = { summary:'ðŸ“ Summary','key-topics':'ðŸ”‘ Key Topics', glossary:'ðŸ“– Glossary', flashcards:'ðŸƒ Flashcards', quiz:'âœ Practice Quiz', outline:'ðŸ“‹ Outline' };
+  const titles = { summary:'📝 Summary','key-topics':'🔑 Key Topics', glossary:'📖 Glossary', flashcards:'🃏 Flashcards', quiz:'✏️ Practice Quiz', outline:'📋 Outline' };
   const result = await generate(prompts[type]);
   if (!result) return;
   document.getElementById('study-result').innerHTML = `
@@ -766,17 +766,17 @@ async function generateStudy(type) {
       <h3>${titles[type]||type}</h3>
       <div class="result-content">${mdStudy(result)}</div>
       <div style="margin-top:12px;display:flex;gap:7px">
-        <button class="tb-btn" onclick="navigator.clipboard.writeText(${JSON.stringify(result)});this.textContent='âœ“ Copied';setTimeout(()=>this.textContent='âŽ˜ Copy',2000)">âŽ˜ Copy</button>
-        <button class="tb-btn" onclick="speak(${JSON.stringify(result.slice(0,2000))})">â–¶ Listen</button>
+        <button class="tb-btn" onclick="navigator.clipboard.writeText(${JSON.stringify(result)});this.textContent='✓ Copied';setTimeout(()=>this.textContent='⎘ Copy',2000)">⎘ Copy</button>
+        <button class="tb-btn" onclick="speak(${JSON.stringify(result.slice(0,2000))})">▶ Listen</button>
       </div>
     </div>`;
 }
 
-// â”€â”€ Mind Map â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Mind Map ───────────────────────────────────────────────────────────────
 async function generateMindMap() {
   if (!sources.length) { showUpload(); return; }
   const overlay = document.getElementById('gen-overlay');
-  document.getElementById('gen-text').textContent = 'MAPPING CONCEPTSâ€¦';
+  document.getElementById('gen-text').textContent = 'MAPPING CONCEPTS…';
   overlay.classList.add('show');
   try {
     const result = await callZearn('Extract the main topic and 5-8 key subtopics. Return ONLY valid JSON:\n{"center":"Main Topic","nodes":[{"label":"Subtopic","children":["detail a","detail b"]}]}');
@@ -825,14 +825,14 @@ function drawMindMap(data) {
       ctx.beginPath(); ctx.arc(chx,chy,16,0,Math.PI*2);
       ctx.fillStyle=col+'11'; ctx.fill(); ctx.strokeStyle=col+'44'; ctx.lineWidth=1; ctx.stroke();
       ctx.fillStyle=col+'cc'; ctx.font='9px Syne,sans-serif';
-      ctx.fillText((child||'').slice(0,12)+(child?.length>12?'â€¦':''),chx,chy);
+      ctx.fillText((child||'').slice(0,12)+(child?.length>12?'…':''),chx,chy);
     });
   });
   canvas.setAttribute('data-gen','1');
-  document.getElementById('mindmap-legend').innerHTML = nodes.map((n,i) => `<span style="color:${cols[i%cols.length]};display:flex;align-items:center;gap:4px">â— ${esc(n.label)}</span>`).join('');
+  document.getElementById('mindmap-legend').innerHTML = nodes.map((n,i) => `<span style="color:${cols[i%cols.length]};display:flex;align-items:center;gap:4px">● ${esc(n.label)}</span>`).join('');
 }
 
-// â”€â”€ Timeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Timeline ───────────────────────────────────────────────────────────────
 async function generateTimeline() {
   const result = await generate('Extract all dates, events, and chronological info. Return ONLY valid JSON array:\n[{"date":"2020","title":"Event","description":"What happened"}]');
   if (!result) return;
@@ -843,20 +843,20 @@ async function generateTimeline() {
       `<div class="tl-item"><div class="tl-date">${esc(e.date||'')}</div><div class="tl-title">${esc(e.title||'')}</div><div class="tl-desc">${esc(e.description||'')}</div></div>`
     ).join('')}</div>`;
   } catch {
-    document.getElementById('timeline-result').innerHTML = `<div class="result-box"><h3>ðŸ“… Timeline</h3><div class="result-content">${mdStudy(result)}</div></div>`;
+    document.getElementById('timeline-result').innerHTML = `<div class="result-box"><h3>📅 Timeline</h3><div class="result-content">${mdStudy(result)}</div></div>`;
   }
 }
 
-// â”€â”€ Briefing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Briefing ───────────────────────────────────────────────────────────────
 async function generateBriefing() {
   const result = await generate('Write a professional executive briefing covering all sources. Include: 1. Executive Summary, 2. Key Findings, 3. Important Details, 4. Recommendations, 5. Conclusion.');
   if (!result) return;
   window._briefingText = result;
-  document.getElementById('briefing-result').innerHTML = `<div class="result-box"><h3>ðŸ“‹ Executive Briefing</h3><div class="result-content">${mdStudy(result)}</div><div style="margin-top:12px;display:flex;gap:7px"><button class="tb-btn" onclick="copyBriefing()">âŽ˜ Copy</button><button class="tb-btn" onclick="speak(${JSON.stringify(result.slice(0,2000))})">â–¶ Listen</button></div></div>`;
+  document.getElementById('briefing-result').innerHTML = `<div class="result-box"><h3>📋 Executive Briefing</h3><div class="result-content">${mdStudy(result)}</div><div style="margin-top:12px;display:flex;gap:7px"><button class="tb-btn" onclick="copyBriefing()">⎘ Copy</button><button class="tb-btn" onclick="speak(${JSON.stringify(result.slice(0,2000))})">▶ Listen</button></div></div>`;
 }
 function copyBriefing(){ navigator.clipboard.writeText(window._briefingText||''); }
 
-// â”€â”€ FAQ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── FAQ ────────────────────────────────────────────────────────────────────
 async function generateFAQ() {
   const result = await generate('Generate 10 important FAQs from these documents.\n\nFormat:\nQ1. [Question]\nA: [Answer]\n\nQ2. [Question]\nA: [Answer]');
   if (!result) return;
@@ -864,15 +864,15 @@ async function generateFAQ() {
   document.getElementById('faq-result').innerHTML = `<div>${pairs.map(pair => {
     const [q,...ap] = pair.split(/A:\s*/);
     const a = ap.join('A: ');
-    return `<div class="sg-section"><div class="sg-header" onclick="toggleSg(this)"><div class="sg-title">â“ ${esc((q||'').trim())}</div><div class="sg-arrow">â–¼</div></div><div class="sg-body"><div class="sg-item">${mdStudy((a||'').trim())}</div></div></div>`;
+    return `<div class="sg-section"><div class="sg-header" onclick="toggleSg(this)"><div class="sg-title">❓ ${esc((q||'').trim())}</div><div class="sg-arrow">▼</div></div><div class="sg-body"><div class="sg-item">${mdStudy((a||'').trim())}</div></div></div>`;
   }).join('')}</div>`;
 }
 function toggleSg(h){ const b=h.nextElementSibling; const o=b.classList.toggle('open'); h.querySelector('.sg-arrow').style.transform=o?'rotate(180deg)':''; }
 
-// â”€â”€ Teach ZEARN â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Teach ZEARN ────────────────────────────────────────────────────────────
 async function teachZearnAll() {
   if (!sources.length) { alert('Upload sources first.'); return; }
-  addChatMsg('ai', `ðŸ§  Learning from all ${sources.length} sourcesâ€¦`);
+  addChatMsg('ai', `🧠 Learning from all ${sources.length} sources…`);
   let total = 0;
   for (const src of sources) {
     try {
@@ -885,12 +885,12 @@ async function teachZearnAll() {
     } catch {}
   }
   addChatMsg('ai', total
-    ? `âœ… Added **${total} facts** from ${sources.length} sources to ZEARN's permanent brain.`
+    ? `✅ Added **${total} facts** from ${sources.length} sources to ZEARN's permanent brain.`
     : 'This shared knowledge import needs an administrator token. Your notebook sources were not added to the shared knowledge base.');
   switchTab('chat');
 }
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ────────────────────────────────────────────────────────────────
 function mdStudy(t) {
   return t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/^#{1,3} (.+)$/gm,'<h4>$1</h4>')
