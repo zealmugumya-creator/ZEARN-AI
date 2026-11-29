@@ -49,6 +49,7 @@ import { getPool, query, healthCheck, closePool, withTransaction } from './db.js
 import { getReleaseRevision } from './releaseRevision.js';
 import { appendRunEvent, listRunEvents } from './runEventStore.js';
 import { ActionPolicyError, getGlobalActionPause, setGlobalActionPause } from './actionPolicy.js';
+import { buildSocialResponsePolicy } from './socialResponsePolicy.js';
 import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from './chatTurnStore.js';
 import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
@@ -1061,6 +1062,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       auto: '\n\n[MODE: AUTO] Match the response to the request: a quick question gets a short, direct answer (1–3 sentences, no padding); a request to build code or a document gets the complete artifact. Never inflate a simple answer.',
     };
     if (modeInstructions[effectiveMode]) addPromptBlock('mode', modeInstructions[effectiveMode]);
+    addPromptBlock('social_policy', buildSocialResponsePolicy({ message: trimmedMsg, mode: effectiveMode }));
     if (taskType === 'coding' && effectiveMode !== 'code') {
       addPromptBlock('mode', '[PROFESSIONAL ENGINEERING] Keep implementation proportional to the request: show only changed or directly relevant code for focused tasks, and use Project Builder for application-sized deliverables. Include safe input/error handling, concise setup or test instructions only when useful, and state assumptions and unverified points. Never call a partial snippet a complete project or claim code was run unless it was.');
     }

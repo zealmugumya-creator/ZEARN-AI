@@ -30,7 +30,7 @@ const files = [
 const swSrc = path.join(__dirname, 'sw.js');
 if (fs.existsSync(swSrc)) {
   let swText = fs.readFileSync(swSrc, 'utf8');
-  const buildInputs = ['sw.js', ...files.map(([src]) => src)];
+  const buildInputs = ['sw.js', ...files.map(([src]) => src), '../client/vision-face.js'];
   for (const file of ['../_headers', '../_redirects']) if (fs.existsSync(path.resolve(__dirname, file))) buildInputs.push(file);
   if (fs.existsSync(path.join(__dirname, 'icons'))) {
     for (const file of fs.readdirSync(path.join(__dirname, 'icons')).filter(name => name.endsWith('.png'))) buildInputs.push(`icons/${file}`);

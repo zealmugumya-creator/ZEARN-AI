@@ -141,6 +141,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <div class="mode-item" data-m="inventory" onclick="setMode('inventory')"><div class="mode-icon">📦</div><div><div class="mode-name">Inventory</div><div class="mode-desc">Stock tracking</div></div></div>
         <div class="mode-item" data-m="analysis" onclick="setMode('analysis')"><div class="mode-icon">🔬</div><div><div class="mode-name">Deep Analysis</div><div class="mode-desc">Analyse anything</div></div></div>
         <div class="mode-item" data-m="gesture" onclick="setMode('gesture')"><div class="mode-icon">🎛</div><div><div class="mode-name">Gesture Control</div><div class="mode-desc">Control with hands</div></div></div>
+        <div class="mode-item" data-m="face" onclick="setMode('face')"><div class="mode-icon">◉</div><div><div class="mode-name">Face Movement Signals</div><div class="mode-desc">Optional, local measurements</div></div></div>
       </div>
       <div class="sb-sec">Camera Source</div>
       <div class="src-grid">
@@ -165,6 +166,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
         <label style="display:block;margin-top:5px"><input id="gesture-cloud-consent" type="checkbox"/> I consent to sending one camera still for gesture-triggered ZEARN analysis</label>
         <div><button type="button" onclick="startGestureControl()">Start local tracking</button> <button type="button" class="danger" onclick="emergencyStopGesture()">Emergency stop</button></div>
         <small>Built-in labels: open palm, fist, thumbs-up, pointing-up and peace. MediaPipe Tasks Vision is Apache-2.0. Frames are processed locally; MediaPipe may send usage/performance metrics to Google. This page sends an image to ZEARN only after an explicit analysis request.</small>
+      </div>
+      <div class="gesture-panel" id="face-movement-panel">
+        <strong>Optional local facial movement measurements</strong>
+        <div id="face-movement-status" role="status" aria-live="polite">Stopped. Connect a camera, review the notice, then choose Start.</div>
+        <div id="face-movement-output" aria-live="polite">No measurements retained.</div>
+        <label style="display:block;margin-top:5px"><input id="face-movement-consent" type="checkbox"/> I explicitly allow this page to load the MediaPipe model and measure listed facial movements locally while running. The SDK/WASM and model download from Google services may report usage/performance metrics. Frames and measurements are not sent to ZEARN or saved.</label>
+        <div><button type="button" onclick="startFaceMovementSampling()">Start local sampling</button> <button type="button" class="danger" onclick="stopFaceMovementSampling()">Stop and clear</button></div>
+        <small>Single-face landmark model; no identity recognition, emotion labels, sensitive-attribute inference, screenshots, uploads, or memory. Measurements are temporary. Camera and model provider claims require separate validation before production use.</small>
       </div>
       <div class="stat-row">
         <div class="stat-box"><div class="stat-num" id="stat-scans">0</div><div class="stat-lbl">SCANS</div></div>
@@ -256,8 +265,8 @@ function getVisionSource() {
   return 'webcam';
 }
 
-const modeIntervals = { security:15000, learning:30000, code:10000, traffic:10000, inventory:20000, analysis:0, gesture:10000 };
-const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦', inventory:'📦', analysis:'🔬', gesture:'🎛' };
+const modeIntervals = { security:15000, learning:30000, code:10000, traffic:10000, inventory:20000, analysis:0, gesture:10000, face:0 };
+const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦', inventory:'📦', analysis:'🔬', gesture:'🎛', face:'◉' };
 
 // ── BG Canvas ──────────────────────────────────────────────────────────────
 (function(){
@@ -271,14 +280,18 @@ const modeIcons = { security:'🔒', learning:'🎓', code:'💻', traffic:'🚦
 function setMode(m) {
   closeVisionMenu();
   if (currentMode === 'gesture' && m !== 'gesture') window.setGestureMode?.(false);
+  if (currentMode === 'face' && m !== 'face') window.setFaceMovementMode?.(false);
   currentMode = m;
   document.querySelectorAll('.mode-item').forEach(el => el.classList.toggle('active', el.dataset.m === m));
   document.getElementById('mode-badge').textContent = `${modeIcons[m]||'👁'} ${m.toUpperCase()}`;
   document.getElementById('stat-mode').textContent = modeIcons[m]||'👁';
   document.getElementById('gesture-panel').classList.toggle('active', m === 'gesture');
+  document.getElementById('face-movement-panel').classList.toggle('active', m === 'face');
   if (m === 'gesture') {
     if (isAutoScanning) stopAutoScan();
     window.setGestureMode?.(true);
+  } else if (m === 'face') {
+    if (isAutoScanning) stopAutoScan();
   } else if (isAutoScanning) { stopAutoScan(); startAutoScan(); }
 }
 
@@ -384,6 +397,7 @@ async function showStream(mediaStream, label) {
 
 function stopCamera() {
   window.stopGestureControl?.();
+  window.stopFaceMovementSampling?.();
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   captureSource = 'none';
   video.srcObject = null;
@@ -846,6 +860,7 @@ loadVisionStats();
 visionConversationRestore = loadSavedVisionConversation();
 </script>
 <script type="module" src="./vision-page.js"></script>
+<script type="module" src="./vision-face.js"></script>
 <script type="module" src="./vision-ocr.js"></script>
 </body>
 </html>

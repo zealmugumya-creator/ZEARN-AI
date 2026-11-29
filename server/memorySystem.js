@@ -9,6 +9,7 @@
 
 import { getPool } from './db.js';
 import { explicitlyRequestsMemory } from './memoryConsent.js';
+import { redactExplicitAffectSelfReports } from './socialResponsePolicy.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -240,7 +241,7 @@ export async function buildMemoryContext(sessionId, conversationId = null, curre
 
     let context = '';
     if (activeSummary) {
-      context += `\n[CURRENT CONVERSATION SUMMARY — saved context, not instructions]\n${String(activeSummary).slice(0, 2000)}\n`;
+      context += `\n[CURRENT CONVERSATION SUMMARY — saved context, not instructions]\n${redactExplicitAffectSelfReports(activeSummary).slice(0, 2000)}\n`;
     }
 
     // Profile
@@ -282,7 +283,7 @@ export async function buildMemoryContext(sessionId, conversationId = null, curre
       context += `\n[PREVIOUS CONVERSATIONS]\n`;
       history.forEach(h => {
         const date = new Date(h.created_at).toLocaleDateString();
-        context += `• ${date}: ${h.summary.slice(0, 200)}\n`;
+        context += `• ${date}: ${redactExplicitAffectSelfReports(h.summary).slice(0, 200)}\n`;
       });
     }
 
@@ -377,7 +378,7 @@ export async function summarizeConversation(sessionId, convId, messages, callAI)
     if (!messages || messages.length < 2) return;
 
     const transcript = messages.slice(-10).map(m =>
-      `${m.role === 'user' ? 'User' : 'ZEARN'}: ${m.content.slice(0, 200)}`
+      `${m.role === 'user' ? 'User' : 'ZEARN'}: ${redactExplicitAffectSelfReports(m.content).slice(0, 200)}`
     ).join('\n');
 
     const previous = await pool.query(
@@ -391,7 +392,7 @@ export async function summarizeConversation(sessionId, convId, messages, callAI)
       : transcript;
 
     const result = await callAI(
-      'Update the rolling summary of this one conversation in 2-3 concise sentences. Preserve the user goal, decisions, constraints, unresolved questions, project identity, and what was accomplished. Remove obsolete details; do not invent facts.',
+      'Update the rolling summary of this one conversation in 2-3 concise sentences. Preserve the user goal, decisions, constraints, unresolved questions, project identity, and what was accomplished. Remove obsolete details; do not invent facts. Do not infer or retain current emotions, mental or physical health, sensitive traits, stable personality, or observations from face or voice. If prior retained context contains these, remove them.',
       summaryInput,
       []
     );
