@@ -9,6 +9,9 @@
  */
 
 import { BRAIN_LIMITS } from './brainState.js';
+import { randomUUID } from 'node:crypto';
+import { appendRunEvent } from './runEventStore.js';
+import { ActionPolicyError, assertActionAllowed } from './actionPolicy.js';
 import { buildExpertRoster } from './neuralRouter.js';
 import { ENCODER_DIM, ENCODER_NAME } from './neuralEncoder.js';
 import { GATE_VERSION } from './neuralGate.js';
@@ -112,6 +115,13 @@ export function registerBrainRoutes(app, {
       });
     }
     activeRuns += 1;
+    try {
+      await assertActionAllowed(query, 'sandbox');
+    } catch (error) {
+      activeRuns -= 1;
+      const status = error instanceof ActionPolicyError ? error.status : 503;
+      return res.status(status).json({ error: error.message || 'ZEARN sandbox actions are unavailable.' });
+    }
     let brain;
     try {
       brain = await createBrain({ ownerKey: req.conversationOwnerKey, projectId });
@@ -121,6 +131,19 @@ export function registerBrainRoutes(app, {
       return res.status(503).json({ error: `The brain could not start: ${String(error?.message || error).slice(0, 300)}` });
     }
 
+    const taskId = randomUUID();
+    try {
+      await appendRunEvent({
+        query, taskId, ownerKey: req.conversationOwnerKey, scopeType: 'brain', scopeId: req.conversationOwnerKey,
+        type: 'run.started', actor: 'brain', status: 'running',
+        metadata: { surface: 'brain', provider: typeof req.body?.provider === 'string' ? req.body.provider : 'auto' },
+      });
+    } catch (error) {
+      activeRuns -= 1;
+      logger.error('[Brain] run event could not be recorded; sandbox was not started:', error.message);
+      return res.status(503).json({ error: 'ZEARN could not create a secure run record. Please retry after the service is restored.' });
+    }
+
     const controller = new AbortController();
     req.on('close', () => controller.abort());
     res.setHeader('Content-Type', 'text/event-stream');
@@ -128,8 +151,10 @@ export function registerBrainRoutes(app, {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
+    res.write(`data: ${JSON.stringify({ type: 'run_record', taskId })}\n\n`);
     const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(': hb\n\n'); }, 15000);
 
+    let runStatus = 'running';
     try {
       for await (const event of brain.run({
         goal: goal.goal,
@@ -139,13 +164,28 @@ export function registerBrainRoutes(app, {
         signal: controller.signal,
       })) {
         if (res.writableEnded) break;
+        if (event?.type === 'summary') {
+          runStatus = event.summary?.status === 'completed' ? 'succeeded'
+            : event.summary?.status === 'cancelled' ? 'cancelled' : 'failed';
+        } else if (event?.type === 'error') {
+          runStatus = 'failed';
+        }
         res.write(`data: ${JSON.stringify(event)}\n\n`);
       }
+      if (runStatus === 'running') runStatus = controller.signal.aborted ? 'cancelled' : 'failed';
     } catch (error) {
+      runStatus = controller.signal.aborted ? 'cancelled' : 'failed';
       const reason = String(error?.message || error).slice(0, 500);
       logger.warn('[Brain] run stream failed:', reason);
       if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'error', reason })}\n\n`);
     } finally {
+      const eventStatus = runStatus === 'succeeded' ? 'succeeded' : runStatus;
+      const eventType = runStatus === 'succeeded' ? 'run.completed' : runStatus === 'cancelled' ? 'run.cancelled' : 'run.failed';
+      await appendRunEvent({
+        query, taskId, ownerKey: req.conversationOwnerKey, scopeType: 'brain', scopeId: req.conversationOwnerKey,
+        type: eventType, actor: 'brain', status: eventStatus,
+        metadata: { surface: 'brain', reasonCode: runStatus === 'failed' ? 'execution_failed' : undefined },
+      }).catch(error => logger.error('[Brain] terminal run event write failed:', error.message));
       clearInterval(heartbeat);
       activeRuns -= 1;
       if (!res.writableEnded) res.end();

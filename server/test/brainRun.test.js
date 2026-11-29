@@ -216,7 +216,9 @@ test('brain routes are identity-protected, honest about learning, and stream rea
   const identity = (req, _res, next) => { req.conversationOwnerKey = 'owner-1'; next?.(); };
   const created = [];
   registerBrainRoutes(app, {
-    query: async () => ({ rows: [], rowCount: 0 }),
+    query: async sql => sql.includes('zearn_action_policy')
+      ? ({ rows: [{ actions_paused: false }], rowCount: 1 })
+      : ({ rows: [], rowCount: 0 }),
     resolveIdentity: identity,
     env: { ...EXEC_ENV },
     runtime: createBrainRuntime({ env: EXEC_ENV, adapters: { e2b: { run: async () => ({ exitCode: 0, output: '# pass 1' }) } }, logger: silent }),
@@ -281,7 +283,9 @@ test('the self report measures real verdicts and a second run is refused past th
   let release;
   const held = new Promise(resolve => { release = resolve; });
   registerBrainRoutes(app, {
-    query: async () => ({ rows: [], rowCount: 0 }),
+    query: async sql => sql.includes('zearn_action_policy')
+      ? ({ rows: [{ actions_paused: false }], rowCount: 1 })
+      : ({ rows: [], rowCount: 0 }),
     resolveIdentity: identity,
     env: { ...EXEC_ENV },
     selfKnowledge: ledger,

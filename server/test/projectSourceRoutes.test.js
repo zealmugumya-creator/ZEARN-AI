@@ -15,7 +15,7 @@ function makeRoute(overrides = {}) {
   };
   registerProjectSourceRoute(app, {
     resolveIdentity,
-    query: () => {},
+    query: async () => ({ rows: [{ actions_paused: false }], rowCount: 1 }),
     getProject: async () => ({ id: 'project-1', name: 'Private app' }),
     listArtifacts: async () => [
       { id: 'archive-2', project_id: 'project-1', format: 'zip' },
@@ -89,6 +89,19 @@ test('interactive preview is created from the owner-scoped saved project ZIP, ne
   });
 });
 
+test('the shared action pause blocks interactive preview before invoking the sandbox', async () => {
+  let called = false;
+  const { previewRoute } = makeRoute({
+    query: async () => ({ rows: [{ actions_paused: true }] }),
+    previewRuntime: { async start() { called = true; } },
+  });
+  const res = response();
+  await previewRoute.handler({ conversationOwnerKey: 'user:owner-a', params: { projectId: 'project-1' } }, res);
+  assert.equal(res.code, 423);
+  assert.match(res.body.error, /paused/);
+  assert.equal(called, false);
+});
+
 test('interactive preview hides another owner project and fails clearly if preview runtime is not configured', async () => {
   let called = false;
   const { previewRoute: denied } = makeRoute({
@@ -113,6 +126,7 @@ test('software test measurement requires explicit execution opt-in and uses only
   const { simulationCheckRoute, resolveIdentity } = makeRoute({
     runChecks: async request => { input = request; return { status: 'passed', provider: 'e2b', command: 'npm test', exitCode: 0, output: 'password=secret-value' }; },
     query: async (sql, values) => {
+      if (sql.includes('zearn_action_policy')) return { rows: [{ actions_paused: false }], rowCount: 1 };
       if (sql.includes('INSERT INTO zearn_simulation_measurements')) {
         persistedResult = JSON.parse(values[5]);
         return { rowCount: 1, rows: [result] };

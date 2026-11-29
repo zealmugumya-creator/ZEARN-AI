@@ -6,6 +6,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { redactProjectRunText } from './projectRunStore.js';
+import { ActionPolicyError, assertActionAllowed } from './actionPolicy.js';
 
 export function registerProjectSourceRoute(app, {
   resolveIdentity, query, getProject, listArtifacts, getArtifact, extractProjectArchive, previewRuntime,
@@ -41,6 +42,7 @@ export function registerProjectSourceRoute(app, {
       return res.status(503).json({ error: 'Isolated interactive project preview is not configured.' });
     }
     try {
+      await assertActionAllowed(query, 'sandbox');
       const source = await loadOwnerProjectSource({ query, ownerKey, projectId, getProject, listArtifacts, getArtifact, extractProjectArchive });
       if (!source) return res.status(404).json({ error: 'Project source archive not found.' });
       const preview = await previewRuntime.start({ files: source.files, ownerKey, projectId, signal: req.signal });
@@ -55,7 +57,8 @@ export function registerProjectSourceRoute(app, {
     } catch (error) {
       console.warn('[ProjectPreview] isolated preview start failed:', String(error?.message || 'unknown').slice(0, 240));
       const message = String(error?.message || 'Interactive preview could not start.').slice(0, 500);
-      const status = /disabled|not configured|must be enabled|budget|concurrency limit|capacity/i.test(message) ? 503 : 422;
+      const status = error instanceof ActionPolicyError ? error.status
+        : /disabled|not configured|must be enabled|budget|concurrency limit|capacity/i.test(message) ? 503 : 422;
       return res.status(status).json({ error: message });
     }
   });
@@ -75,7 +78,7 @@ export function registerProjectSourceRoute(app, {
       const started = performance.now();
       const checked = await runChecks({
         requested: true, files: source.files, requestedProvider: req.body.provider || 'auto',
-        requirements: { os: 'linux', dataPolicy: 'standard' }, env, adapters, signal: controller.signal,
+        requirements: { os: 'linux', dataPolicy: 'standard' }, env, adapters, signal: controller.signal, query,
       });
       const durationMs = Math.max(0, Math.round(performance.now() - started));
       const outputExcerpt = redactProjectRunText(checked.output || checked.reason || '').slice(0, 2000);

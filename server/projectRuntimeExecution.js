@@ -7,6 +7,7 @@
  */
 
 import { selectProjectRuntime } from './projectRuntimeSelector.js';
+import { assertActionAllowed } from './actionPolicy.js';
 
 function chooseCheck(files) {
   const packageFile = files.find(file => file.path === 'package.json');
@@ -27,7 +28,7 @@ function chooseCheck(files) {
 
 export async function runRequestedProjectChecks({
   requested = false, files, requestedProvider = 'auto', requirements = {},
-  env = process.env, adapters = {}, signal,
+  env = process.env, adapters = {}, signal, query,
 } = {}) {
   if (requested !== true) return { status: 'not-requested', provider: null, reason: 'Checks were not requested.' };
   if (!Array.isArray(files) || files.length === 0) {
@@ -44,6 +45,12 @@ export async function runRequestedProjectChecks({
       status: 'blocked', provider: selection.provider,
       reason: `The ${selection.provider} runtime is configured but has no ZEARN execution adapter yet.`,
     };
+  }
+
+  try {
+    await assertActionAllowed(query, 'sandbox');
+  } catch (error) {
+    return { status: 'blocked', provider: selection.provider, reason: error.message || 'ZEARN sandbox actions are unavailable.' };
   }
 
   try {

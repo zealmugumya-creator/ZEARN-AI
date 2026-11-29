@@ -47,6 +47,8 @@ import { randomUUID } from 'node:crypto';
 // ── Core DB & Storage ─────────────────────────────────────────
 import { getPool, query, healthCheck, closePool, withTransaction } from './db.js';
 import { getReleaseRevision } from './releaseRevision.js';
+import { appendRunEvent, listRunEvents } from './runEventStore.js';
+import { ActionPolicyError, getGlobalActionPause, setGlobalActionPause } from './actionPolicy.js';
 import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValidChatRequestId, loadConversationSnapshot } from './chatTurnStore.js';
 import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
@@ -853,6 +855,16 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       return res.end();
     }
     histSlice = claim.history;
+    try {
+      await appendRunEvent({
+        query, taskId: requestId, ownerKey: sid, scopeType: 'conversation', scopeId: conversationId,
+        type: 'run.started', actor: 'executive', status: 'running', metadata: { surface: 'chat' },
+      });
+    } catch (eventError) {
+      console.error('[RunEvents] chat start could not be recorded; request stopped:', eventError.message);
+      await failChatTurn({ query, conversationId, sessionId: sid, requestId }).catch(() => {});
+      throw new Error('ZEARN could not create a secure run record. Please retry after the service is restored.');
+    }
     if (claim.projectId) {
       activeProject = await getProject({ query, ownerKey: sid, projectId: claim.projectId }).catch((error) => {
         console.warn('[Projects] project context unavailable:', error.message);
@@ -1308,6 +1320,11 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       console.error('[ConversationStore] assistant turn persistence failed:', persistError.message);
       throw persistError;
     }
+    await appendRunEvent({
+      query, taskId: requestId, ownerKey: sid, scopeType: 'conversation', scopeId: conversationId,
+      type: 'run.completed', actor: 'executive', status: 'succeeded',
+      metadata: { surface: 'chat', provider: usedProvider || 'unknown' },
+    }).catch(error => console.error('[RunEvents] chat completion record failed:', error.message));
 
     recordAIRequestTrace({
       requestId, mode: effectiveMode, taskType, outcome: 'completed', finalProvider: usedProvider,
@@ -1388,6 +1405,11 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       failureCategory: safeProviderErrorCategory(e),
     });
     await failChatTurn({ query, conversationId, sessionId: sid, requestId }).catch(() => {});
+    await appendRunEvent({
+      query, taskId: requestId, ownerKey: sid, scopeType: 'conversation', scopeId: conversationId,
+      type: 'run.failed', actor: 'executive', status: 'failed',
+      metadata: { surface: 'chat', reasonCode: safeProviderErrorCategory(e) || 'request_failed' },
+    }).catch(error => console.error('[RunEvents] chat failure record failed:', error.message));
     res.write(`data: ${JSON.stringify({ text: `Error: ${e.message}` })}\n\n`);
     // ── DocAgent: auto-generate file if requested ────────────
     try {
@@ -1444,6 +1466,29 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 // ═══════════════════════════════════════════════════════════════
 // SELF MODEL — capabilities and limitations from live telemetry
 // ═══════════════════════════════════════════════════════════════
+
+app.get('/api/runs/:taskId/events', resolveConversationIdentity, async (req, res) => {
+  try {
+    const events = await listRunEvents({
+      query, ownerKey: req.conversationOwnerKey, taskId: req.params.taskId, limit: req.query.limit,
+    });
+    return res.json({ events });
+  } catch (error) {
+    const status = error instanceof TypeError ? 400 : 500;
+    return res.status(status).json({ error: status === 400 ? error.message : 'Run history is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/run-events', resolveConversationIdentity, async (req, res) => {
+  try {
+    const events = await listRunEvents({
+      query, ownerKey: req.conversationOwnerKey, limit: req.query.limit, newestFirst: true,
+    });
+    return res.json({ events });
+  } catch {
+    return res.status(500).json({ error: 'Run history is temporarily unavailable.' });
+  }
+});
 
 app.get('/api/self', async (req, res) => {
   try {
@@ -1600,6 +1645,49 @@ app.get('/api/system/metrics', requireAdmin, async (req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/admin/action-policy', requireAdmin, async (_req, res) => {
+  try {
+    return res.json({ policy: await getGlobalActionPause(query) });
+  } catch (error) {
+    return res.status(error instanceof ActionPolicyError ? error.status : 503)
+      .json({ error: error.message || 'Action controls are unavailable.', code: error.code || 'policy_unavailable' });
+  }
+});
+
+app.put('/api/admin/action-policy', requireAdmin, async (req, res) => {
+  if (typeof req.body?.paused !== 'boolean') return res.status(400).json({ error: 'paused must be a boolean.' });
+  const taskId = randomUUID();
+  try {
+    const policy = await setGlobalActionPause(query, {
+      paused: req.body.paused, updatedBy: 'admin', reason: req.body.reasonCode,
+    });
+    let auditRecorded = true;
+    try {
+      await appendRunEvent({
+        query, taskId, ownerKey: 'system:admin', scopeType: 'system', scopeId: 'global',
+        type: 'policy.changed', actor: 'admin', status: 'succeeded',
+        metadata: { surface: 'admin', reasonCode: policy.actions_paused ? 'paused' : 'resumed' },
+      });
+    } catch (error) {
+      auditRecorded = false;
+      console.error('[ActionPolicy] state changed but audit event failed:', error.message);
+    }
+    return res.json({ policy, auditRecorded });
+  } catch (error) {
+    return res.status(error instanceof ActionPolicyError ? error.status : 503)
+      .json({ error: error.message || 'Action controls are unavailable.', code: error.code || 'policy_unavailable' });
+  }
+});
+
+app.get('/api/admin/run-events', requireAdmin, async (req, res) => {
+  try {
+    const events = await listRunEvents({ query, ownerKey: 'system:admin', limit: req.query.limit, newestFirst: true });
+    return res.json({ events });
+  } catch (error) {
+    return res.status(500).json({ error: 'Administrative run history is temporarily unavailable.' });
+  }
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -3266,6 +3354,7 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       files: projectFiles,
       requestedProvider: runtimeProvider,
       requirements: { os: 'linux', dataPolicy: 'standard' },
+      query,
       adapters: projectRuntimeAdapters,
       signal: buildController.signal,
     });

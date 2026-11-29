@@ -20,6 +20,7 @@
  */
 
 import { safeEqual } from '../authUtils.js';
+import { ActionPolicyError, assertActionAllowed } from '../actionPolicy.js';
 import { checkCommand } from './commandPolicy.js';
 import { describe as describePhone } from '../phone/policy.js';
 import {
@@ -88,6 +89,19 @@ export function registerDeviceRoutes(app, {
   const tokenLimiter = limiters.token || passthrough;
   const writeLimiter = limiters.write || passthrough;
 
+  async function actionPolicyResponse(res) {
+    try {
+      await assertActionAllowed(query, 'device');
+      return null;
+    } catch (error) {
+      const status = error instanceof ActionPolicyError ? error.status : 503;
+      return res.status(status).json({
+        error: error.message || 'ZEARN device actions are unavailable.',
+        code: error.code || 'policy_unavailable',
+      });
+    }
+  }
+
   const fail = (res, error, status = 500) => (message) => {
     logger.error(`[Devices] ${message}:`, error?.message || error);
     return res.status(status).json({ error: 'Internal error' });
@@ -137,6 +151,8 @@ export function registerDeviceRoutes(app, {
 
   app.post('/api/devices/pairing-codes', requireAccount, writeLimiter, async (req, res) => {
     try {
+      const blocked = await actionPolicyResponse(res);
+      if (blocked) return blocked;
       const made = await createPairingCode({ query, ownerKey: req.deviceOwnerKey });
       if (!made.ok) return res.status(429).json({ error: made.error });
       return res.status(201).json({ code: made.code, expires_at: made.expiresAt });
@@ -183,6 +199,8 @@ export function registerDeviceRoutes(app, {
 
   app.post('/api/devices/:deviceId/tasks', requireAccount, writeLimiter, async (req, res) => {
     try {
+      const blocked = await actionPolicyResponse(res);
+      if (blocked) return blocked;
       const device = await getDevice({ query, ownerKey: req.deviceOwnerKey, deviceId: req.params.deviceId });
       if (!device) return res.status(404).json({ error: 'Device not found' });
       const body = req.body || {};
@@ -232,6 +250,8 @@ export function registerDeviceRoutes(app, {
   // was already decided, or the capability has since been switched off.
   app.post('/api/device-tasks/:taskId/approve', requireAccount, writeLimiter, async (req, res) => {
     try {
+      const blocked = await actionPolicyResponse(res);
+      if (blocked) return blocked;
       const result = await approveTask({ query, ownerKey: req.deviceOwnerKey, taskId: req.params.taskId, actionHash: req.body?.action_hash });
       if (result.notFound) return res.status(404).json({ error: 'Task not found' });
       if (!result.ok) {
@@ -255,6 +275,8 @@ export function registerDeviceRoutes(app, {
 
   app.post('/api/device/pair', pairLimiter, async (req, res) => {
     try {
+      const blocked = await actionPolicyResponse(res);
+      if (blocked) return blocked;
       const body = req.body || {};
       const result = await redeemPairingCode({
         query, code: body.code, name: body.name, platform: body.platform,
@@ -299,7 +321,12 @@ export function registerDeviceRoutes(app, {
     res.on?.('close', () => { closed = true; });
     try {
       const wait = Math.min(Math.max(parseInt(req.query?.wait, 10) || 0, 0), 20);
-      const claim = req.query?.claim !== '0'; // claim=0: a busy companion only wants cancel requests
+      let claim = req.query?.claim !== '0'; // claim=0: a busy companion only wants cancel requests
+      let actionPaused = false;
+      if (claim) {
+        try { await assertActionAllowed(query, 'device'); }
+        catch { claim = false; actionPaused = true; }
+      }
       const deadline = now() + wait * 1000;
       await touchDevice({ query, deviceId: req.device.id });
       for (;;) {
@@ -307,7 +334,7 @@ export function registerDeviceRoutes(app, {
         await expireLeases({ query, deviceId: req.device.id });
         const task = claim ? await claimNextTask({ query, deviceId: req.device.id, ownerKey: req.device.owner_key }) : null;
         const cancel = await listCancelRequests({ query, deviceId: req.device.id });
-        if (task || cancel.length || now() >= deadline) return res.json({ task: task || null, cancel });
+        if (task || cancel.length || now() >= deadline) return res.json({ task: task || null, cancel, ...(actionPaused ? { paused: true } : {}) });
         await sleep(1500);
       }
     } catch (error) { return fail(res, error)('next task failed'); }

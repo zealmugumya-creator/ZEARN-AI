@@ -13,10 +13,13 @@
 
 import { getPool } from './db.js';
 import { Pool } from 'pg';
+import { randomUUID } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isPublicIp } from './urlSafety.js';
 import { protectConfig, revealConfig, hasPlaintextSecrets } from './secretBox.js';
+import { appendRunEvent } from './runEventStore.js';
+import { assertActionAllowed } from './actionPolicy.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -455,6 +458,22 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
   const escalated = options.untrustedTurn === true
     && CREDENTIAL_READ_TOOLS.has(`${server.type}.${toolName}`);
   const effectiveRisk = escalated ? 'high' : tool.risk;
+  const taskId = randomUUID();
+
+  try {
+    await assertActionAllowed((sql, params) => pool.query(sql, params), 'mcp');
+  } catch (error) {
+    await Promise.all([
+      logAudit(sessionId, serverName, toolName, input, 'denied', error.message, effectiveRisk),
+      appendRunEvent({
+        query: (sql, params) => pool.query(sql, params), taskId, ownerKey: sessionId,
+        scopeType: 'mcp', scopeId: sessionId,
+        type: 'tool.denied', actor: 'mcp', status: 'denied',
+        metadata: { surface: 'mcp', tool: `${server.type}.${toolName}`, reasonCode: error.code || 'policy_unavailable' },
+      }).catch(eventError => console.error(`[MCP] denied run event write failed for ${server.type}.${toolName}:`, eventError.message)),
+    ]);
+    return { error: error.message || 'Tool execution is paused by ZEARN action controls.' };
+  }
 
   // Check approval requirement
   if (!skipApprovalCheck && effectiveRisk !== 'low') {
@@ -475,6 +494,19 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
     }
   }
 
+  try {
+    await appendRunEvent({
+      query: (sql, params) => pool.query(sql, params), taskId, ownerKey: sessionId,
+      scopeType: 'mcp', scopeId: sessionId,
+      type: 'tool.started', actor: 'mcp', status: 'running',
+      metadata: { surface: 'mcp', tool: `${server.type}.${toolName}` },
+    });
+  } catch (error) {
+    console.error(`[MCP] run event write failed for ${server.type}.${toolName}; execution blocked:`, error.message);
+    await logAudit(sessionId, serverName, toolName, input, 'denied', 'Run event storage unavailable', effectiveRisk);
+    return { error: 'Tool execution is unavailable because secure run recording is offline.' };
+  }
+
   // Execute based on server type
   try {
     let result;
@@ -489,10 +521,21 @@ export async function executeTool(sessionId, serverName, toolName, input, skipAp
 
     await logAudit(sessionId, serverName, toolName, input, 'success',
       JSON.stringify(result).slice(0, 200), effectiveRisk);
+    await appendRunEvent({
+      query: (sql, params) => pool.query(sql, params), taskId, ownerKey: sessionId,
+      scopeType: 'mcp', scopeId: sessionId,
+      type: result?.error ? 'tool.failed' : 'tool.completed', actor: 'mcp',
+      status: result?.error ? 'failed' : 'succeeded', metadata: { surface: 'mcp', tool: `${server.type}.${toolName}` },
+    }).catch(error => console.error(`[MCP] terminal run event write failed for ${server.type}.${toolName}:`, error.message));
     return result;
 
   } catch (e) {
     await logAudit(sessionId, serverName, toolName, input, 'error', e.message, effectiveRisk);
+    await appendRunEvent({
+      query: (sql, params) => pool.query(sql, params), taskId, ownerKey: sessionId,
+      scopeType: 'mcp', scopeId: sessionId,
+      type: 'tool.failed', actor: 'mcp', status: 'failed', metadata: { surface: 'mcp', tool: `${server.type}.${toolName}` },
+    }).catch(error => console.error(`[MCP] failure run event write failed for ${server.type}.${toolName}:`, error.message));
     return { error: e.message };
   }
 }

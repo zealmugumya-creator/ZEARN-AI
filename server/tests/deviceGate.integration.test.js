@@ -25,6 +25,7 @@ const DB_URL = process.env.ZEARN_TEST_DATABASE_URL;
 const skip = DB_URL ? false : 'set ZEARN_TEST_DATABASE_URL to run the device gate against Postgres';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATION = path.resolve(here, '../../services/database/migrations/20261101_001_devices.sql');
+const ACTION_POLICY_MIGRATION = path.resolve(here, '../../services/database/migrations/20261129_001_run_events.sql');
 
 let pool; let server; let base;
 const SESSIONS = { 'alice-token': { uid: 'alice' }, 'bob-token': { uid: 'bob' } };
@@ -54,6 +55,7 @@ before(async () => {
   if (skip) return;
   pool = new pg.Pool({ connectionString: DB_URL, max: 10 });
   await pool.query(await readFile(MIGRATION, 'utf8'));
+  await pool.query(await readFile(ACTION_POLICY_MIGRATION, 'utf8'));
   const app = express();
   app.use(express.json());
   registerDeviceRoutes(app, {

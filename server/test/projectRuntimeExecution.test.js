@@ -14,6 +14,7 @@ const env = {
   DAYTONA_PROJECT_SNAPSHOT: 'reviewed-snapshot',
 };
 const files = [{ path: 'package.json', content: JSON.stringify({ scripts: { test: 'node --test' } }) }];
+const allowPolicy = async () => ({ rows: [{ actions_paused: false }] });
 
 test('project checks are not dispatched without explicit request', async () => {
   const result = await runRequestedProjectChecks({ files, env, adapters: { daytona: { run() { throw new Error('should not run'); } } } });
@@ -41,7 +42,7 @@ test('Daytona check result records real pass/fail and bounds output', async () =
     outputs.push(input);
     return { exitCode: 0, output: 'ok', outputTruncated: false };
   } };
-  const passed = await runRequestedProjectChecks({ requested: true, files, env, adapters: { daytona: adapter } });
+  const passed = await runRequestedProjectChecks({ requested: true, files, env, query: allowPolicy, adapters: { daytona: adapter } });
   assert.equal(passed.status, 'passed');
   assert.equal(passed.provider, 'daytona');
   assert.equal(passed.command, 'npm test');
@@ -49,17 +50,28 @@ test('Daytona check result records real pass/fail and bounds output', async () =
   assert.equal(outputs[0].timeoutSeconds, 60);
 
   const failed = await runRequestedProjectChecks({
-    requested: true, files, env,
+    requested: true, files, env, query: allowPolicy,
     adapters: { daytona: { async run() { return { exitCode: 2, output: 'failure' }; } } },
   });
   assert.equal(failed.status, 'failed');
   assert.equal(failed.exitCode, 2);
 });
 
+test('the shared pause blocks isolated project code before contacting a runtime', async () => {
+  let called = false;
+  const result = await runRequestedProjectChecks({
+    requested: true, files, env, query: async () => ({ rows: [{ actions_paused: true }] }),
+    adapters: { daytona: { async run() { called = true; return { exitCode: 0 }; } } },
+  });
+  assert.equal(result.status, 'blocked');
+  assert.match(result.reason, /paused/);
+  assert.equal(called, false);
+});
+
 test('automatic selection uses the E2B adapter for ordinary Linux checks when it is ready', async () => {
   const configured = { ...env, E2B_API_KEY: 'also-configured', E2B_PROJECT_TEMPLATE: 'reviewed-template' };
   const result = await runRequestedProjectChecks({
-    requested: true, files, env: configured,
+    requested: true, files, env: configured, query: allowPolicy,
     adapters: {
       e2b: { async run() { return { exitCode: 0, output: 'ok' }; } },
       daytona: { async run() { throw new Error('should not select Daytona for ordinary Linux checks'); } },

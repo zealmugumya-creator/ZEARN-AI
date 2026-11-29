@@ -12,13 +12,17 @@ const SECRET = 'k'.repeat(40);
 const ADMIN = 'admin-token-value';
 const DEVICE_ID = '3f2b8d2e-9c1a-4f3b-8a6d-1c2b3d4e5f60';
 
-function build({ query = async () => ({ rows: [] }), sessions = {} } = {}) {
+function build({ query = async () => ({ rows: [] }), sessions = {}, actionsPaused = false } = {}) {
   const routes = new Map();
   const add = method => (path, ...handlers) => routes.set(`${method} ${path}`, handlers);
   const app = { get: add('GET'), post: add('POST'), put: add('PUT'), delete: add('DELETE') };
   const calls = [];
   registerDeviceRoutes(app, {
-    query: async (sql, params) => { calls.push({ sql, params }); return query(sql, params); },
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      if (String(sql).includes('zearn_action_policy')) return { rows: [{ actions_paused: actionsPaused }], rowCount: 1 };
+      return query(sql, params);
+    },
     validateSession: async token => sessions[token] || null,
     getOwnerKey: getConversationOwnerKey,
     adminToken: ADMIN,
@@ -87,6 +91,15 @@ test('account routes reject anonymous callers, guests and the bare admin token',
     assert.equal(admin.code, 401, `${key} admin token without an account`);
   }
   assert.equal(calls.length, 0, 'no database access happens before authentication');
+});
+
+test('global action pause blocks new device pairing while leaving device reads and revocation policy separate', async () => {
+  const { routes } = build({ sessions: { 'alice-token': { uid: 'alice' } }, actionsPaused: true });
+  const out = await run(routes, 'POST /api/devices/pairing-codes', {
+    headers: { authorization: 'Bearer alice-token' }, params: {}, query: {}, body: {},
+  });
+  assert.equal(out.code, 423);
+  assert.equal(out.body.code, 'actions_paused');
 });
 
 test('an unknown or expired account session is refused', async () => {
