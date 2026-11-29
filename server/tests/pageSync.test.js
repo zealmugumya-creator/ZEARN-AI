@@ -48,9 +48,8 @@ test('known-drift pages that were fixed must move to RECONCILED (the list only s
   assert.deepEqual(fixed, [], `${fixed.join(', ')} now identical: move to RECONCILED.`);
 });
 
-test('the high-risk notebook remains protected from server overwrite', () => {
-  const highRisk = COPIED.filter(n => state(n).risk === 'high');
-  assert.deepEqual(highRisk, ['notebook.html']);
+test('the divergent notebook remains protected from server overwrite', () => {
   const notebook = state('notebook.html');
+  assert.equal(notebook.state, 'differs');
   assert.equal(shouldCopyServerPage(notebook.serverBytes, notebook.clientBytes, false), false);
 });
