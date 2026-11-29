@@ -6,17 +6,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { comparePair } from '../pagePairs.js';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { shouldCopyServerPage } = require('../buildPolicy.cjs');
 
 // Which pages does the deploy step copy? Read it from fix.cjs so this test cannot drift from the script.
 const fixSource = readFileSync(new URL('../fix.cjs', import.meta.url), 'utf8');
 const COPIED = [...fixSource.matchAll(/\[\s*'([\w.-]+\.html)'\s*,\s*'\.\.\/client\/[\w.-]+\.html'\s*\]/g)].map(m => m[1]);
 
 // Pages that were reconciled and must now stay byte-identical. Add a page here once it is fixed.
-const RECONCILED = ['index.html', 'mcp-panel.html', 'zearn-living.html', 'admin.html', 'vision-panel.html', 'zearn-monitor.html', 'network.html', 'notebook.html', 'zearn-console.html', 'zearn-home.html', 'command-center.html'];
+const RECONCILED = ['index.html', 'mcp-panel.html', 'zearn-living.html', 'admin.html', 'vision-panel.html', 'zearn-monitor.html', 'network.html', 'zearn-console.html', 'zearn-home.html', 'command-center.html'];
 
-// Pages still known to differ (small drift, owner to review). This list may only SHRINK:
-// a new page drifting fails the test, and a page that becomes identical must be moved to RECONCILED.
-const KNOWN_DRIFT = [];
+// notebook.html is intentionally protected: the client copy contains substantial UI
+// absent from the server copy, and fix.cjs must preserve it until manual reconciliation.
+const KNOWN_DRIFT = ['notebook.html'];
 
 const state = name => {
   const s = new URL(`../${name}`, import.meta.url), c = new URL(`../../client/${name}`, import.meta.url);
@@ -45,6 +48,8 @@ test('known-drift pages that were fixed must move to RECONCILED (the list only s
   assert.deepEqual(fixed, [], `${fixed.join(', ')} now identical: move to RECONCILED.`);
 });
 
-test('no copied page is high-risk (client much larger than server)', () => {
-  assert.deepEqual(COPIED.filter(n => state(n).risk === 'high'), []);
+test('the divergent notebook remains protected from server overwrite', () => {
+  const notebook = state('notebook.html');
+  assert.equal(notebook.state, 'differs');
+  assert.equal(shouldCopyServerPage(notebook.serverBytes, notebook.clientBytes, false), false);
 });

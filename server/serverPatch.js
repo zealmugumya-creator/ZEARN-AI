@@ -1,21 +1,21 @@
-/**
+﻿/**
  * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
  */
 
 /**
- * ZEARN AI — Server Patch
+ * ZEARN AI â€” Server Patch
  * Add these routes to your server.js / index.js
- * 
+ *
  * NEW ENDPOINTS:
- * POST /api/notebook/extract   — extract text from PDF/DOCX uploads
- * POST /api/notebook/teach     — learn facts from document content  
- * POST /api/vision/ask         — ask question about a camera frame
- * POST /api/fetch-url          — fetch and extract text from a URL
- * POST /api/build/preview      — generate and host HTML file temporarily
- * GET  /preview/:id            — serve a hosted preview file
- * POST /api/files/create       — create a downloadable file
- * GET  /api/files/:id          — download a created file
- * 
+ * POST /api/notebook/extract   â€” extract text from PDF/DOCX uploads
+ * POST /api/notebook/teach     â€” learn facts from document conten
+ * POST /api/vision/ask         â€” ask question about a camera frame
+ * POST /api/fetch-url          â€” fetch and extract text from a URL
+ * POST /api/build/preview      â€” generate and host HTML file temporarily
+ * GET  /preview/:id            â€” serve a hosted preview file
+ * POST /api/files/create       â€” create a downloadable file
+ * GET  /api/files/:id          â€” download a created file
+ *
  * INSTRUCTIONS:
  * 1. Copy this file to your server/ folder
  * 2. In your index.js / server.js, add at the top:
@@ -31,19 +31,21 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { fetchPublicHttpsUrl } from './urlSafety.js';
 import { isTextWithinByteLimit, readBoundedBody } from './uploadSafety.js';
-import { parseMultipartFile } from './multipartUpload.js';
+import { parseMultipartFile, parseMultipartFiles } from './multipartUpload.js';
+import { processFileIntelligence } from './fileIntelligenceService.js';
+import { associateFile, deleteOwnedFile, getFileInContext, persistFileBatch } from './fileIntelligenceStore.js';
 import {
   cleanupProjectPreviews, createProjectPreview, getProjectPreview,
   getProjectPreviewFile, removeProjectPreview,
 } from './projectPreview.js';
-import mammoth from 'mammoth';
-import pdfParse from 'pdf-parse';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Temp storage for previews and files (in-memory + /tmp)
-const fileStore = new Map();      // id → { content, filename, mime, created }
+const fileStore = new Map();      // id â†’ { content, filename, mime, created }
 const MAX_NOTEBOOK_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_SHARED_UPLOAD_BYTES = 24 * 1024 * 1024;
+const MAX_SHARED_FILE_BYTES = 12 * 1024 * 1024;
 const MAX_PREVIEW_BYTES = 1024 * 1024;
 const MAX_GENERATED_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -57,61 +59,111 @@ const cleanupTimer = setInterval(() => {
 }, 30 * 60 * 1000);
 cleanupTimer.unref?.();
 
-// ── Helper: extract text from buffer by file type ────────────────────────────
-async function extractTextFromBuffer(buffer, filename) {
-  const ext = filename.split('.').pop().toLowerCase();
-  
-  if (['txt','md','js','ts','py','html','css','json','csv','xml','yaml','yml','sh','sql'].includes(ext)) {
-    return buffer.toString('utf8');
-  }
-  
-  if (ext === 'pdf') {
-    const parsed = await pdfParse(buffer);
-    const text = String(parsed.text || '').replace(/\s+/g, ' ').trim();
-    if (text) return text;
-    return `[PDF: ${filename} contains no extractable text. It may be a scanned document; upload page images to use vision.]`;
-  }
-  
-  if (ext === 'docx') {
-    const result = await mammoth.extractRawText({ buffer });
-    return String(result.value || '').replace(/\s+/g, ' ').trim();
-  }
-  if (ext === 'doc') {
-    return `[DOC: ${filename} is the legacy Word format; save it as .docx or .txt and upload again.]`;
-  }
-  
-  // Try as text for anything else
-  try {
-    const text = buffer.toString('utf8');
-    if (text.length > 0 && !/[\x00-\x08\x0E-\x1F]/.test(text.slice(0, 100))) {
-      return text;
-    }
-  } catch {}
-  
-  return `[Binary file: ${filename} — ${Math.ceil(buffer.length/1024)}KB]`;
-}
-
-// ── Main registration function ────────────────────────────────────────────────
+// â”€â”€ Helper: extract text from buffer by file type â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export function registerPatchRoutes(app, pool, callAI, resolveIdentity, requireAdmin, projectPreviewRuntime = null) {
-  
-  // ── POST /api/notebook/extract — extract text from uploaded file ────────────
-  app.post('/api/notebook/extract', resolveIdentity, async (req, res) => {
+
+  // â”€â”€ POST /api/notebook/extract â€” extract text from uploaded file â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const inspectUploads = async (req, res, { legacySingleFile = false } = {}) => {
     try {
-      // Handle multipart form data manually (basic implementation)
-      const body = await readBoundedBody(req, MAX_NOTEBOOK_UPLOAD_BYTES);
-      
+      const body = await readBoundedBody(req, legacySingleFile ? MAX_NOTEBOOK_UPLOAD_BYTES : MAX_SHARED_UPLOAD_BYTES);
       const contentType = req.headers['content-type'] || '';
-      const { filename, fileBuffer } = parseMultipartFile(body, contentType);
-      
-      const text = await extractTextFromBuffer(fileBuffer, filename);
-      res.json({ text: text.slice(0, 60000), filename, size: fileBuffer.length });
-      
+      const files = legacySingleFile
+        ? [parseMultipartFile(body, contentType)]
+        : parseMultipartFiles(body, contentType, { maxFiles: 10, preserveRelativePaths: true });
+      let totalBytes = 0;
+      const processed = [];
+      for (const file of files) {
+        if (file.fileBuffer.length > MAX_SHARED_FILE_BYTES) {
+          const error = new Error(`${file.filename} exceeds the 12 MiB per-file limit.`);
+          error.statusCode = 413;
+          throw error;
+        }
+        totalBytes += file.fileBuffer.length;
+        if (totalBytes > MAX_SHARED_UPLOAD_BYTES) {
+          const error = new Error('Combined files exceed the 24 MiB batch limit.');
+          error.statusCode = 413;
+          throw error;
+        }
+        const result = await processFileIntelligence(file.fileBuffer, file.filename);
+        result.filename = file.filename;
+        result.relativePath = file.filename;
+        processed.push(result);
+      }
+      let storageStatus = 'ephemeral';
+      if (pool) {
+        try {
+          const stored = await persistFileBatch({
+            pool,
+            ownerKey: req.conversationOwnerKey,
+            files: files.map((file, index) => ({ buffer: file.fileBuffer, processed: processed[index] })),
+          });
+          processed.forEach((file, index) => {
+            file.fileId = stored.files[index]?.fileId || null;
+            file.reused = Boolean(stored.files[index]?.reused);
+          });
+          storageStatus = stored.persisted ? 'stored' : 'ephemeral';
+        } catch (storeError) {
+          console.error('[FileIntelligence] storage failed:', storeError.code || 'database_error');
+          const error = new Error('File storage is temporarily unavailable; the upload was not accepted.');
+          error.statusCode = storeError.statusCode || 503;
+          throw error;
+        }
+      }
+      if (legacySingleFile) {
+        const file = processed[0];
+        return res.json({
+          text: (file.text || file.warnings.join(' ')).slice(0, 60000),
+          filename: file.filename, size: file.size, kind: file.kind, status: file.status,
+          fileId: file.fileId || null, storageStatus,
+        });
+      }
+      const text = processed.filter(file => file.text)
+        .map(file => `[FILE: ${file.filename}]\n${file.text}`)
+        .join('\n\n---\n\n').slice(0, 120000);
+      return res.json({ files: processed, fileCount: processed.length, text, storageStatus });
     } catch (e) {
-      res.status(e.statusCode || 400).json({ text: '', error: e.message });
+      return res.status(e.statusCode || 400).json({ text: '', files: [], error: e.message });
+    }
+  };
+  app.post('/api/files/inspect', resolveIdentity, (req, res) => inspectUploads(req, res));
+  app.post('/api/notebook/extract', resolveIdentity, (req, res) => inspectUploads(req, res, { legacySingleFile: true }));
+  app.post('/api/files/:fileId/associations', resolveIdentity, async (req, res) => {
+    try {
+      const result = await associateFile({
+        pool, ownerKey: req.conversationOwnerKey, fileId: req.params.fileId,
+        contextType: req.body?.contextType, contextId: req.body?.contextId,
+        relativePath: req.body?.relativePath || null,
+      });
+      if (!result.ok) return res.status(404).json({ error: 'File or context not found.' });
+      return res.json(result);
+    } catch (error) {
+      return res.status(error.statusCode || 400).json({ error: error.message || 'Could not associate file.' });
+    }
+  });
+  app.get('/api/files/:fileId/content', resolveIdentity, async (req, res) => {
+    try {
+      const file = await getFileInContext({
+        query: (sql, params) => pool.query(sql, params), ownerKey: req.conversationOwnerKey,
+        fileId: req.params.fileId, contextType: req.query?.contextType, contextId: req.query?.contextId,
+      });
+      if (!file) return res.status(404).json({ error: 'File or authorized context not found.' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ file });
+    } catch (error) {
+      return res.status(503).json({ error: 'Could not load file content.' });
+    }
+  });
+  app.delete('/api/files/:fileId', resolveIdentity, async (req, res) => {
+    try {
+      const deleted = await deleteOwnedFile({ query: (sql, params) => pool.query(sql, params), ownerKey: req.conversationOwnerKey, fileId: req.params.fileId });
+      if (!deleted) return res.status(404).json({ error: 'File not found.' });
+      return res.json({ deleted: true });
+    } catch {
+      return res.status(503).json({ error: 'Could not delete file.' });
     }
   });
 
-  // ── POST /api/notebook/teach — extract facts and save to knowledge base ─────
+  // â”€â”€ POST /api/notebook/teach â€” extract facts and save to knowledge base â”€â”€â”€â”€â”€
   // This endpoint writes to shared global RAG. Do not let ordinary users
   // poison the corpus with unreviewed facts.
   app.post('/api/notebook/teach', resolveIdentity, requireAdmin, async (req, res) => {
@@ -147,7 +199,7 @@ Content: ${content.slice(0, 6000)}`,
       } catch {
         // Try to extract line by line
         const lines = factsText.split('\n').filter(l => l.trim().length > 20);
-        facts = lines.map(l => ({ fact: l.replace(/^[-•*]\s*/, '').trim(), category: 'general', confidence: 0.8 }));
+        facts = lines.map(l => ({ fact: l.replace(/^[-â€¢*]\s*/, '').trim(), category: 'general', confidence: 0.8 }));
       }
 
       if (!facts.length) return res.json({ factsAdded: 0 });
@@ -177,7 +229,7 @@ Content: ${content.slice(0, 6000)}`,
     }
   });
 
-  // ── POST /api/fetch-url — fetch and extract text from URL ───────────────────
+  // â”€â”€ POST /api/fetch-url â€” fetch and extract text from URL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.post('/api/fetch-url', resolveIdentity, async (req, res) => {
     try {
       const { url } = req.body;
@@ -185,7 +237,7 @@ Content: ${content.slice(0, 6000)}`,
       const resp = await fetchPublicHttpsUrl(url);
       if (resp.statusCode < 200 || resp.statusCode >= 300) throw new Error(`HTTP ${resp.statusCode}; redirects are not followed`);
       const html = resp.body;
-      
+
       // Strip HTML tags
       const text = html
         .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -193,14 +245,14 @@ Content: ${content.slice(0, 6000)}`,
         .replace(/<[^>]+>/g, ' ')
         .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
         .replace(/\s+/g, ' ').trim().slice(0, 50000);
-      
+
       res.json({ text, url: resp.url });
     } catch (e) {
       res.json({ text: '', error: e.message });
     }
   });
 
-  // ── POST /api/build/preview — generate and host HTML temporarily ─────────────
+  // â”€â”€ POST /api/build/preview â€” generate and host HTML temporarily â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.post('/api/build/preview', resolveIdentity, async (req, res) => {
     try {
       const { html, title } = req.body;
@@ -208,7 +260,7 @@ Content: ${content.slice(0, 6000)}`,
       if (!isTextWithinByteLimit(html, MAX_PREVIEW_BYTES)) {
         return res.status(413).json({ error: 'Preview exceeds the 1 MB limit' });
       }
-      
+
       const preview = createProjectPreview({ files: [{ path: 'index.html', content: html }], ownerKey: req.conversationOwnerKey });
       const baseUrl = process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || 'https://zearn-backend.onrender.com';
       res.json({ id: preview.id, title: typeof title === 'string' ? title.slice(0, 100) : 'ZEARN Preview', url: `${baseUrl.replace(/\/$/, '')}/preview/${preview.id}`, expires_at: preview.expiresAt, message: 'Sandboxed static preview ready (expires in 1 hour)' });
@@ -217,7 +269,7 @@ Content: ${content.slice(0, 6000)}`,
     }
   });
 
-  // ── GET /preview/:id — serve hosted preview ──────────────────────────────────
+  // â”€â”€ GET /preview/:id â€” serve hosted preview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.delete('/api/project-previews/:id', resolveIdentity, async (req, res) => {
     if (projectPreviewRuntime && await projectPreviewRuntime.stop({ id: req.params.id, ownerKey: req.conversationOwnerKey })) {
       return res.status(204).end();
@@ -261,7 +313,7 @@ Content: ${content.slice(0, 6000)}`,
   });
   app.get('/preview/:id/*', serveProjectPreview);
 
-  // ── POST /api/files/create — create downloadable file ────────────────────────
+  // â”€â”€ POST /api/files/create â€” create downloadable file â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   app.post('/api/files/create', resolveIdentity, async (req, res) => {
     try {
       const { content, filename, type } = req.body;
@@ -272,7 +324,7 @@ Content: ${content.slice(0, 6000)}`,
       if (typeof filename !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(filename) || filename.includes('..')) {
         return res.status(400).json({ error: 'filename must use only letters, numbers, dots, underscores, and hyphens' });
       }
-      
+
       const id = 'file_' + crypto.randomBytes(24).toString('hex');
       const mimeTypes = {
         html: 'text/html', css: 'text/css', js: 'application/javascript',
@@ -281,9 +333,9 @@ Content: ${content.slice(0, 6000)}`,
       };
       const ext = filename.split('.').pop().toLowerCase();
       const mime = mimeTypes[ext] || 'text/plain';
-      
+
       fileStore.set(id, { content, filename, mime, owner: req.conversationOwnerKey, created: Date.now() });
-      
+
       const baseUrl = process.env.BACKEND_URL || 'https://zearn-backend.onrender.com';
       res.json({ id, url: `${baseUrl}/api/files/${id}`, filename, size: content.length });
     } catch (e) {
@@ -291,8 +343,8 @@ Content: ${content.slice(0, 6000)}`,
     }
   });
 
-  // ── GET /api/files/:id — download created file ───────────────────────────────
-  // Reserved sub-paths belong to the docAgent routes in index.js — pass through,
+  // â”€â”€ GET /api/files/:id â€” download created file â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Reserved sub-paths belong to the docAgent routes in index.js â€” pass through,
   // otherwise this wildcard (registered first) swallows /api/files/list etc.
   app.get('/api/files/:id', resolveIdentity, (req, res, next) => {
     if (['list', 'download', 'generate', 'create'].includes(req.params.id)) return next();
@@ -304,5 +356,5 @@ Content: ${content.slice(0, 6000)}`,
     res.send(entry.content);
   });
 
-  console.log('✅ Patch routes registered: notebook/extract, notebook/teach, vision/ask, fetch-url, build/preview, files/create');
+  console.log('âœ… Patch routes registered: notebook/extract, notebook/teach, vision/ask, fetch-url, build/preview, files/create');
 }

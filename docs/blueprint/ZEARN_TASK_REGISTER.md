@@ -3366,3 +3366,40 @@ Filenames starting with `proposed:` do not exist yet.
 - **Rollback:** Redeploy the previous Render/Pages build; restore the database from backup.
 - **Priority:** Medium
 - **Estimated effort:** L (estimate)
+
+## 20. Simulation and experimentation engine (SIM)
+
+**Capability status:** First marketplace model and API in progress; broad engine remains proposed. Design contract: [`ZEARN_SIMULATION_ENGINE.md`](../architecture/ZEARN_SIMULATION_ENGINE.md); first API: [`SIMULATION_API.md`](../../server/SIMULATION_API.md).
+
+| ID | Task | Status | Priority | Effort | Depends |
+|---|---|---|---|---|---|
+| SIM-001 | Experiment contracts, model registry, owner scope, budgets and cancellation | In progress | High | M | FND-001, SEC-001 |
+| SIM-002 | Seeded deterministic runner, scenario validation and provenance | In progress | High | M | SIM-001 |
+| SIM-003 | Baseline, boundary, failure and sampled scenario planner | In progress | High | M | SIM-002 |
+| SIM-004 | Queue/workflow/availability/cost model family with uncertainty reporting | In progress | High | M | SIM-002, SIM-003 |
+| SIM-005 | Result verifier and honest report distinguishing assumptions, simulations and measurements | In progress | High | M | SIM-004 |
+| SIM-006 | Isolated software-under-test adapter using existing project runtime gates | In progress | Medium | L | SIM-001, SIM-005, project runtime safety tasks |
+| SIM-007 | Competing designs, red-team scenarios and independent shared-metric scoring | Not started | Medium | L | SIM-005, agent governance tasks |
+| SIM-008 | Reviewed experience-memory integration and later specialist model adapters | In progress | Low | L | SIM-005, memory scope and evaluation tasks |
+
+### SIM-001 — Experiment contracts and governance
+
+- **Phase:** Cross-cutting capability; integrates with the cognitive brain and existing project/runtime workflow.
+- **Status:** In progress; owner-scoped persisted marketplace experiments now support an optional, owner-validated project association, project-filtered history and cooperative owner-requested cancellation recorded in the database. A durable queue, crash recovery, scheduling and cross-worker quotas are not.
+- **Implementation:** Extend the first `marketplace-operations` model with a versioned experiment registry, durable scheduling and per-owner budgets before enabling more expensive model families. Current inline model has a hard input work-unit ceiling and cooperative cancellation.
+- **Permissions:** Owner-scoped read/write; compute/network execution denied by default. Any external runtime remains explicitly opted in and capped.
+- **Tests:** Validate authorization, malformed/bounded inputs, deterministic reruns, budget exhaustion, cancellation, model-version provenance and tenant isolation.
+- **Acceptance criteria:** An experiment can be created, validated, run within a hard budget, cancelled, retrieved by its owner and reproduced from its stored input snapshot; another owner cannot access it.
+- **Cost/resources:** Local deterministic models first; explicit limits before any hosted model/runtime use.
+- **Evidence (completion):** None yet. Record implementation and verification evidence when scheduled.
+- **Rollback:** Disable experiment routes/worker and preserve versioned result records for inspection.
+- **Priority:** High
+- **Estimated effort:** M (estimate)
+
+### Current simulation delivery checkpoint
+
+- **Implemented in the marketplace slice:** model metadata registry; owner-scoped run/list/get/verify routes; deterministic seed and input snapshot; hard work/runtime bounds; baseline, demand-boundary and event-stress planning; paired scenario deltas; normalized ranking over submitted alternatives; hash and derived-report verification.
+- **SIM-001/002 remain in progress:** experiments still run inline without crash recovery or cross-worker execution quotas. Owner-scoped cancellation persists a request and active runners poll it. Runs can link to an owner-validated project and history can be filtered to that scope.
+- **SIM-003/004 remain in progress:** planner is deterministic and bounded; the model covers marketplace arrivals, cancellations, collection/payment failures, managed capacity/backlog and costs. Sampling/adaptive selection, general availability/queue families and broader business actors remain open.
+- **SIM-005 remains in progress:** saved verification recomputes ranking and sensitivity from saved means. Raw trials are not retained, so it cannot independently recompute statistical summaries or validate the model scientifically.
+- **SIM-006/007/008:** Owner-scoped project test measurements now use the existing opt-in sandbox selector and persist separately from modeled simulations. They do not yet share a common lifecycle or replay contract. Alternatives are caller-supplied and independently scored; no competing AI teams run. SIM-008 now supports explicit review and project-scoped findings: a saved simulation must pass integrity/derived-report checks, the reviewer must acknowledge the conditional model, and the finding expires after 90 days. Active findings are provided only to later builds in that project as untrusted evidence. No automatic promotion occurs. Red-team scenarios and independent shared-metric scoring across competing agents remain open under SIM-007.

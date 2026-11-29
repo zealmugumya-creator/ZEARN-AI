@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
@@ -259,7 +259,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
               <div class="feat-card" onclick="generateStudy('key-topics')"><div class="fc-icon">🔑</div><div class="fc-title">Key Topics</div><div class="fc-desc">Most important concepts</div></div>
               <div class="feat-card" onclick="generateStudy('glossary')"><div class="fc-icon">📖</div><div class="fc-title">Glossary</div><div class="fc-desc">Terms and definitions</div></div>
               <div class="feat-card" onclick="generateStudy('flashcards')"><div class="fc-icon">🃏</div><div class="fc-title">Flashcards</div><div class="fc-desc">Q&A for memorization</div><div class="fc-badge">NEW</div></div>
-              <div class="feat-card" onclick="generateStudy('quiz')"><div class="fc-icon">✏</div><div class="fc-title">Practice Quiz</div><div class="fc-desc">Multiple choice questions</div></div>
+              <div class="feat-card" onclick="generateStudy('quiz')"><div class="fc-icon">✏️</div><div class="fc-title">Practice Quiz</div><div class="fc-desc">Multiple choice questions</div></div>
               <div class="feat-card" onclick="generateStudy('outline')"><div class="fc-icon">📋</div><div class="fc-title">Outline</div><div class="fc-desc">Hierarchical structure</div></div>
             </div>
             <div id="study-result"></div>
@@ -320,7 +320,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
     </div>
     <div style="display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap">
       <button class="tb-btn" id="ut-file" onclick="setUploadType('file')" style="background:rgba(0,212,255,.1);color:var(--cyan)">📄 File</button>
-      <button class="tb-btn" id="ut-text" onclick="setUploadType('text')">✏ Text</button>
+      <button class="tb-btn" id="ut-text" onclick="setUploadType('text')">✏️ Text</button>
       <button class="tb-btn" id="ut-url" onclick="setUploadType('url')">🔗 URL</button>
     </div>
     <div id="ut-file-area">
@@ -336,7 +336,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
           <span class="uz-type">PDF</span><span class="uz-type">DOCX</span><span class="uz-type">TXT</span><span class="uz-type">MD</span><span class="uz-type">CSV</span>
         </div>
       </div>
-      <input type="file" id="file-inp" multiple accept=".pdf,.txt,.md,.csv,.docx,.doc,.json,.js,.ts,.html,.css,.py" style="display:none" onchange="onFileSelect(event)"/>
+      <button class="tb-btn" type="button" onclick="document.getElementById('folder-inp').click()">Upload a folder</button>
+      <input type="file" id="file-inp" multiple accept=".pdf,.txt,.md,.csv,.docx,.doc,.json,.js,.ts,.html,.css,.py,.zip" style="display:none" onchange="onFileSelect(event)"/>
+      <input type="file" id="folder-inp" webkitdirectory directory multiple style="display:none" onchange="onFileSelect(event)"/>
     </div>
     <div id="ut-text-area" style="display:none">
       <input class="minput" id="text-name" placeholder="Source name (optional)"/>
@@ -427,7 +429,7 @@ function renderNotebooks() {
   document.getElementById('nb-list').innerHTML = notebooks.map(nb =>
     `<div class="nb-item${currentNb?.id===nb.id?' active':''}" onclick="openNotebook('${nb.id}')">
       <div class="nb-title" style="color:${nb.color||'var(--text)'}">${esc(nb.title)}</div>
-      <div class="nb-meta">${nb.sources?.length||0} sources · ${new Date(nb.created).toLocaleDateString()}</div>
+      <div class="nb-meta">${nb.sources?.length||0} sources Â· ${new Date(nb.created).toLocaleDateString()}</div>
     </div>`).join('');
 }
 
@@ -462,56 +464,57 @@ function onFileSelect(e){ processFiles(e.target.files); }
 async function processFiles(files) {
   const st = document.getElementById('upload-status');
   for (const file of files) {
-    st.textContent = `Reading ${file.name}…`;
+    st.textContent = `Inspecting ${file.webkitRelativePath || file.name}…`;
     try {
-      let content = '';
-      const ext = file.name.split('.').pop().toLowerCase();
-      
-      if (['txt','md','js','ts','py','html','css','json','csv','xml','yaml','yml'].includes(ext)) {
-        content = await file.text();
-      } else if (['pdf','docx','doc'].includes(ext)) {
-        // Send to backend for extraction
-        const formData = new FormData();
-        formData.append('file', file);
-        try {
-          const resp = await fetch(API + '/api/notebook/extract', {
-            method: 'POST',
-            headers: { 'x-session-id': H()['x-session-id'] },
-            body: formData,
-            signal: AbortSignal.timeout(30000)
-          });
-          if (resp.ok) {
-            const d = await resp.json();
-            content = d.text || d.content || '';
-          }
-        } catch {}
-        if (!content) {
-          // Fallback: read as text (may have binary chars but better than nothing)
-          content = await file.text().catch(() => `[${ext.toUpperCase()} file: ${file.name} — ${Math.ceil(file.size/1024)}KB]`);
-        }
-      } else {
-        content = await file.text().catch(() => `[Binary file: ${file.name}]`);
+      const formData = new FormData();
+      formData.append('file', file, file.webkitRelativePath || file.name);
+      const headers = H();
+      delete headers['Content-Type'];
+      const response = await fetch(API + '/api/files/inspect', {
+        method: 'POST', headers, body: formData, signal: AbortSignal.timeout(45000)
+      });
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error || `Upload failed (${response.status})`);
+      const processed = result.files?.[0];
+      if (!processed) throw new Error('The shared file service returned no file result.');
+      if (processed.status === 'unsupported' || processed.status === 'ocr_required') {
+        throw new Error(processed.warnings?.join(' ') || 'This file needs a processor that is not enabled.');
       }
-
+      if (processed.fileId && currentNb?.id) {
+        const associated = await fetch(`${API}/api/files/${encodeURIComponent(processed.fileId)}/associations`, {
+          method: 'POST', headers: H(), body: JSON.stringify({
+            contextType: 'notebook', contextId: currentNb.id,
+            relativePath: file.webkitRelativePath || file.name
+          }), signal: AbortSignal.timeout(15000)
+        });
+        if (!associated.ok) {
+          const error = await associated.json().catch(() => ({}));
+          throw new Error(error.error || 'The file was processed but could not be attached to this notebook.');
+        }
+      }
+      const content = processed.text || (processed.kind === 'archive' && processed.entries?.length
+        ? `[ZIP inventory only; contents were not extracted]\n${processed.entries.join('\n')}` : '');
+      if (!content.trim()) throw new Error(processed.warnings?.join(' ') || 'No readable content was extracted.');
       const src = {
         id: 's_'+Date.now()+Math.random(),
-        name: file.name,
-        type: ext === 'pdf' ? 'pdf' : 'text',
+        name: file.webkitRelativePath || file.name,
+        type: file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : file.name.toLowerCase().endsWith('.zip') ? 'archive' : 'text',
         content: content.slice(0, 60000),
+        fileId: processed.fileId || null,
+        storageStatus: result.storageStatus || 'ephemeral',
         size: file.size,
         added: Date.now()
       };
       sources.push(src);
       saveNotebooks();
       renderSources();
-      st.textContent = `✅ Added: ${file.name}`;
-    } catch(e) {
-      st.textContent = '❌ Error: ' + e.message;
+      st.textContent = `✅ Added: ${src.name}`;
+    } catch(error) {
+      st.textContent = `❌ ${file.name}: ${error.message}`;
     }
   }
   setTimeout(hideUpload, 1500);
 }
-
 function addTextSource() {
   const name = document.getElementById('text-name').value.trim() || 'Text Note';
   const content = document.getElementById('text-content').value.trim();
@@ -563,7 +566,8 @@ async function callZearn(userMsg) {
     headers: H(),
     body: JSON.stringify({
       question: userMsg,
-      sources: sources.map(s => ({ name: s.name, content: s.content })),
+      notebookId: currentNb?.id || null,
+      sources: sources.map(s => ({ name: s.name, content: s.fileId ? '' : s.content, fileId: s.fileId || null })),
       history: chatHistory.slice(-4),
     }),
     signal: AbortSignal.timeout(90000)
@@ -626,7 +630,7 @@ function addChatMsg(role, text) {
 }
 
 function mdChat(t) {
-  return t
+  return
     .replace(/```(\w*)\n([\s\S]*?)```/g, (_,l,c) => `<pre><code>${esc(c.trim())}</code></pre>`)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -657,7 +661,7 @@ function updateOverview() {
       `<div class="source-card" onclick="switchTab('chat');document.getElementById('chat-inp').value='Summarize source ${i+1}: ${esc(s.name)}';sendChat()">
         <div class="sc-icon">${srcIcon(s.type)}</div>
         <div class="sc-name">${esc(s.name)}</div>
-        <div class="sc-meta">${s.type.toUpperCase()} · ${Math.ceil((s.content||'').length/1000)}K chars</div>
+        <div class="sc-meta">${s.type.toUpperCase()} Â· ${Math.ceil((s.content||'').length/1000)}K chars</div>
         <div class="sc-del" onclick="event.stopPropagation();removeSource(${i})">✕</div>
       </div>`).join('')}
     </div>
@@ -754,7 +758,7 @@ async function generateStudy(type) {
     'quiz': 'Create a 10-question multiple choice quiz. Format:\nQ1. [question]\nA) B) C) D)\nAnswer: X\n',
     'outline': 'Create a hierarchical outline using I. II. A. B. 1. 2. format.'
   };
-  const titles = { summary:'📝 Summary','key-topics':'🔑 Key Topics', glossary:'📖 Glossary', flashcards:'🃏 Flashcards', quiz:'✏ Practice Quiz', outline:'📋 Outline' };
+  const titles = { summary:'📝 Summary','key-topics':'🔑 Key Topics', glossary:'📖 Glossary', flashcards:'🃏 Flashcards', quiz:'✏️ Practice Quiz', outline:'📋 Outline' };
   const result = await generate(prompts[type]);
   if (!result) return;
   document.getElementById('study-result').innerHTML = `
@@ -903,4 +907,4 @@ function switchTab(t){
 }
 </script>
 </body>
-</html>
+</html>\n

@@ -11,15 +11,20 @@ import { spawnSync } from 'node:child_process';
 
 export function expandTestTargets(targets, fs = { readdirSync, statSync, existsSync }) {
   const files = [];
+  const seen = new Set();
+  const add = file => {
+    const normalized = String(file).replace(/\\/g, '/');
+    if (!seen.has(normalized)) { seen.add(normalized); files.push(normalized); }
+  };
   for (const target of targets) {
     if (!fs.existsSync(target)) throw new Error(`Test target not found: ${target}`);
     if (fs.statSync(target).isDirectory()) {
       for (const name of fs.readdirSync(target).sort()) {
-        if (/\.test\.(js|mjs|cjs)$/.test(name)) files.push(join(target, name));
+        if (/\.test\.(js|mjs|cjs)$/.test(name)) add(join(target, name));
       }
-    } else files.push(target);
+    } else add(target);
   }
-  return [...new Set(files)];
+  return files;
 }
 
 if (import.meta.url === new URL(process.argv[1], 'file:').href || process.argv[1]?.endsWith('run-tests.mjs')) {

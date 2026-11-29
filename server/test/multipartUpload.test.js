@@ -28,3 +28,23 @@ test('accepts quoted boundaries and rejects a missing boundary clearly', () => {
 test('rejects empty file parts', () => {
   assert.throws(() => parseMultipartFile(multipart('B-2', 'empty.js', ''), 'multipart/form-data; boundary=B-2'), /empty/);
 });
+
+test('preserves binary bytes and strips client supplied directory names', () => {
+  const boundary = 'B-3';
+  const header = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="..\\folder\\scan.pdf"\r\nContent-Type: application/pdf\r\n\r\n`, 'binary');
+  const content = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xff]);
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'binary');
+  const result = parseMultipartFile(Buffer.concat([header, content, tail]), `multipart/form-data; boundary=${boundary}`);
+  assert.equal(result.filename, 'scan.pdf');
+  assert.deepEqual(result.fileBuffer, content);
+});
+
+test('rejects multiple file parts instead of silently processing only the first', () => {
+  const boundary = 'B-4';
+  const part = name => `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: text/plain\r\n\r\n${name}\r\n`;
+  const body = Buffer.from(`${part('one.txt')}${part('two.txt')}--${boundary}--\r\n`, 'binary');
+  assert.throws(
+    () => parseMultipartFile(body, `multipart/form-data; boundary=${boundary}`),
+    /one file per request/,
+  );
+});

@@ -4,7 +4,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { comparePair, summarize } from '../pagePairs.js';
+
+const require = createRequire(import.meta.url);
+const { shouldCopyServerPage, createBuildId } = require('../buildPolicy.cjs');
 
 const b = s => Buffer.from(s);
 
@@ -13,7 +17,7 @@ test('identical pages are reported as same', () => {
   assert.deepEqual([r.state, r.risk, r.delta], ['same', 'none', 0]);
 });
 
-test('a much larger client copy is high risk (a deploy would shrink it)', () => {
+test('a much larger client copy is high risk and the build policy preserves it', () => {
   const r = comparePair(b('x'.repeat(600)), b('y'.repeat(1000)));
   assert.equal(r.state, 'differs');
   assert.equal(r.risk, 'high');
@@ -37,4 +41,19 @@ test('missing files are handled without throwing', () => {
 test('summarize groups pairs', () => {
   const s = summarize({ a: comparePair(b('1'), b('1')), b: comparePair(b('x'.repeat(10)), b('y'.repeat(100))), c: comparePair(b('xx'), b('yy')) });
   assert.deepEqual(s, { same: ['a'], differs: ['b', 'c'], highRisk: ['b'] });
+});
+
+test('build only copies identical pages or new client files', () => {
+  assert.equal(shouldCopyServerPage(100, 0), true);
+  assert.equal(shouldCopyServerPage(100, 100, true), true);
+  assert.equal(shouldCopyServerPage(95, 100, false), false);
+  assert.equal(shouldCopyServerPage(200, 100, false), false);
+});
+
+test('service-worker build id is stable for the same inputs and changes with source', () => {
+  const first = createBuildId([['index.html', 'one'], ['sw.js', 'worker']]);
+  const sameInputsDifferentOrder = createBuildId([['sw.js', 'worker'], ['index.html', 'one']]);
+  const changed = createBuildId([['index.html', 'two'], ['sw.js', 'worker']]);
+  assert.equal(first, sameInputsDifferentOrder);
+  assert.notEqual(first, changed);
 });

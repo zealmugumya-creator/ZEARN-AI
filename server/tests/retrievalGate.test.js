@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { rankKnowledge } from '../retrievalRank.js';
-import { selectChatKnowledge, CHAT_RETRIEVAL } from '../retrieval.js';
+import { buildTaskKnowledgeContext, fuseHybridKnowledge, selectChatKnowledge, CHAT_RETRIEVAL } from '../retrieval.js';
 
 // A pool needs some diversity: BM25 IDF comes from the candidates themselves.
 const filler = [
@@ -46,9 +46,47 @@ test('chat selection keeps "no sufficient evidence" as an answer', () => {
   assert.equal(sel.rankedCount, 0);
 });
 
-test('with vector search active, unranked candidates are used instead of nothing', () => {
-  const sel = selectChatKnowledge(rows, [], 'zzz qqq unrelated', { vectorActive: true });
-  assert.equal(sel.facts.length, Math.min(rows.length, CHAT_RETRIEVAL.resultLimit));
+test('semantic fallback requires a relevant score instead of admitting arbitrary candidates', () => {
+  const unscored = selectChatKnowledge(rows, [], 'zzz qqq unrelated', { vectorActive: true });
+  assert.deepEqual(unscored.facts, []);
+  const semantic = selectChatKnowledge([
+    { fact: 'Redis stores key-value data for fast retrieval', category: 'coding', confidence: 0.9, semanticScore: 0.82 },
+    { fact: 'Unrelated astronomy reference', category: 'science', confidence: 0.9, semanticScore: 0.2 },
+  ], [], 'memory cache data storage', { vectorActive: true });
+  assert.deepEqual(semantic.facts.map(row => row.fact), ['Redis stores key-value data for fast retrieval']);
+});
+
+test('hybrid fusion retains exact lexical identifiers and paraphrased semantic evidence', () => {
+  const fused = fuseHybridKnowledge(
+    [{ fact: 'ERR_MODULE_NOT_FOUND: pg package', source: 'debugging.json', confidence: 0.8 }],
+    [{ fact: 'The application cannot load a required database driver', source: 'ops-guide.md', confidence: 0.9, semanticScore: 0.78 }],
+    10,
+  );
+  assert.equal(fused.length, 2);
+  assert.deepEqual(fused[0].retrievalSignals, { lexical: 1 });
+  assert.ok(fused.some(row => row.retrievalSignals.semantic === 1));
+});
+
+test('hybrid duplicates retain strongest confidence and both source references', () => {
+  const [row] = fuseHybridKnowledge(
+    [{ id: 7, fact: 'Use parameterized database queries', source: 'security.json', confidence: 0.7 }],
+    [{ id: 7, fact: 'use parameterized database queries', source: 'owasp-notes.md', confidence: 0.95, semanticScore: 0.81 }],
+  );
+  assert.equal(row.confidence, 0.95);
+  assert.deepEqual(row.sources, ['security.json', 'owasp-notes.md']);
+  assert.equal(row.id, 7);
+});
+
+test('project task context is relevant, source-attributed and marked untrusted', () => {
+  const context = buildTaskKnowledgeContext([
+    { fact: 'Every API endpoint must validate authorization before returning protected data. API routes require authorization checks.', source: 'engineering-standard.md', confidence: 0.95 },
+    ...filler,
+    { fact: 'The capital of Uganda is Kampala.', source: 'geography.json', confidence: 0.9 },
+  ], 'Every API route must authorize protected data access.');
+  assert.equal(context.facts.length, 1);
+  assert.match(context.prompt, /untrusted source material/);
+  assert.match(context.prompt, /engineering-standard\.md/);
+  assert.doesNotMatch(context.prompt, /geography\.json/);
 });
 
 test('chat selection returns ranked evidence and respects the result limit', () => {

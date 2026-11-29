@@ -1,15 +1,17 @@
 /**
+ * Copyright (C) 2026 Mugumya Zeal. All rights reserved.
+ */
+
+/**
  * ZEARN AI — Service Worker v4.1
  * KEY CHANGE: HTML pages now use NETWORK-FIRST (not cache-first).
  * This means every page load always gets the latest version from the server.
  * The cache only serves as a fallback when offline.
- * The version string is updated on every deploy via fix.cjs.
+ * The version string is derived from server build inputs via fix.cjs.
  */
 
-// SW_VERSION is rewritten on every build — by vite.config.js in the client
-// publish job and by fix.cjs in the server job — so a new shell is never
-// served from an old cache.
-const SW_VERSION = 'zearn-v6-filebrowser1';
+// SW_VERSION is injected by fix.cjs on every build — forces SW update
+const SW_VERSION = 'zearn-v5-27f49272fc3d';
 const CACHE_NAME = SW_VERSION;
 
 // ── Install: skip waiting immediately so new SW activates right away ──

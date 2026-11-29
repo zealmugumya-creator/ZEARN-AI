@@ -9,6 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { looksLikeInstruction } from './factSafety.js';
+import { fuseHybridKnowledge } from './retrieval.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { Pool } = pg;
@@ -21,7 +22,7 @@ let builtinFilesLoaded = false;
 let builtinSeedPromise = null;
 let lastRetrievalPath = 'none';
 
-/** Which retrieval path ran most recently: 'full-text', 'keyword-fallback' or 'none'. */
+/** Which retrieval path ran most recently: hybrid, vector, lexical, keyword-fallback, or none. */
 export function getLastRetrievalPath() {
   return lastRetrievalPath;
 }
@@ -170,12 +171,21 @@ async function vectorSearch(query, limit) {
   if (!vec || vec.length !== EMBED_DIM) return [];
   try {
     const r = await p.query(
-      `SELECT fact, source, category, confidence, 1 - (embedding <=> $1) AS rank
-       FROM knowledge WHERE embedding IS NOT NULL AND COALESCE(source, '') <> 'self-reflection'
+      `SELECT id, fact, source, category, confidence, verified, evidence,
+              1 - (embedding <=> $1) AS semantic_score
+       FROM knowledge WHERE embedding IS NOT NULL
+         AND COALESCE(source, '') <> 'self-reflection'
+         AND verified IS NOT FALSE
        ORDER BY embedding <=> $1 LIMIT $2`,
       [toVectorLiteral(vec), limit]
     );
-    return r.rows;
+    const configuredThreshold = Number(process.env.KNOWLEDGE_MIN_VECTOR_SIMILARITY);
+    const threshold = Number.isFinite(configuredThreshold)
+      ? Math.max(0, Math.min(1, configuredThreshold))
+      : 0.35;
+    return r.rows
+      .map(row => ({ ...row, semanticScore: Number(row.semantic_score) }))
+      .filter(row => Number.isFinite(row.semanticScore) && row.semanticScore >= threshold);
   } catch (e) {
     console.warn('[Vectors] search error, falling back:', e.message);
     return [];
@@ -421,23 +431,8 @@ export async function loadKnowledgeFiles() {
 // ── Retrieve relevant knowledge for RAG ──────────────────────────────────────
 
 // ── Retrieve relevant knowledge for RAG ──────────────────────────────────────
-async function retrieveRelevantKnowledge(query, limit = 15) {
-  await ensurePool();
-  if (!pool) return [];
-
-  // Prefer semantic vector search when a local embedding model is configured.
-  // Understands meaning/paraphrase, not just keyword overlap. Falls through to
-  // lexical ts_rank below if vectors aren't available or return nothing.
-  if (vectorEnabled()) {
-    try {
-      const vr = await vectorSearch(query, limit);
-      if (vr.length > 0) {
-        lastRetrievalPath = 'vector';
-        return vr.filter(row => !looksLikeInstruction(row.fact));
-      }
-    } catch {}
-  }
-
+async function lexicalSearch(query, limit) {
+  lastRetrievalPath = 'full-text';
   try {
     const words = query.toLowerCase()
       .replace(/[^\w\s]/g, ' ')
@@ -458,8 +453,8 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
       // output alias as a bare ORDER BY term, not inside an expression, and
       // `ORDER BY rank * (0.5 + confidence)` silently threw on every call.
       result = await pool.query(
-        `SELECT fact, source, category, confidence, rank FROM (
-           SELECT fact, source, category, confidence,
+        `SELECT id, fact, source, category, confidence, verified, evidence, rank FROM (
+           SELECT id, fact, source, category, confidence, verified, evidence,
                   ts_rank_cd(to_tsvector('english', fact), to_tsquery('english', $1)) AS rank
            FROM knowledge
            WHERE COALESCE(source, '') <> 'self-reflection'
@@ -481,7 +476,7 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
       const conditions = words.map((w, i) => `fact ILIKE $${i+1}`).join(' OR ');
       const params = words.map(w => `%${w}%`);
       result = await pool.query(
-        `SELECT fact, source, category, confidence, (${scoreExpr}) AS rank
+        `SELECT id, fact, source, category, confidence, verified, evidence, (${scoreExpr}) AS rank
          FROM knowledge WHERE COALESCE(source, '') <> 'self-reflection' AND verified IS NOT FALSE AND (${conditions})
          ORDER BY rank DESC, confidence DESC LIMIT ${limit}`,
         params
@@ -492,6 +487,38 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
     console.error('[KnowledgeLoader] RAG error:', e.message);
     return [];
   }
+}
+
+async function retrieveRelevantKnowledge(query, limit = 15) {
+  lastRetrievalPath = 'none';
+  await ensurePool();
+  if (!pool) return [];
+
+  if (!vectorEnabled()) {
+    const lexical = await lexicalSearch(query, limit);
+    if (!lexical.length && lastRetrievalPath !== 'keyword-fallback') lastRetrievalPath = 'none';
+    return lexical;
+  }
+
+  // Always run lexical and semantic search together. Vector hits must never
+  // hide exact identifiers, error strings, API names, or code symbols.
+  const [semanticResult, lexicalResult] = await Promise.allSettled([
+    vectorSearch(query, limit),
+    lexicalSearch(query, limit),
+  ]);
+  const semantic = semanticResult.status === 'fulfilled' ? semanticResult.value : [];
+  const lexical = lexicalResult.status === 'fulfilled' ? lexicalResult.value : [];
+  const semanticSafe = semantic.filter(row => !looksLikeInstruction(row.fact));
+  const lexicalSafe = lexical.filter(row => !looksLikeInstruction(row.fact));
+
+  if (semanticSafe.length && lexicalSafe.length) lastRetrievalPath = 'hybrid';
+  else if (semanticSafe.length) lastRetrievalPath = 'vector';
+  else if (lexicalSafe.length) {
+    // Preserve whether the lexical SQL path needed the ILIKE fallback.
+    if (lastRetrievalPath !== 'keyword-fallback') lastRetrievalPath = 'full-text';
+  }
+  else lastRetrievalPath = 'none';
+  return fuseHybridKnowledge(lexicalSafe, semanticSafe, limit);
 }
 
 export async function retrieveKnowledge(query, limit = 8) {

@@ -1,26 +1,13 @@
 /**
  * ZEARN AI — Build Script (fix.cjs)
- * Copies all HTML/JS client files from server/ (source of truth) → client/ (Cloudflare Pages)
- * Also stamps a unique build version into sw.js to force cache bust on every deploy
+ * Copies matching HTML/JS client files from server/ → client/ (Cloudflare Pages)
+ * Preserves divergent HTML pairs until they are reconciled.
+ * Stamps a source-derived build ID into sw.js for deterministic cache invalidation.
  * Run: node fix.cjs  (from the server/ directory)
  */
 const fs   = require('fs');
 const path = require('path');
-
-// ── Stamp unique build version into sw.js ────────────────────
-// This forces every user's browser to download the new SW and
-// immediately take over — killing stale cached pages permanently.
-const BUILD = Date.now().toString(36); // e.g. "lzxy4q8"
-const swSrc = path.join(__dirname, 'sw.js');
-if (fs.existsSync(swSrc)) {
-  let swText = fs.readFileSync(swSrc, 'utf8');
-  swText = swText.replace('__BUILD__', BUILD);
-  // Write stamped version directly to client/ (not server/ — keep __BUILD__ in server/ as template)
-  const swDst = path.join(__dirname, '../client/sw.js');
-  fs.mkdirSync(path.dirname(swDst), { recursive: true });
-  fs.writeFileSync(swDst, swText);
-  console.log(`✅ sw.js stamped with build ${BUILD} → client/sw.js`);
-}
+const { shouldCopyServerPage, createBuildId } = require('./buildPolicy.cjs');
 
 const files = [
   ['index.html',          '../client/index.html'],
@@ -38,18 +25,40 @@ const files = [
   // sw.js already written above with build stamp — skip here
 ];
 
+// ── Stamp deterministic build version into sw.js ────────────
+// The same source tree produces the same ID so deploy checks can be rerun.
+const swSrc = path.join(__dirname, 'sw.js');
+if (fs.existsSync(swSrc)) {
+  let swText = fs.readFileSync(swSrc, 'utf8');
+  const buildInputs = ['sw.js', ...files.map(([src]) => src)];
+  for (const file of ['../_headers', '../_redirects']) if (fs.existsSync(path.resolve(__dirname, file))) buildInputs.push(file);
+  if (fs.existsSync(path.join(__dirname, 'icons'))) {
+    for (const file of fs.readdirSync(path.join(__dirname, 'icons')).filter(name => name.endsWith('.png'))) buildInputs.push(`icons/${file}`);
+  }
+  const existingBuildInputs = buildInputs.filter(file => fs.existsSync(path.join(__dirname, file)));
+  const BUILD = createBuildId(existingBuildInputs.map(file => [file, fs.readFileSync(path.join(__dirname, file))]));
+  swText = swText.replace('__BUILD__', BUILD);
+  // Write stamped version directly to client/ (not server/ — keep __BUILD__ in server/ as template)
+  const swDst = path.join(__dirname, '../client/sw.js');
+  fs.mkdirSync(path.dirname(swDst), { recursive: true });
+  fs.writeFileSync(swDst, swText);
+  console.log(`✅ sw.js stamped with build ${BUILD} → client/sw.js`);
+}
+
 let ok = 1; // already counted sw.js
 files.forEach(([src, dst]) => {
   const sp = path.join(__dirname, src);
   const dp = path.join(__dirname, dst);
   if (fs.existsSync(sp)) {
     fs.mkdirSync(path.dirname(dp), { recursive: true });
-    // Warn loudly when this copy would shrink a client page by more than 5% (a stale server copy
-    // would replace newer content). Behaviour is unchanged; `npm run pages:check` gives the full report.
+    // Never overwrite a differing client page automatically. The server/client
+    // pair review must resolve source conflicts before a page is copied.
     if (fs.existsSync(dp)) {
-      const before = fs.statSync(dp).size, after = fs.statSync(sp).size;
-      if (before > 0 && (before - after) / before > 0.05) {
-        console.log(`⚠  OVERWRITING A LARGER PAGE: ${dst} is ${before} bytes, ${src} is ${after}. Check the server copy is the newer one.`);
+      const serverContent = fs.readFileSync(sp), clientContent = fs.readFileSync(dp);
+      const before = clientContent.length, after = serverContent.length;
+      if (!shouldCopyServerPage(after, before, serverContent.equals(clientContent))) {
+        console.log(`⚠  PRESERVING DIFFERENT CLIENT PAGE: ${dst} (${before} bytes); reconcile with ${src} (${after} bytes) before replacing it.`);
+        return;
       }
     }
     fs.copyFileSync(sp, dp);

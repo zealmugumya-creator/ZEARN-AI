@@ -827,8 +827,14 @@ A phase is **complete** only when all of these hold:
 
 ## 20. Technical references and research sources
 
+The verified Phase 0 candidate map, checkout architecture review, license/activity notes, acquisition manifest, integration boundaries and shortlist are maintained in [`ZEARN_OPEN_SOURCE_TECHNOLOGY_MAP.md`](../research/ZEARN_OPEN_SOURCE_TECHNOLOGY_MAP.md) and [`ZEARN_UPSTREAM_RESEARCH_MANIFEST.json`](../research/ZEARN_UPSTREAM_RESEARCH_MANIFEST.json). These are source-level engineering reviews, not full security/legal audits.
+
 **Repository documents (read for this blueprint):** `ZEARN_SYSTEM_AUDIT.md`; `ZEARN_ROADMAP.md`; `docs/audit/ZEARN_CAPABILITY_MATRIX.md`, `ZEARN_CURRENT_ARCHITECTURE.md`, `ZEARN_FAILURES_AND_BASELINE.md`, `ZEARN_EXAMINATION_2026-10-29.md`; `docs/architecture/*`; `docs/design/ZEARN_WORKSPACE_UX_REDESIGN.md`; `docs/roadmap/ZEARN_CAPABILITY_STRENGTHENING_PLAN.md`; `docs/ZEARN_*.md`.
 
 **External pointers (names only; I did not fetch or verify these pages in this session, so check before relying on them):** OWASP Top 10 for LLM Applications; OWASP Top 10 (web); Google MediaPipe Tasks (hand/gesture); W3C Web Speech API; ONVIF specifications; FlyWire connectome project; NeuroMechFly and FlyBody simulation projects; Model Context Protocol specification.
 
 Research claims in the ZCDA memo shared earlier remain **unverified**. Nothing in Parts 10–11 relies on them.
+
+## Simulation and experimentation engine
+
+The cross-cutting simulation capability is specified in [`ZEARN_SIMULATION_ENGINE.md`](../architecture/ZEARN_SIMULATION_ENGINE.md) and tracked in [`ZEARN_TASK_REGISTER.md`](ZEARN_TASK_REGISTER.md), section 20. A first bounded marketplace operations model and owner-scoped API are implemented; the general experiment orchestration is still incomplete. Sensor replay and robotics simulation remain specialized tracks that can adopt shared experiment contracts; they do not define the general engine.

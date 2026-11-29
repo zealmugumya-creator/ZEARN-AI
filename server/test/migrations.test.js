@@ -58,7 +58,7 @@ function fakePool({ ledgerRows = [], failOn } = {}) {
 test('every real migration file is discovered in filename order and none is ignored', async () => {
   const { files, ignored } = await discoverMigrations(MIGRATIONS_DIR);
   assert.deepEqual(ignored, [], 'a .sql file that does not match the naming contract is not executed');
-  assert.equal(files.length, 11, 'the ten files written before this runner plus the device foundation are all visible to it');
+  assert.equal(files.length, 12, 'the ten original migrations, device foundation, and file intelligence migration are all visible');
   const names = files.map((file) => file.name);
   assert.deepEqual(names, [...names].sort(), 'plan order is the timestamp prefix, not readdir order');
   assert.ok(!names.some((name) => /^schema(_v\d)?\.sql$/.test(name)),
@@ -72,14 +72,14 @@ test('every real migration file is discovered in filename order and none is igno
 test('the lease migration is the one real file that mutates existing rows, and says which', async () => {
   const { files } = await discoverMigrations(MIGRATIONS_DIR);
   const plan = buildPlan({ files, ledgerRows: [] });
-  assert.equal(plan.pending.length, 10, 'ten files are pure additions and need no approval');
+  assert.equal(plan.pending.length, 11, 'eleven files are pure additions and need no approval');
   assert.equal(plan.blocked.length, 1, 'one file rewrites rows and is held for review');
   const [blocked] = plan.blocked;
   assert.equal(blocked.name, '20261013_003_project_run_leases.sql');
   assert.deepEqual(blocked.reasons.map((reason) => reason.label), ['update']);
   assert.match(blocked.reasons[0].statement, /lease_expires_at/, 'the reported statement names the column it writes');
   const allowed = buildPlan({ files, ledgerRows: [], allowDestructive: true });
-  assert.equal(allowed.pending.length, 11, 'the operator can approve it explicitly');
+  assert.equal(allowed.pending.length, 12, 'the operator can approve it explicitly');
   assert.deepEqual(allowed.blocked, []);
 });
 
@@ -112,7 +112,7 @@ test('a statement without IF NOT EXISTS is flagged as unsafe to re-run', () => {
 test('plan mode reads the ledger and writes nothing', async () => {
   const pool = fakePool();
   const result = await runMigrations({ pool, dir: MIGRATIONS_DIR, mode: 'plan' });
-  assert.equal(result.pending.length, 10);
+  assert.equal(result.pending.length, 11);
   const writes = pool.calls.filter((call) => !/^SELECT/i.test(call.sql));
   assert.deepEqual(writes, [], `plan issued ${writes.length} non-SELECT statement(s)`);
 });
@@ -126,7 +126,7 @@ test('a missing ledger table means everything is pending, but any other read err
     throw error;
   };
   const result = await runMigrations({ pool: missing, dir: MIGRATIONS_DIR, mode: 'plan' });
-  assert.equal(result.pending.length, 10, 'undefined_table is the honest "nothing recorded yet" signal');
+  assert.equal(result.pending.length, 11, 'undefined_table is the honest "nothing recorded yet" signal');
 
   const broken = fakePool();
   broken.query = async () => {
@@ -142,8 +142,8 @@ test('apply runs each file in a transaction and records its checksum', async () 
   const pool = fakePool();
   const log = [];
   const result = await runMigrations({ pool, dir: MIGRATIONS_DIR, mode: 'apply', log: (line) => log.push(line) });
-  assert.equal(result.results.length, 10);
-  assert.deepEqual(result.results.map((entry) => entry.status), Array(10).fill('applied'));
+  assert.equal(result.results.length, 11);
+  assert.deepEqual(result.results.map((entry) => entry.status), Array(11).fill('applied'));
   const ledgerInsert = pool.calls.find((call) => call.sql.includes(`INSERT INTO ${LEDGER_TABLE}`));
   assert.ok(ledgerInsert, 'the ledger is written');
   assert.equal(ledgerInsert.params[2], 'applied');
@@ -153,9 +153,9 @@ test('apply runs each file in a transaction and records its checksum', async () 
   const clientCalls = pool.calls.filter((call) => call.where === 'client').map((call) => call.sql);
   assert.deepEqual(clientCalls.slice(0, 3), ['BEGIN', firstBody, 'COMMIT'],
     'the first file runs as BEGIN, its own statements, then COMMIT — one transaction per file');
-  assert.equal(new Set(clientCalls.filter((sql) => sql !== 'BEGIN' && sql !== 'COMMIT')).size, 10,
-    'each of the nine files is sent once on the transaction client');
-  assert.equal(clientCalls.filter((sql) => sql !== 'BEGIN' && sql !== 'COMMIT').length, 10,
+  assert.equal(new Set(clientCalls.filter((sql) => sql !== 'BEGIN' && sql !== 'COMMIT')).size, 11,
+    'each of the eleven files is sent once on the transaction client');
+  assert.equal(clientCalls.filter((sql) => sql !== 'BEGIN' && sql !== 'COMMIT').length, 11,
     'no extra statement is executed on the transaction client');
   assert.equal(pool.calls[0].where, 'pool', 'the ledger is created through the pool, not inside a file transaction');
   assert.equal(pool.client.released, true, 'the client is returned to the pool');
@@ -188,8 +188,8 @@ test('the runner owns the transaction boundary, not the file', async () => {
 test('adopt records files as already applied by hand without executing them', async () => {
   const pool = fakePool();
   const result = await runMigrations({ pool, dir: MIGRATIONS_DIR, mode: 'adopt' });
-  assert.equal(result.results.length, 10);
-  assert.deepEqual(result.results.map((entry) => entry.status), Array(10).fill('adopted'));
+  assert.equal(result.results.length, 11);
+  assert.deepEqual(result.results.map((entry) => entry.status), Array(11).fill('adopted'));
   assert.equal(pool.client.released, false, 'no transactional client is needed');
   assert.ok(!pool.calls.some((call) => call.sql === 'BEGIN'), 'adopt must not execute migration SQL');
   assert.ok(pool.calls.some((call) => call.sql.includes('CREATE TABLE IF NOT EXISTS')));
@@ -204,7 +204,7 @@ test('an applied file whose contents changed later is reported as modified, not 
   assert.deepEqual(plan.modified.map((entry) => entry.name), ['20261006_001_conversation_turn_ledger.sql']);
   assert.deepEqual(plan.orphans.map((entry) => entry.name), []);
   assert.equal(plan.pending.length, 1, 'the file with no ledger row is the only pending one');
-  assert.equal(plan.applied.length, 9);
+  assert.equal(plan.applied.length, 10);
 
   const extra = { name: 'gone', checksum: 'x', mode: 'applied', applied_at: 'now' };
   const withOrphan = buildPlan({ files: files.slice(1), ledgerRows: [extra] });

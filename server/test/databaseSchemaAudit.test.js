@@ -95,6 +95,18 @@ test('project-artifact migration is additive, private-by-owner, and size-bounded
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
 });
 
+test('platform file-intelligence migration is additive, owner-linked, bounded and private', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261104_001_platform_file_intelligence.sql'), 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.zearn_files/i);
+  assert.match(sql, /UNIQUE \(owner_key, sha256\)/i);
+  assert.match(sql, /octet_length\(content\) = size_bytes/i);
+  assert.match(sql, /FOREIGN KEY \(file_id, owner_key\)/i);
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/i);
+  assert.match(sql, /REVOKE ALL PRIVILEGES/i);
+  assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bDROP\s+(TABLE|INDEX|COLUMN)\b|\bTRUNCATE\b/i);
+});
+
 test('project-run migration persists bounded owner-scoped lifecycle and checkpoint data additively', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const sql = await readFile(path.resolve(testDir, '../../services/database/migrations/20261013_002_project_runs.sql'), 'utf8');

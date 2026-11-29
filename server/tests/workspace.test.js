@@ -98,9 +98,9 @@ test('the summary is trace-safe and describes the drop reasons', () => {
 
 test('admitted claims convert back to prompt rows', () => {
   const ws = createWorkspace();
-  addClaim(ws, { text: 'Postgres MVCC keeps row versions', category: 'databases', confidence: 0.9 });
+  addClaim(ws, { text: 'Postgres MVCC keeps row versions', category: 'databases', confidence: 0.9, sourceId: 'knowledge:12', source: 'postgres-guide.json' });
   assert.deepEqual(claimsToFacts(admit(ws).admitted), [
-    { fact: 'Postgres MVCC keeps row versions', category: 'databases', confidence: 0.9 },
+    { fact: 'Postgres MVCC keeps row versions', category: 'databases', confidence: 0.9, id: 'knowledge:12', source: 'postgres-guide.json' },
   ]);
 });
 

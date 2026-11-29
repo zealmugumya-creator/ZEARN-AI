@@ -52,7 +52,11 @@ export function formatKnowledgeBlock(knowledge = []) {
   const facts = Array.isArray(knowledge) ? knowledge : [];
   if (!facts.length) return '';
   const relevantFacts = facts.slice(0, 6).map((k, i) => {
-    const source = typeof k.source === 'string' ? k.source : 'source not recorded';
+    const sourceValues = [...new Set([...(Array.isArray(k.sources) ? k.sources : []), k.source]
+      .filter(value => typeof value === 'string' && value.trim()))];
+    const source = (sourceValues.length ? sourceValues : ['source not recorded'])
+      .map(value => value.replace(/[\r\n\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160))
+      .join('; ');
     const confidence = Number.isFinite(Number(k.confidence)) ? `; confidence ${Math.max(0, Math.min(1, Number(k.confidence))).toFixed(2)}` : '';
     return `• [${i + 1}] ${k.fact || k.content || String(k)} (source: ${source}${confidence})`;
   }).join('\n');

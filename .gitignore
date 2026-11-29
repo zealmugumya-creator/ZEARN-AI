@@ -45,3 +45,6 @@ server/start-phone.cmd
 
 # fake companion credentials
 .zearn-fake-companion.json
+
+# Isolated, ignored upstream source-review checkouts; never part of app builds
+.research/upstream/

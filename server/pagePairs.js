@@ -4,8 +4,8 @@
 
 /**
  * ZEARN — client/server page pair comparison (roadmap FND-011).
- * fix.cjs copies server/*.html over client/ at deploy time. If the server copy
- * is stale, the deploy silently replaces a newer client page. This module only
+ * fix.cjs copies matching server/*.html over client/ at deploy time and
+ * preserves every differing page for manual reconciliation. This module only
  * compares; it never writes.
  */
 

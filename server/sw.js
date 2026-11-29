@@ -7,7 +7,7 @@
  * KEY CHANGE: HTML pages now use NETWORK-FIRST (not cache-first).
  * This means every page load always gets the latest version from the server.
  * The cache only serves as a fallback when offline.
- * The version string is updated on every deploy via fix.cjs.
+ * The version string is derived from server build inputs via fix.cjs.
  */
 
 // SW_VERSION is injected by fix.cjs on every build — forces SW update
