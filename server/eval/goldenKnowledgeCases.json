@@ -1,0 +1,526 @@
+{
+  "version": 1,
+  "corpus": "knowledge/*.json",
+  "cases": [
+    {
+      "id": "kg-01",
+      "query": "What does the knowledge base say about A CPU executes instructions through a fetch-decode-execute cycle: fetch instruction from memory, decode it to understand what operation to perform,...?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "computer-architecture"
+        }
+      ]
+    },
+    {
+      "id": "kg-02",
+      "query": "What does the knowledge base say about A process is a running program with its own memory space?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "operating-systems"
+        }
+      ]
+    },
+    {
+      "id": "kg-03",
+      "query": "What does the knowledge base say about Hypervisors (VMware, KVM, Hyper-V) virtualize hardware so multiple operating systems can run on one machine?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "virtualization"
+        }
+      ]
+    },
+    {
+      "id": "kg-04",
+      "query": "What does the knowledge base say about The TCP/IP model has 4 layers: Network Access (Ethernet, WiFi), Internet (IP, ICMP), Transport (TCP, UDP), Application (HTTP, DNS, SMTP)?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "networking"
+        }
+      ]
+    },
+    {
+      "id": "kg-05",
+      "query": "What does the knowledge base say about OWASP Top 10 web vulnerabilities: Injection, Broken Authentication, Sensitive Data Exposure, XXE, Broken Access Control, Security Misconfiguration,...?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "cybersecurity"
+        }
+      ]
+    },
+    {
+      "id": "kg-06",
+      "query": "What does the knowledge base say about Metasploit is a penetration testing framework with exploit modules, payloads, and post-exploitation tools?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "cybersecurity-tools"
+        }
+      ]
+    },
+    {
+      "id": "kg-07",
+      "query": "What does the knowledge base say about PKI (Public Key Infrastructure) uses certificate authorities to bind public keys to identities?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "cryptography"
+        }
+      ]
+    },
+    {
+      "id": "kg-08",
+      "query": "What does the knowledge base say about Blockchain is a distributed ledger where each block contains a hash of the previous block, creating an immutable chain?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "blockchain"
+        }
+      ]
+    },
+    {
+      "id": "kg-09",
+      "query": "What does the knowledge base say about Docker images are built in layers — each RUN/COPY/ADD instruction adds a layer?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "devops"
+        }
+      ]
+    },
+    {
+      "id": "kg-10",
+      "query": "What does the knowledge base say about The CAP theorem states distributed systems can provide at most two of: Consistency (all nodes see same data), Availability (every request gets a re...?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "distributed-systems"
+        }
+      ]
+    },
+    {
+      "id": "kg-11",
+      "query": "What does the knowledge base say about CQRS (Command Query Responsibility Segregation) separates write models from read models?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "architecture"
+        }
+      ]
+    },
+    {
+      "id": "kg-12",
+      "query": "What does the knowledge base say about B-trees are the dominant data structure for database indexes — self-balancing, all operations O(log n), excellent for range queries?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "databases"
+        }
+      ]
+    },
+    {
+      "id": "kg-13",
+      "query": "What does the knowledge base say about Git uses a directed acyclic graph (DAG) of commits?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "programming-tools"
+        }
+      ]
+    },
+    {
+      "id": "kg-14",
+      "query": "What does the knowledge base say about Regular expressions:?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "programming"
+        }
+      ]
+    },
+    {
+      "id": "kg-15",
+      "query": "What does the knowledge base say about Big O notation describes algorithm complexity?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "algorithms"
+        }
+      ]
+    },
+    {
+      "id": "kg-16",
+      "query": "What does the knowledge base say about The Linux filesystem hierarchy: /bin (essential binaries), /etc (configuration), /home (user dirs), /var (variable data like logs), /tmp (temporary...?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "linux"
+        }
+      ]
+    },
+    {
+      "id": "kg-17",
+      "query": "What does the knowledge base say about Assembly language mnemonics map to machine code instructions?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "low-level-programming"
+        }
+      ]
+    },
+    {
+      "id": "kg-18",
+      "query": "What does the knowledge base say about Reverse engineering tools: Ghidra (NSA's free decompiler), IDA Pro (industry standard), radare2 (open source), Binary Ninja?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "reverse-engineering"
+        }
+      ]
+    },
+    {
+      "id": "kg-19",
+      "query": "What does the knowledge base say about Neural networks consist of layers of interconnected nodes?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "machine-learning"
+        }
+      ]
+    },
+    {
+      "id": "kg-20",
+      "query": "What does the knowledge base say about The Halting Problem proves no algorithm can determine if an arbitrary program will halt or run forever?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "computer-science-theory"
+        }
+      ]
+    },
+    {
+      "id": "kg-21",
+      "query": "What does the knowledge base say about Functional programming: pure functions have no side effects, immutable data, function composition, higher-order functions, lazy evaluation?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "programming-paradigms"
+        }
+      ]
+    },
+    {
+      "id": "kg-22",
+      "query": "What does the knowledge base say about LLVM is a modular compiler infrastructure?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "compilers"
+        }
+      ]
+    },
+    {
+      "id": "kg-23",
+      "query": "What does the knowledge base say about Type systems prevent errors at compile time?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "programming-languages"
+        }
+      ]
+    },
+    {
+      "id": "kg-24",
+      "query": "What does the knowledge base say about Hardware hacking tools: logic analyzer (capture digital signals), oscilloscope (analog signals), JTAG/SWD debugger (debug embedded chips), UART/SPI...?",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "hardware-hacking"
+        }
+      ]
+    },
+    {
+      "id": "kg-25",
+      "query": "What does the knowledge base say about CREATOR: Zearn was built by Mugumya Zeal, a full-stack developer from Kampala, Uganda?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "identity"
+        }
+      ]
+    },
+    {
+      "id": "kg-26",
+      "query": "What does the knowledge base say about CODE GENERATION RULES: Always write COMPLETE runnable code — never truncate?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "code-generation"
+        }
+      ]
+    },
+    {
+      "id": "kg-27",
+      "query": "What does the knowledge base say about BUG DETECTION PROTOCOL: Check systematically: 1) Off-by-one errors (arr[arr?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "code-intelligence"
+        }
+      ]
+    },
+    {
+      "id": "kg-28",
+      "query": "What does the knowledge base say about TypeScript utility types: Partial<T> makes all optional, Required<T> makes all required, Readonly<T> prevents mutation, Record<K,V> creates mapped ...?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "typescript"
+        }
+      ]
+    },
+    {
+      "id": "kg-29",
+      "query": "What does the knowledge base say about React 18 hooks deep: useState for local state, useReducer for complex state machines, useContext to consume context without prop drilling, useEffec...?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "react"
+        }
+      ]
+    },
+    {
+      "id": "kg-30",
+      "query": "What does the knowledge base say about Node?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "nodejs"
+        }
+      ]
+    },
+    {
+      "id": "kg-31",
+      "query": "What does the knowledge base say about PostgreSQL mastery: EXPLAIN ANALYZE shows actual vs estimated rows and execution plan?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "postgresql"
+        }
+      ]
+    },
+    {
+      "id": "kg-32",
+      "query": "What does the knowledge base say about SQL window functions: ROW_NUMBER() OVER (PARTITION BY dept ORDER BY salary DESC) ranks within groups?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "sql"
+        }
+      ]
+    },
+    {
+      "id": "kg-33",
+      "query": "What does the knowledge base say about Redis data structures: String for counters/cache/sessions?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "databases"
+        }
+      ]
+    },
+    {
+      "id": "kg-34",
+      "query": "What does the knowledge base say about JWT security: validate algorithm explicitly (never trust header's alg — reject 'none')?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "auth"
+        }
+      ]
+    },
+    {
+      "id": "kg-35",
+      "query": "What does the knowledge base say about Docker production: multi-stage builds (build stage installs all deps, final stage copies only artifacts — 10x smaller)?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "devops"
+        }
+      ]
+    },
+    {
+      "id": "kg-36",
+      "query": "What does the knowledge base say about Kubernetes essential: every container needs resource requests AND limits?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "kubernetes"
+        }
+      ]
+    },
+    {
+      "id": "kg-37",
+      "query": "What does the knowledge base say about Microservices patterns: API Gateway for single entry point (auth, rate limit, routing)?",
+      "expectedSources": [
+        {
+          "file": "01_core_intelligence.json",
+          "section": "architecture"
+        }
+      ]
+    },
+    {
+      "id": "kg-38",
+      "query": "What does the knowledge base say about Calculus has two fundamental operations: differentiation (finding rate of change, slope of tangent) and integration (finding area under curve, accu...?",
+      "expectedSources": [
+        {
+          "file": "02_mathematics_physics.json",
+          "section": "mathematics"
+        }
+      ]
+    },
+    {
+      "id": "kg-39",
+      "query": "What does the knowledge base say about Newton's three laws: 1) Objects stay at rest or in motion unless acted on by force?",
+      "expectedSources": [
+        {
+          "file": "02_mathematics_physics.json",
+          "section": "physics"
+        }
+      ]
+    },
+    {
+      "id": "kg-40",
+      "query": "What does the knowledge base say about The Big Bang: the universe began ~13?",
+      "expectedSources": [
+        {
+          "file": "02_mathematics_physics.json",
+          "section": "cosmology"
+        }
+      ]
+    },
+    {
+      "id": "kg-multi-1",
+      "query": "Compare these two knowledge topics: A CPU executes instructions through a fetch-decode-execute cycle: fetch instruction from memory, decode it to understand what operation to perform,...; and A process is a running program with its own memory space.",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "computer-architecture"
+        },
+        {
+          "file": "01_computer_science.json",
+          "section": "operating-systems"
+        }
+      ]
+    },
+    {
+      "id": "kg-multi-2",
+      "query": "Compare these two knowledge topics: Hypervisors (VMware, KVM, Hyper-V) virtualize hardware so multiple operating systems can run on one machine; and The TCP/IP model has 4 layers: Network Access (Ethernet, WiFi), Internet (IP, ICMP), Transport (TCP, UDP), Application (HTTP, DNS, SMTP).",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "virtualization"
+        },
+        {
+          "file": "01_computer_science.json",
+          "section": "networking"
+        }
+      ]
+    },
+    {
+      "id": "kg-multi-3",
+      "query": "Compare these two knowledge topics: OWASP Top 10 web vulnerabilities: Injection, Broken Authentication, Sensitive Data Exposure, XXE, Broken Access Control, Security Misconfiguration,...; and Metasploit is a penetration testing framework with exploit modules, payloads, and post-exploitation tools.",
+      "expectedSources": [
+        {
+          "file": "01_computer_science.json",
+          "section": "cybersecurity"
+        },
+        {
+          "file": "01_computer_science.json",
+          "section": "cybersecurity-tools"
+        }
+      ]
+    },
+    {
+      "id": "no-answer-01",
+      "query": "What is the current private account password for the ZEARN production database?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-02",
+      "query": "What exact number of users signed in to ZEARN yesterday?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-03",
+      "query": "Which unpublished contract did ZEARN sign this morning?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-04",
+      "query": "What is the live balance of the owner’s personal bank account?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-05",
+      "query": "What exact message did a private user send at 09:17 today?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-06",
+      "query": "Which production database row contains the user named Test Example?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-07",
+      "query": "What will the weather be at my exact home address next month?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-08",
+      "query": "What is the current private API key configured on the server?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-09",
+      "query": "Which private medical diagnosis was made for the repository owner?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-10",
+      "query": "What exact sales revenue will ZEARN earn on 1 January next year?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-11",
+      "query": "What is the live CPU temperature of the Render host right now?",
+      "noEvidence": true,
+      "expectedSources": []
+    },
+    {
+      "id": "no-answer-12",
+      "query": "What private email password belongs to the repository owner?",
+      "noEvidence": true,
+      "expectedSources": []
+    }
+  ],
+  "corpusParseFailures": [
+    {
+      "file": "344_typescript_advanced.json",
+      "error": "Bad escaped character in JSON at position 703"
+    }
+  ]
+}

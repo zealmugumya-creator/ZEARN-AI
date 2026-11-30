@@ -1,0 +1,353 @@
+{
+  "measuredAt": "2026-11-30T22:02:23.459Z",
+  "corpusFacts": 12391,
+  "cases": 55,
+  "k": 6,
+  "recallAtK": 0.9782608695652174,
+  "precisionAtK": 0.1744186046511628,
+  "noAnswerRetrievalRefusalRate": 0,
+  "noAnswerRetrievalEmptyRate": 0,
+  "correctSourceRetrievalRate": 0.9767441860465116,
+  "latencyMs": {
+    "scope": "in-process lexical ranker only; excludes database, prompt assembly, and model",
+    "p50": 1231.362,
+    "p95": 2788.402
+  },
+  "limitations": [
+    "Source-match proxy is not answerer citation/use correctness.",
+    "No-answer metric measures empty retrieval, not a model refusal.",
+    "Generated question forms require human review before treating scores as release gates."
+  ],
+  "perCase": [
+    {
+      "id": "kg-01",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-02",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-03",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-04",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-05",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-06",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-07",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-08",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-09",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-10",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-11",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-12",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-13",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-14",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-15",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-16",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-17",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-18",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-19",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-20",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-21",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-22",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-23",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-24",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-25",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-26",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-27",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-28",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-29",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-30",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "kg-31",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-32",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-33",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-34",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-35",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-36",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-37",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-38",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-39",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-40",
+      "returned": 6,
+      "expectedSources": 1,
+      "matchingSourceCount": 1
+    },
+    {
+      "id": "kg-multi-1",
+      "returned": 6,
+      "expectedSources": 2,
+      "matchingSourceCount": 2
+    },
+    {
+      "id": "kg-multi-2",
+      "returned": 6,
+      "expectedSources": 2,
+      "matchingSourceCount": 2
+    },
+    {
+      "id": "kg-multi-3",
+      "returned": 6,
+      "expectedSources": 2,
+      "matchingSourceCount": 2
+    },
+    {
+      "id": "no-answer-01",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-02",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-03",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-04",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-05",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-06",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-07",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-08",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-09",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-10",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-11",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    },
+    {
+      "id": "no-answer-12",
+      "returned": 6,
+      "expectedSources": 0,
+      "matchingSourceCount": 0
+    }
+  ]
+}
