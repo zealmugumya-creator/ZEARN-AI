@@ -32,7 +32,8 @@ test('configured vector retrieval runs alongside lexical search and fuses both r
     loader.initKnowledgeLoader({
       query: async sql => {
         statements.push(sql);
-        if (/^CREATE EXTENSION|^ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS embedding|^CREATE INDEX IF NOT EXISTS idx_knowledge_embedding/i.test(sql.trim())) return { rows: [], rowCount: 0 };
+        if (/^CREATE EXTENSION|^ALTER TABLE knowledge(?:_chunks)? ADD COLUMN IF NOT EXISTS embedding|^CREATE INDEX IF NOT EXISTS idx_knowledge(?:_chunks)?_embedding/i.test(sql.trim())) return { rows: [], rowCount: 0 };
+        if (/FROM knowledge_chunks/i.test(sql)) return { rows: [], rowCount: 0 };
         if (/AS semantic_score/i.test(sql)) return { rows: [
           { id: 10, fact: 'The service returns ERR_MODULE_NOT_FOUND when a runtime package is absent.', source: 'runtime-errors.json', category: 'debugging', confidence: 0.9, verified: true, semantic_score: 0.82 },
           { id: 11, fact: 'Low similarity result should not enter the context.', source: 'unrelated.json', category: 'general', confidence: 0.9, verified: true, semantic_score: 0.12 },

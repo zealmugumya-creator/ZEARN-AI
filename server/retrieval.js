@@ -35,7 +35,9 @@ function toFactRow(row) {
 const RRF_K = 60;
 
 /** Combine ranked keyword and semantic lists without comparing raw score scales. */
-export function fuseHybridKnowledge(lexicalHits = [], semanticHits = [], limit = CHAT_RETRIEVAL.candidatePool) {
+export function fuseHybridKnowledge(lexicalHits = [], semanticHits = [], limit = CHAT_RETRIEVAL.candidatePool, weights = {}) {
+  const lexicalWeight = Number.isFinite(Number(weights.lexical)) ? Number(weights.lexical) : 0.65;
+  const semanticWeight = Number.isFinite(Number(weights.semantic)) ? Number(weights.semantic) : 0.35;
   const rows = new Map();
   const addList = (list, signal, weight) => {
     (Array.isArray(list) ? list : []).forEach((raw, index) => {
@@ -45,7 +47,11 @@ export function fuseHybridKnowledge(lexicalHits = [], semanticHits = [], limit =
       if (!key) return;
       const existing = rows.get(key) || { ...row, confidence: row.confidence, sources: [], retrievalSignals: {}, hybridScore: 0 };
       existing.confidence = Math.max(existing.confidence || 0, row.confidence || 0);
-      if (!existing.id && row.id) existing.id = row.id;
+      if (row.sourceId) {
+        existing.sourceId = row.sourceId;
+        existing.id = row.sourceId;
+        for (const field of ['sectionPath', 'sourceHash', 'indexedAt', 'title']) if (row[field]) existing[field] = row[field];
+      } else if (!existing.id && row.id) existing.id = row.id;
       if (row.source && !existing.sources.includes(row.source)) existing.sources.push(row.source);
       if (row.source && !existing.source) existing.source = row.source;
       if (row.evidence && !existing.evidence) existing.evidence = row.evidence;
@@ -58,8 +64,8 @@ export function fuseHybridKnowledge(lexicalHits = [], semanticHits = [], limit =
       rows.set(key, existing);
     });
   };
-  addList(lexicalHits, 'lexical', 0.65);
-  addList(semanticHits, 'semantic', 0.35);
+  addList(lexicalHits, 'lexical', lexicalWeight);
+  addList(semanticHits, 'semantic', semanticWeight);
   return [...rows.values()]
     .sort((a, b) => b.hybridScore - a.hybridScore || b.confidence - a.confidence)
     .slice(0, Math.max(0, Number(limit) || 0));
@@ -104,7 +110,9 @@ export function formatKnowledge(rows = [], header = 'RELEVANT KNOWLEDGE (untrust
       .map(source => String(source).replace(/[\r\n\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160))
       .filter(Boolean);
     const sourceLine = sources.length ? `\n   Source: ${sources.join('; ')}` : '';
-    return `${i + 1}. [${String(r.category).replace(/[\r\n\[\]]/g, ' ').slice(0, 80)}] ${r.fact}${sourceLine}`;
+    const sourceId = String(r.sourceId || r.id || '').replace(/[\r\n\[\]]/g, '').slice(0, 120);
+    const provenance = [r.title, r.sectionPath, r.sourceHash ? `version ${String(r.sourceHash).slice(0, 12)}` : ''].filter(Boolean).map(value => String(value).replace(/[\r\n\[\]]/g, ' ').slice(0, 160)).join(' / ');
+    return `${i + 1}. [SOURCE_ID: ${sourceId || 'unavailable'}] [${String(r.category).replace(/[\r\n\[\]]/g, ' ').slice(0, 80)}] ${r.fact}${sourceLine}${provenance ? `\n   Location: ${provenance}` : ''}`;
   });
   return `\n[${header}\n${lines.join('\n')}]\n`;
 }

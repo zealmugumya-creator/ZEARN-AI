@@ -4,16 +4,15 @@
  * and runs autonomous web learning every 30 minutes
  */
 
-import pg from 'pg';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { looksLikeInstruction } from './factSafety.js';
 import { fuseHybridKnowledge } from './retrieval.js';
+import { extractKnowledgeRecords, buildKnowledgeChunks, expandKnowledgeQuery } from './knowledgeChunks.js';
+import { createHash } from 'node:crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const { Pool } = pg;
-
 let pool = null;
 let loadedCount = 0;
 let lastLoadTime = null;
@@ -135,6 +134,8 @@ export async function setupVectorStore() {
     await p.query('CREATE EXTENSION IF NOT EXISTS vector');
     await p.query(`ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS embedding vector(${EMBED_DIM})`);
     await p.query(`CREATE INDEX IF NOT EXISTS idx_knowledge_embedding ON knowledge USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)`);
+    await p.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding vector(${EMBED_DIM})`);
+    await p.query(`CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_embedding ON knowledge_chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)`);
     vectorReady = true;
     console.log(`[Vectors] pgvector ready (dim=${EMBED_DIM}, model=${EMBED_MODEL} via ${EMBED_URL})`);
   } catch (e) {
@@ -148,13 +149,24 @@ export async function backfillEmbeddings(batch = 100) {
   if (!vectorEnabled()) return 0;
   const p = await ensurePool();
   if (!p) return 0;
-  const rows = (await p.query('SELECT id, fact FROM knowledge WHERE embedding IS NULL LIMIT $1', [batch])).rows;
   let done = 0;
-  for (const r of rows) {
+  const legacyRows = (await p.query('SELECT id, fact FROM knowledge WHERE embedding IS NULL LIMIT $1', [batch])).rows;
+  for (const r of legacyRows) {
     const vec = await embedText(r.fact);
     if (vec && vec.length === EMBED_DIM) {
       await p.query('UPDATE knowledge SET embedding = $1 WHERE id = $2', [toVectorLiteral(vec), r.id]).catch(() => {});
       done++;
+    }
+  }
+  const remaining = Math.max(0, batch - done);
+  if (remaining) {
+    const chunks = (await p.query('SELECT chunk_id, fact, source_file, section_path, title FROM knowledge_chunks WHERE embedding IS NULL LIMIT $1', [remaining])).rows;
+    for (const row of chunks) {
+      const vec = await embedText(`${row.title} ${row.source_file} ${row.section_path}\n${row.fact}`);
+      if (vec && vec.length === EMBED_DIM) {
+        await p.query('UPDATE knowledge_chunks SET embedding = $1 WHERE chunk_id = $2', [toVectorLiteral(vec), row.chunk_id]).catch(() => {});
+        done++;
+      }
     }
   }
   if (done) console.log(`[Vectors] embedded ${done} facts (batch)`);
@@ -170,22 +182,23 @@ async function vectorSearch(query, limit) {
   const vec = await embedText(query);
   if (!vec || vec.length !== EMBED_DIM) return [];
   try {
-    const r = await p.query(
-      `SELECT id, fact, source, category, confidence, verified, evidence,
-              1 - (embedding <=> $1) AS semantic_score
-       FROM knowledge WHERE embedding IS NOT NULL
-         AND COALESCE(source, '') <> 'self-reflection'
-         AND verified IS NOT FALSE
-       ORDER BY embedding <=> $1 LIMIT $2`,
-      [toVectorLiteral(vec), limit]
-    );
+    const vector = toVectorLiteral(vec);
+    const [legacy, chunks] = await Promise.all([
+      p.query(`SELECT id, fact, source, category, confidence, verified, evidence, 1 - (embedding <=> $1) AS semantic_score
+        FROM knowledge WHERE embedding IS NOT NULL AND COALESCE(source, '') <> 'self-reflection' AND verified IS NOT FALSE
+        ORDER BY embedding <=> $1 LIMIT $2`, [vector, limit]),
+      p.query(`SELECT chunk_id AS id, chunk_id AS source_id, fact, source_file AS source, category, confidence, verified,
+        source_hash, section_path, title, indexed_at, 1 - (embedding <=> $1) AS semantic_score
+        FROM knowledge_chunks WHERE embedding IS NOT NULL AND verified IS NOT FALSE
+        ORDER BY embedding <=> $1 LIMIT $2`, [vector, limit]).catch(() => ({ rows: [] })),
+    ]);
     const configuredThreshold = Number(process.env.KNOWLEDGE_MIN_VECTOR_SIMILARITY);
     const threshold = Number.isFinite(configuredThreshold)
       ? Math.max(0, Math.min(1, configuredThreshold))
       : 0.35;
-    return r.rows
+    return [...chunks.rows.map(row => ({ ...row, sourceId: row.id, sectionPath: row.section_path, sourceHash: row.source_hash, indexedAt: row.indexed_at })), ...legacy.rows]
       .map(row => ({ ...row, semanticScore: Number(row.semantic_score) }))
-      .filter(row => Number.isFinite(row.semanticScore) && row.semanticScore >= threshold);
+      .filter(row => Number.isFinite(row.semanticScore) && row.semanticScore >= threshold && !looksLikeInstruction(row.fact));
   } catch (e) {
     console.warn('[Vectors] search error, falling back:', e.message);
     return [];
@@ -280,6 +293,15 @@ export async function setupKnowledgeTables() {
     CREATE INDEX IF NOT EXISTS idx_knowledge_fts ON knowledge USING gin(to_tsvector('english', fact));
   `).catch(e => console.error('[KnowledgeLoader] setupKnowledgeTables (index):', e.message));
 
+  await p.query(`CREATE TABLE IF NOT EXISTS knowledge_chunks (
+    chunk_id TEXT PRIMARY KEY, fact TEXT NOT NULL, source_file TEXT NOT NULL,
+    source_hash TEXT NOT NULL, section_path TEXT NOT NULL, title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general', confidence FLOAT NOT NULL DEFAULT 0.75,
+    chunk_index INTEGER NOT NULL DEFAULT 0, chunk_count INTEGER NOT NULL DEFAULT 1,
+    indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), verified BOOLEAN NOT NULL DEFAULT TRUE
+  )`).catch(e => console.error('[KnowledgeLoader] chunk table setup:', e.message));
+  await p.query(`CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_fts ON knowledge_chunks USING gin(to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(source_file,'') || ' ' || coalesce(section_path,'') || ' ' || fact))`).catch(e => console.error('[KnowledgeLoader] chunk FTS setup:', e.message));
+
   // 5. Final verification — confirm the constraint actually exists now.
   // If it doesn't, every insert below will fail silently, so log loudly.
   try {
@@ -302,10 +324,85 @@ export async function setupKnowledgeTables() {
 export async function seedBuiltinFacts() {
   if (builtinFilesLoaded) return loadedCount;
   if (builtinSeedPromise) return builtinSeedPromise;
-  builtinSeedPromise = loadKnowledgeFiles()
+  builtinSeedPromise = (async () => {
+    await reindexKnowledgeFiles();
+    return loadKnowledgeFiles();
+  })()
     .catch(e => { console.error('[KnowledgeLoader] seedBuiltinFacts:', e.message); return 0; })
     .finally(() => { builtinSeedPromise = null; });
   return builtinSeedPromise;
+}
+
+function resolveKnowledgeDirectory() {
+  const candidates = [path.join(__dirname, '..', 'knowledge'), path.join(__dirname, 'knowledge'), path.join(process.cwd(), '..', 'knowledge'), path.join(process.cwd(), 'knowledge'), '/opt/render/project/src/knowledge'];
+  return candidates.find(candidate => fs.existsSync(candidate)) || null;
+}
+
+/** Hash-based, transactionally replaced source index. Invalid files retain their previous indexed chunks. */
+export async function reindexKnowledgeFiles({ directory = resolveKnowledgeDirectory() } = {}) {
+  const p = await ensurePool();
+  if (!p || !directory) return { added: 0, updated: 0, removed: 0, unchanged: 0, failed: 0, failures: [] };
+  await p.query(`CREATE TABLE IF NOT EXISTS knowledge_chunks (
+    chunk_id TEXT PRIMARY KEY, fact TEXT NOT NULL, source_file TEXT NOT NULL,
+    source_hash TEXT NOT NULL, section_path TEXT NOT NULL, title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general', confidence FLOAT NOT NULL DEFAULT 0.75,
+    chunk_index INTEGER NOT NULL DEFAULT 0, chunk_count INTEGER NOT NULL DEFAULT 1,
+    indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), verified BOOLEAN NOT NULL DEFAULT TRUE
+  )`);
+  const files = fs.readdirSync(directory).filter(name => name.endsWith('.json') && name !== 'package.json' && !name.startsWith('.')).sort();
+  const report = { added: 0, updated: 0, removed: 0, unchanged: 0, repaired: [], failed: 0, failures: [] };
+  const seen = new Set(files);
+  for (const filename of files) {
+    const filePath = path.join(directory, filename);
+    let raw, parsed, wasRepaired = false;
+    try {
+      raw = fs.readFileSync(filePath, 'utf8');
+      try { parsed = JSON.parse(raw); } catch (firstError) {
+        const repaired = raw.replace(/\\(?!["\\/bfnrtu])/g, '\\\\').replace(/,\s*}/g, '}').replace(/,\s*]/g, ']');
+        try { parsed = JSON.parse(repaired); wasRepaired = true; } catch { throw firstError; }
+      }
+      const { records, issues } = extractKnowledgeRecords(parsed, filename);
+      if (!records.length) throw new Error(`schema validation failed: ${issues.map(issue => `${issue.path} ${issue.reason}`).join('; ')}`);
+      const safeRecords = records.filter(record => !looksLikeInstruction(record.fact));
+      if (!safeRecords.length) throw new Error('schema validation failed: no safe factual entries remain after instruction filtering');
+      const sourceHash = createHash('sha256').update(raw).digest('hex');
+      const previous = await p.query('SELECT source_hash FROM knowledge_chunks WHERE source_file=$1 LIMIT 1', [filename]);
+      if (previous.rows[0]?.source_hash === sourceHash) { report.unchanged++; continue; }
+      const chunks = buildKnowledgeChunks(safeRecords, { sourceFile: filename, sourceHash });
+      const client = typeof p.connect === 'function' ? await p.connect() : p;
+      try {
+        await client.query('BEGIN');
+        await client.query('DELETE FROM knowledge_chunks WHERE source_file=$1', [filename]);
+        for (let offset = 0; offset < chunks.length; offset += 100) {
+          const batch = chunks.slice(offset, offset + 100), values = [];
+          const tuples = batch.map((chunk, i) => {
+            const n = i * 11; values.push(chunk.chunkId, chunk.fact, chunk.sourceFile, chunk.sourceHash, chunk.sectionPath, chunk.title, chunk.category, chunk.confidence, chunk.chunkIndex, chunk.chunkCount, new Date());
+            return `($${n+1},$${n+2},$${n+3},$${n+4},$${n+5},$${n+6},$${n+7},$${n+8},$${n+9},$${n+10},$${n+11})`;
+          });
+          await client.query(`INSERT INTO knowledge_chunks (chunk_id,fact,source_file,source_hash,section_path,title,category,confidence,chunk_index,chunk_count,indexed_at) VALUES ${tuples.join(',')} ON CONFLICT (chunk_id) DO UPDATE SET fact=EXCLUDED.fact,source_hash=EXCLUDED.source_hash,indexed_at=NOW()`, values);
+        }
+        await client.query('COMMIT');
+      } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; }
+      finally { if (client !== p) client.release(); }
+      if (previous.rows.length) report.updated++; else report.added++;
+      if (wasRepaired) { report.repaired.push(filename); console.warn(`[KnowledgeLoader] Repaired JSON escaping in ${filename} before indexing.`); }
+      if (issues.length) console.warn(`[KnowledgeLoader] Schema warnings in ${filename}: ${issues.slice(0, 8).map(issue => `${issue.path}: ${issue.reason}`).join('; ')}`);
+      if (safeRecords.length !== records.length) console.warn(`[KnowledgeLoader] Filtered ${records.length - safeRecords.length} instruction-like entries in ${filename}`);
+    } catch (error) {
+      report.failed++; report.failures.push({ file: filename, error: String(error.message).slice(0, 300) });
+      console.error(`[KnowledgeLoader] Reindex failed for ${filename}: ${String(error.message).slice(0, 300)}`);
+    }
+  }
+  // Remove indexed sources that are no longer present; never remove on directory read/parse failures.
+  try {
+    const old = await p.query('SELECT DISTINCT source_file FROM knowledge_chunks');
+    for (const row of old.rows) if (!seen.has(row.source_file)) {
+      const result = await p.query('DELETE FROM knowledge_chunks WHERE source_file=$1', [row.source_file]);
+      report.removed += result.rowCount || 0;
+    }
+  } catch (error) { report.failed++; report.failures.push({ file: '<removed-source-scan>', error: String(error.message).slice(0, 300) }); }
+  console.log(`[KnowledgeLoader] Incremental index: ${JSON.stringify(report)}`);
+  return report;
 }
 
 // Alias expected by index.js / orchestrator.js
@@ -494,17 +591,26 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
   await ensurePool();
   if (!pool) return [];
 
+  const [legacyLexical, chunkLexical] = await Promise.all([
+    lexicalSearch(query, limit),
+    searchKnowledgeChunks(query, limit),
+  ]);
+  const lexicalCombined = fuseHybridKnowledge(
+    legacyLexical.filter(row => !looksLikeInstruction(row.fact)),
+    chunkLexical.filter(row => !looksLikeInstruction(row.fact)),
+    limit,
+    { lexical: 0.9, semantic: 0.1 },
+  );
   if (!vectorEnabled()) {
-    const lexical = await lexicalSearch(query, limit);
-    if (!lexical.length && lastRetrievalPath !== 'keyword-fallback') lastRetrievalPath = 'none';
-    return lexical;
+    if (!lexicalCombined.length && lastRetrievalPath !== 'keyword-fallback') lastRetrievalPath = 'none';
+    return lexicalCombined;
   }
 
   // Always run lexical and semantic search together. Vector hits must never
   // hide exact identifiers, error strings, API names, or code symbols.
   const [semanticResult, lexicalResult] = await Promise.allSettled([
     vectorSearch(query, limit),
-    lexicalSearch(query, limit),
+    Promise.resolve(lexicalCombined),
   ]);
   const semantic = semanticResult.status === 'fulfilled' ? semanticResult.value : [];
   const lexical = lexicalResult.status === 'fulfilled' ? lexicalResult.value : [];
@@ -519,6 +625,40 @@ async function retrieveRelevantKnowledge(query, limit = 15) {
   }
   else lastRetrievalPath = 'none';
   return fuseHybridKnowledge(lexicalSafe, semanticSafe, limit);
+}
+
+async function searchKnowledgeChunks(query, limit) {
+  const tokens = expandKnowledgeQuery(query);
+  if (!tokens.length) return [];
+  const p = await ensurePool();
+  if (!p) return [];
+  const tsQuery = tokens.map(token => `${token.replace(/[^a-z0-9_]/gi, '')}:*`).filter(token => token !== ':*').join(' | ');
+  if (!tsQuery) return [];
+  try {
+    const result = await p.query(
+      `SELECT chunk_id AS id, chunk_id AS source_id, fact, source_file AS source,
+              category, confidence, verified, source_hash, section_path, title, indexed_at,
+              ts_rank_cd(to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(source_file,'') || ' ' || coalesce(section_path,'') || ' ' || fact), to_tsquery('simple', $1)) AS rank
+       FROM knowledge_chunks
+       WHERE verified IS NOT FALSE AND (
+         to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(source_file,'') || ' ' || coalesce(section_path,'') || ' ' || fact) @@ to_tsquery('simple', $1)
+         OR concat_ws(' ', title, source_file, section_path, fact) ILIKE ANY($2)
+       )
+       ORDER BY rank DESC, confidence DESC LIMIT $3`, [tsQuery, tokens.map(token => `%${token}%`), limit]);
+    return result.rows.filter(row => !looksLikeInstruction(row.fact)).map(row => ({ ...row, sourceId: row.id, sectionPath: row.section_path, sourceHash: row.source_hash, indexedAt: row.indexed_at }));
+  } catch (error) {
+    console.warn(`[KnowledgeLoader] chunk full-text search failed (${String(error.message).slice(0, 120)}); using identifier-aware ILIKE`);
+    try {
+      const predicates = tokens.map((_, index) => `concat_ws(' ', title, source_file, section_path, fact) ILIKE $${index + 1}`).join(' OR ');
+      const values = tokens.map(token => `%${token}%`);
+      values.push(limit);
+      const result = await p.query(`SELECT chunk_id AS id, chunk_id AS source_id, fact, source_file AS source, category, confidence, verified, source_hash, section_path, title, indexed_at FROM knowledge_chunks WHERE verified IS NOT FALSE AND (${predicates}) ORDER BY confidence DESC LIMIT $${values.length}`, values);
+      return result.rows.filter(row => !looksLikeInstruction(row.fact)).map(row => ({ ...row, sourceId: row.id, sectionPath: row.section_path, sourceHash: row.source_hash, indexedAt: row.indexed_at }));
+    } catch (fallbackError) {
+      console.error('[KnowledgeLoader] chunk lexical fallback failed:', fallbackError.message);
+      return [];
+    }
+  }
 }
 
 export async function retrieveKnowledge(query, limit = 8) {

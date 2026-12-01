@@ -706,13 +706,14 @@ async function startupFast() {
     setupNetworkTables(),
     setupConversationTables(),
     setupSimulationTables(),
-    setupVectorStore(),   // no-op unless EMBED_URL is set + pgvector available
   ]);
   for (const result of setupResults) {
     if (result.status === 'rejected') {
       console.error('[Startup] Database subsystem setup failed:', result.reason?.message || result.reason);
     }
   }
+  // Vector columns include the provenance index created by setupKnowledgeTables.
+  await setupVectorStore().catch(error => console.error('[Startup] Vector store setup failed:', error.message));
 
   const recoverInterruptedRuns = async () => {
     try {
@@ -967,7 +968,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       workspace = createWorkspace({ taskId: requestId, goal: trimmedMsg.slice(0, 160) });
       for (const hit of candidates) {
         addClaim(workspace, {
-          sourceId: hit.id == null ? null : `knowledge:${hit.id}`,
+          sourceId: hit.sourceId || (hit.id == null ? null : `knowledge:${hit.id}`),
           text: hit.fact,
           category: hit.category,
           confidence: hit.confidence,
@@ -1017,7 +1018,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       sessionId: sid,
       history: histSlice,
       userProfile: profile,
-      knowledge: [],
+      knowledge: ragContext,
       runtimeStatus: getProviderStatus(),
       latestSelfAudit,
     });

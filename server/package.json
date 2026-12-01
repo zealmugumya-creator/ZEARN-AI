@@ -56,7 +56,8 @@
     "deploy": "node scripts/safe-deploy.mjs",
     "pages:check": "node scripts/page-pairs.mjs",
     "start:render": "node index.js",
-    "test:core": "node scripts/run-tests.mjs tests"
+    "test:core": "node scripts/run-tests.mjs tests",
+    "knowledge:reindex": "node scripts/reindex-knowledge.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

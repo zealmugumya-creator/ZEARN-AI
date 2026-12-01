@@ -1,0 +1,48 @@
+{
+  "measuredAt": "2026-12-01T08:18:41.872Z",
+  "sourceFiles": 571,
+  "repairedFiles": [
+    "344_typescript_advanced.json"
+  ],
+  "failedFiles": [],
+  "schemaWarningFiles": [],
+  "chunks": 12422,
+  "cases": 55,
+  "k": 6,
+  "components": [
+    {
+      "name": "legacy BM25 lexical",
+      "recallAt6": 0.9782608695652174,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 48.84569999999985,
+        "p95": 111.85370000000057
+      }
+    },
+    {
+      "name": "structure and identifier lexical",
+      "recallAt6": 0.8913043478260869,
+      "correctSourceRate": 0.8837209302325582,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 415.9224000000013,
+        "p95": 524.6131000000023
+      }
+    },
+    {
+      "name": "RRF merge of BM25 and structure-aware lexical",
+      "recallAt6": 0.9347826086956522,
+      "correctSourceRate": 0.9302325581395349,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 403.5304000000033,
+        "p95": 577.9899000000005
+      }
+    }
+  ],
+  "limitations": [
+    "The structure-aware component is simulated with local substring matching; production PostgreSQL FTS, pgvector, provider generation, and answer citations are not measured.",
+    "Golden cases include generated query forms and need human review before release gating."
+  ]
+}

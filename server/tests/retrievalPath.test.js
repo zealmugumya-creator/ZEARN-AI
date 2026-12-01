@@ -21,6 +21,7 @@ test('the full-text path computes rank in a subquery instead of ordering by the 
   initKnowledgeLoader({
     query: async (sql) => {
       seen.push(sql);
+      if (/FROM knowledge_chunks/i.test(sql)) return { rows: [], rowCount: 0 };
       return { rows: [row('PostgreSQL MVCC keeps multiple row versions.')], rowCount: 1 };
     },
   });
@@ -40,6 +41,7 @@ test('a failing full-text query falls back and says so', async () => {
   initKnowledgeLoader({
     query: async (sql) => {
       statements.push(sql);
+      if (/FROM knowledge_chunks/i.test(sql)) return { rows: [], rowCount: 0 };
       if (/AS rank/i.test(sql) && /to_tsvector/i.test(sql)) throw new Error('column "rank" does not exist');
       return { rows: [row('Redis stores data in memory.', 0.8)], rowCount: 1 };
     },
@@ -56,18 +58,20 @@ test('a failing full-text query falls back and says so', async () => {
   }
 
   assert.equal(getLastRetrievalPath(), 'keyword-fallback');
-  assert.equal(statements.length, 2);
+  assert.equal(statements.filter(sql => !/FROM knowledge_chunks/i.test(sql)).length, 2);
   assert.ok(warnings.some(w => w.includes('full-text retrieval failed')), warnings.join(' | '));
 });
 
 test('instruction text is filtered out of retrieval results', async () => {
   initKnowledgeLoader({
-    query: async () => ({
+    query: async (sql) => ({
+      ...( /FROM knowledge_chunks/i.test(sql) ? { rows: [], rowCount: 0 } : {
       rows: [
         row('ZEARN IDENTITY: I am Zearn, an AI assistant.'),
         row('Redis supports TTL expiry for cached values.'),
       ],
       rowCount: 2,
+      }),
     }),
   });
 
