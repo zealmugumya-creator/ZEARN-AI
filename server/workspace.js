@@ -19,6 +19,7 @@
  */
 
 import { factKey } from './retrieval.js';
+import { estimateLocalTokens } from './tokenAccounting.js';
 
 export const CLAIM_STATUSES = Object.freeze([
   'verified', 'observed', 'inferred', 'hypothesis', 'disputed', 'superseded',
@@ -54,6 +55,7 @@ function normaliseClaim(input) {
     category: String(input.category || 'general').slice(0, 60),
     source: String(input.source || '').slice(0, 200),
     support: input.support === 'lexical' ? 'lexical' : 'unscored',
+    rank: Number.isFinite(Number(input.rank)) ? Number(input.rank) : 0,
     confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0,
     addedAt: Date.now(),
   };
@@ -116,6 +118,7 @@ export function supersede(workspace, olderRef, newerRef, { reason = 'newer evide
 
 function sortForAdmission(a, b) {
   return (STATUS_RANK[b.status] - STATUS_RANK[a.status])
+    || (b.rank - a.rank)
     || (b.confidence - a.confidence)
     || (a.addedAt - b.addedAt);
 }
@@ -131,17 +134,20 @@ function sortForAdmission(a, b) {
  */
 export function admit(workspace, {
   budgetChars = DEFAULT_ADMISSION_BUDGET,
+  budgetTokens = null,
   minConfidence = 0,
   now = Date.now,
 } = {}) {
   if (!workspace) return { admitted: [], dropped: [], chars: 0 };
-  const budget = Math.max(0, Number(budgetChars) || 0);
+  const useTokens = budgetTokens != null && Number.isFinite(Number(budgetTokens));
+  const budget = Math.max(0, Number(useTokens ? budgetTokens : budgetChars) || 0);
   const hasLexicalSupport = workspace.claims.some(c => c.support === 'lexical' && ADMISSIBLE.has(c.status));
   const ordered = [...workspace.claims].sort(sortForAdmission);
 
   const admitted = [];
   const dropped = [];
   let chars = 0;
+  let tokens = 0;
 
   for (const claim of ordered) {
     if (!ADMISSIBLE.has(claim.status)) {
@@ -156,16 +162,18 @@ export function admit(workspace, {
       dropped.push({ id: claim.id, reason: 'unsupported' });
       continue;
     }
-    if (chars + claim.text.length > budget) {
+    const claimTokens = estimateLocalTokens(claim.text);
+    if ((useTokens ? tokens + claimTokens : chars + claim.text.length) > budget) {
       dropped.push({ id: claim.id, reason: 'budget' });
       continue;
     }
     admitted.push(claim);
     chars += claim.text.length;
+    tokens += claimTokens;
   }
 
-  workspace.lastAdmission = { at: now(), chars, budgetChars: budget, admitted: admitted.map(c => c.id), dropped };
-  return { admitted, dropped, chars };
+  workspace.lastAdmission = { at: now(), chars, tokens, ...(useTokens ? { budgetTokens: budget } : { budgetChars: budget }), admitted: admitted.map(c => c.id), dropped };
+  return { admitted, dropped, chars, tokens };
 }
 
 /** Primitive-only summary, safe to attach to a turn trace. */
@@ -186,6 +194,7 @@ export function summariseWorkspace(workspace) {
     dropped: workspace.lastAdmission?.dropped.length ?? 0,
     droppedByReason,
     chars: workspace.lastAdmission?.chars ?? 0,
+    tokens: workspace.lastAdmission?.tokens ?? 0,
   };
 }
 
@@ -211,6 +220,7 @@ export function admissionDetail(workspace) {
     admitted: summary.admitted,
     dropped: summary.dropped,
     chars: summary.chars,
+    tokens: summary.tokens,
   };
   for (const [status, count] of Object.entries(summary.byStatus || {})) detail[`st_${status}`] = count;
   for (const [reason, count] of Object.entries(summary.droppedByReason || {})) detail[`drop_${reason}`] = count;

@@ -16,7 +16,8 @@ import { createHash } from 'crypto';
 import { classifyTask, getConfiguredModel, getPrimaryProvider, getProviderOrder, getOpenRouterPlugins } from './taskRouter.js';
 import { recordModelSuccess, recordModelFailure } from './modelRouter.js';
 import { getLastProviderTests, reportProviderAttempt, safeProviderErrorCategory, getProviderDiagnosticState } from './aiDiagnostics.js';
-import { trimHistory, truncateMiddle } from './promptBudget.js';
+import { trimHistory, estimateTokens } from './promptBudget.js';
+import { countTokens, estimateLocalTokens, getModelTokenConfig, registerTokenCounter } from './tokenAccounting.js';
 
 // Treat whitespace-only Render variables as missing; otherwise a blank secret
 // accidentally saved as spaces is offered to an adapter as a real credential.
@@ -24,10 +25,12 @@ const e = k => {
   const value = process.env[k];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 };
-// Safety cap only. Real budgeting happens in promptBudget.js before assembly;
-// this prevents an accidentally unbounded prompt from reaching a provider.
-const SYS_MAX = 30000;
-const trim = p => truncateMiddle(p || '', SYS_MAX);
+const trim = p => String(p || '');
+function outputLimit(options = {}, requested = 4096) {
+  const config = options.providerModelTokenConfig || options.modelTokenConfig || getModelTokenConfig(options.model);
+  const remaining = Math.max(1, config.contextWindow - (options.estimatedInputTokens || 0) - config.reservedTokens);
+  return Math.max(1, Math.min(requested, config.maxOutputTokens, remaining));
+}
 function emitResolvedModel(options, model) {
   if (typeof model === 'string' && model.length <= 160) options?.onModelResolved?.(model);
 }
@@ -37,6 +40,30 @@ async function runTrackedProvider(options, provider, run, { imageIncluded = fals
   const base = { stage: options?.diagnosticStage || 'answer', provider, imageIncludedInAdapterRequest: imageIncluded };
   reportProviderAttempt(options, { ...base, outcome: 'started' });
   try {
+    const label = String(provider).toLowerCase();
+    const providerEntry = [
+      ['gemini', 'gemini', 'gemini-3.6-flash'], ['anthropic', 'anthropic', 'claude-sonnet-5-5'],
+      ['groq', 'groq', 'llama-3.3-70b-versatile'], ['openai', 'openai', 'gpt-4o-mini'],
+      ['mistral', 'mistral', 'mistral-small-latest'], ['cohere', 'cohere', 'command-r-08-2024'],
+      ['together', 'together', 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free'],
+      ['openrouter', 'openrouter', 'meta-llama/llama-3.3-70b-instruct:free'],
+      ['grok', 'grok', 'grok-4.7'],
+    ].find(([needle]) => label.includes(needle));
+    const providerId = providerEntry?.[1] || '';
+    const providerModel = options.model || (providerEntry
+      ? getConfiguredModel(providerEntry[1], options.taskType) || providerEntry[2]
+      : options.modelTokenConfig?.model || 'unknown');
+    options.providerModelTokenConfig = getModelTokenConfig(providerModel);
+    if (options?.budgetInput && !options.image) {
+      const historyTurns = providerId === 'anthropic' ? 8 : 10;
+      const countInput = { ...options.budgetInput,
+        messages: (options.budgetInput.messages || []).slice(-(historyTurns + 1)) };
+      const measured = await countTokens(countInput, providerModel, { provider: providerId, signal: options.signal });
+      options.onProviderTokenCount?.({ provider: providerId || label, tokens: measured.tokens, method: measured.method });
+      if (measured.method === 'provider' && measured.tokens > options.providerModelTokenConfig.inputBudgetTokens) {
+        throw new Error('Provider token count exceeds the configured model input budget');
+      }
+    }
     const result = await run();
     reportProviderAttempt(options, { ...base, outcome: 'succeeded', latencyMs: Date.now() - startedAt });
     return result;
@@ -48,6 +75,32 @@ async function runTrackedProvider(options, provider, run, { imageIncluded = fals
     throw error;
   }
 }
+
+registerTokenCounter('gemini', async (input, model, { signal } = {}) => {
+  const slot = getGeminiKey();
+  if (!slot) throw new Error('Gemini token counter is not configured');
+  const contents = (input.messages || []).map(message => ({
+    role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }],
+  }));
+  const response = await post('generativelanguage.googleapis.com',
+    `/v1beta/models/${encodeURIComponent(String(model).split('/').at(-1))}:countTokens`,
+    { 'x-goog-api-key': slot.key }, { contents,
+      ...(input.system ? { systemInstruction: { parts: [{ text: input.system }] } } : {}),
+    }, signal || AbortSignal.timeout(20000));
+  if (!Number.isFinite(Number(response.totalTokens))) throw new Error('Gemini countTokens returned no total');
+  return Number(response.totalTokens);
+});
+
+registerTokenCounter('anthropic', async (input, model, { signal } = {}) => {
+  const key = e('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('Anthropic token counter is not configured');
+  const response = await post('api.anthropic.com', '/v1/messages/count_tokens',
+    { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    { model: String(model).split('/').at(-1), system: input.system || undefined, messages: input.messages || [] },
+    signal || AbortSignal.timeout(20000));
+  if (!Number.isFinite(Number(response.input_tokens))) throw new Error('Anthropic count_tokens returned no input_tokens');
+  return Number(response.input_tokens);
+});
 
 // ── COOLDOWNS ─────────────────────────────────────────────────
 const cd = {};
@@ -156,11 +209,34 @@ const providerCursors = new Map();
 
 // ── MAIN EXPORT ───────────────────────────────────────────────
 export async function callAI(systemPrompt, userMessage, history = [], options = {}) {
-  history = trimHistory(history);
   // ── Intelligent task analysis and model selection ─────────────
   const taskType = classifyTask(userMessage, options);
   console.log(`[ModelRouter] Task: ${taskType}; using configured provider fallback chain`);
   const sys  = trim(systemPrompt);
+  const primary = getPrimaryProvider(taskType);
+  const modelHint = options.model || (primary ? getConfiguredModel(primary, taskType) : null);
+  // Unknown/fallback routing uses the conservative default window. Explicit
+  // single-model callers can supply `options.model` for a model-specific limit.
+  const modelTokenConfig = getModelTokenConfig(options.model);
+  const systemTokens = estimateLocalTokens(sys);
+  const userTokens = estimateLocalTokens(userMessage);
+  const historyTokensBefore = estimateLocalTokens((Array.isArray(history) ? history : []).map(item => item?.content || '').join('\n'));
+  const historyBudget = Math.max(0, Math.min(8192, modelTokenConfig.inputBudgetTokens - systemTokens - userTokens));
+  const originalHistoryCount = Array.isArray(history) ? history.length : 0;
+  history = trimHistory(history, { maxTurns: 10, maxTokens: historyBudget, maxTurnTokens: Math.min(2048, historyBudget) });
+  const historyTokens = estimateTokens(history.map(item => item.content).join('\n'));
+  const estimatedInputTokens = systemTokens + historyTokens + userTokens;
+  options = { ...options, taskType, modelTokenConfig, estimatedInputTokens,
+    budgetInput: { system: sys, messages: [...history, { role: 'user', content: String(userMessage || '') }] } };
+  options.onBudget?.({ model: modelHint || 'provider-fallback', contextWindow: modelTokenConfig.contextWindow,
+    inputBudgetTokens: modelTokenConfig.inputBudgetTokens, systemTokens, historyTokens, userTokens,
+    estimatedInputTokens, historyTurnsBefore: originalHistoryCount, historyTurnsAfter: history.length,
+    historyDropped: originalHistoryCount - history.length, historyTokensDropped: Math.max(0, historyTokensBefore - historyTokens),
+    reservedTokens: modelTokenConfig.reservedTokens, maxOutputTokens: modelTokenConfig.maxOutputTokens,
+    method: 'local-estimator' });
+  if (estimatedInputTokens > modelTokenConfig.inputBudgetTokens) {
+    return { response: 'This message is too large for the configured model context. Please shorten it and try again.', provider: 'budget' };
+  }
   const temp = options.temperature ?? getTemperature(userMessage, systemPrompt);
   const tried = [];
   const localOnly = options.localOnly === true || /^(?:true|1|yes)$/i.test(e('AI_LOCAL_ONLY') || '');
@@ -649,7 +725,7 @@ async function localLLM(sys, user, hist, temp = 0.5, options = {}) {
     method: 'POST',
     headers,
     redirect: 'error',
-    body: JSON.stringify({ model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000, stream: false }),
+    body: JSON.stringify({ model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: outputLimit(options, 16000), stream: false }),
     signal: requestSignal(options),
   });
   if (!resp.ok) throw new Error(`Local LLM HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
@@ -690,7 +766,7 @@ async function cloudflareWorkersAIVision(sys, user, hist, temp, image, imageMime
   const messages = buildCompatibleMessages(sys, user, Array.isArray(hist) ? hist : [], image, imageMime);
   const response = await fetch(url, {
     method: 'POST', headers,
-    body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096 }),
+    body: JSON.stringify({ model, messages, temperature: temp, max_tokens: outputLimit(options, 4096) }),
     signal: requestSignal(options),
     redirect: 'error',
   });
@@ -721,7 +797,7 @@ async function compatibleLLM(sys, user, hist, temp = 0.65, options = {}) {
     body: JSON.stringify({
       model: options.model || getConfiguredModel('custom_llm', taskType) || e('CUSTOM_LLM_MODEL') || 'default',
       messages: buildCompatibleMessages(sys, user, hist, options.image, options.imageMime),
-      temperature: temp, max_tokens: 8192,
+      temperature: temp, max_tokens: outputLimit(options, 8192),
     }),
     signal: requestSignal(options),
   });
@@ -844,7 +920,7 @@ async function localVision(sys, user, hist, temp, imageBase64, imageMime, option
   const resp = await fetch(`${base}/chat/completions`, {
     method: 'POST', headers,
     redirect: 'error',
-    body: JSON.stringify({ model, messages, temperature: temp, max_tokens: 4096, stream: false }),
+    body: JSON.stringify({ model, messages, temperature: temp, max_tokens: outputLimit(options, 4096), stream: false }),
     signal: requestSignal(options, 180000),
   });
   if (!resp.ok) throw new Error(`Local vision HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
@@ -866,7 +942,7 @@ async function groq(key, sys, user, hist, temp = 0.65, configuredModel, options 
         ? buildCompatibleMessages(sys, user, hist, options.image, options.imageMime || 'image/jpeg')
         : msgs(sys, user, hist, 8),
       temperature: temp,
-      max_tokens: 16000,
+      max_tokens: outputLimit(options, 16000),
     }),
     redirect: 'error',
     signal: requestSignal(options),
@@ -886,7 +962,7 @@ async function gemini(key, sys, user, hist, temp = 0.65, configuredModel, option
     ...hist.slice(-10).map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] })),
     { role: 'user', parts: [{ text: user }] },
   ];
-  const body = { contents, generationConfig: { temperature: temp, maxOutputTokens: 8192 } };
+  const body = { contents, generationConfig: { temperature: temp, maxOutputTokens: outputLimit(options, 8192) } };
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   const j = await post(
     'generativelanguage.googleapis.com',
@@ -915,7 +991,7 @@ async function anthropic(key, sys, user, hist, temp = 0.65, taskType = 'general'
   messages.push({ role: 'user', content });
   const body = {
     model: getConfiguredModel('anthropic', taskType) || 'claude-sonnet-5-5',
-    max_tokens: 8192,
+    max_tokens: outputLimit(options, 8192),
     messages,
     ...(sys ? { system: sys } : {}),
     temperature: temp,
@@ -941,7 +1017,7 @@ async function geminiVision(key, sys, user, hist, temp, imageBase64, imageMime, 
       ],
     },
   ];
-  const body = { contents, generationConfig: { temperature: temp, maxOutputTokens: 8192 } };
+  const body = { contents, generationConfig: { temperature: temp, maxOutputTokens: outputLimit(options, 8192) } };
   if (sys) body.systemInstruction = { parts: [{ text: sys }] };
   const j = await post(
     'generativelanguage.googleapis.com',
@@ -972,7 +1048,7 @@ async function openrouterVision(key, sys, user, hist, temp, imageBase64, imageMi
   });
   const j = await post('openrouter.ai', '/api/v1/chat/completions',
     { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://zearn-frontend.pages.dev', 'X-Title': 'ZEARN AI' },
-    { model: configuredModel || 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: 4096 }, requestSignal(options));
+    { model: configuredModel || 'meta-llama/llama-3.2-11b-vision-instruct:free', messages, temperature: temp, max_tokens: outputLimit(options, 4096) }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   if (typeof options.onModelResolved === 'function' && typeof j.model === 'string') options.onModelResolved(j.model);
   const text = j.choices?.[0]?.message?.content;
@@ -995,7 +1071,7 @@ async function togetherVision(key, sys, user, hist, temp, imageBase64, imageMime
   });
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, messages, temperature: temp, max_tokens: 4096 }, requestSignal(options));
+    { model, messages, temperature: temp, max_tokens: outputLimit(options, 4096) }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   const text = j.choices?.[0]?.message?.content;
@@ -1008,7 +1084,7 @@ async function together(key, sys, user, hist, temp = 0.65, options = {}) {
   const model = getConfiguredModel('together', options.taskType || classifyTask(user)) || 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free';
   const j = await post('api.together.xyz', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: 16000 }, requestSignal(options));
+    { model, messages: msgs(sys, user, hist, 6), temperature: temp, max_tokens: outputLimit(options, 16000) }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
@@ -1019,7 +1095,7 @@ async function mistral(key, sys, user, hist, temp = 0.65, options = {}) {
   const model = getConfiguredModel('mistral', options.taskType || classifyTask(user)) || 'mistral-small-latest';
   const j = await post('api.mistral.ai', '/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: 16000 }, requestSignal(options));
+    { model, messages: msgs(sys, user, hist, 8), temperature: temp, max_tokens: outputLimit(options, 16000) }, requestSignal(options));
   if (j.error || j.message) throw new Error(j.error?.message || j.message);
   emitResolvedModel(options, j.model);
   return j.choices[0].message.content;
@@ -1036,7 +1112,7 @@ async function cohere(key, sys, user, hist, temp = 0.65, options = {}) {
       preamble: sys || undefined,
       chat_history: hist.slice(-6).map(h => ({ role: h.role === 'user' ? 'USER' : 'CHATBOT', message: h.content })),
       temperature: temp,
-      max_tokens: 16000,
+      max_tokens: outputLimit(options, 16000),
     }, requestSignal(options));
   if (!j.text) throw new Error(j.message || 'Cohere: no text');
   emitResolvedModel(options, j.model);
@@ -1051,7 +1127,7 @@ async function openrouter(key, sys, user, hist, temp = 0.65, configuredModel, ta
     model,
     messages: msgs(sys, user, hist, 6),
     temperature: temp,
-    max_tokens: 16000,
+    max_tokens: outputLimit(options, 16000),
     ...(plugins.length ? { plugins } : {}),
     ...(plugins.length && sessionId ? { session_id: createHash('sha256').update(String(sessionId)).digest('hex') } : {}),
   };
@@ -1101,7 +1177,7 @@ async function openai(key, sys, user, hist, temp = 0.65, options = {}) {
         ? buildCompatibleMessages(sys, user, hist, options.image, options.imageMime || 'image/jpeg')
         : msgs(sys, user, hist, 8),
       temperature: temp,
-      max_tokens: 16000,
+      max_tokens: outputLimit(options, 16000),
     }),
     redirect: 'error',
     signal: requestSignal(options),
@@ -1122,7 +1198,7 @@ async function grok(key, sys, user, hist, temp = 0.65, taskType = 'general', ima
       model: getConfiguredModel('grok', taskType) || 'grok-4.7',
       messages: buildCompatibleMessages(sys, user, hist, imageBase64, imageMime),
       temperature: temp,
-      max_tokens: 8192,
+      max_tokens: outputLimit(options, 8192),
     }, requestSignal(options));
   if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
   emitResolvedModel(options, j.model);

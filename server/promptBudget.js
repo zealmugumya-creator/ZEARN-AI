@@ -10,18 +10,19 @@
  * prompt to its first 3,050 characters, so knowledge and memory appended at the
  * end were discarded. Budgeting now happens per section, before assembly.
  */
+import { estimateLocalTokens } from './tokenAccounting.js';
 
 export const CHAT_BUDGET = Object.freeze({
-  total: 24000, // characters (~6k tokens), safe for every configured provider
+  totalTokens: 6000,
   sections: Object.freeze({
-    agent: { weight: 0.28, min: 1600, max: 12000 },
-    project: { weight: 0.06, min: 0, max: 4000 },
-    mode: { weight: 0.05, min: 300, max: 2500 },
-    knowledge: { weight: 0.24, min: 900, max: 7000 },
-    evidence: { weight: 0.18, min: 500, max: 7000 },
-    memory: { weight: 0.10, min: 600, max: 3000 },
-    tools: { weight: 0.06, min: 0, max: 4000 },
-    style: { weight: 0.03, min: 0, max: 2500 },
+    agent: { weight: 0.28, min: 0, max: 6000 },
+    project: { weight: 0.06, min: 0, max: 1000 },
+    mode: { weight: 0.05, min: 75, max: 625 },
+    knowledge: { weight: 0.24, min: 225, max: 1750 },
+    evidence: { weight: 0.18, min: 125, max: 1750 },
+    memory: { weight: 0.10, min: 150, max: 750 },
+    tools: { weight: 0.06, min: 0, max: 1000 },
+    style: { weight: 0.03, min: 0, max: 625 },
   }),
 });
 
@@ -29,7 +30,7 @@ const SEPARATOR = '\n\n';
 const TRUNCATION_MARKER = '\n[…truncated…]\n';
 
 export function estimateTokens(text) {
-  return Math.ceil(String(text || '').length / 4);
+  return estimateLocalTokens(text);
 }
 
 /**
@@ -47,46 +48,68 @@ export function truncateMiddle(text, maxChars, marker = TRUNCATION_MARKER) {
   return src.slice(0, head) + marker + src.slice(src.length - tail);
 }
 
+function truncateToTokens(text, maxTokens, marker = TRUNCATION_MARKER) {
+  const source = String(text ?? '');
+  if (estimateTokens(source) <= maxTokens) return source;
+  let low = 0;
+  let high = source.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (estimateTokens(truncateMiddle(source, mid, marker)) <= maxTokens) low = mid;
+    else high = mid - 1;
+  }
+  return truncateMiddle(source, low, marker);
+}
+
 /**
- * Allocate the character budget across named sections.
+ * Allocate a token budget across named sections.
  * Every non-empty section gets its minimum first, then spare space is shared by
  * weight. A section that fills up stops growing; its share moves to the others.
  */
 export function budgetSections(sections = [], budget = CHAT_BUDGET) {
-  const total = Math.max(0, Number(budget.total) || 0);
+  const total = Math.max(0, Number(budget.totalTokens ?? budget.total) || 0);
   const policy = budget.sections || CHAT_BUDGET.sections;
 
   const active = (Array.isArray(sections) ? sections : [])
     .map(s => ({
       name: String(s?.name || 'section'),
       content: String(s?.content || '').trim(),
+      contentTokens: estimateTokens(s?.content || ''),
       policy: policy[s?.name] || { weight: 1, min: 0, max: total },
     }))
     .filter(s => s.content.length > 0);
 
   if (active.length === 0) {
-    return { prompt: '', sections: [], tokens: 0, totalChars: 0, dropped: [] };
+    return { prompt: '', sections: [], tokens: 0, totalTokens: 0, totalChars: 0, dropped: [] };
   }
 
-  const overhead = SEPARATOR.length * Math.max(0, active.length - 1);
+  const overhead = estimateTokens(SEPARATOR) * Math.max(0, active.length - 1);
   const usable = Math.max(0, total - overhead);
   const allocated = new Map();
 
-  const floorFor = s => Math.min(s.policy.min || 0, s.content.length);
-  const ceilFor = s => Math.min(s.policy.max ?? usable, s.content.length);
-  const minSum = active.reduce((n, s) => n + floorFor(s), 0);
-
-  if (minSum > usable) {
-    // Too many sections to honour every minimum: scale them down proportionally.
-    const scale = minSum > 0 ? usable / minSum : 0;
-    for (const s of active) allocated.set(s.name, Math.floor(floorFor(s) * scale));
+  const floorFor = s => Math.min(s.policy.min || 0, s.contentTokens);
+  const ceilFor = s => Math.min(s.policy.max ?? usable, s.contentTokens);
+  const agent = active.find(section => section.name === 'agent');
+  if (agent && agent.contentTokens > usable) {
+    const error = new RangeError('System rules exceed the prompt token budget and cannot be truncated.');
+    error.code = 'SYSTEM_RULES_OVER_BUDGET';
+    throw error;
+  }
+  if (agent) allocated.set(agent.name, agent.contentTokens);
+  const otherSections = active.filter(section => section !== agent);
+  const availableForOther = usable - (agent ? agent.contentTokens : 0);
+  const minSum = otherSections.reduce((n, s) => n + floorFor(s), 0);
+  if (minSum > availableForOther) {
+    // Preserve the complete system rules, then scale optional section floors.
+    const scale = minSum > 0 ? availableForOther / minSum : 0;
+    for (const s of otherSections) allocated.set(s.name, Math.floor(floorFor(s) * scale));
   } else {
-    for (const s of active) allocated.set(s.name, floorFor(s));
+    for (const s of otherSections) allocated.set(s.name, floorFor(s));
   }
 
   let remaining = usable - [...allocated.values()].reduce((n, v) => n + v, 0);
 
-  // Distribute spare characters. The loop is bounded: each pass either gives
+  // Distribute spare tokens. The loop is bounded: each pass either gives
   // space away or finds nothing left that can grow.
   for (let pass = 0; pass < 20 && remaining > 0; pass++) {
     const growable = active.filter(s => allocated.get(s.name) < ceilFor(s));
@@ -111,17 +134,19 @@ export function budgetSections(sections = [], budget = CHAT_BUDGET) {
   const dropped = [];
   const rendered = [];
   for (const s of active) {
-    const kept = Math.max(0, allocated.get(s.name) || 0);
-    if (kept === 0) {
+    const keptTokens = Math.max(0, allocated.get(s.name) || 0);
+    if (keptTokens === 0) {
       dropped.push(s.name);
       continue;
     }
-    const content = s.content.length <= kept ? s.content : truncateMiddle(s.content, kept);
+    const content = s.contentTokens <= keptTokens ? s.content : truncateToTokens(s.content, keptTokens);
     rendered.push(content);
     sectionsOut.push({
       name: s.name,
       originalChars: s.content.length,
       keptChars: content.length,
+      originalTokens: s.contentTokens,
+      keptTokens: estimateTokens(content),
       truncated: content.length < s.content.length,
     });
   }
@@ -131,6 +156,7 @@ export function budgetSections(sections = [], budget = CHAT_BUDGET) {
     prompt,
     sections: sectionsOut,
     tokens: estimateTokens(prompt),
+    totalTokens: estimateTokens(prompt),
     totalChars: prompt.length,
     dropped,
   };
@@ -186,6 +212,8 @@ export function trimHistory(history = [], {
   maxChars = 12000,
   maxTurnChars = 4000,
   maxTurns = 10,
+  maxTokens = null,
+  maxTurnTokens = null,
 } = {}) {
   if (!Array.isArray(history)) return [];
   const normalized = history
@@ -198,12 +226,15 @@ export function trimHistory(history = [], {
   const kept = [];
   let used = 0;
   for (const m of normalized.slice(-Math.max(1, maxTurns)).reverse()) {
-    const content = m.content.length > maxTurnChars
-      ? truncateMiddle(m.content, maxTurnChars)
-      : m.content;
-    if (kept.length > 0 && used + content.length > maxChars) break;
+    const content = Number.isFinite(maxTurnTokens) && estimateTokens(m.content) > maxTurnTokens
+      ? truncateToTokens(m.content, maxTurnTokens)
+      : m.content.length > maxTurnChars ? truncateMiddle(m.content, maxTurnChars) : m.content;
+    const measure = Number.isFinite(maxTokens) ? estimateTokens : value => value.length;
+    const currentSize = measure(content);
+    const limit = Number.isFinite(maxTokens) ? maxTokens : maxChars;
+    if (kept.length > 0 && used + currentSize > limit) break;
     kept.push({ role: m.role, content });
-    used += content.length;
+    used += currentSize;
   }
   return kept.reverse();
 }

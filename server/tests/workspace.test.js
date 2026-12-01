@@ -26,6 +26,17 @@ test('empty claims are rejected', () => {
   assert.equal(ws.claims.length, 0);
 });
 
+test('token admission keeps higher ranked facts and reports low-rank drops', () => {
+  const ws = createWorkspace();
+  addClaim(ws, { text: 'low priority fact '.repeat(12), rank: 1, status: 'observed', confidence: 0.8 });
+  addClaim(ws, { text: 'high priority fact '.repeat(12), rank: 9, status: 'observed', confidence: 0.8 });
+  const out = admit(ws, { budgetTokens: 50 });
+  assert.match(out.admitted[0].text, /^high priority/);
+  assert.ok(out.tokens <= 50);
+  assert.equal(out.dropped[0].reason, 'budget');
+  assert.equal(admissionDetail(ws).tokens, out.tokens);
+});
+
 test('conflicting claims become a contradiction node and leave admission', () => {
   const ws = createWorkspace();
   const a = addClaim(ws, { text: 'The meeting is on Tuesday', confidence: 0.8 });

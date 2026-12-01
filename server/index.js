@@ -109,6 +109,7 @@ import {
 import { evaluatePromotion } from './promotionGate.js';
 import { appendLedgerEntry, readLedger, verifyChain } from './auditLedger.js';
 import { estimateTokens, composeTurnPrompt } from './promptBudget.js';
+import { getModelTokenConfig } from './tokenAccounting.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
 import { turnBaseline } from './turnBaseline.js';
 import { groundingScore } from './grounding.js';
@@ -813,7 +814,13 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
   // Load canonical, owner-scoped context. Never trust browser-provided history
   // or role labels as model input.
   const sid = req.conversationOwnerKey;
-  const trimmedMsg = String(message || '').slice(0, 32000).trim() || '[Image attached]';
+  const fullMessage = String(message || '').trim();
+  const earlyUserTokens = estimateTokens(fullMessage);
+  const conservativeInputLimit = getModelTokenConfig().inputBudgetTokens;
+  if (earlyUserTokens > conservativeInputLimit) {
+    return res.status(413).json({ error: 'The message exceeds the configured model input budget. Shorten it and try again.' });
+  }
+  const trimmedMsg = fullMessage || '[Image attached]';
   const turnTrace = startTurn(trimmedMsg);
   let histSlice = [];
   let activeProject = null;
@@ -967,9 +974,10 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
           source: (hit.sources || [hit.source]).filter(Boolean).join('; ') || 'source not recorded',
           status: hit.verified === true ? 'verified' : 'observed',
           support: Number(hit.lexical) > 0 || hit.retrievalSignals?.lexical ? 'lexical' : 'unscored',
+          rank: Number(hit.lexical ?? hit.score ?? hit.retrievalSignals?.lexicalScore) || 0,
         });
       }
-      const admission = admit(workspace, { budgetChars: 4000 });
+      const admission = admit(workspace, { budgetTokens: 1400 });
       admittedClaims = admission.admitted;
       ragContext = claimsToFacts(admittedClaims);
       const knowledgeEvidence = evidenceRefsFromWorkspaceClaims(admittedClaims, {
@@ -1198,6 +1206,8 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       taskType,
       sessionId: sid,
       diagnosticStage: 'answer',
+      onBudget: data => addStep(turnTrace, 'budget', 0, data),
+      onProviderTokenCount: data => addStep(turnTrace, 'provider-token-count', 0, data),
       onProviderAttempt: event => aiRequestTrace?.attempts.push(event),
       onModelResolved: (model) => { resolvedModel = typeof model === 'string' ? model : null; },
     });

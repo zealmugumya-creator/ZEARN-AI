@@ -14,7 +14,7 @@ import {
   trimHistory,
 } from '../promptBudget.js';
 
-test('estimates tokens from characters', () => {
+test('estimates tokens with the local fallback', () => {
   assert.equal(estimateTokens('abcd'.repeat(100)), 100);
   assert.equal(estimateTokens(''), 0);
 });
@@ -43,6 +43,13 @@ test('small prompts keep every section intact', () => {
   assert.ok(out.sections.every(s => s.truncated === false));
 });
 
+test('system rules remain whole and fail visibly when they exceed the budget', () => {
+  const full = `SYSTEM RULES START ${'rule '.repeat(350)} SYSTEM RULES END`;
+  const out = budgetSections([{ name: 'agent', content: full }, { name: 'knowledge', content: 'fact '.repeat(100) }], { totalTokens: 1000 });
+  assert.ok(out.prompt.includes(full));
+  assert.throws(() => budgetSections([{ name: 'agent', content: 'rules '.repeat(1200) }], { totalTokens: 1000 }), { code: 'SYSTEM_RULES_OVER_BUDGET' });
+});
+
 test('knowledge and memory survive when the prompt is over budget', () => {
   const agent = `AGENT-HEAD ${'a'.repeat(8000)}`;
   const knowledge = `KNOWLEDGE-HEAD ${'k'.repeat(8000)} FACT: MTN MoMo API uses USSD`;
@@ -57,7 +64,7 @@ test('knowledge and memory survive when the prompt is over budget', () => {
     { ...CHAT_BUDGET, total: 6000 }
   );
 
-  assert.ok(out.totalChars <= 6000, `prompt used ${out.totalChars} chars`);
+  assert.ok(out.totalTokens <= 6000, `prompt used ${out.totalTokens} estimated tokens`);
   const byName = Object.fromEntries(out.sections.map(s => [s.name, s]));
 
   assert.ok(byName.agent.keptChars >= 1600);
@@ -72,14 +79,11 @@ test('knowledge and memory survive when the prompt is over budget', () => {
 
 test('allocation reports truncation per section', () => {
   const out = budgetSections(
-    [
-      { name: 'agent', content: 'A'.repeat(2000) },
-      { name: 'knowledge', content: 'K'.repeat(2000) },
-    ],
-    { total: 1000, sections: CHAT_BUDGET.sections }
+    [{ name: 'knowledge', content: 'K'.repeat(20000) }],
+    { totalTokens: 1000, sections: CHAT_BUDGET.sections }
   );
   assert.ok(out.sections.every(s => s.truncated));
-  assert.ok(out.totalChars <= 1000);
+  assert.ok(out.totalTokens <= 1000);
 });
 
 test('empty sections are omitted rather than rendered', () => {
@@ -91,10 +95,11 @@ test('empty sections are omitted rather than rendered', () => {
   assert.equal(out.prompt, 'RULES');
 });
 
-test('a zero budget drops everything instead of overshooting', () => {
-  const out = budgetSections([{ name: 'agent', content: 'RULES' }], { total: 0 });
+test('a zero budget drops optional content without losing system rules', () => {
+  const out = budgetSections([{ name: 'knowledge', content: 'FACT' }], { totalTokens: 0 });
   assert.equal(out.prompt, '');
-  assert.deepEqual(out.dropped, ['agent']);
+  assert.deepEqual(out.dropped, ['knowledge']);
+  assert.throws(() => budgetSections([{ name: 'agent', content: 'RULES' }], { totalTokens: 0 }), { code: 'SYSTEM_RULES_OVER_BUDGET' });
 });
 
 test('composeChatPrompt keeps the section order the model expects', () => {
@@ -129,6 +134,15 @@ test('trimHistory truncates a single oversized turn from the middle', () => {
   assert.ok(out[0].content.endsWith('TAIL'));
 });
 
+test('token history budget removes oldest turns and reports the newest intact', () => {
+  const out = trimHistory([
+    { role: 'user', content: 'old '.repeat(80) },
+    { role: 'assistant', content: 'middle '.repeat(80) },
+    { role: 'user', content: 'newest question?' },
+  ], { maxTurns: 10, maxTokens: 24, maxTurnTokens: 24 });
+  assert.deepEqual(out.map(item => item.content), ['newest question?']);
+});
+
 // ── F-01: the whole chat turn fits one budget ──────────────────────────────
 // The provider used to cut the finished prompt at 3,200 characters, which
 // deleted memory, knowledge and web evidence appended after assembly. These
@@ -160,7 +174,7 @@ function worstCaseTurn() {
 
 test('a worst-case turn stays inside the chat budget', () => {
   const out = worstCaseTurn();
-  assert.ok(out.totalChars <= CHAT_BUDGET.total, `prompt used ${out.totalChars} of ${CHAT_BUDGET.total}`);
+  assert.ok(out.totalTokens <= CHAT_BUDGET.totalTokens, `prompt used ${out.totalTokens} of ${CHAT_BUDGET.totalTokens} estimated tokens`);
   // Below the provider safety cap, which truncates the middle of whatever it gets.
   assert.ok(out.totalChars < 30000);
   assert.deepEqual(out.dropped, []);
