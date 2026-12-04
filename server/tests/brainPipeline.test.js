@@ -37,7 +37,7 @@ test('formatKnowledge renders numbered verified facts and nothing when empty', (
   assert.equal(formatKnowledge([]), '');
   const text = formatKnowledge([{ fact: 'Postgres uses MVCC', category: 'databases', confidence: 1 }]);
   assert.ok(text.includes('RELEVANT KNOWLEDGE'));
-  assert.ok(text.includes('1. [databases] Postgres uses MVCC'));
+  assert.ok(text.includes('1. [SOURCE_ID: unavailable] [databases] Postgres uses MVCC'));
 });
 
 test('safeRetrieve degrades a failed retrieval to its fallback', async () => {

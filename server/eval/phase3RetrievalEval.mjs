@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { tokenize } from '../retrievalRank.js';
+import { rankKnowledge, tokenize } from '../retrievalRank.js';
 import { extractKnowledgeRecords, buildKnowledgeChunks, expandKnowledgeQuery } from '../knowledgeChunks.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -74,22 +74,23 @@ function fastBM25(query, limit) {
   }).filter(row => row.matched > 0).sort((a,b) => b.score-a.score || b.confidence-a.confidence).slice(0, limit);
 }
 
-function evaluate(name, retrieve) {
+function evaluate(name, retrieve, { minScore = 0 } = {}) {
   const times = [];
-  let expected = 0, found = 0, casesCorrect = 0, refused = 0, noAnswer = 0;
+  let expected = 0, found = 0, casesCorrect = 0, refused = 0, noAnswer = 0, returned = 0;
   for (const item of cases) {
     const start = performance.now();
-    const rows = retrieve(item.query, 6);
+    const rows = retrieve(item.query, 6).filter(row => Number(row.score) >= minScore);
     times.push(performance.now() - start);
     if (item.noEvidence) { noAnswer++; if (!rows.length) refused++; continue; }
     const sources = item.expectedSources || [];
     expected += sources.length;
+    returned += rows.length;
     const matched = sources.filter(source => rows.some(row => row.sourceFile === source.file && row.category === source.section));
     found += matched.length;
     if (matched.length === sources.length) casesCorrect++;
   }
   const sorted = [...times].sort((a, b) => a - b);
-  return { name, recallAt6: expected ? found / expected : 0, correctSourceRate: (cases.length - noAnswer) ? casesCorrect / (cases.length - noAnswer) : 0,
+  return { name, recallAt6: expected ? found / expected : 0, precisionAt6: returned ? found / returned : 0, correctSourceRate: (cases.length - noAnswer) ? casesCorrect / (cases.length - noAnswer) : 0,
     noAnswerEmptyRate: noAnswer ? refused / noAnswer : null, latencyMs: { p50: sorted[Math.floor(sorted.length * .5)] || 0, p95: sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * .95) - 1)] || 0 } };
 }
 
@@ -103,21 +104,24 @@ const expanded = evaluate('structure and identifier lexical', (query, limit) => 
   }).filter(row => row.score > 0).sort((a, b) => b.score - a.score).slice(0, limit);
 });
 const hybrid = evaluate('RRF merge of BM25 and structure-aware lexical', (query, limit) => {
-  const legacy = fastBM25(query, Math.max(20, limit));
+  const legacy = fastBM25(query, Math.max(60, limit));
   const terms = new Set(expandKnowledgeQuery(query).map(token => token.toLowerCase()));
   const structured = corpus.map(row => {
     const content = `${row.title} ${row.sourceFile} ${row.sectionPath} ${row.fact}`.toLowerCase();
     const score = [...terms].filter(term => content.includes(term)).length;
     return { ...row, score };
-  }).filter(row => row.score > 0).sort((a, b) => b.score - a.score).slice(0, Math.max(20, limit));
+  }).filter(row => row.score > 0).sort((a, b) => b.score - a.score).slice(0, Math.max(60, limit));
   const merged = new Map();
   for (const [list, weight] of [[legacy, .9], [structured, .1]]) list.forEach((row, i) => {
     const key = row.chunkId;
     merged.set(key, { ...row, score: (merged.get(key)?.score || 0) + weight / (60 + i + 1) });
   });
-  return [...merged.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  // Match the production chat path: fuse candidate generators, then rerank
+  // the combined candidate pool with ZEARN's calibrated lexical ranker.
+  return rankKnowledge([...merged.values()], query, { limit, minMatched: 1 });
 });
-const report = { measuredAt: new Date().toISOString(), sourceFiles: files.length, repairedFiles, failedFiles: failures, schemaWarningFiles: schemaWarnings, chunks: corpus.length, cases: cases.length, k: 6, components: [baseline, expanded, hybrid], limitations: ['The structure-aware component is simulated with local substring matching; production PostgreSQL FTS, pgvector, provider generation, and answer citations are not measured.', 'Golden cases include generated query forms and need human review before release gating.'] };
+const thresholds = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 75, 100].map(minScore => ({ minScore, ...evaluate(`BM25 score >= ${minScore}`, fastBM25, { minScore }) }));
+const report = { measuredAt: new Date().toISOString(), sourceFiles: files.length, repairedFiles, failedFiles: failures, schemaWarningFiles: schemaWarnings, chunks: corpus.length, cases: cases.length, k: 6, components: [baseline, expanded, hybrid], relevanceThresholdSweep: thresholds, limitations: ['The structure-aware component is simulated with local substring matching; production PostgreSQL FTS, pgvector, provider generation, and answer citations are not measured.', 'Golden cases include generated query forms and need human review before release gating.'] };
 const output = path.join(here, 'phase3RetrievalEval.json');
 fs.writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report, null, 2));

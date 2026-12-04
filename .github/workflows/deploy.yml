@@ -75,6 +75,11 @@ jobs:
         working-directory: server
         run: npm test
 
+      # Offline golden-set quality gate; blocks deployment on retrieval regressions.
+      - name: Retrieval Evaluation Gate
+        working-directory: server
+        run: npm run eval:quality
+
       - name: Cross-Module Import Audit
         working-directory: server
         run: |
