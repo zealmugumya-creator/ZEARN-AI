@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-01T08:18:41.872Z",
+  "measuredAt": "2026-12-04T07:37:44.934Z",
   "sourceFiles": 571,
   "repairedFiles": [
     "344_typescript_advanced.json"
@@ -13,31 +13,228 @@
     {
       "name": "legacy BM25 lexical",
       "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
       "correctSourceRate": 0.9767441860465116,
       "noAnswerEmptyRate": 0,
       "latencyMs": {
-        "p50": 48.84569999999985,
-        "p95": 111.85370000000057
+        "p50": 23.042899999999918,
+        "p95": 51.22900000000027
       }
     },
     {
       "name": "structure and identifier lexical",
       "recallAt6": 0.8913043478260869,
+      "precisionAt6": 0.15891472868217055,
       "correctSourceRate": 0.8837209302325582,
       "noAnswerEmptyRate": 0,
       "latencyMs": {
-        "p50": 415.9224000000013,
-        "p95": 524.6131000000023
+        "p50": 212.98169999999936,
+        "p95": 275.8303999999989
       }
     },
     {
       "name": "RRF merge of BM25 and structure-aware lexical",
-      "recallAt6": 0.9347826086956522,
-      "correctSourceRate": 0.9302325581395349,
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
       "noAnswerEmptyRate": 0,
       "latencyMs": {
-        "p50": 403.5304000000033,
-        "p95": 577.9899000000005
+        "p50": 195.51609999999891,
+        "p95": 296.3063000000002
+      }
+    }
+  ],
+  "relevanceThresholdSweep": [
+    {
+      "minScore": 0,
+      "name": "BM25 score >= 0",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 24.83599999999933,
+        "p95": 62.65230000000156
+      }
+    },
+    {
+      "minScore": 1,
+      "name": "BM25 score >= 1",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 27.05609999999797,
+        "p95": 54.8611000000019
+      }
+    },
+    {
+      "minScore": 2,
+      "name": "BM25 score >= 2",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 22.429800000001705,
+        "p95": 57.902399999999034
+      }
+    },
+    {
+      "minScore": 3,
+      "name": "BM25 score >= 3",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 20.076499999999214,
+        "p95": 46.66310000000158
+      }
+    },
+    {
+      "minScore": 4,
+      "name": "BM25 score >= 4",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 25.186900000000605,
+        "p95": 55.438099999999395
+      }
+    },
+    {
+      "minScore": 5,
+      "name": "BM25 score >= 5",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 23.869299999998475,
+        "p95": 54.11000000000058
+      }
+    },
+    {
+      "minScore": 6,
+      "name": "BM25 score >= 6",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 29.979299999999057,
+        "p95": 74.74439999999595
+      }
+    },
+    {
+      "minScore": 8,
+      "name": "BM25 score >= 8",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 25.934300000000803,
+        "p95": 65.85930000000371
+      }
+    },
+    {
+      "minScore": 10,
+      "name": "BM25 score >= 10",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.1744186046511628,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 23.887299999994866,
+        "p95": 63.8724000000002
+      }
+    },
+    {
+      "minScore": 12,
+      "name": "BM25 score >= 12",
+      "recallAt6": 0.9782608695652174,
+      "precisionAt6": 0.17578125,
+      "correctSourceRate": 0.9767441860465116,
+      "noAnswerEmptyRate": 0,
+      "latencyMs": {
+        "p50": 25.397799999998824,
+        "p95": 59.292999999997846
+      }
+    },
+    {
+      "minScore": 15,
+      "name": "BM25 score >= 15",
+      "recallAt6": 0.9565217391304348,
+      "precisionAt6": 0.1825726141078838,
+      "correctSourceRate": 0.9534883720930233,
+      "noAnswerEmptyRate": 0.5833333333333334,
+      "latencyMs": {
+        "p50": 25.39429999999993,
+        "p95": 59.84130000000005
+      }
+    },
+    {
+      "minScore": 20,
+      "name": "BM25 score >= 20",
+      "recallAt6": 0.9565217391304348,
+      "precisionAt6": 0.22110552763819097,
+      "correctSourceRate": 0.9534883720930233,
+      "noAnswerEmptyRate": 1,
+      "latencyMs": {
+        "p50": 24.69770000000426,
+        "p95": 57.518599999995786
+      }
+    },
+    {
+      "minScore": 30,
+      "name": "BM25 score >= 30",
+      "recallAt6": 0.8913043478260869,
+      "precisionAt6": 0.2789115646258503,
+      "correctSourceRate": 0.8837209302325582,
+      "noAnswerEmptyRate": 1,
+      "latencyMs": {
+        "p50": 23.85729999999603,
+        "p95": 61.124299999995856
+      }
+    },
+    {
+      "minScore": 50,
+      "name": "BM25 score >= 50",
+      "recallAt6": 0.6521739130434783,
+      "precisionAt6": 0.4166666666666667,
+      "correctSourceRate": 0.627906976744186,
+      "noAnswerEmptyRate": 1,
+      "latencyMs": {
+        "p50": 24.117700000002515,
+        "p95": 57.63270000000193
+      }
+    },
+    {
+      "minScore": 75,
+      "name": "BM25 score >= 75",
+      "recallAt6": 0.3695652173913043,
+      "precisionAt6": 0.68,
+      "correctSourceRate": 0.32558139534883723,
+      "noAnswerEmptyRate": 1,
+      "latencyMs": {
+        "p50": 22.522400000001653,
+        "p95": 63.37260000000242
+      }
+    },
+    {
+      "minScore": 100,
+      "name": "BM25 score >= 100",
+      "recallAt6": 0.10869565217391304,
+      "precisionAt6": 1,
+      "correctSourceRate": 0.09302325581395349,
+      "noAnswerEmptyRate": 1,
+      "latencyMs": {
+        "p50": 22.66939999999886,
+        "p95": 49.68630000000121
       }
     }
   ],

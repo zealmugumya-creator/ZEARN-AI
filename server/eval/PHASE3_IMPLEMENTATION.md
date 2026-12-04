@@ -17,11 +17,11 @@ Golden set: 55 questions. Corpus scan: 571 available JSON files and 12,422 chunk
 
 | Component | Recall@6 | Correct-source rate | p50 local ms |
 | --- | ---: | ---: | ---: |
-| Legacy BM25 lexical | 0.9783 | 0.9767 | 48.8 |
-| Structure/identifier lexical simulation | 0.8913 | 0.8837 | 415.9 |
-| BM25 + structure-aware RRF simulation | 0.9348 | 0.9302 | 403.5 |
+| Legacy BM25 lexical | 0.9783 | 0.9767 | 23.0 |
+| Structure/identifier lexical simulation | 0.8913 | 0.8837 | 213.0 |
+| BM25 + structure-aware candidate fusion + BM25 rerank | 0.9783 | 0.9767 | 195.5 |
 
-The component comparison is a local simulation, not the production Postgres/pgvector path. It shows the expanded lexical component needs further relevance tuning before it can improve rankings. The runtime therefore gives the established lexical ranking higher weight. The report is saved in `phase3RetrievalEval.json`.
+The candidate fusion ties the established lexical baseline on retrieval quality but is slower in this local simulation. The component comparison is not the production Postgres/pgvector path. The runtime therefore gives the established lexical ranking higher weight. Phase 4's CI gate checks that the candidate does not fall below the measured Phase 1 retrieval metrics. The report is saved in `phase3RetrievalEval.json`.
 
 ## Limits
 
