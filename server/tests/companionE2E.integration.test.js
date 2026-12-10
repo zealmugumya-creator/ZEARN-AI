@@ -31,6 +31,8 @@ before(async () => {
   if (skip) return;
   pool = new pg.Pool({ connectionString: DB_URL, max: 8 });
   await pool.query(await readFile(path.resolve(here, '../../services/database/migrations/20261101_001_devices.sql'), 'utf8'));
+  // Device routes call assertActionAllowed(), which fails closed without zearn_action_policy (503).
+  await pool.query(await readFile(path.resolve(here, '../../services/database/migrations/20261129_001_run_events.sql'), 'utf8'));
   const app = express(); app.use(express.json());
   registerDeviceRoutes(app, { query: (s, p) => pool.query(s, p), validateSession: async (t) => (t === 'zeal-token' ? { uid: 'zeal' } : null), getOwnerKey: getConversationOwnerKey, adminToken: 'admin-token-value', deviceTokenSecret: 'e'.repeat(40), logger: { error() {} }, sleep: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 30))) });
   await new Promise((r) => { server = app.listen(0, r); });
