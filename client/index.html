@@ -2485,8 +2485,13 @@ function addActions(body,bubble,full){
 // ── Markdown ──────────────────────────────────────────────────
 function md(t){
   if(!t)return'';
-  return t
-    .replace(/```(\w*)\n?([\s\S]*?)```/g,(_,l,c)=>'<pre><code>'+(l?`<span style="color:var(--accent-2);font-size:var(--t-2xs)">${escH(l)}\n</span>`:'') +escH(c.trim())+'</code></pre>')
+  // SECURITY: model output is untrusted. Escape everything first, then add markup.
+  const blocks=[];
+  let s=escH(String(t)).replace(/```(\w*)\n?([\s\S]*?)```/g,(_,l,c)=>{
+    blocks.push('<pre><code>'+(l?`<span style="color:var(--accent-2);font-size:var(--t-2xs)">${l}\n</span>`:'')+c.trim()+'</code></pre>');
+    return '\u0000'+(blocks.length-1)+'\u0000';
+  });
+  s=s
     .replace(/`([^`]+)`/g,'<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g,'<em>$1</em>')
@@ -2495,10 +2500,11 @@ function md(t){
     .replace(/^# (.+)$/gm,'<h1>$1</h1>')
     .replace(/^[-*] (.+)$/gm,'<li>$1</li>')
     .replace(/(<li>.*<\/li>\n?)+/g,'<ul>$&</ul>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank">$1</a>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(m,label,url)=>/^(https?:\/\/|mailto:)/i.test(url)?`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`:m)
     .replace(/\n\n+/g,'</p><p>')
     .replace(/\n/g,'<br>')
     .replace(/^(?!<[hpuloa])/,'<p>').replace(/(?<![>])$/,'</p>');
+  return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>blocks[+i]);
 }
 
 // ── Voice ─────────────────────────────────────────────────────
