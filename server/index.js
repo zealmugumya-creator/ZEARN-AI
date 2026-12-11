@@ -113,6 +113,7 @@ import { getModelTokenConfig } from './tokenAccounting.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
 import { recordDegradation, getDegradation } from './degradation.js';
 import { makeVisionProbe, visionProbeReadsCode } from './visionProbe.js';
+import { recordGap, getGapStats } from './knowledgeGaps.js';
 import { turnBaseline } from './turnBaseline.js';
 import { groundingScore } from './grounding.js';
 import { buildSelfModel } from './selfModel.js';
@@ -967,6 +968,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
       // A wide candidate pool is reranked; "no sufficient evidence" stays an answer.
       const selection = selectChatKnowledge(remoteHits, localHits, trimmedMsg, { vectorActive: vectorEnabled() });
       const candidates = selection.facts;
+      if (!candidates.length) recordGap(trimmedMsg); // no-op unless ZEARN_GAP_LEARNING=true; privacy-filtered
       workspace = createWorkspace({ taskId: requestId, goal: trimmedMsg.slice(0, 160) });
       for (const hit of candidates) {
         addClaim(workspace, {
@@ -2835,6 +2837,7 @@ app.get('/health', async (req, res) => {
     uptime: Math.floor(process.uptime()),
     node: process.version,
     degradation: getDegradation(),
+    gapLearning: getGapStats(),
     timestamp: new Date().toISOString(),
   });
 });
