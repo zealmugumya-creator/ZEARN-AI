@@ -308,6 +308,45 @@ export function addProjectManifest({ files, name, description = '', stack = [] }
   return normalizeProjectFiles([...normalized, { path: 'ZEARN_PROJECT.json', content: JSON.stringify(manifest, null, 2) }]);
 }
 
+
+const SOURCE_EXT = /\.(?:[cm]?js|jsx|tsx?|py|java|go|rs|php|rb|cs|cpp?|html)$/i;
+const RESOLVE_EXT = ['', '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.json', '.css', '/index.js', '/index.jsx', '/index.ts', '/index.tsx', '/index.mjs'];
+// "...rest of the code", "// existing code unchanged": the model elided work instead of writing it.
+const ELISION_MARKER = /(?:\.\.\.|…)\s*(?:the\s+)?(?:rest|remaining|existing|other|same|previous|more)\b[^\n]{0,40}|\b(?:rest of (?:the )?(?:code|file|implementation)|existing code (?:here|unchanged|remains)|same as (?:before|above)|code (?:goes|continues) here)\b/i;
+const MAX_FILE_CHARS = 120000;
+
+function joinProjectPath(fromFile, spec) {
+  const parts = fromFile.split('/').slice(0, -1);
+  for (const seg of spec.split('/')) {
+    if (seg === '.' || seg === '') continue;
+    if (seg === '..') parts.pop(); else parts.push(seg);
+  }
+  return parts.join('/').toLowerCase();
+}
+
+/** Completeness checks that need no execution: empty/elided/oversized files and relative imports to files that do not exist. */
+export function findProjectCompletenessIssues(files) {
+  const issues = [];
+  const known = new Set(files.map(file => file.path.toLowerCase()));
+  for (const file of files) {
+    if (!SOURCE_EXT.test(file.path)) continue;
+    const isTest = /(?:^|\/)(?:test|tests|__tests__)\//i.test(file.path) || /\.(?:test|spec)\.[^.]+$/i.test(file.path);
+    if (file.content.trim().length < 2) { issues.push(`${file.path} is empty`); continue; }
+    if (file.content.length > MAX_FILE_CHARS) issues.push(`${file.path} is over ${MAX_FILE_CHARS} characters; split it into smaller modules`);
+    if (!isTest && ELISION_MARKER.test(file.content)) issues.push(`${file.path} elides code ("rest of the code"-style marker) instead of implementing it`);
+    if (/\.(?:[cm]?js|jsx|tsx?)$/i.test(file.path)) {
+      const code = file.content.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      const specs = new Set();
+      for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"\n]+)['"]/g)) specs.add(m[1]);
+      for (const spec of specs) {
+        const base = joinProjectPath(file.path, spec);
+        if (!RESOLVE_EXT.some(ext => known.has(base + ext))) issues.push(`${file.path} imports ${spec}, but no such file exists in the project`);
+      }
+    }
+  }
+  return issues;
+}
+
 /** Parse JSON and JavaScript-family files; never run project code or install deps. */
 export async function validateProjectFiles(files) {
   const normalized = normalizeProjectFiles(files);
@@ -352,6 +391,7 @@ export async function validateProjectFiles(files) {
   for (const file of sourceFiles) {
     if (scaffoldMarker.test(file.content)) issues.push(`${file.path} still contains an unfinished implementation marker`);
   }
+  issues.push(...findProjectCompletenessIssues(normalized));
   for (const file of normalized) {
     if (file.path.toLowerCase().endsWith('.json') && file.path.toLowerCase() !== 'package.json') {
       try { JSON.parse(file.content); } catch (error) { issues.push(`${file.path} is invalid JSON: ${error.message}`); }
