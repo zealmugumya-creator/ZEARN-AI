@@ -355,6 +355,21 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   #voice-sel{display:none}
 }
 
+/* Phone layout: the text box gets its own full-width row; tools and send sit beneath it.
+   Inputs use 16px so iOS does not zoom on focus, and the header keeps room for the app name. */
+@media(max-width:560px){
+  .input-row{flex-wrap:wrap;padding:8px 10px}
+  #inp{order:-1;flex:1 1 100%;width:100%;min-height:40px;font-size:16px}
+  .send-btn{margin-left:auto;width:44px;height:44px}
+  .icon-btn{width:40px;height:40px}
+  .auth-guest,.auth-tab{min-height:44px}
+  input,select,textarea{font-size:16px}
+}
+@media(max-width:430px){
+  .tb-build-btn{display:none}
+  .tb-title{min-width:56px}
+}
+
 /* Image preview */
 #img-preview{display:none;position:relative;margin-bottom:6px;max-width:760px;margin-left:auto;margin-right:auto}
 #img-preview img{max-height:80px;border-radius:8px;border:1px solid var(--border)}
@@ -1525,6 +1540,8 @@ function enterApp(){
    "New Conversation" threw too. The markup is snapshotted once at boot and
    restored from the snapshot instead of from the live node. */
 const WELCOME_MARKUP=(document.getElementById('welcome')||{innerHTML:''}).innerHTML;
+// Phone: a shorter placeholder fits the full-width text box on one line.
+try{if(matchMedia('(max-width:560px)').matches)document.getElementById('inp').placeholder='Ask ZEARN anything…'}catch(e){}
 function hideWelcome(){const w=document.getElementById('welcome');if(w)w.style.display='none'}
 function showWelcome(){
   document.getElementById('chat').innerHTML='<div id="welcome">'+WELCOME_MARKUP+'</div>';
