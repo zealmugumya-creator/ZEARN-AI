@@ -112,6 +112,7 @@ import { estimateTokens, composeTurnPrompt } from './promptBudget.js';
 import { getModelTokenConfig } from './tokenAccounting.js';
 import { startTurn, addStep, addFailure, finishTurn } from './turnTrace.js';
 import { recordDegradation, getDegradation } from './degradation.js';
+import { makeVisionProbe, visionProbeReadsCode } from './visionProbe.js';
 import { turnBaseline } from './turnBaseline.js';
 import { groundingScore } from './grounding.js';
 import { buildSelfModel } from './selfModel.js';
@@ -2684,10 +2685,12 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
 
   const startedAt = Date.now();
   let modelReportedByProvider = null;
+  // Vision probes render a fresh random number; the model must read it back (a 1px image proves nothing).
+  const visionProbe = taskType === 'vision' ? makeVisionProbe() : null;
   try {
     const result = await callAI(
       'You are running an administrator-requested provider connectivity check. Do not perform external actions.',
-      'Reply with exactly: ZEARN_PROVIDER_TEST_OK',
+      visionProbe ? visionProbe.prompt : 'Reply with exactly: ZEARN_PROVIDER_TEST_OK',
       [],
       {
         taskType,
@@ -2697,14 +2700,16 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
           if (typeof model === 'string' && model.length <= 160) modelReportedByProvider = model;
         },
         ...(taskType === 'vision' ? {
-          image: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X9sAAAAASUVORK5CYII=',
-          imageMime: 'image/png',
+          image: visionProbe.image,
+          imageMime: visionProbe.mime,
         } : {}),
         temperature: 0,
       }
     );
     const responseText = typeof result.response === 'string' ? result.response.trim() : '';
-    const success = result.provider !== 'offline' && isValidProviderProbeResponse(responseText, taskType);
+    const success = result.provider !== 'offline' && (visionProbe
+      ? visionProbeReadsCode(responseText, visionProbe.code)
+      : isValidProviderProbeResponse(responseText, taskType));
     const requestedModel = providerId === 'local'
       ? (taskType === 'vision' ? process.env.LOCAL_VISION_MODEL || 'moondream:latest' : process.env.LOCAL_LLM_MODEL || 'qwen2.5:7b')
       : providerId === 'custom_llm_vision'
@@ -2719,7 +2724,8 @@ app.post('/api/admin/ai/test', requireAdmin, aiDiagnosticsLimiter, async (req, r
       latencyMs: Date.now() - startedAt,
       category: success ? 'connection and inference succeeded'
         : responseText.includes('ZEARN_PROVIDER_TEST_OK') ? safeProviderErrorCategory(responseText)
-          : responseText ? 'provider returned an invalid probe response' : 'provider returned an empty response',
+          : visionProbe && responseText ? 'model did not read the test image (reply did not contain the number shown)'
+            : responseText ? 'provider returned an invalid probe response' : 'provider returned an empty response',
       requestId,
       actualProvider: success ? result.provider : null,
       actualModel: success ? modelReportedByProvider : null,
