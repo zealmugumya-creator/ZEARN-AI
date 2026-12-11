@@ -17,6 +17,7 @@ import { extractiveSourcedFactsWithDiagnostics, filterSourcedFacts } from './lea
 import { getCuriosityPersistenceStatus, recordCuriosityAttempt } from './curiosityPersistence.js';
 import { formatSourceDiagnostics } from './webSearchUtils.js';
 import { mergeCuriosityQuestions } from './curiosityTopics.js';
+import { gapLearningEnabled, takeNextGap, markGapOutcome } from './knowledgeGaps.js';
 
 // Shared pool (fixes connection exhaustion — see db.js header).
 // 'pool' kept as the local name so every pool.query(...) call
@@ -229,6 +230,8 @@ export async function runCuriosityLoop(callAI) {
   isLearning = true;
   let question = '';
   let attemptRecorded = false;
+  let fromGap = false;
+  const closeGap = outcome => { if (fromGap) { markGapOutcome(question, outcome); fromGap = false; } };
   const startedAt = Date.now();
   let sourceCount = 0;
   let factsExtracted = 0;
@@ -248,7 +251,10 @@ export async function runCuriosityLoop(callAI) {
   };
 
   try {
-    question = curiosityQueue.shift();
+    // Questions ZEARN could not answer in chat come first (ZEARN_GAP_LEARNING=true), most-asked first.
+    const gapQuestion = gapLearningEnabled() ? takeNextGap() : null;
+    fromGap = Boolean(gapQuestion);
+    question = gapQuestion || curiosityQueue.shift();
     learningCycles++;
     dailyCycles++;
     console.log(`\n🤔 [Curiosity #${learningCycles}] ZEARN wonders: "${question}"`);
@@ -263,6 +269,7 @@ export async function runCuriosityLoop(callAI) {
       const detail = formatSourceDiagnostics(sourceDiagnostics) || 'no source diagnostics available';
       console.warn(`[Curiosity] No usable HTTPS sources; nothing was learned (${detail})`);
       await recordAttempt({ status: 'no_sources', error: `No usable HTTPS evidence. ${detail}` });
+      closeGap('no_usable_result');
       return;
     }
 
@@ -301,6 +308,7 @@ export async function runCuriosityLoop(callAI) {
         : 'extractive fallback not run';
       console.warn(`[Curiosity] No source-validated claims were extractable (question omitted; ${rejectionSummary})`);
       await recordAttempt({ sources: uniqueSources, status: 'model_empty', error: `No supported claims. ${rejectionSummary}` });
+      closeGap('no_usable_result');
       return;
     }
 
@@ -328,6 +336,7 @@ export async function runCuriosityLoop(callAI) {
       status: getCuriosityPersistenceStatus({ extractionMode, saved, persistenceFailures }),
       error: persistenceFailures ? 'One or more supported facts could not be persisted.' : '',
     });
+    closeGap(persistenceFailures ? 'error' : saved > 0 ? (QUARANTINE_AUTOLEARN ? 'quarantined' : 'learned') : 'already_known');
 
     const outcome = saved > 0 ? `${saved} new facts saved` : facts.length > 0 ? `${facts.length} supported facts were already stored` : 'no supported facts extracted';
     console.log(`✅ [Curiosity] "${question}" → ${outcome}`);
@@ -380,6 +389,7 @@ export async function runCuriosityLoop(callAI) {
   } catch (e) {
     console.error('[Curiosity] Error:', e.message);
     if (question && !attemptRecorded) await recordAttempt({ status: 'error', error: e.message });
+    closeGap('error');
   } finally {
     isLearning = false;
   }
