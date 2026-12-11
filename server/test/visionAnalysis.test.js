@@ -10,6 +10,12 @@ import { callAI } from '../aiProviders.js';
 import { normalizeVisionResponse } from '../visionResponse.js';
 import { prepareVisionChat } from '../visionChat.js';
 
+// Provider code logs progress lines ("cooldown 5min" etc.). On Node 20 the test runner's result
+// messages share stdout with the test process, and a log line landing in the middle of one corrupts
+// it ("Unable to deserialize cloned data" -> the whole file reported as failed). Silence app logs here.
+console.log = () => {};
+console.warn = () => {};
+
 const visionEnvKeys = [
   'LOCAL_LLM_URL', 'LOCAL_VISION_MODEL', 'CUSTOM_LLM_BASE_URL',
   'CUSTOM_LLM_MODEL_VISION', 'CUSTOM_LLM_KEY', 'GEMINI_API_KEY',
