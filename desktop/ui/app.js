@@ -165,6 +165,21 @@ async function pollApprovals() {
 }
 setInterval(pollApprovals, 8000);
 
+// ── automatic updates ────────────────────────────────────────────────────
+// Signed updates only (the public key is baked into the app). Checks shortly after start and every 6 hours,
+// and never installs while a reply, speech or voice input is in progress. Windows restarts the app by itself.
+async function checkForUpdate() {
+  if (busy || speaking || recognizing) return;
+  try {
+    const found = await invoke('check_update', { install: false });
+    if (found.status !== 'available') return;
+    addLog('zearn', `Updating ZEARN to ${found.version}. I'll restart in a moment.`);
+    await invoke('check_update', { install: true });
+  } catch (e) { /* offline or feed unavailable: try again at the next interval, never interrupt the user */ }
+}
+setTimeout(checkForUpdate, 20000);
+setInterval(checkForUpdate, 6 * 60 * 60 * 1000);
+
 // ── start ────────────────────────────────────────────────────────────────
 $('aot').checked = store.get('zearn_aot') !== '0';
 invoke('set_always_on_top', { on: $('aot').checked }).catch(() => {});

@@ -5,6 +5,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, LogicalSize, Manager, WebviewWindow};
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::{StateFlags, WindowExt};
 
 /// Window sizes (logical pixels) for the three presentation modes.
@@ -47,6 +48,27 @@ fn quit(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+/// Checks the signed update feed. With `install` true it downloads, verifies the signature and installs;
+/// Windows then restarts the app. Does nothing until an updater key is configured.
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle, install: bool) -> Result<serde_json::Value, String> {
+    if !app.config().plugins.0.contains_key("updater") {
+        return Ok(serde_json::json!({ "status": "not_configured" }));
+    }
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    match updater.check().await.map_err(|e| e.to_string())? {
+        None => Ok(serde_json::json!({ "status": "up_to_date", "current": app.package_info().version.to_string() })),
+        Some(update) => {
+            let version = update.version.clone();
+            if !install {
+                return Ok(serde_json::json!({ "status": "available", "version": version }));
+            }
+            update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+            Ok(serde_json::json!({ "status": "installed", "version": version }))
+        }
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // Remember only the position (size is controlled by the mode), across monitors.
@@ -57,8 +79,12 @@ fn main() {
         )
         // Opt-in only: nothing is registered until the user turns "Start with Windows" on.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, quit])
+        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, check_update, quit])
         .setup(|app| {
+            // The updater needs its public key in tauri.conf.json; without it the app simply never self-updates.
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let show = MenuItem::with_id(app, "show", "Show ZEARN", true, None::<&str>)?;
             let orb = MenuItem::with_id(app, "orb", "Minimise to orb", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit ZEARN", true, None::<&str>)?;
