@@ -78,3 +78,24 @@ test('sign-in: token goes to the Windows credential store, never localStorage, a
   assert.match(js, /\/api\/auth\/login/);
   assert.match(js, /res\.status === 401\) throw authError/);
 });
+
+test('phone helper runs hidden; approvals are native dialogs, never scriptable web UI', () => {
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  const js = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
+  assert.match(rs, /creation_flags\(0x0800_0000\)/);                      // no console window
+  assert.match(rs, /ZEARN_PHONE_CONFIRM", "stdio"/);
+  assert.match(rs, /MessageDialogButtons::OkCancelCustom/);               // native Approve/Refuse
+  assert.match(rs, /Command::new\("node"\)/);                             // fixed program, no user-supplied command
+  assert.ok(!/fn phone_(approve|answer|confirm)/.test(rs), 'no command may let the web UI answer an approval');
+  assert.ok(!/phone_(approve|answer|confirm)/.test(js));
+  assert.match(rs, /stop_phone\(&st\)/);                                  // stopped on exit and before an update installs
+  const confirmJs = readFileSync(path.join(root, 'server/phone/stdioConfirm.js'), 'utf8');
+  assert.match(confirmJs, /approved === true/);
+  const wf = readFileSync(path.join(root, '.github/workflows/desktop-windows.yml'), 'utf8');
+  assert.match(wf, /server\/phone\/\*\*/);
+});
+
+test('bundled helper files match server/phone (one implementation)', () => {
+  execFileSync(process.execPath, [path.join(root, 'desktop/scripts/sync-ui.mjs'), '--check'], { stdio: 'pipe' });
+  assert.equal(conf.bundle.resources['resources/helpers/'], 'helpers/');
+});

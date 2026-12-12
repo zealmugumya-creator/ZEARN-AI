@@ -1,6 +1,6 @@
 // Copies the shared orb modules from client/ultron into desktop/ui/vendor so the desktop shell and the
 // web orb share ONE implementation of the hologram, SSE parsing and PC client. `--check` fails if stale.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -17,5 +17,23 @@ for (const f of FILES) {
   mkdirSync(path.dirname(dst), { recursive: true });
   writeFileSync(dst, src);
   console.log(`synced ${f}`);
+}
+
+// The phone helper (dependency-free Node code) is bundled with the app and run hidden in the background,
+// so there is one implementation: server/phone + server/scripts/phone-helper.mjs. Needs Node on the PC.
+const HELPERS = path.join(root, 'desktop', 'src-tauri', 'resources', 'helpers');
+const helperFiles = [
+  ['server/scripts/phone-helper.mjs', 'scripts/phone-helper.mjs'],
+  ...readdirSync(path.join(root, 'server', 'phone')).filter((f) => f.endsWith('.js')).map((f) => [`server/phone/${f}`, `phone/${f}`]),
+];
+const pkg = JSON.stringify({ type: 'module', private: true }, null, 2) + '\n';
+for (const [from, to] of [...helperFiles.map(([a, b]) => [path.join(root, a), b]), [null, 'package.json']]) {
+  const src = from ? readFileSync(from, 'utf8') : pkg;
+  const dst = path.join(HELPERS, to);
+  if (existsSync(dst) && readFileSync(dst, 'utf8') === src) continue;
+  if (check) { console.error(`stale: desktop/src-tauri/resources/helpers/${to}`); stale++; continue; }
+  mkdirSync(path.dirname(dst), { recursive: true });
+  writeFileSync(dst, src);
+  console.log(`synced helpers/${to}`);
 }
 process.exit(stale ? 1 : 0);

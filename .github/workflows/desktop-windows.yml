@@ -6,9 +6,9 @@ name: Desktop companion (Windows build)
 on:
   push:
     branches: [main]
-    paths: ['desktop/**', 'client/ultron/**', '.github/workflows/desktop-windows.yml']
+    paths: ['desktop/**', 'client/ultron/**', 'server/phone/**', 'server/scripts/phone-helper.mjs', '.github/workflows/desktop-windows.yml']
   pull_request:
-    paths: ['desktop/**', 'client/ultron/**', '.github/workflows/desktop-windows.yml']
+    paths: ['desktop/**', 'client/ultron/**', 'server/phone/**', 'server/scripts/phone-helper.mjs', '.github/workflows/desktop-windows.yml']
   workflow_dispatch:
 
 jobs:
@@ -27,6 +27,12 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Build installer
         run: npx tauri build --bundles nsis
+      - name: Phone helper files are bundled next to the app
+        shell: pwsh
+        run: |
+          foreach ($f in 'helpers/scripts/phone-helper.mjs','helpers/phone/stdioConfirm.js','helpers/package.json') {
+            if (-not (Test-Path "src-tauri/target/release/$f")) { throw "missing bundled file: $f" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: zearn-companion-windows
