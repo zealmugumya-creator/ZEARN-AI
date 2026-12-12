@@ -13,6 +13,13 @@
     <div id="chip" role="status" aria-live="polite">Idle</div>
   </div>
   <section id="panel" aria-label="ZEARN conversation">
+    <form id="signin" hidden autocomplete="off">
+      <div id="signin-title">Sign in to ZEARN</div>
+      <input id="si-user" type="text" autocomplete="username" placeholder="Email, phone or username" aria-label="Email, phone or username">
+      <input id="si-pass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+      <button id="si-go" type="submit">Sign in</button>
+      <div id="si-err" role="alert"></div>
+    </form>
     <div id="log" aria-live="polite"></div>
     <div class="row">
       <input id="ask" type="text" autocomplete="off" placeholder="Ask ZEARN…" aria-label="Type a request">
@@ -22,6 +29,7 @@
       <button id="mic" type="button" aria-pressed="false" title="Voice input">🎤 <span id="mic-state">mic off</span></button>
       <button id="stop" type="button">Stop speaking</button>
       <button id="collapse" type="button" title="Collapse to avatar">▾</button>
+      <button id="signout" type="button" title="Sign out" hidden>Sign out</button>
       <button id="toorb" type="button" title="Minimise to orb">●</button>
     </div>
     <div class="row small opts">
