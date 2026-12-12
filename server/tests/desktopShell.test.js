@@ -66,3 +66,15 @@ test('self-update: only signed releases, key is public-only, feed is this repo, 
   const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
   assert.match(rs, /contains_key\("updater"\)/);
 });
+
+test('sign-in: token goes to the Windows credential store, never localStorage, and login is never bypassed', () => {
+  const js = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  assert.match(rs, /fn secret_get/); assert.match(rs, /fn secret_set/); assert.match(rs, /fn secret_clear/);
+  assert.match(js, /invoke\('secret_set'/);
+  assert.ok(!/store\.set\(\s*['"](z_token|token)/.test(js), 'token must not be written to localStorage');
+  assert.ok(!/password.*(store|localStorage)\.set/i.test(js), 'password must never be stored');
+  assert.match(js, /Authorization: `Bearer \$\{authToken\}`/);
+  assert.match(js, /\/api\/auth\/login/);
+  assert.match(js, /res\.status === 401\) throw authError/);
+});

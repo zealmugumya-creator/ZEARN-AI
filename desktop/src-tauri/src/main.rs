@@ -69,6 +69,31 @@ async fn check_update(app: tauri::AppHandle, install: bool) -> Result<serde_json
     }
 }
 
+// The session token lives in Windows Credential Manager, never in a file or localStorage.
+const SECRET_SERVICE: &str = "app.zearn.companion";
+const SECRET_USER: &str = "session-token";
+
+#[tauri::command]
+fn secret_get() -> Option<String> {
+    keyring::Entry::new(SECRET_SERVICE, SECRET_USER).ok()?.get_password().ok()
+}
+
+#[tauri::command]
+fn secret_set(value: String) -> Result<(), String> {
+    keyring::Entry::new(SECRET_SERVICE, SECRET_USER)
+        .map_err(|e| e.to_string())?
+        .set_password(&value)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn secret_clear() -> Result<(), String> {
+    match keyring::Entry::new(SECRET_SERVICE, SECRET_USER).map_err(|e| e.to_string())?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // Remember only the position (size is controlled by the mode), across monitors.
@@ -79,7 +104,7 @@ fn main() {
         )
         // Opt-in only: nothing is registered until the user turns "Start with Windows" on.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, check_update, quit])
+        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, check_update, secret_get, secret_set, secret_clear, quit])
         .setup(|app| {
             // The updater needs its public key in tauri.conf.json; without it the app simply never self-updates.
             if app.config().plugins.0.contains_key("updater") {

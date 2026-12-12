@@ -14,7 +14,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
 };
 
-// Guest session id (same format the web app uses). Sign-in with a real account comes in a later stage.
+// Session id (same format the web app uses) identifies this install; the signed-in token authenticates it.
 function sessionId() {
   let s = store.get('z_sid');
   if (!/^g_[a-f0-9]{48}$/.test(s || '')) {
@@ -23,7 +23,9 @@ function sessionId() {
   }
   return s;
 }
-const authHeaders = () => ({ 'x-session-id': sessionId() });
+// The token is kept in memory and in Windows Credential Manager (via the app), never in localStorage.
+let authToken = '';
+const authHeaders = () => (authToken ? { 'x-session-id': sessionId(), Authorization: `Bearer ${authToken}` } : { 'x-session-id': sessionId() });
 
 // ── state ────────────────────────────────────────────────────────────────
 const SLEEP_AFTER_MS = 5 * 60 * 1000;
@@ -105,12 +107,15 @@ function addLog(who, text) {
 }
 let convId = null, history = [];
 async function chatSend(message) {
+  if (!authToken) throw authError();
   if (!convId) {
     const r = await fetch(`${API}/api/conversations`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ title: 'Desktop companion' }), signal: AbortSignal.timeout(15000) });
+    if (r.status === 401) throw authError();
     if (!r.ok) throw new Error(`server ${r.status}`);
     convId = (await r.json()).id;
   }
   const res = await fetch(`${API}/api/chat/${encodeURIComponent(convId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ message, history: history.slice(-12) }) });
+  if (res.status === 401) throw authError();
   if (!res.ok) throw new Error(`server ${res.status}`);
   const parser = createSseTextParser(), dec = new TextDecoder(), reader = res.body.getReader(); let full = '';
   for (;;) { const { value, done } = await reader.read(); if (done) break; for (const t of parser.feed(dec.decode(value, { stream: true }))) full += t; }
@@ -133,11 +138,53 @@ async function ask(message) {
   const text = String(message || '').trim(); if (!text || busy) return;
   touch(); failed = false; addLog('you', text); busy = true; paint();
   try { const reply = await chatSend(text); addLog('zearn', reply); busy = false; paint(); speak(reply); }
-  catch (e) { busy = false; failed = true; addLog('zearn', `Something went wrong: ${e.message}`); paint(); setTimeout(() => { failed = false; paint(); }, 6000); }
+  catch (e) { if (e.needsLogin) { busy = false; await clearAuth(); paint(); return showSignin(true, 'Please sign in to continue.'); }
+    busy = false; failed = true; addLog('zearn', `Something went wrong: ${e.message}`); paint(); setTimeout(() => { failed = false; paint(); }, 6000); }
 }
 $('send').addEventListener('click', () => { const v = $('ask').value; $('ask').value = ''; ask(v); });
 $('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('send').click(); } });
 $('stop').addEventListener('click', () => { speechSynthesis?.cancel(); speaking = false; paint(); });
+
+// ── sign-in (the server requires login; never bypassed) ──────────────────
+function authError() { const e = new Error('Please sign in first.'); e.needsLogin = true; return e; }
+function showSignin(on, msg) {
+  $('signin').hidden = !on; $('signout').hidden = on; $('si-err').textContent = msg || '';
+  if (on) { setMode('expanded'); setTimeout(() => $('si-user').focus(), 80); }
+}
+async function clearAuth() { authToken = ''; convId = null; history = []; try { await invoke('secret_clear'); } catch { /* ignore */ } }
+async function restoreAuth() {
+  try {
+    const saved = await invoke('secret_get');
+    if (!saved) return showSignin(true);
+    const r = await fetch(`${API}/api/me`, { headers: { 'x-session-id': sessionId(), Authorization: `Bearer ${saved}` }, signal: AbortSignal.timeout(15000) });
+    if (r.ok) { authToken = saved; showSignin(false); return; }
+    if (r.status === 401) { await clearAuth(); return showSignin(true, 'Your session expired. Please sign in again.'); }
+    showSignin(true, 'ZEARN could not check your session. Try again.');
+  } catch { showSignin(true, 'Could not reach ZEARN. Check your connection.'); }
+}
+$('signin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = $('si-user').value.trim(), password = $('si-pass').value;
+  if (!id || !password) return showSignin(true, 'Enter your details.');
+  const body = { password };
+  if (id.includes('@')) body.email = id; else if (/^\+?\d[\d\s-]{6,}$/.test(id)) body.phone = id; else body.username = id.toLowerCase().replace(/\s+/g, '.');
+  $('si-go').disabled = true;
+  try {
+    const r = await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-id': sessionId() }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return showSignin(true, d.error || 'Sign-in failed.');
+    if (d.requiresMFA) return showSignin(true, 'This account needs a second step that the companion does not support yet.');
+    if (!d.token) return showSignin(true, 'Sign-in failed.');
+    authToken = d.token; $('si-pass').value = '';
+    try { await invoke('secret_set', { value: d.token }); } catch { addLog('zearn', 'Signed in, but the token could not be saved. You will sign in again next time.'); }
+    showSignin(false); addLog('zearn', 'Signed in. How can I help?');
+  } catch { showSignin(true, 'Could not reach ZEARN. Check your connection.'); }
+  finally { $('si-go').disabled = false; }
+});
+$('signout').addEventListener('click', async () => {
+  try { await fetch(`${API}/api/auth/logout`, { method: 'POST', headers: authHeaders() }); } catch { /* ignore */ }
+  await clearAuth(); showSignin(true, 'Signed out.');
+});
 
 // ── voice: push-to-talk only ─────────────────────────────────────────────
 // No wake word here. Browser speech recognition may not exist inside this window; if it does not, say so.
@@ -185,4 +232,5 @@ $('aot').checked = store.get('zearn_aot') !== '0';
 invoke('set_always_on_top', { on: $('aot').checked }).catch(() => {});
 setMode(['orb', 'avatar', 'expanded'].includes(store.get('zearn_mode')) ? store.get('zearn_mode') : 'avatar');
 paint(); syncRendering();
+restoreAuth();
 addLog('zearn', 'Hi. Double-click the avatar to open the conversation, or drag it anywhere.');
