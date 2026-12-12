@@ -75,7 +75,7 @@ import { registerBrainRoutes } from './brainRoutes.js';
 import { createNeuralRouter } from './neuralRouter.js';
 import { ensureNeuralTables, loadGateCheckpoint, neuralLearningEnabled, recordNeuralOutcome } from './neuralOutcomes.js';
 import { deleteArtifact, getArtifact, listArtifacts, saveArtifact } from './artifactStore.js';
-import { getApiCredential, safeEqual, weakAdminTokenReason, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin } from './authUtils.js';
+import { getApiCredential, safeEqual, weakAdminTokenReason, getClientIp, getConversationOwnerKey, isAllowedOrigin, isPublicAuthPath, parseAllowedOrigins, shouldRequireLogin, withDesktopOrigins } from './authUtils.js';
 import {
   loadLocal, localAddFact, localSearchFacts, localCountFacts,
   localSaveConversation, localGetConversations, localGetMessages,
@@ -217,7 +217,7 @@ const __dirname   = path.dirname(fileURLToPath(import.meta.url));
 const PORT        = Number(process.env.PORT || 3001);
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || process.env.ZEARN_API_TOKEN || '';
 const IS_PROD     = process.env.NODE_ENV === 'production';
-const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
+const ALLOWED_ORIGINS = withDesktopOrigins(parseAllowedOrigins(process.env.ALLOWED_ORIGINS));
 
 if (IS_PROD && !ADMIN_TOKEN) {
   console.error('[FATAL] ADMIN_TOKEN not set. Set it in Render environment variables.');

@@ -70,6 +70,14 @@ export function parseAllowedOrigins(value, fallback = 'https://zearn-frontend.pa
   return new Set(source.split(',').map(origin => origin.trim()).filter(Boolean));
 }
 
+/** Origins the ZEARN desktop companion (Tauri/WebView2 on Windows) serves its UI from. Always allowed, in addition to ALLOWED_ORIGINS. */
+export const DESKTOP_COMPANION_ORIGINS = Object.freeze(['http://tauri.localhost', 'https://tauri.localhost']);
+
+export function withDesktopOrigins(allowedOrigins) {
+  for (const origin of DESKTOP_COMPANION_ORIGINS) allowedOrigins.add(origin);
+  return allowedOrigins;
+}
+
 export function isAllowedOrigin(origin, allowedOrigins) {
   return !origin || allowedOrigins.has(origin);
 }

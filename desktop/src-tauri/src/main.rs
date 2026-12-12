@@ -23,6 +23,14 @@ fn set_mode(window: WebviewWindow, mode: String) -> Result<(), String> {
     window.set_size(size).map_err(|e| e.to_string())
 }
 
+/// Move the window (logical pixels). Used to keep the expanded panel inside the screen's work area, clear of the taskbar.
+#[tauri::command]
+fn move_window(window: WebviewWindow, x: f64, y: f64) -> Result<(), String> {
+    window
+        .set_position(tauri::LogicalPosition::new(x, y))
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
     window.set_always_on_top(on).map_err(|e| e.to_string())
@@ -49,7 +57,7 @@ fn main() {
         )
         // Opt-in only: nothing is registered until the user turns "Start with Windows" on.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![set_mode, set_always_on_top, focus_window, quit])
+        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, quit])
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "Show ZEARN", true, None::<&str>)?;
             let orb = MenuItem::with_id(app, "orb", "Minimise to orb", true, None::<&str>)?;

@@ -50,11 +50,21 @@ setInterval(() => { if (!asleep && Date.now() - lastActive > SLEEP_AFTER_MS && !
 document.addEventListener('visibilitychange', syncRendering);
 
 // ── window modes ─────────────────────────────────────────────────────────
+// Keep the window inside the screen's work area so the expanded panel never covers the taskbar or leaves the screen.
+function fitOnScreen() {
+  const top = screen.availTop || 0, left = screen.availLeft || 0;
+  const limitY = top + screen.availHeight, limitX = left + screen.availWidth;
+  let x = window.screenX, y = window.screenY;
+  if (y + window.outerHeight > limitY) y = limitY - window.outerHeight;
+  if (x + window.outerWidth > limitX) x = limitX - window.outerWidth;
+  x = Math.max(left, x); y = Math.max(top, y);
+  if (Math.abs(x - window.screenX) > 1 || Math.abs(y - window.screenY) > 1) invoke('move_window', { x, y }).catch(() => {});
+}
 function setMode(mode, { native = true } = {}) {
   if (!['orb', 'avatar', 'expanded'].includes(mode)) return;
   document.body.dataset.mode = mode;
   store.set('zearn_mode', mode);
-  if (native) invoke('set_mode', { mode }).catch(() => {});
+  if (native) invoke('set_mode', { mode }).then(() => setTimeout(fitOnScreen, 200)).catch(() => {});
   syncRendering();
   if (mode === 'expanded') { invoke('focus_window').catch(() => {}); setTimeout(() => $('ask').focus(), 50); }
 }
