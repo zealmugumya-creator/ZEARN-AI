@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const conf = JSON.parse(readFileSync(path.join(root, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
@@ -47,4 +48,21 @@ test('no wake-word claim: voice is push-to-talk only', () => {
   const js = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
   assert.match(js, /push-to-talk only/);
   assert.ok(!/continuous\s*=\s*true/.test(js), 'no always-on recognition');
+});
+
+test('self-update: only signed releases, key is public-only, feed is this repo, nothing installs without a key', async () => {
+  const { buildReleaseConfig, FEED } = await import(pathToFileURL(path.join(root, 'desktop/scripts/release-config.mjs')).href);
+  const cfg = buildReleaseConfig('0.2.7', 'PUBKEYTEXT');
+  assert.equal(cfg.bundle.createUpdaterArtifacts, true);
+  assert.equal(cfg.plugins.updater.pubkey, 'PUBKEYTEXT');
+  assert.deepEqual(cfg.plugins.updater.endpoints, [FEED]);
+  assert.match(FEED, /^https:\/\/github\.com\/zealmugumya-creator\/ZEARN-AI\/releases\/latest\/download\/latest\.json$/);
+  assert.throws(() => buildReleaseConfig('0.2.7', ''), /public key missing/);
+  assert.throws(() => buildReleaseConfig('latest', 'k'), /bad version/);
+  // the shipped config must not carry an updater section without a key, and the private key is never in the repo
+  assert.equal(conf.plugins?.updater, undefined);
+  const wf = readFileSync(path.join(root, '.github/workflows/desktop-windows.yml'), 'utf8');
+  assert.match(wf, /secrets\.TAURI_SIGNING_PRIVATE_KEY/);
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  assert.match(rs, /contains_key\("updater"\)/);
 });
