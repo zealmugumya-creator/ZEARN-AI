@@ -1,0 +1,14 @@
+{
+  "name": "zearn-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ZEARN floating desktop companion (Tauri shell). The backend stays the only brain.",
+  "scripts": {
+    "sync": "node scripts/sync-ui.mjs",
+    "dev": "node scripts/sync-ui.mjs && tauri dev",
+    "build": "node scripts/sync-ui.mjs && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const conf = JSON.parse(readFileSync(path.join(root, 'desktop/src-tauri/tauri.conf.json'), 'utf8'));
+const caps = JSON.parse(readFileSync(path.join(root, 'desktop/src-tauri/capabilities/default.json'), 'utf8'));
+const win = conf.app.windows[0];
+
+test('the window is a frameless, transparent, always-on-top overlay that does not steal focus', () => {
+  assert.equal(win.decorations, false);
+  assert.equal(win.transparent, true);
+  assert.equal(win.alwaysOnTop, true);
+  assert.equal(win.focus, false);
+  assert.equal(win.resizable, false);
+});
+
+test('CSP only allows the ZEARN backend, with no inline or remote scripts', () => {
+  const csp = conf.app.security.csp;
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.match(csp, /connect-src https:\/\/zearn-backend\.onrender\.com/);
+  assert.ok(!/unsafe-eval|script-src[^;]*unsafe-inline|\*/.test(csp), csp);
+});
+
+test('permissions are minimal: dragging and the opt-in autostart switch only', () => {
+  const extra = caps.permissions.filter(p => p !== 'core:default');
+  assert.deepEqual(extra.sort(), ['autostart:allow-disable', 'autostart:allow-enable', 'autostart:allow-is-enabled', 'core:window:allow-start-dragging'].sort());
+});
+
+test('the shared orb modules in desktop/ui/vendor match client/ultron', () => {
+  execFileSync(process.execPath, [path.join(root, 'desktop/scripts/sync-ui.mjs'), '--check'], { stdio: 'pipe' });
+});
+
+test('window position is the only remembered state and autostart is never enabled by default', () => {
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  assert.match(rs, /with_state_flags\(StateFlags::POSITION\)/);
+  assert.ok(!/\.enable\(\)/.test(rs), 'autostart must only be switched on by the user from the UI');
+  const js = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
+  assert.match(js, /Start with Windows is opt-in/);
+  assert.ok(!/autostart\.enable\(\)\s*;?\s*$/m.test(js.split('$(\'autostart\').addEventListener')[0]), 'no enable() before the user ticks the box');
+});
+
+test('no wake-word claim: voice is push-to-talk only', () => {
+  const js = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
+  assert.match(js, /push-to-talk only/);
+  assert.ok(!/continuous\s*=\s*true/.test(js), 'no always-on recognition');
+});
