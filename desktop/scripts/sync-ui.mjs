@@ -7,11 +7,13 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FILES = ['hologram.js', 'voice.js', 'pc.js', 'phone.js'];
 const check = process.argv.includes('--check');
+// Windows checkouts may convert line endings; compare content, not newline style.
+const norm = (t) => t.replace(/\r\n/g, '\n');
 let stale = 0;
 for (const f of FILES) {
   const src = readFileSync(path.join(root, 'client', 'ultron', f), 'utf8');
   const dst = path.join(root, 'desktop', 'ui', 'vendor', f);
-  const same = existsSync(dst) && readFileSync(dst, 'utf8') === src;
+  const same = existsSync(dst) && norm(readFileSync(dst, 'utf8')) === norm(src);
   if (same) continue;
   if (check) { console.error(`stale: desktop/ui/vendor/${f}`); stale++; continue; }
   mkdirSync(path.dirname(dst), { recursive: true });
@@ -30,7 +32,7 @@ const pkg = JSON.stringify({ type: 'module', private: true }, null, 2) + '\n';
 for (const [from, to] of [...helperFiles.map(([a, b]) => [path.join(root, a), b]), [null, 'package.json']]) {
   const src = from ? readFileSync(from, 'utf8') : pkg;
   const dst = path.join(HELPERS, to);
-  if (existsSync(dst) && readFileSync(dst, 'utf8') === src) continue;
+  if (existsSync(dst) && norm(readFileSync(dst, 'utf8')) === norm(src)) continue;
   if (check) { console.error(`stale: desktop/src-tauri/resources/helpers/${to}`); stale++; continue; }
   mkdirSync(path.dirname(dst), { recursive: true });
   writeFileSync(dst, src);
