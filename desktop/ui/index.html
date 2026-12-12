@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZEARN</title>
+<link rel="stylesheet" href="./app.css">
+</head>
+<body data-mode="avatar" data-s="idle">
+  <div id="stage">
+    <canvas id="holo" width="220" height="330" aria-label="ZEARN avatar. Click to activate, double-click to expand, drag to move."></canvas>
+    <div id="orb" aria-hidden="true"></div>
+    <div id="chip" role="status" aria-live="polite">Idle</div>
+  </div>
+  <section id="panel" aria-label="ZEARN conversation">
+    <div id="log" aria-live="polite"></div>
+    <div class="row">
+      <input id="ask" type="text" autocomplete="off" placeholder="Ask ZEARN…" aria-label="Type a request">
+      <button id="send" type="button">Send</button>
+    </div>
+    <div class="row small">
+      <button id="mic" type="button" aria-pressed="false" title="Voice input">🎤 <span id="mic-state">mic off</span></button>
+      <button id="stop" type="button">Stop speaking</button>
+      <button id="collapse" type="button" title="Collapse to avatar">▾</button>
+      <button id="toorb" type="button" title="Minimise to orb">●</button>
+    </div>
+    <div class="row small opts">
+      <label><input id="aot" type="checkbox" checked> Always on top</label>
+      <label><input id="autostart" type="checkbox"> Start with Windows</label>
+    </div>
+    <div id="approvals-note" hidden></div>
+  </section>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
