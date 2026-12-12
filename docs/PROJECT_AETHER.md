@@ -1,0 +1,75 @@
+# PROJECT AETHER — Master Directive (single source of truth)
+
+Owner: Mugumya Zeal. This file merges the Stage 1 prompt, the Stage 2 prompt and the Master Implementation
+Directive. If another document disagrees, this one wins. Status lines are evidence-based: a feature is
+"done" only when it passed automated tests AND Zeal tested it on his real Windows PC.
+
+## Vision
+ZEARN becomes one persistent desktop intelligence: it can **see and act** (desktop, browser, files, terminal),
+**think and solve** (existing brain, memory and agents), and **show and simulate** (interactive 3D holographic
+workspace). The floating avatar is its identity; the workspace appears only when there is something to show.
+Visuals are rendered on the monitor. Real projection hardware is a separate future stage; the engine must
+not block it.
+
+## Rules that never change
+1. Audit before changing. Preserve all working ZEARN features. Reuse the existing backend, brain, memory,
+   voice and agents. No second brain, no duplicate memory, no disconnected prototypes or mockups.
+2. Secrets never in chat, never in the repo. No direct pushes to main; every change is a PR with green CI.
+3. Nothing is "complete" until (a) automated tests pass, (b) it works on Zeal's Windows PC, (c) limitations
+   are written down. A green build proves only that it compiles.
+4. Computer control is permissioned in four levels. Level 4 always needs on-screen approval.
+   **Speech and web page/file content never approve or issue trusted commands.**
+5. Screen observation is off by default, explicit, and always shows a visible indicator. No continuous capture.
+6. Never bypass authentication to make something work (401 means fix auth, not remove it).
+7. No claim of a working wake word unless a local keyword engine is built and tested without browser speech
+   recognition. No claim of consciousness. No invented benchmarks.
+8. Visuals come from validated structured scene descriptions, never AI-generated executable code. Verified
+   system facts are labelled separately from illustrative models; never invent a system connection.
+9. No paid services or large downloads without asking. No production DB, Render or Cloudflare changes without
+   Zeal's approval. Heavy dependency upgrades need approval.
+10. Emergency stop must always be reachable. Every action is audited.
+
+## Permission levels (Computer Action Manager)
+- L1 read-only: list apps/windows/tabs, read files, inspect pages.
+- L2 reversible: open apps/URLs, switch windows, temp files.
+- L3 modifying: edit project files, install dependencies, change settings, modify databases.
+- L4 sensitive: delete, payments, deployments, publishing, credential changes, destructive commands.
+Every action records: description, target app, required level, status, result, error, audit entry.
+
+## Target hardware
+HP EliteBook, Intel i5-1245U, 16 GB RAM, Windows 11, integrated graphics. Adaptive quality, lazy loading,
+idle throttling, limited concurrent simulations, rendering independent from AI reasoning.
+
+## Milestones (do not skip; each ends with a test on Zeal's PC)
+| # | Milestone | Status |
+|---|-----------|--------|
+| A | Audit and connection repair (CORS "Failed to fetch") | Audit done. CORS fix shipped (needs Zeal's chat test). 401 not reproduced. |
+| B | Native transparent avatar, drag, always-on-top, modes, tray, autostart opt-in, position memory, idle sleep | Built. Transparency, drag, expand confirmed on PC. Click-through, multi-monitor, autostart, CPU not yet confirmed. |
+| B2 | Signed automatic updates | Built and released (0.2.10). Real update not yet demonstrated on PC. |
+| C | Desktop observation (apps, windows, titles; opt-in; indicator) | Next |
+| D | Browser intelligence (Chrome/Edge extension, tabs, console, network; Playwright for tests) | Planned |
+| E | Windows computer control (Computer Action Manager, UI Automation, PowerShell, files, approvals, emergency stop) | Planned |
+| F | Development integration (projects, dev servers, tests, Git) via existing coding agents | Planned |
+| G | Holographic workspace window (movable, resizable, transparent, collapses to avatar) | Planned |
+| H | 3D visualization engine (Three.js, scene schema + validator, exploded view, labels, selection) | Planned |
+| I | Scientific simulation engine (real models, adjustable parameters, assumptions stated) | Planned |
+| J | Cognitive/agent integration (desktop, browser, control, visual, simulation, coding, debugging agents sharing the existing memory) | Planned |
+| K | Voice: push-to-talk first, then local "Hey ZEARN" engine, mic indicator, interruption, mute | Planned |
+| L | Security, performance, final report, install guide, rollback, limitations | Planned |
+
+Android phone voice with the screen off needs a separate native Android app; it is its own project.
+
+## Per-milestone checklist
+Write tests; run them; demonstrate on the real PC; document permissions; record performance; fix regressions;
+keep a rollback path (every release is a GitHub release, older installers stay available).
+
+## How updates reach Zeal
+Merging a desktop change to main builds a signed release; the installed app checks 20 s after start and every
+6 h and updates itself when idle. Updates are signed; the private key exists only as a GitHub secret.
+
+## Final acceptance (all must be demonstrated, not claimed)
+1 floating Windows companion; 2 authorised observation; 3 app and tab identification; 4 operating supported
+apps; 5 authorised computer operations; 6 working on dev projects; 7 diagnosing real errors; 8 interactive 3D
+models; 9 configurable simulations; 10 visual explanations; 11 everything wired to the existing brain;
+12 voice; 13 protection of computer and data; 14 reliable on the target hardware. Final report: capabilities,
+test results, performance numbers, outstanding issues, installation instructions.
