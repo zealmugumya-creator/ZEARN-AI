@@ -43,5 +43,14 @@
     "resources": {
       "resources/helpers/": "helpers/"
     }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "zearn"
+        ]
+      }
+    }
   }
 }

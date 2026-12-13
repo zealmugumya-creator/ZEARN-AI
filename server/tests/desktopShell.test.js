@@ -88,7 +88,7 @@ test('phone helper runs hidden; approvals are native dialogs, never scriptable w
   assert.match(rs, /Command::new\("node"\)/);                             // fixed program, no user-supplied command
   assert.ok(!/fn phone_(approve|answer|confirm)/.test(rs), 'no command may let the web UI answer an approval');
   assert.ok(!/phone_(approve|answer|confirm)/.test(js));
-  assert.match(rs, /stop_phone\(&st\)/);                                  // stopped on exit and before an update installs
+  assert.match(rs, /stop_all\(&app\)/); assert.match(rs, /stop_all\(app\)/);   // stopped on exit and before an update installs
   const confirmJs = readFileSync(path.join(root, 'server/phone/stdioConfirm.js'), 'utf8');
   assert.match(confirmJs, /approved === true/);
   const wf = readFileSync(path.join(root, '.github/workflows/desktop-windows.yml'), 'utf8');
@@ -98,4 +98,25 @@ test('phone helper runs hidden; approvals are native dialogs, never scriptable w
 test('bundled helper files match server/phone (one implementation)', () => {
   execFileSync(process.execPath, [path.join(root, 'desktop/scripts/sync-ui.mjs'), '--check'], { stdio: 'pipe' });
   assert.equal(conf.bundle.resources['resources/helpers/'], 'helpers/');
+});
+
+test('web "Floating companion" opens the native app via zearn://, with install and browser fallbacks', () => {
+  const page = readFileSync(path.join(root, 'client/index.html'), 'utf8');
+  assert.match(page, /onclick="closeMoreMenu\(\);openNativeCompanion\(\)"[^>]*>[^<]*<span[^>]*>[^<]*<\/span>Floating companion/);
+  assert.match(page, /window\.location\.href = 'zearn:\/\/open'/);
+  assert.match(page, /releases\/latest/);
+  assert.equal(readFileSync(path.join(root, 'server/index.html'), 'utf8'), page);
+  assert.deepEqual(conf.plugins['deep-link'].desktop.schemes, ['zearn']);
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  assert.ok(rs.indexOf('tauri_plugin_single_instance::init') < rs.indexOf('tauri_plugin_window_state::Builder'), 'single-instance must be registered first');
+});
+
+test('PC companion runs hidden with a fixed program, a validated pairing code and a fixed server address', () => {
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  assert.match(rs, /fn companion_pair/);
+  assert.match(rs, /is_ascii_alphanumeric\(\) \|\| c == '-'/);
+  assert.match(rs, /const BACKEND: &str = "https:\/\/zearn-backend\.onrender\.com"/);
+  assert.equal((rs.match(/Command::new\(/g) || []).length, 1, 'only one fixed process launcher');
+  const wf = readFileSync(path.join(root, '.github/workflows/desktop-windows.yml'), 'utf8');
+  assert.match(wf, /helpers\/scripts\/companion\.mjs/);
 });

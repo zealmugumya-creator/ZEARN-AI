@@ -32,12 +32,20 @@
       <button id="signout" type="button" title="Sign out" hidden>Sign out</button>
       <button id="toorb" type="button" title="Minimise to orb">●</button>
     </div>
+    <details id="settings"><summary>Settings</summary>
     <div class="row small opts">
       <label><input id="aot" type="checkbox" checked> Always on top</label>
       <label><input id="autostart" type="checkbox"> Start with Windows</label>
       <label><input id="phonehelper" type="checkbox"> Phone helper in background</label>
       <div id="phone-status" aria-live="polite"></div>
+      <label><input id="pcagent" type="checkbox"> PC companion in background</label>
+      <div id="pc-status" aria-live="polite"></div>
+      <form id="pair" hidden autocomplete="off">
+        <input id="pair-code" type="text" placeholder="Pairing code from ZEARN Devices" aria-label="Pairing code" maxlength="24">
+        <button id="pair-go" type="submit">Pair this PC</button>
+      </form>
     </div>
+    </details>
     <div id="approvals-note" hidden></div>
   </section>
   <script type="module" src="./app.js"></script>

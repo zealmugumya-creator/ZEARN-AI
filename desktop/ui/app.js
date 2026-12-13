@@ -233,6 +233,38 @@ async function setPhoneHelper(on) {
 phoneBox.addEventListener('change', (e) => setPhoneHelper(e.target.checked));
 if (store.get('zearn_phone_helper') === '1') { phoneBox.checked = true; setPhoneHelper(true); }
 
+// ── PC companion (the Devices page agent), also hidden. Commands are approved inside ZEARN, not here. ──
+const pcBox = $('pcagent'), pcNote = $('pc-status'), pairForm = $('pair');
+let pcTimer = null;
+async function refreshPc() {
+  try {
+    const st = await invoke('companion_status');
+    if (!st) return;
+    const last = (st.tail || []).slice(-1)[0] || '';
+    pcNote.textContent = st.running ? `Connected. ${last}` : (pcBox.checked ? last : '');
+    pairForm.hidden = !(pcBox.checked && !st.running && (st.tail || []).some((l) => /not paired/i.test(l)));
+    if (!pairForm.hidden) $('settings').open = true;
+  } catch { /* not running inside the app */ }
+}
+async function setPc(on) {
+  store.set('zearn_pc_agent', on ? '1' : '0');
+  try {
+    if (on) { await invoke('companion_start'); pcNote.textContent = 'Starting…'; }
+    else { await invoke('companion_stop'); pcNote.textContent = ''; pairForm.hidden = true; }
+  } catch (e) { pcBox.checked = false; store.set('zearn_pc_agent', '0'); pcNote.textContent = String(e); return; }
+  clearInterval(pcTimer); pcTimer = on ? setInterval(refreshPc, 5000) : null; setTimeout(refreshPc, 1500);
+}
+pcBox.addEventListener('change', (e) => setPc(e.target.checked));
+pairForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const code = $('pair-code').value.trim(); if (!code) return;
+  $('pair-go').disabled = true;
+  try { pcNote.textContent = (await invoke('companion_pair', { code })) || 'Paired.'; $('pair-code').value = ''; pairForm.hidden = true; await setPc(true); }
+  catch (err) { pcNote.textContent = String(err); }
+  finally { $('pair-go').disabled = false; }
+});
+if (store.get('zearn_pc_agent') === '1') { pcBox.checked = true; setPc(true); }
+
 // ── automatic updates ────────────────────────────────────────────────────
 // Signed updates only (the public key is baked into the app). Checks shortly after start and every 6 hours,
 // and never installs while a reply, speech or voice input is in progress. Windows restarts the app by itself.
