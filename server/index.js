@@ -2091,7 +2091,7 @@ app.get('/api/conversations', resolveConversationIdentity, async (req, res) => {
   }
 });
 
-// PATCH /api/conversations/:id — rename or archive, scoped to this session
+// PATCH /api/conversations/:id — rename, archive or move into a project, scoped to this session
 app.patch('/api/conversations/:id', resolveConversationIdentity, async (req, res) => {
   try {
     const body = req.body || {};
@@ -2104,7 +2104,16 @@ app.patch('/api/conversations/:id', resolveConversationIdentity, async (req, res
     if (typeof body.archived === 'boolean') {
       values.push(body.archived); sets.push(`archived=$${values.length}`);
     }
-    if (!sets.length) return res.status(400).json({ error: 'Nothing to change: send a title or an archived flag' });
+    if ('projectId' in body) {
+      // Moving a chat into a project is allowed only for a project this owner has.
+      const projectId = body.projectId == null || body.projectId === '' ? null : String(body.projectId);
+      if (projectId !== null) {
+        const owned = await query('SELECT 1 FROM zearn_projects WHERE id=$1 AND owner_key=$2', [projectId, req.conversationOwnerKey]);
+        if (!owned.rowCount) return res.status(404).json({ error: 'Project not found' });
+      }
+      values.push(projectId); sets.push(`project_id=$${values.length}`);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to change: send a title, an archived flag or a projectId' });
     values.push(req.params.id, req.conversationOwnerKey);
     const r = await query(
       `UPDATE conversations SET ${sets.join(', ')}, updated_at=NOW()

@@ -57,7 +57,7 @@ test('the main inline browser script remains a single valid HTML script block', 
   assert.match(script, /projectId:activeProjectId/,
     'project builds are associated with the selected project');
   assert.match(html, /id="project-build-topbar"[\s\S]*?Build project/,
-    'project building is a persistent top-bar action, not hidden in the horizontally scrolling mode strip');
+    'project building is one tap away in the composer + menu (and starts by itself when a request describes an app)');
   assert.match(script, /topbarButton\.textContent=buildMode\?'✓ Project mode on':'✦ Build project'/,
     'the top-bar action gives clear feedback when project-building mode is active');
   assert.match(script, /function isProjectBuildRequest\(text\)[\s\S]*?return action&&deliverable/,
@@ -480,8 +480,10 @@ test('Home is the conversation and the diagnostics it lost are still reachable',
   const called = [...menu.matchAll(/onclick="closeMoreMenu\(\);([A-Za-z]+)\(/g)].map((m) => m[1]);
   assert.equal(called.length, 8, 'every overflow item is listed (Ultron HUD with Vision inside it, Floating companion, Devices and the merged Control Center)');
   for (const name of called) assert.ok(names.has(name), `overflow item calls ${name}, which the script does not define`);
-  assert.match(html, /\.tb-actions \.tb-btn:not\(#talk-btn\):not\(#tb-more\)\{display:none\}/,
-    'the More control survives the mobile rule that hides the other top-bar buttons');
+  assert.doesNotMatch(html, /\.tb-actions \.tb-btn:not\(#talk-btn\):not\(#tb-more\)\{display:none\}/,
+    'no mobile rule hides the Share, Progress and panel controls any more');
+  assert.match(html, /<button class="sb-user-btn"|<button type="button" class="sb-user-btn" id="tb-more"/,
+    'the overflow tools open from the account row at the bottom of the sidebar');
 });
 
 test('the redesign reads only endpoints the server actually registers', async () => {
@@ -1045,4 +1047,26 @@ test('inline file cards show a type badge, and only offer Open when there is som
   assert.match(body, /if\(canOpen\)\{[\s\S]{0,80}mk\('button','art-act','Open'\)/, 'the Open button exists only when the file can be opened');
   assert.match(body, /if\(typeof spec\.download==='function'\)/, 'Download exists only when a download is provided');
   assert.ok(!/art-dl[^}]*opacity:0/.test(html), 'Download is visible without hovering, so it works on touch screens');
+});
+
+test('ZEARN picks its own mode: the mode strip is gone, auto is the default, and only unmistakable wording changes it', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  assert.doesNotMatch(html, /<div id="modebar"/, 'no row of mode buttons sits above the chat');
+  assert.doesNotMatch(html, /class="mode-btn"/, 'no Chat, Code, Debug, Security, Research or Web buttons remain in the markup');
+  assert.match(script, /activeMode='auto',autoSpeak=false/, 'a fresh session starts in auto, which is what the server expects');
+  assert.match(script, /mode:documentRequest&&buildMode\?'auto':modeFor\(text\)/, 'the request body carries the inferred mode');
+  const start = script.indexOf('const MODE_LABELS=');
+  const end = script.indexOf('function setMode(m)');
+  assert.ok(start > 0 && end > start, 'the inference helper is readable in isolation');
+  const make = (mode) => new Function('activeMode', script.slice(start, end) + '\nreturn modeFor;')(mode);
+  const auto = make('auto');
+  assert.equal(auto('hello there'), 'auto');
+  assert.equal(auto('What is the capital of Uganda?'), 'auto', 'a plain question stays auto');
+  assert.equal(auto('Run a security review of my login code'), 'security');
+  assert.equal(auto('Why does my app keep crashing? TypeError: x is undefined'), 'debug');
+  assert.equal(auto('Refactor this function\n```js\nfoo()\n```'), 'code');
+  assert.equal(auto('Do deep research on East Africa fintech'), 'research');
+  assert.equal(make('code')('hello'), 'code', 'a mode the person picked is never overridden');
 });

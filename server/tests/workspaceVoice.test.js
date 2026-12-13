@@ -7,12 +7,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../../client/index.html', import.meta.url), 'utf8');
-const actions = /<div class="tb-actions">([\s\S]*?)<\/div>\s*<div id="tb-more-menu"/.exec(html)?.[1] ?? '';
+const composer = /<div class="input-extra">([\s\S]*?)<\/div>\s*<span class="mode-wrap">/.exec(html)?.[1] ?? '';
+const topbar = /<div id="topbar">([\s\S]*?)<div id="chat">/.exec(html)?.[1] ?? '';
 
-test('top bar keeps one TALK mic button and More, with no speaker toggle or voice dropdown', () => {
-  assert.match(actions, /id="talk-btn"/);
-  assert.match(actions, /id="tb-more"/);
-  assert.doesNotMatch(actions, /autospeak-btn|voice-sel/);
+test('the composer keeps one TALK button, the account row opens More, and the top bar holds only Share, Progress and the panel toggle', () => {
+  assert.match(composer, /id="talk-btn"/);
+  assert.match(html, /id="tb-more"[^>]*aria-controls="tb-more-menu"/);
+  assert.doesNotMatch(composer + topbar, /autospeak-btn|voice-sel/);
+  assert.doesNotMatch(topbar, /id="talk-btn"|Build project/, 'TALK and Build project moved into the composer');
+  for (const id of ['tb-share', 'tb-progress', 'pane-toggle']) assert.match(topbar, new RegExp(`id="${id}"`), id);
 });
 
 test('voice settings and the phone box live inside the TALK panel', () => {
