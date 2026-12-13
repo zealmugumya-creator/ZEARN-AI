@@ -997,6 +997,9 @@ button.ov-row:hover{background:var(--hover-hi)}
 .project-workbench{background:var(--surface);border:1px solid var(--border-hi);border-radius:16px;box-shadow:none;padding:14px 16px}
 .project-workbench-title{font-family:var(--serif);font-size:17px;font-weight:600}
 .project-workbench-file{background:var(--surface2);color:var(--text2);border-color:var(--border);border-radius:8px}
+.project-summary{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0 4px;font-size:var(--t-md);line-height:1.5}
+.project-summary dt{color:var(--text3);font-weight:500}
+.project-summary dd{margin:0;color:var(--text);overflow-wrap:anywhere}
 /* intro screen */
 .intro-greeting{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
 /* the glowing orb is ZEARN's identity: same gradient and glow in every place */
@@ -2483,6 +2486,9 @@ async function sendText(text,retryState=null,displayText=text){
               const criterionCount=Array.isArray(p.acceptance_criteria)?p.acceptance_criteria.length:0;
               const subtitle=document.createElement('div');subtitle.className='project-workbench-subtitle';subtitle.textContent=`${p.project_files.length} project files · ${p.execution_checks?.status==='passed'?'isolated tests passed':'static validation only'} · ${criterionCount?`${criterionCount} acceptance criteria unverified`:'review acceptance criteria in ZIP'} · see ZEARN_ACCEPTANCE.md`;
               heading.append(title,subtitle);head.append(heading);workbench.append(head);
+              const summary=document.createElement('dl');summary.className='project-summary';
+              for(const [k,v] of projectSummaryLines(p)){const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;summary.append(dt,dd)}
+              workbench.append(summary);
               const fileList=document.createElement('div');fileList.className='project-workbench-files';
               p.project_files.slice(0,16).forEach(file=>{const chip=document.createElement('span');chip.className='project-workbench-file';chip.textContent=String(file);fileList.append(chip)});
               if(p.project_files.length>16){const more=document.createElement('span');more.className='project-workbench-file';more.textContent=`+${p.project_files.length-16} more in ZIP`;fileList.append(more)}
@@ -3718,6 +3724,22 @@ function renderBuildPreview(host){
   host.append(mk('div','notice','No visual preview exists for '+String(file.path).split('.').pop().toLowerCase()+
     ' files, so this is the source. ZEARN will not pretend a script, style or data file renders on its own.'));
   renderBuildCode(host);
+}
+const EXT_NAMES={js:'JavaScript',jsx:'React',ts:'TypeScript',tsx:'TypeScript React',css:'CSS',html:'HTML',json:'JSON',md:'Markdown',py:'Python',sql:'SQL',svg:'SVG',png:'image',jpg:'image',txt:'text'};
+function projectSummaryLines(p){
+  const files=Array.isArray(p.project_files)?p.project_files.map(String):[];
+  const counts={};
+  for(const f of files){const e=fileExt(f);const k=EXT_NAMES[e]||(e?e.toUpperCase():'other');counts[k]=(counts[k]||0)+1}
+  const kinds=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,n])=>n+' '+k).join(', ');
+  const lines=[['Built',files.length+(files.length===1?' file':' files')+(kinds?' ('+kinds+')':'')]];
+  const entry=files.find(f=>/(^|\/)index\.html$/i.test(f))||files.find(f=>/(^|\/)(main|app)\.(jsx?|tsx?)$/i.test(f));
+  if(entry)lines.push(['Starts at',entry]);
+  const checks=p.execution_checks&&p.execution_checks.status;
+  lines.push(['Checked',checks==='passed'?'Tests ran in an isolated sandbox and passed.':'Static validation only. The code was not executed here.']);
+  const n=Array.isArray(p.acceptance_criteria)?p.acceptance_criteria.length:0;
+  if(n)lines.push(['Not yet verified',n+(n===1?' acceptance criterion':' acceptance criteria')+' still need a real run.']);
+  lines.push(['Next','Open the source, run the interactive preview, or ask for changes below.']);
+  return lines;
 }
 function openArtifact(data){
   if(!data)return;
