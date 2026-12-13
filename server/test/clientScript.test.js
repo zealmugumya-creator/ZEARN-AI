@@ -700,8 +700,8 @@ test('a deep link reaches the destination it names', async () => {
   const apply = boot.indexOf('applyRoute();');
   const defaultPane = boot.indexOf("activePane='ask';app.dataset.pane='ask'");
   assert.ok(apply > 0 && defaultPane > apply, 'the URL is applied before any pane default is written');
-  assert.match(boot, /route\.view==='workspace'&&window\.innerWidth<=900&&\(!route\.pane\|\|route\.pane==='progress'\)/,
-    'the narrow-screen default applies to Workspace, and Progress is treated as the default rather than a destination');
+  assert.match(boot, /route\.view==='workspace'&&\(!route\.pane\|\|\(route\.pane==='progress'&&window\.innerWidth<=900\)\)/,
+    'with no pane in the URL the chat gets the full width; an explicit Progress link yields only on narrow screens');
   assert.ok(!boot.slice(apply).includes("selectPane('ask')"),
     'the boot default does not call selectPane(), whose focus() would raise the keyboard');
   assert.match(boot, /addEventListener\('hashchange',\(\)=>\{applyRoute\(\)\}\)/,
@@ -838,7 +838,7 @@ test('the mobile shell keeps the composer above the keyboard and never floats an
     'a data pane fills the canvas instead of leaving a dead band for a bottom bar');
   assert.doesNotMatch(html, /inset:0 0 var\(--rail-h\) 0/,
     'the pane no longer reserves height for a bottom navigation bar');
-  assert.match(html, /route\.view==='workspace'&&window\.innerWidth<=900&&\(!route\.pane\|\|route\.pane==='progress'\)/,
+  assert.match(html, /route\.view==='workspace'&&\(!route\.pane\|\|\(route\.pane==='progress'&&window\.innerWidth<=900\)\)/,
     'a phone opens on the conversation even when Progress is the desktop default in the URL');
   assert.doesNotMatch(html, /#app\[data-pane="ask"\] \.wp-body\{display:none\}/,
     'Ask no longer mounts an empty pane body');

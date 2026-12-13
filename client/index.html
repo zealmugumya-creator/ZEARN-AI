@@ -5371,10 +5371,11 @@ function bootShell(){
   // applyRoute first: selectPane() writes the hash, so running it before the URL is read
   // replaces a deep link like #/tools with the boot default before anything sees it.
   applyRoute();
-  // On a phone the Progress pane is the desktop default, not a destination the
-  // user chose. If it arrived through the URL, start on the conversation; Files
+  // The Progress pane is only the boot default, not a destination the user chose:
+  // with no pane in the URL the chat gets the full width (the Pane button opens it).
+  // On a phone it also yields when the URL names progress. If it arrived through the URL, start on the conversation; Files
   // and Preview deep links still open. Focus is not moved so the keyboard stays down.
-  if(route.view==='workspace'&&window.innerWidth<=900&&(!route.pane||route.pane==='progress')){
+  if(route.view==='workspace'&&(!route.pane||(route.pane==='progress'&&window.innerWidth<=900))){
     activePane='ask';app.dataset.pane='ask';markPanes();paintPaneToggle();writeHash();
   }
   if(!VIEWS.includes(namedInUrl))go('home');
