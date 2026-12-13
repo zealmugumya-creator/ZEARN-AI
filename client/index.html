@@ -678,8 +678,7 @@ button{appearance:none;-webkit-appearance:none;border:1px solid transparent;
 .art-text{flex:1 1 auto;min-width:0}
 .art-name{font:600 var(--t-sm)/1.3 var(--font);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .art-meta{font:400 var(--t-2xs)/1.35 var(--font);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.art-dl{flex:0 0 auto;min-height:30px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text2);font:600 var(--t-2xs)/1 var(--font);cursor:pointer;opacity:0;transition:opacity var(--m-1) ease}
-.art-card:hover .art-dl,.art-card:focus-within .art-dl{opacity:1}
+.art-dl{flex:0 0 auto;min-height:30px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text2);font:600 var(--t-2xs)/1 var(--font);cursor:pointer}
 .art-dl:hover{border-color:var(--border-hi);color:var(--text)}
 .art-dl:focus-visible{outline:2px solid var(--accent);outline-offset:1px;opacity:1}
 @media (hover:none){.art-dl{opacity:1}}
@@ -1022,6 +1021,15 @@ button.ov-row:hover{background:var(--hover-hi)}
 .pv-devices{display:inline-flex;gap:4px;margin-left:auto}
 .pv-devices .mini-btn[aria-pressed="true"]{background:var(--hover-hi);color:var(--text);border-color:var(--border-hi)}
 #app[data-wp="wide"] .pv-frame{height:calc(100vh - 250px);min-height:420px}
+/* inline file cards in replies: icon, name, type badge, Open, Download */
+.art-card{background:var(--surface);border-color:var(--border-hi);border-radius:14px;padding:10px 12px;max-width:560px}
+.art-card:hover{background:var(--surface2)}
+.art-icon{width:36px;height:36px;border-radius:10px;font-size:18px}
+.art-badge{flex:0 0 auto;font:600 10px/1 var(--font);letter-spacing:.05em;color:var(--text3);border:1px solid var(--border);border-radius:6px;padding:4px 6px}
+.art-act{flex:0 0 auto;min-height:30px;padding:0 12px;border:1px solid var(--border-hi);border-radius:var(--r-sm);background:transparent;color:var(--text);font:600 var(--t-xs)/1 var(--font);cursor:pointer}
+.art-act:hover{background:var(--hover-hi)}
+.art-act:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:520px){.art-badge{display:none}.art-card{flex-wrap:wrap}.art-open{flex-basis:100%}}
 /* intro screen */
 .intro-greeting{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
 /* the glowing orb is ZEARN's identity: same gradient and glow in every place */
@@ -3953,6 +3961,13 @@ function artifactCard(spec){
     open.title=spec.noOpen||'This file holds no readable text for the panel — use Download to open it in your own viewer.';
   }
   card.append(open);
+  card.append(mk('span','art-badge',spec.badge||extBadge(spec.name)));
+  if(canOpen){
+    const go=mk('button','art-act','Open');go.type='button';
+    go.setAttribute('aria-label','Open '+String(spec.name||'file')+' in the workspace panel');
+    go.onclick=event=>{event.stopPropagation();open.click()};
+    card.append(go);
+  }
   if(typeof spec.download==='function'){
     const dl=mk('button','art-dl','Download');dl.type='button';
     dl.title='Download '+String(spec.name);
