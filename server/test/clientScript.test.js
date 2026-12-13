@@ -1070,3 +1070,17 @@ test('ZEARN picks its own mode: the mode strip is gone, auto is the default, and
   assert.equal(auto('Do deep research on East Africa fintech'), 'research');
   assert.equal(make('code')('hello'), 'code', 'a mode the person picked is never overridden');
 });
+
+test('the phone layout follows the Claude app: round top buttons, four bottom icons, a pill composer, and a guest is told to sign in', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  assert.match(html, /<header id="m-top">[\s\S]*?openSidebar\(\)[\s\S]*?mobileSearch\(\)[\s\S]*?mobileNew\(\)/, 'menu, search and new-chat buttons sit on top');
+  const nav = html.match(/<nav id="m-nav"[\s\S]*?<\/nav>/);
+  assert.ok(nav, 'the bottom icon bar exists');
+  assert.equal((nav[0].match(/<button/g) || []).length, 4, 'four icons, like the Claude app');
+  assert.match(html, /@media\(max-width:700px\)\{\s*#m-top\{position:fixed/, 'the bar only exists on phone widths');
+  assert.match(html, /\.input-row:not\(\.has-text\) \.send-btn\{display:none\}/, 'an empty composer offers voice, a typed one offers send');
+  assert.match(script, /if\(!authToken\)\{\s*const guest=mk\('div','home-guest'\)/, 'a guest sees a Sign in prompt instead of "Login required"');
+  assert.match(script, /async function homeRecents\(host\)\{\s*if\(!authToken\)return;/, 'a guest never triggers the failing chat request');
+});
