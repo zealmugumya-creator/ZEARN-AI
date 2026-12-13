@@ -960,6 +960,43 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 #bg,#mon-rain{display:none!important}
 body{font-feature-settings:"kern","liga"}
 
+/* overview panel (Progress, Outputs, Used in this session) */
+#cl-overview{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--s-3)}
+.ov-sec{border-bottom:1px solid var(--hairline);padding:2px 0 8px}
+.ov-head{display:flex;align-items:center;gap:8px;width:100%;padding:10px 4px;border:0;background:transparent;color:var(--text);font:600 var(--t-md)/1.2 var(--font);cursor:pointer;text-align:left;border-radius:8px}
+.ov-head:hover{background:var(--hover)}
+.ov-title{flex:1}
+.ov-count{font:500 var(--t-xs) var(--font);color:var(--text3)}
+.ov-chev{color:var(--text3);transition:transform var(--m-1)}
+.ov-head[aria-expanded="true"] .ov-chev{transform:rotate(90deg)}
+.ov-body{padding:2px 0 4px}
+.ov-step{display:flex;gap:10px;align-items:flex-start;padding:7px 4px}
+.ov-tick{flex:0 0 auto;width:18px;height:18px;margin-top:1px;border-radius:50%;border:1.5px solid var(--border-hi);display:grid;place-items:center;font-size:11px;color:var(--on-accent)}
+.ov-step[data-done="1"] .ov-tick{background:var(--accent-2);border-color:var(--accent-2)}
+.ov-steptext{display:flex;flex-direction:column;min-width:0}
+.ov-stepname{font:500 var(--t-md)/1.3 var(--font);color:var(--text)}
+.ov-step[data-done="0"] .ov-stepname{color:var(--text2)}
+.ov-stepsub{font-size:var(--t-xs);color:var(--text3);line-height:1.4;overflow-wrap:anywhere}
+.ov-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 8px;border:0;border-radius:10px;background:transparent;color:var(--text);font:400 var(--t-md)/1.3 var(--font);text-align:left}
+button.ov-row{cursor:pointer}
+button.ov-row:hover{background:var(--hover-hi)}
+.ov-ico{flex:0 0 22px;text-align:center;font-size:16px}
+.ov-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-badge{flex:0 0 auto;font:600 10px/1 var(--font);letter-spacing:.04em;color:var(--text3);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
+.ov-sub{padding-left:30px;font-size:var(--t-sm);color:var(--text2)}
+.ov-empty{padding:8px 6px;color:var(--text3);font-size:var(--t-sm);line-height:1.5}
+.cl-detail{margin-top:var(--s-3);border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.cl-detail>summary{cursor:pointer;padding:10px 14px;font:600 var(--t-sm) var(--font);color:var(--text2);list-style:none}
+.cl-detail>summary span{font-weight:400;color:var(--text3);margin-left:6px}
+.cl-detail[open]>summary{border-bottom:1px solid var(--hairline)}
+.cl-detail>*:not(summary){margin:12px 14px}
+
+.wp-seg{flex:0 0 auto}.wp-seg .wp-tool{flex:0 0 auto;white-space:nowrap;gap:5px}
+.wp-head-text{min-width:0;flex:1 1 auto}
+/* finished project card in the chat: a quiet artifact card */
+.project-workbench{background:var(--surface);border:1px solid var(--border-hi);border-radius:16px;box-shadow:none;padding:14px 16px}
+.project-workbench-title{font-family:var(--serif);font-size:17px;font-weight:600}
+.project-workbench-file{background:var(--surface2);color:var(--text2);border-color:var(--border);border-radius:8px}
 /* intro screen */
 .intro-greeting{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
 /* the glowing orb is ZEARN's identity: same gradient and glow in every place */
@@ -1289,10 +1326,14 @@ body{font-feature-settings:"kern","liga"}
     </div>
     <div class="wp-body">
       <div class="wp-pane" id="pane-progress" role="tabpanel" aria-labelledby="tab-progress">
-        <div class="evi-cols" id="evi-cols"></div>
+        <div id="cl-overview" aria-label="Overview of this conversation's work"></div>
         <div id="evi-approvals"></div>
-        <div id="evi-runs"></div>
-        <div id="pane-progress-note" class="notice">Nothing has been reported yet. A column only fills when the server actually sends the event that proves it.</div>
+        <details class="cl-detail" id="evi-detail">
+          <summary>Verification detail <span>planned · implemented · tested · verified</span></summary>
+          <div class="evi-cols" id="evi-cols"></div>
+          <div id="evi-runs"></div>
+          <div id="pane-progress-note" class="notice">Nothing has been reported yet. A column only fills when the server actually sends the event that proves it.</div>
+        </details>
       </div>
       <div class="wp-pane" id="pane-files" role="tabpanel" aria-labelledby="tab-files" hidden></div>
       <div class="wp-pane" id="pane-preview" role="tabpanel" aria-label="Open build preview and source" hidden></div>
@@ -2017,6 +2058,7 @@ function setMode(m){
 function newChat(){
   convLoadGeneration++;pendingRecovery=false;
   document.getElementById('send-btn').disabled=busy;
+  sessionUploads.clear();recentBuilds.length=0;scheduleEvidence();
   convId=null;document.getElementById('tb-title').textContent=activeProjectName||'ZEARN AI';
   showWelcome();
   renderConvs();if(window.innerWidth<=NAV_DRAWER_MAX)closeSidebar();
@@ -2725,6 +2767,7 @@ async function onImgFile(e){
   if(images.length>1){addMsg('assistant','Attach one image per message; you can include multiple documents with it.');return}
   const total=files.reduce((sum,file)=>sum+file.size,0);
   if(files.some(file=>file.size>12*1024*1024)||total>24*1024*1024){addMsg('assistant','Attachments are limited to 12 MB each and 24 MB total.');return}
+  files.forEach(file=>sessionUploads.add(file.webkitRelativePath||file.name));scheduleEvidence();
   try{
     let nextText='',nextName='',nextFileIds=[];
     if(documents.length){
@@ -3397,6 +3440,7 @@ function currentBuildFile(){
 function openBuild(item,mode){
   if(!item||!Array.isArray(item.files)||!item.files.length)return;
   buildItem=item;
+  scheduleEvidence();
   if(!item.files.some(f=>String(f.path)===String(item.entryPath)))item.entryPath=String(item.files[0].path||'');
   setBuildMode(mode||(activePreview?'preview':'code'));
 }
@@ -3852,9 +3896,82 @@ function renderEvidence(){
     }
     col.append(body);host.append(col);
   }
+  renderOverview();
   paintProgressNote();
   renderApprovals();
   renderRunHistory();
+}
+/* ── Claude-style overview: Progress, Outputs, Used in this session ─────────
+   Everything here is derived from what actually happened in this window:
+   server evidence events, builds opened in the panel, files the user attached.
+   Nothing is invented; an empty section says so. */
+const sessionUploads=new Set();
+const OV_OPEN={progress:true,outputs:true,used:true};
+function fileExt(path){const m=/\.([A-Za-z0-9]+)$/.exec(String(path||''));return m?m[1].toLowerCase():''}
+function extBadge(path){const e=fileExt(path);return e?e.toUpperCase():'FILE'}
+function ovSection(key,title,count){
+  const sec=mk('section','ov-sec');sec.dataset.key=key;
+  const head=mk('button','ov-head');head.type='button';
+  head.setAttribute('aria-expanded',String(OV_OPEN[key]));
+  head.append(mk('span','ov-title',title));
+  if(count!=null)head.append(mk('span','ov-count',String(count)));
+  head.append(mk('span','ov-chev','›'));
+  const body=mk('div','ov-body');body.hidden=!OV_OPEN[key];
+  head.onclick=()=>{OV_OPEN[key]=!OV_OPEN[key];head.setAttribute('aria-expanded',String(OV_OPEN[key]));body.hidden=!OV_OPEN[key]};
+  sec.append(head,body);
+  return {sec,body};
+}
+function ovRow(icon,name,badge,onclick,title){
+  const row=mk(onclick?'button':'div','ov-row');if(onclick){row.type='button';row.onclick=onclick}
+  if(title)row.title=title;
+  row.append(mk('span','ov-ico',icon),mk('span','ov-name',name));
+  if(badge)row.append(mk('span','ov-badge',badge));
+  return row;
+}
+function renderOverview(){
+  const host=document.getElementById('cl-overview');if(!host)return;
+  host.replaceChildren();
+
+  // Progress: one step per evidence stage, ticked only when the server reported it.
+  const steps=ovSection('progress','Progress');
+  for(const [key,label] of EVIDENCE_STAGES){
+    const items=evidence.filter(e=>e.stage===key);
+    const st=mk('div','ov-step');st.dataset.done=items.length?'1':'0';
+    st.append(mk('span','ov-tick',items.length?'✓':''));
+    const t=mk('span','ov-steptext');t.append(mk('span','ov-stepname',label));
+    t.append(mk('span','ov-stepsub',items.length?clipText(String(items[items.length-1].text),70):(key==='verified'?'Not verified yet':'Nothing reported yet')));
+    st.append(t);steps.body.append(st);
+  }
+  host.append(steps.sec);
+
+  // Outputs: builds opened in this window, newest first, with their files.
+  const builds=recentBuilds.slice(0,6);
+  const outs=ovSection('outputs','Outputs',builds.length||null);
+  if(!builds.length)outs.body.append(mk('div','ov-empty','Nothing built yet. Files and projects ZEARN makes appear here.'));
+  for(const b of builds){
+    const main=b.files.find(f=>String(f.path)===String(b.entryPath))||b.files[0];
+    outs.body.append(ovRow(b.files.length>1?'📦':'📄',b.title||'Build',b.files.length>1?b.files.length+' files':extBadge(main&&main.path),
+      ()=>openBuild(b,'preview'),'Open '+(b.title||'build')+' in the panel'));
+    if(b===builds[0]&&b.files.length>1){
+      for(const f of b.files.slice(0,8))outs.body.append(Object.assign(ovRow('',String(f.path),extBadge(f.path),
+        ()=>{b.entryPath=String(f.path);openBuild(b,'code')},'Open '+f.path),{className:'ov-row ov-sub'}));
+      if(b.files.length>8)outs.body.append(mk('div','ov-empty','+'+(b.files.length-8)+' more in Files'));
+    }
+  }
+  host.append(outs.sec);
+
+  // Used in this session: only what the window can prove.
+  const sources=[...new Set(evidence.map(e=>String(e.source||'').trim()).filter(Boolean))];
+  const used=ovSection('used','Used in this session');
+  if(sessionUploads.size){
+    const names=[...sessionUploads];
+    used.body.append(ovRow('📎','Uploads',names.length>1?names.length+' files':clipText(names[0],24),null,names.join('\n')));
+  }
+  if(sources.length)used.body.append(ovRow('🔌','Tools and agents',sources.length+' reported',null,sources.join('\n')));
+  if(sources.some(x=>/search|web|crawl/i.test(x)))used.body.append(ovRow('🌐','Web search','used',null));
+  if(sources.some(x=>/memory|brain|knowledge/i.test(x)))used.body.append(ovRow('🧠','Memory and knowledge','used',null));
+  if(!used.body.children.length)used.body.append(mk('div','ov-empty','Nothing yet. Attachments, tools and searches show up here once they are used.'));
+  host.append(used.sec);
 }
 function paintProgressNote(){
   const note=document.getElementById('pane-progress-note');if(!note)return;
