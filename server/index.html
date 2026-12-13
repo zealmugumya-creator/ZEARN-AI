@@ -338,7 +338,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   #topbar{padding:0 10px;gap:8px}
   .tb-title{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tb-build-btn{height:32px;padding:0 9px;font-size:var(--t-2xs)}
-  .tb-actions .tb-btn:not(#talk-btn):not(#tb-more){display:none}
   #voice-sel{display:none}
   .msg-wrap{padding:8px 12px}
   .msg{max-width:92%;font-size:13px}
@@ -351,7 +350,6 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
   .intro-orb{width:90px;height:90px}
 }
 @media(max-width:420px){
-  .tb-actions .tb-btn:not(#talk-btn):not(#tb-more){display:none}
   #voice-sel{display:none}
 }
 
@@ -903,8 +901,7 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
   .tb-build-btn{min-height:40px}
 }
 @media(max-width:560px){
-  #pane-toggle{width:40px;padding:0;font-size:0;justify-content:center}
-  #pane-toggle::before{content:"▤";font-size:15px}
+  #pane-toggle{width:40px;padding:0;justify-content:center}
 }
 /* At 320–380px the top bar cannot hold the build, pane and more controls with
    readable labels. The build action stays available on Home and in the pane. */
@@ -1120,6 +1117,60 @@ button.ov-row:hover{background:var(--hover-hi)}
   .msg-wrap.assistant .msg{font-size:16px}
   .input-row{border-radius:20px}
 }
+/* ── Claude-style top bar, composer menus and account menu ─────────────────
+   The chat top bar is: the chat title with a ⋯ menu on the left; Share, a
+   Progress shortcut and the side-panel toggle on the right. Nothing else sits
+   up there. The ways ZEARN can answer are chosen automatically; the small
+   "Auto" selector in the composer is only an override. */
+#topbar{background:transparent;border-bottom:0;backdrop-filter:none;padding-left:16px;padding-right:12px}
+.tb-titlewrap{position:relative;display:flex;align-items:center;gap:2px;flex:1;min-width:0}
+.tb-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 15px/1.2 var(--font);letter-spacing:0;color:var(--text)}
+.tb-btn{border-color:transparent;background:transparent;color:var(--text2);font-size:13px}
+.tb-btn:hover{background:var(--hover);color:var(--text);border-color:transparent}
+.tb-iconbtn{width:34px;padding:0;justify-content:center;flex:0 0 auto}
+.tb-iconbtn[hidden],#tb-chat-more[hidden]{display:none}
+#tb-share{border:1px solid var(--border-hi);padding:0 12px;gap:7px;color:var(--text)}
+#tb-share:hover{background:var(--hover)}
+.tb-popwrap{position:relative;display:inline-flex}
+#pane-toggle[aria-expanded="true"],#tb-progress[aria-pressed="true"]{background:var(--surface2);color:var(--text)}
+.pop-menu{position:absolute;z-index:160;display:flex;flex-direction:column;gap:1px;min-width:220px;max-width:min(320px,calc(100vw - 24px));padding:6px;border:1px solid var(--border-hi);border-radius:14px;background:var(--surface);box-shadow:0 14px 34px rgb(var(--shadow-rgb)/.38)}
+.pop-menu[hidden]{display:none}
+.tb-pop{top:calc(100% + 6px);left:0}
+.tb-pop-right{left:auto;right:0}
+.plus-wrap,.mode-wrap{position:relative;display:inline-flex}
+.plus-pop{bottom:calc(100% + 10px);left:0;top:auto}
+.mode-pop{bottom:calc(100% + 10px);right:0;left:auto;top:auto;min-width:280px}
+.pm-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--text);font:400 14px/1.25 var(--font);text-align:left;cursor:pointer}
+.pm-item:hover:not(:disabled),.pm-item:focus-visible{background:var(--hover);outline:none}
+.pm-item:disabled{opacity:.45;cursor:default}
+.pm-item.danger{color:var(--danger)}
+.pm-item[aria-pressed="true"]{color:var(--accent)}
+.pm-g{width:18px;flex:0 0 auto;text-align:center;color:var(--text2)}
+.pm-sep{height:1px;margin:4px 2px;background:var(--border)}
+.pm-note{padding:8px 10px;font-size:12px;line-height:1.4;color:var(--text3)}
+.pm-radio{flex-direction:column;align-items:flex-start;gap:2px}
+.pm-name{font-weight:500}
+.pm-help{font-size:12px;color:var(--text3)}
+.pm-radio[aria-checked="true"] .pm-name::after{content:" ✓";color:var(--accent)}
+.input-row{grid-template-columns:auto 1fr auto auto}
+.input-extra{grid-row:2;grid-column:1;display:flex;gap:2px;align-items:center}
+.mode-wrap{grid-row:2;grid-column:3}
+.send-btn{grid-column:4}
+.icon-btn svg{width:18px;height:18px;display:block}
+.mode-pick{height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--text2);font:500 13px var(--font);cursor:pointer;white-space:nowrap}
+.mode-pick:hover{background:var(--hover);color:var(--text)}
+.mode-pick.forced{color:var(--accent)}
+/* account menu: the overflow tools live behind the user row, as in Claude */
+.sb-user{position:relative;padding:8px 10px;gap:4px}
+.sb-user-btn{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:6px 8px;border:0;border-radius:10px;background:transparent;color:var(--text);font:500 14px var(--font);text-align:left;cursor:pointer}
+.sb-user-btn:hover,.sb-user-btn[aria-expanded="true"]{background:var(--hover)}
+.sb-user-btn .sb-avatar{display:flex;flex:0 0 auto}
+.sb-user-btn .sb-uname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-caret{color:var(--text3)}
+#tb-more-menu{position:absolute;left:8px;right:8px;top:auto;bottom:calc(100% + 2px);min-width:0;z-index:170}
+#app[data-nav="collapsed"] #tb-more-menu{right:auto;width:250px}
+#app[data-nav="collapsed"] .sb-user-btn .sb-uname,#app[data-nav="collapsed"] .sb-caret{display:none}
+@media(max-width:520px){.tb-lbl{display:none}#tb-share{padding:0;width:34px;justify-content:center}.tb-title{font-size:14px}}
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -1236,25 +1287,9 @@ button.ov-row:hover{background:var(--hover-hi)}
       <button type="button" class="sb-nav-btn" data-view="settings" onclick="go('settings')" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg><span class="sb-label">Settings</span></button>
     </div>
     <div class="sb-user" id="sb-user">
-      <div class="sb-avatar" id="sb-av">Z</div>
-      <div class="sb-uname" id="sb-uname">Guest</div>
+      <button type="button" class="sb-user-btn" id="tb-more" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-more-menu" aria-label="Account and more tools" title="Account and more tools" onclick="toggleMoreMenu()"><span class="sb-avatar" id="sb-av">Z</span><span class="sb-uname" id="sb-uname">Guest</span><span class="sb-caret" aria-hidden="true">⌄</span></button>
       <button type="button" class="sb-logout" onclick="logout()">Sign out</button>
-    </div>
-  </div>
 
-  <div id="sidebar-overlay" onclick="closeSidebar()" aria-hidden="true"></div>
-
-  <!-- Main -->
-  <div id="main" role="main">
-    <div id="topbar">
-      <button class="menu-btn" onclick="openSidebar()" aria-label="Open conversations and projects">☰</button>
-      <div class="tb-title" id="tb-title">ZEARN AI</div>
-      <button class="tb-build-btn" id="project-build-topbar" type="button" aria-pressed="false" onclick="toggleProjectBuild()">✦ Build project</button>
-      <button class="tb-btn" id="pane-toggle" type="button" aria-expanded="true" aria-controls="workpane" aria-label="Toggle the workspace pane" onclick="toggleWorkpane()">▤ Pane</button>
-      <div class="tb-actions">
-        <button class="tb-btn" id="talk-btn" type="button" onclick="openAvatar()" aria-label="Talk to ZEARN by voice">🎤 TALK</button>
-        <button class="tb-btn" id="tb-more" type="button" aria-expanded="false" aria-controls="tb-more-menu" aria-label="More tools and integrations" onclick="toggleMoreMenu()">⋯ More</button>
-      </div>
       <div id="tb-more-menu" role="group" aria-label="More tools and integrations" hidden>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/ultron.html','Command HUD (Ultron)')"><span class="g" aria-hidden="true">🛰</span>Command HUD (Ultron)</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openNativeCompanion()"><span class="g" aria-hidden="true">🔵</span>Floating companion</button>
@@ -1268,18 +1303,27 @@ button.ov-row:hover{background:var(--hover-hi)}
         <button type="button" class="tb-more-item" id="btn-install" onclick="closeMoreMenu();installPWA()" style="display:none"><span class="g" aria-hidden="true">&#8659;</span>Install ZEARN as an app</button>
       </div>
     </div>
+  </div>
 
-    <div id="modebar">
-      <button class="mode-btn on" data-m="auto" onclick="setMode('auto')" style="background:linear-gradient(135deg,rgb(var(--accent-rgb)/.12),rgb(var(--purple-rgb)/.12));border-color:rgb(var(--purple-rgb)/.3);color:var(--purple)">⚡ Auto</button>
-      <button class="mode-btn" data-m="chat" onclick="setMode('chat')">💬 Chat</button>
-      <button class="mode-btn" data-m="code" onclick="setMode('code')">💻 Code</button>
-      <button class="mode-btn" data-m="debug" onclick="setMode('debug')">🔍 Debug</button>
-      <button class="mode-btn" data-m="security" onclick="setMode('security')">🔒 Security</button>
-      <button class="mode-btn" data-m="research" onclick="setMode('research')">🧠 Research</button>
-      <button class="mode-btn" data-m="web" onclick="setMode('web')">🌐 Web</button>
-      <button class="mode-btn" data-m="notebook" onclick="openPage('/notebook.html')" style="border-color:rgb(var(--purple-rgb)/.3);color:var(--purple)">📓 Notebook</button>
-      <button class="mode-btn" data-m="vision" onclick="openPage('/ultron.html')" style="border-color:rgb(var(--warn-rgb)/.3);color:var(--warn)">👁 Vision</button>
-      <button class="mode-btn" data-m="files" onclick="setMode('files')" style="border-color:rgb(var(--warn-rgb)/.3);color:var(--warn)">📁 Files</button>
+  <div id="sidebar-overlay" onclick="closeSidebar()" aria-hidden="true"></div>
+
+  <!-- Main -->
+  <div id="main" role="main">
+    <div id="topbar">
+      <button class="menu-btn" onclick="openSidebar()" aria-label="Open conversations and projects">☰</button>
+      <div class="tb-titlewrap">
+        <div class="tb-title" id="tb-title">ZEARN AI</div>
+        <button class="tb-btn tb-iconbtn" id="tb-chat-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-chat-menu" aria-label="Actions for this chat" title="Actions for this chat" onclick="toggleChatMenu()" hidden>⋯</button>
+        <div class="pop-menu tb-pop" id="tb-chat-menu" role="menu" aria-label="Chat actions" hidden></div>
+      </div>
+      <div class="tb-actions">
+        <span class="tb-popwrap">
+          <button class="tb-btn" id="tb-share" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-share-menu" onclick="toggleShareMenu()"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V3.5M6.5 6.8 10 3.3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg><span class="tb-lbl">Share</span></button>
+          <div class="pop-menu tb-pop tb-pop-right" id="tb-share-menu" role="menu" aria-label="Share this chat" hidden></div>
+        </span>
+        <button class="tb-btn tb-iconbtn" id="tb-progress" type="button" aria-label="Show progress" title="Progress, outputs and what was used" onclick="selectPane('progress')"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 5h9M7 10h9M7 15h9"/><circle cx="3.6" cy="5" r=".9" fill="currentColor"/><circle cx="3.6" cy="10" r=".9" fill="currentColor"/><circle cx="3.6" cy="15" r=".9" fill="currentColor"/></svg></button>
+        <button class="tb-btn tb-iconbtn" id="pane-toggle" type="button" aria-expanded="true" aria-controls="workpane" aria-label="Toggle the side panel" onclick="toggleWorkpane()"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12 3.5v13"/></svg></button>
+      </div>
     </div>
 
     <div id="chat">
@@ -1295,7 +1339,7 @@ button.ov-row:hover{background:var(--hover-hi)}
           <button type="button" class="chip" onclick="quickSend('Create a learning plan for me to become a software engineer')">🗺 Learning Plan</button>
           <button type="button" class="chip" onclick="quickSend('Research and write a report on East Africa fintech')">🔍 Research + Report</button>
           <button type="button" class="chip" onclick="openPage('/ultron.html')">👁 Open Vision Camera</button>
-          <button type="button" class="chip" onclick="setMode('files');quickSend('Create a professional Word document report for me')">📄 Create a Document</button>
+          <button type="button" class="chip" onclick="quickSend('Create a professional Word document report for me')">📄 Create a Document</button>
           <button type="button" class="chip" onclick="quickSend('Search the web for the latest AI news and summarize it')">🔍 Web Research</button>
         </div>
       </div>
@@ -1314,11 +1358,21 @@ button.ov-row:hover{background:var(--hover-hi)}
       </div>
       <div class="input-row">
         <div class="input-extra">
-          <button class="icon-btn" onclick="triggerImg()" title="Attach files">🖼</button>
-          <button class="icon-btn" onclick="triggerFolder()" title="Upload a project folder">📁</button>
-          <button class="icon-btn" id="mic-btn" onclick="toggleVoiceInput()" title="Voice input">🎤</button>
+          <span class="plus-wrap">
+            <button class="icon-btn" id="plus-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="plus-menu" aria-label="Add files, a folder or build a project" title="Add files, a folder or build a project" onclick="togglePlusMenu()"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+            <div class="pop-menu plus-pop" id="plus-menu" role="menu" aria-label="Add to this chat" hidden>
+              <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();triggerImg()"><span class="pm-g" aria-hidden="true">📎</span>Add files or photos</button>
+              <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();triggerFolder()"><span class="pm-g" aria-hidden="true">📁</span>Upload a project folder</button>
+              <button type="button" role="menuitem" class="pm-item" id="project-build-topbar" aria-pressed="false" onclick="closePopMenus();toggleProjectBuild()">✦ Build project</button>
+            </div>
+          </span>
+          <button class="icon-btn" id="mic-btn" type="button" onclick="toggleVoiceInput()" aria-label="Dictate a message" title="Dictate a message"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></svg></button>
+          <button class="icon-btn" id="talk-btn" type="button" onclick="openAvatar()" aria-label="Talk to ZEARN by voice" title="Talk to ZEARN by voice"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 9v2M6.5 6v8M10 3.5v13M13.5 6.5v7M17 9v2"/></svg></button>
         </div>
-        <button class="icon-btn" id="build-btn" onclick="toggleProjectBuild()" title="Toggle complete project builder" aria-pressed="false">⌘</button>
+        <span class="mode-wrap">
+          <button class="mode-pick" id="mode-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mode-menu" title="ZEARN chooses the best way to answer. Pick one only to override it." onclick="toggleModeMenu()"><span id="mode-label">Auto</span> <span aria-hidden="true">⌄</span></button>
+          <div class="pop-menu mode-pop" id="mode-menu" role="menu" aria-label="How ZEARN answers" hidden></div>
+        </span>
         <textarea id="inp" rows="1" placeholder="Ask anything — ZEARN picks the best agents automatically…" aria-label="Ask ZEARN" onkeydown="onKey(event)" oninput="autoResize()"></textarea>
         <button class="send-btn" id="send-btn" onclick="sendMsg()" aria-label="Send message">↑</button>
       </div>
@@ -1716,7 +1770,7 @@ function skipIntro(){
 }
 
 // ── App ───────────────────────────────────────────────────────
-let convId=null,convs=[],projects=[],activeProjectId=null,activeProjectName='',busy=false,activeMode='chat',autoSpeak=false,convLoadGeneration=0,pendingRecovery=false;
+let convId=null,convs=[],projects=[],activeProjectId=null,activeProjectName='',busy=false,activeMode='auto',autoSpeak=false,convLoadGeneration=0,pendingRecovery=false;
 let imgData=null,imgMime=null,attachmentText='',attachmentName='',attachmentFileIds=[];
 let avListening=false,avSpeaking=false,avMuted=false,avRec=null,avHistory=[];
 
@@ -1959,8 +2013,11 @@ function closeConvMenu(){
 function renderConvs(){
   const el=document.getElementById('conv-list');if(!el)return;
   closeConvMenu();
+  const pins=pinnedIds();
   const visible=(activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs)
-    .filter(c=>!convFilter||String(c.title||'').toLowerCase().includes(convFilter));
+    .filter(c=>!convFilter||String(c.title||'').toLowerCase().includes(convFilter))
+    .sort((a,b)=>(pins.includes(String(b.id))?1:0)-(pins.includes(String(a.id))?1:0));
+  paintTopbar();
   el.replaceChildren();
   if(convNotice)el.append(mk('div','conv-empty warn',convNotice));
   if(!visible.length){
@@ -1971,7 +2028,7 @@ function renderConvs(){
   for(const c of visible.slice(0,50)){
     const title=String(c.title||'Untitled');
     const row=mk('div','conv-row');
-    const open=mk('button','conv-item'+(c.id===convId?' active':''),title);
+    const open=mk('button','conv-item'+(c.id===convId?' active':'')+(pins.includes(String(c.id))?' pinned':''),(pins.includes(String(c.id))?'📌 ':'')+title);
     open.type='button';open.title=title;
     open.onclick=()=>openConv(c.id,title,c.project_id||'');
     const more=mk('button','conv-more','⋯');
@@ -1985,6 +2042,7 @@ function renderConvs(){
       b.onclick=()=>{closeConvMenu();action()};
       menu.append(b);
     };
+    item(pins.includes(String(c.id))?'Unpin':'Pin',()=>togglePin(c.id));
     item('Rename',()=>renameConversation(c.id,title));
     item(c.archived?'Restore':'Archive',()=>archiveConversation(c.id,!c.archived));
     item('Delete',()=>deleteConversation(c.id,title),true);
@@ -2082,9 +2140,145 @@ async function loadHealth(){
 }
 
 // ── Mode ──────────────────────────────────────────────────────
+/* ZEARN chooses how to answer. "auto" is the default and stays the default for
+   every new chat. A person can still force a mode from the small selector in the
+   composer; nothing else in the layout is a mode button. */
+const MODE_LABELS={auto:'Auto',chat:'Chat',code:'Code',debug:'Debug',security:'Security',research:'Research',web:'Web',files:'Files'};
+const MODE_HELP={auto:'ZEARN picks the best way to answer',chat:'Plain conversation',code:'Write and explain code',debug:'Find and fix a problem',security:'Review for vulnerabilities',research:'Search the web and write it up',web:'Answer from live web results'};
+/* When the mode is auto, read the message and name the mode it clearly asks for.
+   Only unmistakable wording counts; anything else stays "auto", which the server
+   already classifies (documents, spreadsheets, web lookups) by itself. */
+function modeFor(text){
+  if(activeMode!=='auto')return activeMode;
+  const t=String(text||'');
+  if(/\b(security (?:review|audit|scan|check|vulnerabilit\w*)|vulnerabilit\w+|owasp|pen-?test\w*|xss|csrf|sql injection|exploit\w*|threat model\w*)\b/i.test(t))return 'security';
+  if(/\b(debug\w*|stack ?trace|traceback|segfault|not working|doesn'?t work|isn'?t working|keeps? (?:crashing|failing)|\w*Error:|exception thrown|why (?:is|does) (?:this|my) .{0,40}(?:fail|crash|break))\b/i.test(t))return 'debug';
+  if(/```/.test(t)||/\b(refactor\w*|implement (?:a|an|the)\b|write (?:a |the |me a )?(?:function|script|class|component|query|regex|unit tests?)|code review|review (?:my|this|the) code)\b/i.test(t))return 'code';
+  if(/\b(research|literature review|deep dive|in-depth (?:report|analysis)|market (?:analysis|research))\b/i.test(t))return 'research';
+  return 'auto';
+}
 function setMode(m){
-  activeMode=m;
-  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  activeMode=MODE_LABELS[m]?m:'auto';
+  const label=document.getElementById('mode-label');if(label)label.textContent=MODE_LABELS[activeMode];
+  const btn=document.getElementById('mode-btn');if(btn)btn.classList.toggle('forced',activeMode!=='auto');
+  const menu=document.getElementById('mode-menu');
+  if(menu)menu.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.m===activeMode)));
+}
+function paintModeMenu(){
+  const menu=document.getElementById('mode-menu');if(!menu||menu.childElementCount)return;
+  for(const key of ['auto','chat','code','debug','security','research','web']){
+    const b=mk('button','pm-item pm-radio');b.type='button';b.dataset.m=key;
+    b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(key===activeMode));
+    b.append(mk('span','pm-name',MODE_LABELS[key]+(key==='auto'?' (recommended)':'')),mk('span','pm-help',MODE_HELP[key]));
+    b.onclick=()=>{setMode(key);closePopMenus()};
+    menu.append(b);
+  }
+}
+
+/* ── small pop-up menus (chat actions, share, add, mode) ─────────────────── */
+const POP_PAIRS=[['tb-chat-more','tb-chat-menu'],['tb-share','tb-share-menu'],['plus-btn','plus-menu'],['mode-btn','mode-menu']];
+function closePopMenus(except){
+  for(const [btn,menu] of POP_PAIRS){
+    if(except===menu)continue;
+    const m=document.getElementById(menu),b=document.getElementById(btn);
+    if(m&&!m.hidden){m.hidden=true;if(b)b.setAttribute('aria-expanded','false')}
+  }
+}
+function openPop(btnId,menuId){
+  const m=document.getElementById(menuId),b=document.getElementById(btnId);if(!m||!b)return false;
+  const opening=m.hidden;closePopMenus(menuId);
+  m.hidden=!opening;b.setAttribute('aria-expanded',String(opening));
+  if(opening){const first=m.querySelector('button:not([disabled])');if(first)first.focus()}
+  return opening;
+}
+function togglePlusMenu(){openPop('plus-btn','plus-menu')}
+function toggleModeMenu(){paintModeMenu();openPop('mode-btn','mode-menu')}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closePopMenus()});
+document.addEventListener('pointerdown',ev=>{
+  if(ev.target.closest&&ev.target.closest('.pop-menu,#tb-chat-more,#tb-share,#plus-btn,#mode-btn'))return;
+  closePopMenus();
+},true);
+
+/* ── pins: kept on this device only (the server has no pin field) ─────────── */
+function pinnedIds(){try{const v=JSON.parse(localStorage.getItem('z_pins')||'[]');return Array.isArray(v)?v.map(String):[]}catch{return[]}}
+function isPinned(id){return pinnedIds().includes(String(id))}
+function togglePin(id){
+  const set=new Set(pinnedIds());const key=String(id);
+  if(set.has(key))set.delete(key);else set.add(key);
+  try{localStorage.setItem('z_pins',JSON.stringify([...set]))}catch{}
+  renderConvs();
+}
+
+/* ── top bar: title menu and share ───────────────────────────────────────── */
+function currentConv(){return convs.find(c=>c.id===convId)||null}
+function paintTopbar(){
+  const more=document.getElementById('tb-chat-more');if(!more)return;
+  more.hidden=!convId;
+}
+function popItem(menu,label,action,opts={}){
+  const b=mk('button','pm-item'+(opts.danger?' danger':''));b.type='button';b.setAttribute('role','menuitem');
+  if(opts.glyph)b.append(mk('span','pm-g',opts.glyph));
+  b.append(document.createTextNode(label));
+  if(opts.disabled)b.disabled=true;
+  b.onclick=()=>{if(!opts.keepOpen)closePopMenus();action()};
+  menu.append(b);return b;
+}
+function toggleChatMenu(){
+  const menu=document.getElementById('tb-chat-menu');if(!menu||!convId)return;
+  const c=currentConv(),title=(c&&c.title)||document.getElementById('tb-title').textContent||'Untitled';
+  menu.replaceChildren();
+  popItem(menu,isPinned(convId)?'Unpin':'Pin',()=>togglePin(convId),{glyph:'📌'});
+  popItem(menu,'Rename',()=>renameConversation(convId,title),{glyph:'✎'});
+  const add=popItem(menu,'Add to project',()=>{},{glyph:'▤',keepOpen:true});
+  add.onclick=()=>{
+    menu.replaceChildren();
+    popItem(menu,'‹ Back',()=>toggleChatMenu(),{keepOpen:true});
+    if(!projects.length)menu.append(mk('div','pm-note','You have no projects yet. Create one from Projects.'));
+    for(const p of projects){
+      const here=c&&c.project_id===p.id;
+      popItem(menu,(here?'✓ ':'')+p.name,()=>moveConversationToProject(convId,p.id),{});
+    }
+    if(c&&c.project_id)popItem(menu,'Remove from project',()=>moveConversationToProject(convId,null),{});
+  };
+  menu.append(mk('div','pm-sep'));
+  popItem(menu,c&&c.archived?'Restore':'Archive',()=>archiveConversation(convId,!(c&&c.archived)),{glyph:'🗄'});
+  popItem(menu,'Delete',()=>deleteConversation(convId,title),{danger:true,glyph:'🗑'});
+  openPop('tb-chat-more','tb-chat-menu');
+}
+async function moveConversationToProject(id,projectId){
+  try{
+    const updated=await patchConversation(id,{projectId:projectId});
+    const row=convs.find(c=>c.id===id);if(row)row.project_id=updated.project_id;
+    convNotice='';renderConvs();
+  }catch(error){convFail('Could not move that conversation: '+error.message)}
+}
+/* What a share can honestly offer today: the chat as text, on this device.
+   There is no public link, because ZEARN has no page that serves one. */
+function chatAsMarkdown(){
+  const title=document.getElementById('tb-title').textContent||'ZEARN chat';
+  const parts=['# '+title,''];
+  document.querySelectorAll('#chat .msg-wrap').forEach(w=>{
+    const user=w.classList.contains('user');
+    const body=(w.querySelector('.msg-body .msg')||w.querySelector('.msg'));if(!body)return;
+    parts.push('**'+(user?'You':'ZEARN')+'**',body.innerText.trim(),'');
+  });
+  return parts.join('\n');
+}
+function toggleShareMenu(){
+  const menu=document.getElementById('tb-share-menu');if(!menu)return;
+  menu.replaceChildren();
+  const has=!!document.querySelector('#chat .msg-wrap');
+  popItem(menu,'Copy conversation',async()=>{
+    try{await navigator.clipboard.writeText(chatAsMarkdown());const l=document.querySelector('#tb-share .tb-lbl');if(l){l.textContent='Copied';setTimeout(()=>{l.textContent='Share'},1600)}}catch{addMsg('assistant','Your browser blocked copying. Use Download as Markdown instead.')}
+  },{glyph:'⧉',disabled:!has});
+  popItem(menu,'Download as Markdown',()=>{
+    const blob=new Blob([chatAsMarkdown()],{type:'text/markdown'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=((document.getElementById('tb-title').textContent||'zearn-chat').replace(/[^\w\- ]+/g,'').trim()||'zearn-chat')+'.md';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  },{glyph:'⬇',disabled:!has});
+  menu.append(mk('div','pm-note','Shared as text from this device. ZEARN does not publish a public link.'));
+  openPop('tb-share','tb-share-menu');
 }
 
 // ── Chat ──────────────────────────────────────────────────────
@@ -2093,6 +2287,7 @@ function newChat(){
   document.getElementById('send-btn').disabled=busy;
   sessionUploads.clear();recentBuilds.length=0;scheduleEvidence();
   convId=null;document.getElementById('tb-title').textContent=activeProjectName||'ZEARN AI';
+  setMode('auto');
   showWelcome();
   renderConvs();if(window.innerWidth<=NAV_DRAWER_MAX)closeSidebar();
 }
@@ -2352,7 +2547,7 @@ async function sendText(text,retryState=null,displayText=text){
   let submittedBody=null,submittedUrl=null,streamedWrap=null;
   try{
     // Build body
-    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':activeMode,requestId:crypto.randomUUID()});
+    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':modeFor(text),requestId:crypto.randomUUID()});
     if(!retryState&&!requestIsProjectBuild&&imgData)body.image=imgData,body.imageMime=imgMime;
     if(!retryState&&!requestIsProjectBuild&&attachmentFileIds.length)body.fileIds=[...attachmentFileIds];
     submittedBody=body;
