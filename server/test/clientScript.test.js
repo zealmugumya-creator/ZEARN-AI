@@ -1034,3 +1034,15 @@ test('website preview inlines only the build\'s own CSS and JS and leaves extern
   assert.ok(out.html.includes('//evil.example/y.js') && out.html.includes('missing.js'), 'unknown and external scripts are untouched');
   assert.ok(!/<\/style><b>/.test(out.html) && !/<\/script><i>/.test(out.html), 'file content cannot close its own tag early');
 });
+
+test('inline file cards show a type badge, and only offer Open when there is something to open', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const start = script.indexOf('function artifactCard(spec){');
+  const body = script.slice(start, script.indexOf('\n}\n', start));
+  assert.match(body, /mk\('span','art-badge',spec\.badge\|\|extBadge\(spec\.name\)\)/, 'every card carries a type badge');
+  assert.match(body, /if\(canOpen\)\{[\s\S]{0,80}mk\('button','art-act','Open'\)/, 'the Open button exists only when the file can be opened');
+  assert.match(body, /if\(typeof spec\.download==='function'\)/, 'Download exists only when a download is provided');
+  assert.ok(!/art-dl[^}]*opacity:0/.test(html), 'Download is visible without hovering, so it works on touch screens');
+});
