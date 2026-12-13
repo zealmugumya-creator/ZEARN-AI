@@ -6,6 +6,10 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, LogicalSize, Manager, WebviewWindow};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_updater::UpdaterExt;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_window_state::{StateFlags, WindowExt};
 
 /// Window sizes (logical pixels) for the three presentation modes.
@@ -63,6 +67,9 @@ async fn check_update(app: tauri::AppHandle, install: bool) -> Result<serde_json
             if !install {
                 return Ok(serde_json::json!({ "status": "available", "version": version }));
             }
+            if let Some(st) = app.try_state::<PhoneState>() {
+                stop_phone(&st); // Windows exits the app during install; do not leave the helper orphaned
+            }
             update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
             Ok(serde_json::json!({ "status": "installed", "version": version }))
         }
@@ -94,8 +101,146 @@ fn secret_clear() -> Result<(), String> {
     }
 }
 
+// ── phone helper, run hidden in the background ───────────────────────────
+// The helper is the same dependency-free Node code as `node scripts/phone-helper.mjs`, bundled with the app so it
+// updates with it. It needs Node on this PC. Its approvals (SMS, calls, install, shell...) arrive as lines on stdout
+// and are shown as NATIVE Windows dialogs here, which the app's web content cannot click or script. The answer goes
+// back on stdin; anything but an explicit "Approve" is a refusal.
+#[derive(Default)]
+struct PhoneInner {
+    child: Option<Child>,
+    stdin: Option<Arc<Mutex<ChildStdin>>>,
+    running: bool,
+    log: Vec<String>,
+}
+#[derive(Clone, Default)]
+struct PhoneState(Arc<Mutex<PhoneInner>>);
+
+const APPROVAL_PREFIX: &str = "ZEARN_APPROVAL ";
+
+fn push_log(state: &PhoneState, line: String) {
+    if let Ok(mut inner) = state.0.lock() {
+        let mut l = line;
+        l.truncate(300);
+        inner.log.push(l);
+        if inner.log.len() > 100 {
+            inner.log.remove(0);
+        }
+    }
+}
+
+fn stop_phone(state: &PhoneState) {
+    if let Ok(mut inner) = state.0.lock() {
+        if let Some(mut child) = inner.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        inner.stdin = None;
+        inner.running = false;
+    }
+}
+
+fn clean_path(p: std::path::PathBuf) -> std::path::PathBuf {
+    // Windows resource paths can carry a \\?\ prefix that some tools dislike.
+    let s = p.to_string_lossy().to_string();
+    std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+}
+
+#[tauri::command]
+fn phone_start(app: tauri::AppHandle, state: tauri::State<PhoneState>) -> Result<(), String> {
+    {
+        let inner = state.0.lock().map_err(|e| e.to_string())?;
+        if inner.running {
+            return Ok(());
+        }
+    }
+    let dir = clean_path(app.path().resource_dir().map_err(|e| e.to_string())?.join("helpers"));
+    let script = dir.join("scripts").join("phone-helper.mjs");
+    if !script.exists() {
+        return Err("The phone helper files are missing from this install.".into());
+    }
+    let mut cmd = Command::new("node");
+    cmd.arg(&script)
+        .current_dir(&dir)
+        .env("ZEARN_PHONE_CONFIRM", "stdio")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console window
+    }
+    let mut child = cmd.spawn().map_err(|_| "Node.js was not found. Install Node 20 or newer from nodejs.org, then try again.".to_string())?;
+    let stdin = Arc::new(Mutex::new(child.stdin.take().ok_or("no stdin")?));
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let stderr = child.stderr.take().ok_or("no stderr")?;
+    {
+        let mut inner = state.0.lock().map_err(|e| e.to_string())?;
+        inner.child = Some(child);
+        inner.stdin = Some(stdin.clone());
+        inner.running = true;
+        inner.log.clear();
+    }
+    let st = state.inner().clone();
+    let st_err = state.inner().clone();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            push_log(&st_err, format!("error: {line}"));
+        }
+    });
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if let Some(rest) = line.strip_prefix(APPROVAL_PREFIX) {
+                let Ok(v) = serde_json::from_str::<serde_json::Value>(rest) else { continue };
+                let Some(id) = v.get("id").and_then(|x| x.as_u64()) else { continue };
+                let desc = v.get("description").and_then(|x| x.as_str()).unwrap_or("(no description)").to_string();
+                let stdin = stdin.clone();
+                app2.dialog()
+                    .message(format!("{desc}\n\nOnly approve this if you asked ZEARN to do it just now."))
+                    .title("ZEARN: approval needed")
+                    .kind(MessageDialogKind::Warning)
+                    .buttons(MessageDialogButtons::OkCancelCustom("Approve".into(), "Refuse".into()))
+                    .show(move |approved| {
+                        if let Ok(mut w) = stdin.lock() {
+                            let _ = writeln!(w, "{}", serde_json::json!({ "id": id, "approved": approved }));
+                            let _ = w.flush();
+                        }
+                    });
+            } else {
+                push_log(&st, line);
+            }
+        }
+        if let Ok(mut inner) = st.0.lock() {
+            inner.running = false;
+            inner.stdin = None;
+            inner.log.push("The phone helper stopped.".into());
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn phone_stop(state: tauri::State<PhoneState>) {
+    stop_phone(&state);
+}
+
+#[tauri::command]
+fn phone_status(state: tauri::State<PhoneState>) -> serde_json::Value {
+    match state.0.lock() {
+        Ok(inner) => {
+            let tail: Vec<String> = inner.log.iter().rev().take(6).rev().cloned().collect();
+            serde_json::json!({ "running": inner.running, "tail": tail })
+        }
+        Err(_) => serde_json::json!({ "running": false, "tail": [] }),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
+        .manage(PhoneState::default())
+        .plugin(tauri_plugin_dialog::init())
         // Remember only the position (size is controlled by the mode), across monitors.
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -104,7 +249,7 @@ fn main() {
         )
         // Opt-in only: nothing is registered until the user turns "Start with Windows" on.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, check_update, secret_get, secret_set, secret_clear, quit])
+        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, check_update, phone_start, phone_stop, phone_status, secret_get, secret_set, secret_clear, quit])
         .setup(|app| {
             // The updater needs its public key in tauri.conf.json; without it the app simply never self-updates.
             if app.config().plugins.0.contains_key("updater") {
@@ -148,6 +293,13 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running ZEARN companion");
+        .build(tauri::generate_context!())
+        .expect("error while building ZEARN companion")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(st) = app.try_state::<PhoneState>() {
+                    stop_phone(&st);
+                }
+            }
+        });
 }

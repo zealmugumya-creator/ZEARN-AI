@@ -73,3 +73,11 @@ apps; 5 authorised computer operations; 6 working on dev projects; 7 diagnosing 
 models; 9 configurable simulations; 10 visual explanations; 11 everything wired to the existing brain;
 12 voice; 13 protection of computer and data; 14 reliable on the target hardware. Final report: capabilities,
 test results, performance numbers, outstanding issues, installation instructions.
+
+## Phone helper inside the desktop app (no console windows)
+The app can run the existing phone helper hidden in the background (checkbox "Phone helper in background").
+- Same code as `node scripts/phone-helper.mjs`, bundled from `server/phone` (kept in sync by `desktop/scripts/sync-ui.mjs`). Needs Node 20+ on the PC.
+- Uses the helper's saved settings in `~/.zearn/phone-helper.json` (phone address, token, dangerous on/off).
+- Dangerous actions (SMS, calls, install, uninstall, shell, reboot) show a **native Windows dialog** (Approve / Refuse). The app's web content cannot click it, and there is no command that lets the UI answer for you. Anything but an explicit Approve, or 60 s of silence, is a refusal.
+- If you used the old start-at-login launcher (`ZEARN Phone Helper.cmd` in the Startup folder), remove it with `node scripts/phone-helper-install.mjs --uninstall` so two helpers do not fight over port 8765.
+- Limits: not yet tested on the real PC with a phone attached. Node must be installed. The device companion (`companion.mjs run`) is a separate process and is not folded in yet.

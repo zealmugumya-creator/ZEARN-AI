@@ -33,3 +33,5 @@ button:hover,button:focus-visible{border-color:var(--a);outline:none}
 #signin input{padding:8px 10px;border-radius:8px;border:1px solid rgba(120,200,255,.35);background:rgba(10,20,35,.8);color:inherit;font-size:14px}
 #signin button{padding:8px;border-radius:8px;border:0;background:#1fb6ff;color:#001018;font-weight:600;cursor:pointer}
 #si-err{min-height:1em;font-size:12px;color:#ff8a8a}
+
+#phone-status{font-size:11px;opacity:.75;min-height:1em;width:100%;word-break:break-word}

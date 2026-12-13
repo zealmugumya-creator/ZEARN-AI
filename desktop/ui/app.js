@@ -212,6 +212,27 @@ async function pollApprovals() {
 }
 setInterval(pollApprovals, 8000);
 
+// ── phone helper (runs hidden; approvals appear as Windows dialogs, never in this window) ──
+const phoneBox = $('phonehelper'), phoneNote = $('phone-status');
+let phoneTimer = null;
+async function refreshPhone() {
+  try {
+    const st = await invoke('phone_status');
+    if (!st) return;
+    phoneNote.textContent = st.running ? `Running. ${st.tail?.length ? st.tail[st.tail.length - 1] : ''}` : (phoneBox.checked ? `Stopped. ${(st.tail || []).slice(-1)[0] || ''}` : '');
+  } catch { /* not running inside the app */ }
+}
+async function setPhoneHelper(on) {
+  store.set('zearn_phone_helper', on ? '1' : '0');
+  try {
+    if (on) { await invoke('phone_start'); phoneNote.textContent = 'Starting…'; }
+    else { await invoke('phone_stop'); phoneNote.textContent = ''; }
+  } catch (e) { phoneBox.checked = false; store.set('zearn_phone_helper', '0'); phoneNote.textContent = String(e); return; }
+  clearInterval(phoneTimer); phoneTimer = on ? setInterval(refreshPhone, 5000) : null; setTimeout(refreshPhone, 1500);
+}
+phoneBox.addEventListener('change', (e) => setPhoneHelper(e.target.checked));
+if (store.get('zearn_phone_helper') === '1') { phoneBox.checked = true; setPhoneHelper(true); }
+
 // ── automatic updates ────────────────────────────────────────────────────
 // Signed updates only (the public key is baked into the app). Checks shortly after start and every 6 hours,
 // and never installs while a reply, speech or voice input is in progress. Windows restarts the app by itself.

@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { createAdbClient } from '../phone/adbClient.js';
 import { createHelperServer } from '../phone/helper.js';
 import { createConsoleConfirm } from '../phone/consoleConfirm.js';
+import { createStdioConfirm } from '../phone/stdioConfirm.js';
 import { readConfigFile, resolveHelperSettings } from '../phone/config.js';
 
 const settings = resolveHelperSettings(await readConfigFile(), process.env);
@@ -33,13 +34,14 @@ const audit = async (entry) => {
 
 const dangerousEnabled = settings.dangerous;
 
-const consoleConfirm = createConsoleConfirm();
+// Hidden inside the desktop app: approvals are native Windows dialogs (stdio). Standalone: typed code in this console.
+const consoleConfirm = process.env.ZEARN_PHONE_CONFIRM === 'stdio' ? createStdioConfirm() : createConsoleConfirm();
 
 const adb = createAdbClient({ serial, adbPath: settings.adbPath });
 createHelperServer({ adb, token, audit, origins, dangerousEnabled, consoleConfirm }).listen(port, '127.0.0.1', () => {
   console.log(`ZEARN phone helper listening on http://127.0.0.1:${port} for ${serial}`);
   if (!savedToken) console.log(`Helper token (paste into the HUD, keep it private): ${token}`);
   else console.log('Using your saved helper token (shown once by the installer).');
-  console.log(dangerousEnabled ? 'DANGEROUS actions are ON (SMS, calls, install, uninstall, shell, reboot): each one needs a code typed here.' : 'Dangerous actions are OFF. Start with ZEARN_PHONE_DANGEROUS=true to enable them.');
+  console.log(dangerousEnabled ? 'DANGEROUS actions are ON (SMS, calls, install, uninstall, shell, reboot): each one needs your approval (typed code here, or a Windows dialog when run inside the ZEARN app).' : 'Dangerous actions are OFF. Start with ZEARN_PHONE_DANGEROUS=true to enable them.');
   console.log(`Audit log: ${logFile}`);
 });
