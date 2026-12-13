@@ -1171,6 +1171,61 @@ button.ov-row:hover{background:var(--hover-hi)}
 #app[data-nav="collapsed"] #tb-more-menu{right:auto;width:250px}
 #app[data-nav="collapsed"] .sb-user-btn .sb-uname,#app[data-nav="collapsed"] .sb-caret{display:none}
 @media(max-width:520px){.tb-lbl{display:none}#tb-share{padding:0;width:34px;justify-content:center}.tb-title{font-size:14px}}
+
+/* ── Phone: the Claude app layout ─────────────────────────────────────────
+   Round menu / search / new-chat buttons on top, the orb and greeting centred,
+   one pill-shaped composer (+, text, mic, then voice or send), and four icons at
+   the bottom. */
+#m-top,#m-nav{display:none}
+.home-guest{text-align:center;font-size:13px;color:var(--text3);margin:-6px 0 14px}
+.input-row.has-text #talk-btn,.home-composer.has-text #home-talk{display:none}
+@media(max-width:700px){
+  #m-top{position:fixed;z-index:60;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 8px;pointer-events:none}
+  #m-top>*{pointer-events:auto}
+  .m-top-r{display:flex;gap:8px}
+  .m-circle{width:46px;height:46px;border-radius:50%;border:0;background:var(--surface2);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .m-circle:active{background:var(--hover-hi)}
+  #app[data-view="workspace"] #m-top{display:none}
+  #m-nav{position:fixed;z-index:60;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:center;padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+  #m-nav button{flex:1;display:flex;justify-content:center;border:0;background:transparent;color:var(--text2);cursor:pointer;padding:2px 0}
+  .m-pill{display:flex;align-items:center;justify-content:center;width:84px;height:48px;border-radius:24px}
+  #m-nav button.on .m-pill{background:var(--surface2);color:var(--text)}
+  #app[data-view="workspace"] #m-nav{display:none}
+  #app:not([data-view="workspace"]) #screen{padding-top:calc(66px + env(safe-area-inset-top,0px));padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  /* Home: orb and greeting centred, composer pinned above the bottom icons */
+  #app[data-view="home"] #screen{padding-bottom:0}
+  #app[data-view="home"] .home-wrap{min-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - 150px);display:flex;flex-direction:column;justify-content:center;padding:0 16px;max-width:none}
+  #app[data-view="home"] .home-hero{margin-bottom:12px}
+  #app[data-view="home"] .home-greet{font-size:34px}
+  #app[data-view="home"] .home-wrap>.grid,#app[data-view="home"] .home-recents,#app[data-view="home"] .home-foot{display:none}
+  .home-composer{position:fixed;z-index:55;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 4px;padding:8px 10px;border-radius:30px;margin:0}
+  .home-composer .home-row-tools{display:contents}
+  .home-composer .home-ask{grid-column:2;grid-row:1;min-height:40px;max-height:160px;padding:9px 4px;border:0;background:transparent;font-size:16px;resize:none}
+  .home-composer .icon-btn:first-child{grid-column:1;grid-row:1;width:42px;height:42px;border-radius:50%;background:var(--surface2)}
+  .home-composer #home-mic,.home-composer #home-talk,.home-composer .send-btn{grid-row:1}
+  .home-composer{grid-template-columns:auto 1fr auto auto}
+  .home-composer #home-mic{grid-column:3;width:42px;height:42px;border-radius:50%;background:var(--surface2)}
+  .home-composer #home-talk,.home-composer .send-btn{grid-column:4;width:42px;height:42px;border-radius:50%;background:var(--text);color:var(--bg)}
+  .home-composer:not(.has-text) .send-btn{display:none}
+  .home-composer.has-text .send-btn{background:var(--accent);color:var(--on-accent)}
+  /* chat composer: the same pill */
+  #inputbar{padding:6px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+  .input-row{position:relative;display:grid;grid-template-columns:auto 1fr auto auto;grid-template-rows:auto;align-items:center;gap:0 4px;padding:8px 10px;border-radius:30px}
+  .input-row .input-extra,.input-row .plus-wrap{display:contents}
+  .input-row #plus-btn{grid-column:1;grid-row:1;width:42px;height:42px;border-radius:50%;background:var(--surface2)}
+  .input-row #inp{grid-column:2;grid-row:1;order:0;min-height:40px;padding:9px 4px;flex:none;width:auto}
+  .input-row #mic-btn{grid-column:3;grid-row:1;width:42px;height:42px;border-radius:50%;background:var(--surface2)}
+  .input-row #talk-btn,.input-row .send-btn{grid-column:4;grid-row:1;width:42px;height:42px;border-radius:50%;margin:0}
+  .input-row #talk-btn{background:var(--text);color:var(--bg)}
+  .input-row:not(.has-text) .send-btn{display:none}
+  .input-row .mode-wrap{display:none}
+  .input-row .plus-pop{bottom:calc(100% + 10px);left:0}
+  /* a new chat looks like the Claude one: no starter pills, just the orb and the box */
+  #chat #welcome .chips{display:none}
+  .home-composer .home-ask{height:42px;overflow:hidden}
+  .menu-btn{width:46px;height:46px;border:0;border-radius:50%;background:var(--surface2);color:var(--text)}
+  .input-hint{display:none}
+}
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -1429,6 +1484,23 @@ button.ov-row:hover{background:var(--hover-hi)}
   </aside>
 
   <section id="screen" aria-live="polite"></section>
+
+  <!-- Phone chrome, like the Claude app: round buttons on top, four icons below.
+       Hidden on wider screens, and the top strip is hidden inside a chat, where
+       the chat's own top bar takes over. -->
+  <header id="m-top">
+    <button class="m-circle" type="button" onclick="openSidebar()" aria-label="Open the menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14M5 16h9"/></svg></button>
+    <span class="m-top-r">
+      <button class="m-circle" type="button" onclick="mobileSearch()" aria-label="Search your chats"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button>
+      <button class="m-circle" type="button" onclick="mobileNew()" aria-label="Start a new chat"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </span>
+  </header>
+  <nav id="m-nav" aria-label="Main">
+    <button type="button" data-go="workspace" onclick="mobileNew()" aria-label="Chats"><span class="m-pill"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h8A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H10l-3.5 3v-3A2.5 2.5 0 0 1 4 11.5z"/><path d="M19.5 9.5v6A2.5 2.5 0 0 1 17 18h-.5v2.5L13 18"/></svg></span></button>
+    <button type="button" data-go="projects" onclick="go('projects')" aria-label="Projects"><span class="m-pill"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M6 4.5h12M5 8v9.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V8"/></svg></span></button>
+    <button type="button" data-go="artifacts" onclick="go('artifacts')" aria-label="Your library"><span class="m-pill"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m9.5 10-2.5 2 2.5 2M14.5 10l2.5 2-2.5 2"/></svg></span></button>
+    <button type="button" data-go="more" onclick="openSidebar()" aria-label="More"><span class="m-pill"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="10" height="13" rx="2.5"/><path d="M8 4h9a3 3 0 0 1 3 3v9"/></svg></span></button>
+  </nav>
 </div>
 
 <!-- AVATAR PANEL -->
@@ -1783,6 +1855,7 @@ function enterApp(){
     document.getElementById('sb-uname').textContent=currentUser.displayName||currentUser.username;
     paintWelcomeGreeting();
   }
+  const outBtn=document.querySelector('.sb-logout');if(outBtn)outBtn.textContent=authToken?'Sign out':'Sign in';
   loadVoices();loadHealth();loadConvs();loadProjects();
   if(authToken){try{fetch(API+'/api/me',{headers:H()}).then(r=>{if(!r.ok){authToken='';currentUser=null;localStorage.removeItem('z_token');localStorage.removeItem('z_user')}}).catch(()=>{})}catch{}}
 }
@@ -1813,6 +1886,11 @@ function paintWelcomeGreeting(){
 // Below this width the sidebar is a drawer, so it always opens expanded.
 const NAV_DRAWER_MAX=900;
 let navCollapsed=false,convFilter='',showArchived=false,convNotice='';
+function mobileNew(){go('workspace');newChat()}
+function mobileSearch(){openSidebar();setTimeout(()=>{const i=document.getElementById('conv-search');if(i)i.focus()},280)}
+function paintMobileNav(view){
+  document.querySelectorAll('#m-nav [data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===view||(view==='home'&&b.dataset.go==='workspace')));
+}
 function openSidebar(){document.getElementById('sidebar').classList.add('open');document.getElementById('sidebar-overlay').classList.add('show')}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show');closeConvMenu()}
 function applyNavState(){
@@ -2302,7 +2380,7 @@ async function sendMsg(){
   await sendText(promptText,null,shownText);
 }
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}}
-function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
+function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px';const row=t.closest('.input-row');if(row)row.classList.toggle('has-text',!!t.value.trim())}
 
 
 // Agent display config
@@ -3585,6 +3663,7 @@ function go(view){
   document.querySelectorAll('.sb-nav-btn').forEach(b=>{
     if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   });
+  paintMobileNav(view);
   if(view==='workspace'){renderScreen(null)}else{renderScreen(view)}
   writeHash();
   if(window.innerWidth<=NAV_DRAWER_MAX)closeSidebar();
@@ -5077,6 +5156,7 @@ function busyNote(){
   return 'ZEARN is working on a request right now.'+(last?' Last thing the server reported: '+String(last.text).slice(0,90)+'.':'');
 }
 async function homeRecents(host){
+  if(!authToken)return;
   const wrap=mk('div','home-recents');
   const projectCol=mk('div','home-col'),convCol=mk('div','home-col');
   const head=(label,allLabel,allFn)=>{
@@ -5248,24 +5328,32 @@ const SCREENS={
     hero.append(mk('div','home-orb'));
     hero.append(mk('h1','home-greet',(hour<12?'Good morning':hour<17?'Good afternoon':'Good evening')+(who?', '+who:'')));
     wrap.append(hero);
+    if(!authToken){
+      const guest=mk('div','home-guest');
+      guest.append(document.createTextNode('Guest mode: chats are not saved. '));
+      const si=mk('button','mini-btn','Sign in');si.type='button';si.onclick=()=>logout();guest.append(si);
+      wrap.append(guest);
+    }
     const composer=mk('div','home-composer');
-    const ask=mk('textarea','home-ask');ask.id='home-inp';ask.rows=2;
-    ask.placeholder='Describe the work — build an app, design something, research a topic, automate a task…';
+    const ask=mk('textarea','home-ask');ask.id='home-inp';ask.rows=1;
+    ask.placeholder='Ask ZEARN';
     ask.setAttribute('aria-label','Tell ZEARN what to do');
     ask.onkeydown=ev=>{if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();homeSend()}};
+    ask.addEventListener('input',()=>{composer.classList.toggle('has-text',!!ask.value.trim());ask.style.height='auto';ask.style.height=Math.min(ask.scrollHeight,160)+'px'});
+    const svg=(d)=>'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">'+d+'</svg>';
     const tools=mk('div','home-row-tools');
-    const attach=mk('button','icon-btn','📎');attach.type='button';
-    attach.setAttribute('aria-label','Attach a file');attach.title='Attach a file';
+    const attach=mk('button','icon-btn');attach.type='button';attach.innerHTML=svg('<path d="M10 4v12M4 10h12"/>');
+    attach.setAttribute('aria-label','Add files or photos');attach.title='Add files or photos';
     attach.onclick=()=>{go('workspace');triggerImg()};
-    const mic=mk('button','icon-btn','🎤');mic.type='button';
-    mic.setAttribute('aria-label','Speak your request');mic.title='Voice input';
+    const mic=mk('button','icon-btn');mic.type='button';mic.id='home-mic';mic.innerHTML=svg('<rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/>');
+    mic.setAttribute('aria-label','Dictate your request');mic.title='Dictate';
     mic.onclick=()=>{go('workspace');toggleVoiceInput()};
-    const catalogue=mk('button','icon-btn','⌕');catalogue.type='button';
-    catalogue.setAttribute('aria-label','Browse registered tools');catalogue.title='Browse registered tools';
-    catalogue.onclick=()=>go('tools');
+    const talk=mk('button','icon-btn');talk.type='button';talk.id='home-talk';talk.innerHTML=svg('<path d="M3 9v2M6.5 6v8M10 3.5v13M13.5 6.5v7M17 9v2"/>');
+    talk.setAttribute('aria-label','Talk to ZEARN by voice');talk.title='Talk to ZEARN by voice';
+    talk.onclick=()=>openAvatar();
     const send=mk('button','send-btn','↑');send.type='button';send.id='home-send';
     send.setAttribute('aria-label','Send this to ZEARN');send.onclick=homeSend;
-    tools.append(attach,mic,catalogue,send);
+    tools.append(attach,mic,talk,send);
     composer.append(ask,tools);
     wrap.append(composer);
     const starts=mk('div','grid');starts.style.marginTop='var(--s-4)';
