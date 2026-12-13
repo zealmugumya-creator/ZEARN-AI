@@ -961,10 +961,27 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
 body{font-feature-settings:"kern","liga"}
 
 /* intro screen */
-.intro-orb{width:auto!important;height:auto!important;border-radius:0!important;background:none!important;box-shadow:none!important;filter:none!important;animation:none!important;margin-bottom:18px!important;color:var(--accent);font-size:64px;line-height:1}
-.intro-orb::before{content:"\2733"}
-.intro-orb>*{display:none}
 .intro-greeting{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
+/* the glowing orb is ZEARN's identity: same gradient and glow in every place */
+.wlc-orb,.intro-orb,.home-orb{background:radial-gradient(circle at 35% 35%,#3ce3b0,#3bc9ff,#9b8cff)}
+.home-orb{width:72px;height:72px;border-radius:50%;margin:0 auto 18px;box-shadow:0 0 36px rgb(59 201 255/.55);animation:orb-pulse 4s ease-in-out infinite}
+.ai-dot{background:radial-gradient(circle at 35% 35%,#3ce3b0,#3bc9ff,#9b8cff);box-shadow:0 0 12px rgb(59 201 255/.5)}
+:root[data-theme="light"] .home-orb,:root[data-theme="light"] .wlc-orb,:root[data-theme="light"] .ai-dot{box-shadow:0 0 22px rgb(59 201 255/.35)}
+
+/* home: one calm page, orb, greeting, composer, a few starters, recent chats */
+#app[data-view="home"] .screen-head{display:none}
+.home-wrap{max-width:720px;padding-top:max(24px,6vh)}
+.home-hero{text-align:center;margin-bottom:22px}
+.home-greet{font-family:var(--serif);font-weight:400;font-size:clamp(28px,5vw,40px);letter-spacing:-.02em;color:var(--text);margin:0}
+.home-wrap .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+.home-wrap .grid .card{width:auto;padding:8px 14px;border-radius:12px;background:var(--surface);flex:0 0 auto}
+.home-wrap .grid .card-title{font-size:13px;margin:0;font-weight:500;color:var(--text2)}
+.home-wrap .grid .card-meta{display:none}
+.home-wrap .grid .card:hover{background:var(--surface2)}
+.home-recents{grid-template-columns:1fr;max-width:720px;margin-left:auto;margin-right:auto}
+.home-recents .home-col:first-child{display:none}
+.home-recents .home-col{background:transparent;border:0;padding:0}
+.home-foot{display:none}
 /* sidebar */
 #sidebar{background:var(--bg);border-right:1px solid var(--hairline)}
 :root[data-theme="dark"] #sidebar{background:#1f1e1d}
@@ -990,8 +1007,6 @@ body{font-feature-settings:"kern","liga"}
 
 /* welcome */
 #welcome{gap:6px}
-.wlc-orb{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;animation:none;margin:0 0 6px;color:var(--accent);font-size:44px;line-height:1}
-.wlc-orb::before{content:"\2733"}
 .wlc-name{order:1;font-family:var(--serif);font-size:clamp(28px,5vw,40px);font-weight:400;letter-spacing:-.02em;color:var(--text);margin:0}
 .wlc-q{order:2;font-family:var(--font);font-size:var(--t-lg);font-weight:400;color:var(--text2);letter-spacing:0}
 .chips{order:3;max-width:640px;margin-top:22px}
@@ -1001,8 +1016,6 @@ body{font-feature-settings:"kern","liga"}
 /* conversation */
 .msg-wrap{padding:12px max(16px,calc(50% - 360px))}
 .msg-wrap.user .msg{background:var(--surface2);border:1px solid var(--border);border-radius:16px;color:var(--text);padding:10px 15px}
-.ai-dot{width:22px;height:22px;margin-top:5px;border-radius:0;background:none;box-shadow:none;color:var(--accent);font-size:20px;line-height:22px;text-align:center}
-.ai-dot::before{content:"\2733"}
 .msg-wrap.assistant .msg{font-family:var(--serif);font-size:17px;line-height:1.7}
 .msg h1,.msg h2,.msg h3{font-family:var(--serif);color:var(--text);font-weight:600}
 .msg a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
@@ -4761,7 +4774,12 @@ async function executionAuditNotice(host){
 const SCREENS={
   async home(body){
     const wrap=mk('div','home-wrap');
-    wrap.append(mk('div','home-brand','⚡ ZEARN'));
+    const hour=new Date().getHours();
+    const who=currentUser&&(currentUser.displayName||currentUser.username);
+    const hero=mk('div','home-hero');
+    hero.append(mk('div','home-orb'));
+    hero.append(mk('h1','home-greet',(hour<12?'Good morning':hour<17?'Good afternoon':'Good evening')+(who?', '+who:'')));
+    wrap.append(hero);
     const composer=mk('div','home-composer');
     const ask=mk('textarea','home-ask');ask.id='home-inp';ask.rows=2;
     ask.placeholder='Describe the work — build an app, design something, research a topic, automate a task…';
