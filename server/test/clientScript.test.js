@@ -967,3 +967,24 @@ test('the Tools screen reports an audit failure as a failure, never as a clean b
   assert.equal((auditBlock.match(/permission boundary/g) || []).length, 2,
     'the phrase appears once for a real boundary and once to deny that a failure is one');
 });
+
+test('a finished project summary only states what the build result actually proves', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const start = script.indexOf('const EXT_NAMES=');
+  const end = script.indexOf('function openArtifact(data)');
+  assert.ok(start > 0 && end > start, 'the summary helper is readable in isolation');
+  const fileExt = (p) => { const m = /\.([A-Za-z0-9]+)$/.exec(String(p || '')); return m ? m[1].toLowerCase() : ''; };
+  const { projectSummaryLines } = new Function('fileExt', script.slice(start, end) + '\nreturn { projectSummaryLines };')(fileExt);
+  const lines = Object.fromEntries(projectSummaryLines({
+    project_files: ['index.html', 'style.css', 'app.js'], execution_checks: { status: 'skipped' }, acceptance_criteria: ['a', 'b'],
+  }));
+  assert.match(lines.Built, /^3 files/);
+  assert.equal(lines['Starts at'], 'index.html');
+  assert.match(lines.Checked, /Static validation only/, 'unrun code is never reported as tested');
+  assert.match(lines['Not yet verified'], /^2 acceptance criteria/);
+  const passed = Object.fromEntries(projectSummaryLines({ project_files: ['a.js'], execution_checks: { status: 'passed' } }));
+  assert.match(passed.Checked, /passed/);
+  assert.ok(!('Not yet verified' in passed), 'no unverified line when there are no criteria');
+});
