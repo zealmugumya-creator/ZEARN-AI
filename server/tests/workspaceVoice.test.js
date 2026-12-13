@@ -43,7 +43,11 @@ test('More menu sits above chat bubbles, opens tools inside ZEARN, and includes 
   for (const page of ['ultron', 'notebook', 'control', 'mcp-panel', 'devices']) {
     assert.match(menu, new RegExp(`openEmbedded\\('/${page}\\.html'`), page);
   }
-  assert.match(menu, /openPage\('\/orb\.html'\)/, 'the floating companion opens in its own tab');
+  // The floating companion now launches the native app (zearn://); the browser page is only the fallback link.
+  assert.match(menu, /openNativeCompanion\(\)/, 'the floating companion opens the native app');
+  assert.doesNotMatch(menu, /openPage\('\/orb\.html'\)/);
+  assert.match(html, /zearn:\/\/open/);
+  assert.match(html, /href = '\/orb\.html'/, 'the browser version stays available as a fallback');
   // Dashboard, Command monitor and Command center were merged into the Control Center.
   for (const gone of ['zearn-home', 'zearn-monitor', 'command-center', 'vision-panel']) assert.doesNotMatch(menu, new RegExp(gone), gone);
   assert.match(html, /id="embed-frame"[^>]*allow="camera; microphone/);
