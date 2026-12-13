@@ -1012,3 +1012,25 @@ test('live work steps are driven only by the phase events the server sends', asy
   assert.equal(stopped[0].state, 'stop');
   assert.ok(stepsFinished({ done: true }) && !stepsFinished({ phase: 'Building' }));
 });
+
+test('website preview inlines only the build\'s own CSS and JS and leaves external URLs alone', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const start = script.indexOf('function normBuildPath');
+  const end = script.indexOf('let pvDevice=');
+  assert.ok(start > 0 && end > start, 'the inliner is readable in isolation');
+  const { inlineBuildAssets } = new Function(script.slice(start, end) + '\nreturn { inlineBuildAssets };')();
+  const files = [
+    { path: 'site/index.html', content: '' },
+    { path: 'site/css/style.css', content: 'h1{color:red}</style><b>' },
+    { path: 'site/js/app.js', content: 'var a=1;</script><i>' },
+  ];
+  const src = '<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="https://cdn.example/x.css">'
+    + '<script src="js/app.js"></script><script src="//evil.example/y.js"></script><script src="missing.js"></script>';
+  const out = inlineBuildAssets(src, files, 'site/index.html');
+  assert.deepEqual(out.inlined, ['css/style.css', 'js/app.js']);
+  assert.ok(out.html.includes('https://cdn.example/x.css'), 'external stylesheets are untouched');
+  assert.ok(out.html.includes('//evil.example/y.js') && out.html.includes('missing.js'), 'unknown and external scripts are untouched');
+  assert.ok(!/<\/style><b>/.test(out.html) && !/<\/script><i>/.test(out.html), 'file content cannot close its own tag early');
+});

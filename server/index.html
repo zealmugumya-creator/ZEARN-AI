@@ -1016,6 +1016,12 @@ button.ov-row:hover{background:var(--hover-hi)}
 .ws-label{font-size:var(--t-md);color:var(--text)}
 .ws-detail{font-size:var(--t-xs);color:var(--text3)}
 @media (prefers-reduced-motion:reduce){.ws-spin,.ws-step[data-state="run"] .ws-mark{animation:none}}
+/* app and website preview: device widths, and a tall frame when the panel is expanded */
+.pv-frame{margin:0 auto;transition:max-width var(--m-1,.15s)}
+.pv-frame[data-device="tablet"],.pv-frame[data-device="phone"]{box-shadow:0 6px 24px rgb(var(--shadow-rgb)/.18);border-radius:18px}
+.pv-devices{display:inline-flex;gap:4px;margin-left:auto}
+.pv-devices .mini-btn[aria-pressed="true"]{background:var(--hover-hi);color:var(--text);border-color:var(--border-hi)}
+#app[data-wp="wide"] .pv-frame{height:calc(100vh - 250px);min-height:420px}
 /* intro screen */
 .intro-greeting{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
 /* the glowing orb is ZEARN's identity: same gradient and glow in every place */
@@ -3492,7 +3498,7 @@ function panelHeadInfo(){
           const verb=kind==='html'?'Static render of':kind==='md'?'Formatted render of':kind==='csv'?'Table of':'Source of';
           return verb+' '+name+(kind==='code'
             ?' · no visual preview for '+name.split('.').pop().toLowerCase()+', so this is the source'
-            :' · nothing was executed')})()};
+            :' · nothing was built or installed')})()};
   }
   if(activePane==='files')return {title:'Project files',sub:paneFiles.length?paneFiles.length+' file(s) from the last saved archive · read-only':'No project selected'};
   if(activePane==='progress')return {title:'Progress',sub:'Only what the server reported, stage by stage'};
@@ -3686,14 +3692,65 @@ function buildKind(path){
   if(ext==='csv')return 'csv';
   return 'code';
 }
+/* Website preview: inline the build's own CSS and JS so a multi-file site renders
+   as a site, and let the user judge it at desktop, tablet and phone widths.
+   Only files that are part of this build are inlined; nothing is fetched. */
+function normBuildPath(base,ref){
+  const parts=(String(base||'').split('/').slice(0,-1).join('/')+'/'+String(ref||'').replace(/[?#].*$/,'')).split('/');
+  const out=[];
+  for(const part of parts){if(!part||part==='.')continue;if(part==='..')out.pop();else out.push(part)}
+  return out.join('/');
+}
+function inlineBuildAssets(html,files,entryPath){
+  const byPath=new Map(files.map(f=>[normBuildPath('',String(f.path)),String(f.content??'')]));
+  const inlined=[];
+  const local=ref=>ref&&!/^([a-z][a-z0-9+.-]*:|\/\/|#|data:)/i.test(ref);
+  const find=ref=>local(ref)?byPath.get(normBuildPath(entryPath,ref)):undefined;
+  let out=String(html);
+  out=out.replace(/<link\b[^>]*>/gi,tag=>{
+    if(!/rel\s*=\s*["']?stylesheet/i.test(tag))return tag;
+    const m=/href\s*=\s*["']([^"']+)["']/i.exec(tag);const css=m&&find(m[1]);
+    if(css===undefined)return tag;
+    inlined.push(m[1]);return '<style>'+css.replace(/<\/style/gi,'<\\/style')+'</style>';
+  });
+  out=out.replace(/<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>\s*<\/script>/gi,(tag,a,ref,b)=>{
+    const js=find(ref);if(js===undefined)return tag;
+    inlined.push(ref);return '<script'+a+b+'>'+js.replace(/<\/script/gi,'<\\/script')+'<\/script>';
+  });
+  return {html:out,inlined};
+}
+let pvDevice='desktop';
+const PV_DEVICES=[['desktop','Desktop','100%'],['tablet','Tablet','768px'],['phone','Phone','390px']];
+function applyDevice(frame){
+  const d=PV_DEVICES.find(x=>x[0]===pvDevice)||PV_DEVICES[0];
+  frame.style.maxWidth=d[2];frame.dataset.device=d[0];
+}
+function deviceBar(frame){
+  const seg=mk('div','pv-devices');seg.setAttribute('role','group');seg.setAttribute('aria-label','Preview width');
+  for(const [key,label] of PV_DEVICES){
+    const b=mk('button','mini-btn',label);b.type='button';b.setAttribute('aria-pressed',String(pvDevice===key));
+    b.onclick=()=>{pvDevice=key;applyDevice(frame);seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};
+    seg.append(b);
+  }
+  return seg;
+}
 function renderStaticBuild(host){
   const file=currentBuildFile();
-  host.append(mk('div','notice','Static render of '+String(file&&file.path||'the open file')+' in a sandboxed frame. ZEARN did not build, install or serve anything to show this — it is the file itself, with no access to this site.'));
+  const files=(buildItem&&buildItem.files)||[];
+  const {html,inlined}=inlineBuildAssets(String(file&&file.content||''),files,String(file&&file.path||''));
+  const bar=mk('div','pv-bar');
+  bar.append(mk('span','pill info','Static render'));
+  if(inlined.length)bar.append(mk('span','pill muted',inlined.length+' linked file'+(inlined.length===1?'':'s')+' included'));
+  host.append(bar);
   const frame=document.createElement('iframe');
   frame.className='pv-frame';frame.title='Static preview of '+String(file&&file.path||'generated file');
   frame.setAttribute('sandbox','allow-scripts allow-forms');
   frame.setAttribute('referrerpolicy','no-referrer');
-  frame.srcdoc=String(file&&file.content||'');
+  frame.srcdoc=html;
+  applyDevice(frame);
+  const reload=mk('button','mini-btn','Reload');reload.type='button';reload.onclick=()=>{frame.srcdoc=html};
+  bar.append(deviceBar(frame),reload);
+  host.append(mk('div','notice','Shown from the saved files in a sandboxed frame. ZEARN did not install, build or serve anything, and the page has no access to this site. Pages that need a backend or a build step will not work here; use Run interactive preview for those.'));
   host.append(frame);
 }
 function renderBuildMarkdown(host){
@@ -4388,6 +4445,7 @@ async function renderPreviewPane(){
       activePreview=null;frame.src='about:blank';renderPreviewPane();
     }catch(error){stop.disabled=false;stop.textContent='Retry stop';stop.title=String(error.message)}
   };
+  applyDevice(frame);bar.append(deviceBar(frame));
   host.append(frame);
 }
 
