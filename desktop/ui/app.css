@@ -35,3 +35,16 @@ button:hover,button:focus-visible{border-color:var(--a);outline:none}
 #si-err{min-height:1em;font-size:12px;color:#ff8a8a}
 
 #phone-status{font-size:11px;opacity:.75;min-height:1em;width:100%;word-break:break-word}
+
+#pc-status{font-size:11px;opacity:.75;min-height:1em;width:100%;word-break:break-word}
+#pair{display:flex;gap:6px;width:100%}
+#pair[hidden]{display:none}
+#pair input{flex:1;padding:6px 8px;border-radius:8px;border:1px solid rgba(120,200,255,.35);background:rgba(10,20,35,.8);color:inherit;font-size:13px}
+#pair button{padding:6px 10px;border-radius:8px;border:0;background:#1fb6ff;color:#001018;font-weight:600;cursor:pointer}
+
+#settings{margin-top:6px;font-size:12px}
+#settings summary{cursor:pointer;opacity:.8;padding:4px 0}
+#settings .opts{margin-top:4px}
+/* The panel must always fit the 650px window: it scrolls instead of running off screen. */
+body[data-mode=expanded] #panel{max-height:calc(100vh - 345px);overflow-y:auto}
+#log{height:auto;min-height:60px;max-height:150px}

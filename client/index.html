@@ -1061,7 +1061,7 @@ select.mini-btn{max-width:46%;overflow:hidden;text-overflow:ellipsis}
       </div>
       <div id="tb-more-menu" role="group" aria-label="More tools and integrations" hidden>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/ultron.html','Command HUD (Ultron)')"><span class="g" aria-hidden="true">🛰</span>Command HUD (Ultron)</button>
-        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openPage('/orb.html')"><span class="g" aria-hidden="true">🔵</span>Floating companion</button>
+        <button type="button" class="tb-more-item" onclick="closeMoreMenu();openNativeCompanion()"><span class="g" aria-hidden="true">🔵</span>Floating companion</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/devices.html','Devices')"><span class="g" aria-hidden="true">💻</span>Devices (PC companion)</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/notebook.html','Notebook')"><span class="g" aria-hidden="true">📓</span>Notebook</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/control.html','Control Center')"><span class="g" aria-hidden="true">🎛</span>Control Center</button>
@@ -1970,6 +1970,24 @@ function closeEmbedded(){
   v.hidden=true;f.src='about:blank';                              // stops the camera/mic and any timers in the page
 }
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeEmbedded()});
+function openNativeCompanion() {
+  // The native ZEARN Companion app registers zearn:// when installed. The browser page (/orb.html) stays as a fallback.
+  let note = document.getElementById('companion-note');
+  if (!note) {
+    note = document.createElement('div'); note.id = 'companion-note'; note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:12px 16px;border-radius:12px;background:#0d1b2e;color:#e8f4ff;border:1px solid #1fb6ff;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+    document.body.appendChild(note);
+  }
+  note.textContent = '';
+  const msg = document.createElement('span'); msg.textContent = 'Opening the ZEARN Companion… If nothing opens, it is not installed. ';
+  const dl = document.createElement('a'); dl.href = 'https://github.com/zealmugumya-creator/ZEARN-AI/releases/latest'; dl.target = '_blank'; dl.rel = 'noopener noreferrer'; dl.textContent = 'Download it'; dl.style.color = '#6fd3ff';
+  const sep = document.createTextNode(' · ');
+  const web = document.createElement('a'); web.href = '/orb.html'; web.target = '_blank'; web.rel = 'noopener noreferrer'; web.textContent = 'Use the browser version'; web.style.color = '#6fd3ff';
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.style.cssText = 'margin-left:10px;background:none;border:0;color:inherit;font-size:18px;cursor:pointer'; x.onclick = () => note.remove();
+  note.append(msg, dl, sep, web, x);
+  clearTimeout(openNativeCompanion.t); openNativeCompanion.t = setTimeout(() => note.remove(), 15000);
+  window.location.href = 'zearn://open';
+}
 function openPage(url) {
   // Try new tab first, fall back to same tab if blocked
   const w = window.open(url, '_blank');

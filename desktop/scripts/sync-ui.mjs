@@ -24,9 +24,14 @@ for (const f of FILES) {
 // The phone helper (dependency-free Node code) is bundled with the app and run hidden in the background,
 // so there is one implementation: server/phone + server/scripts/phone-helper.mjs. Needs Node on the PC.
 const HELPERS = path.join(root, 'desktop', 'src-tauri', 'resources', 'helpers');
+const jsIn = (dir) => readdirSync(path.join(root, 'server', dir)).filter((f) => f.endsWith('.js')).map((f) => [`server/${dir}/${f}`, `${dir}/${f}`]);
 const helperFiles = [
   ['server/scripts/phone-helper.mjs', 'scripts/phone-helper.mjs'],
-  ...readdirSync(path.join(root, 'server', 'phone')).filter((f) => f.endsWith('.js')).map((f) => [`server/phone/${f}`, `phone/${f}`]),
+  ['server/scripts/companion.mjs', 'scripts/companion.mjs'],
+  ...jsIn('phone'),
+  ...jsIn('companion'),
+  ['server/devices/commandPolicy.js', 'devices/commandPolicy.js'],
+  ['server/devices/devicePolicy.js', 'devices/devicePolicy.js'],
 ];
 const pkg = JSON.stringify({ type: 'module', private: true }, null, 2) + '\n';
 for (const [from, to] of [...helperFiles.map(([a, b]) => [path.join(root, a), b]), [null, 'package.json']]) {
