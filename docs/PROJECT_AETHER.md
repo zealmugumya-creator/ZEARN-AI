@@ -81,3 +81,25 @@ The app can run the existing phone helper hidden in the background (checkbox "Ph
 - Dangerous actions (SMS, calls, install, uninstall, shell, reboot) show a **native Windows dialog** (Approve / Refuse). The app's web content cannot click it, and there is no command that lets the UI answer for you. Anything but an explicit Approve, or 60 s of silence, is a refusal.
 - If you used the old start-at-login launcher (`ZEARN Phone Helper.cmd` in the Startup folder), remove it with `node scripts/phone-helper-install.mjs --uninstall` so two helpers do not fight over port 8765.
 - Limits: not yet tested on the real PC with a phone attached. Node must be installed. The device companion (`companion.mjs run`) is a separate process and is not folded in yet.
+
+## Stage 3 — Digital human and spatial intelligence (merged here, not a second assistant)
+
+Source: the Stage 3 prompt Zeal supplied on 2026-12-13. It extends the avatar milestones (B, G, H) and sits after them; it does not replace the rules above. Everything below inherits the rules, permission levels and "tested on Zeal's PC" gate.
+
+| Stage | Scope | Depends on | Status |
+|---|---|---|---|
+| S3-A | Rigged 3D human (body, facial rig, eyes, holographic material, quality setting). Appearance is configuration only; it never changes the AI brain. | H (3D engine) | Planned. Today's avatar is a particle figure. |
+| S3-B | Movement engine: walk, turn, look, point, gestures, sit/stand, idle, speak/listen/think poses; animation blending; IK only where it helps (reach, point). | S3-A | Planned |
+| S3-C | Face: blinking, eye tracking, expressions, audio-driven lip-sync, interruption. Default avatar must not need a high-end GPU. | S3-A, K | Planned |
+| S3-D | Desktop spatial movement: virtual coordinates, rest position, walking between positions, multi-monitor, approaching a chosen window. Window anchoring only with C (opt-in observation). Click-through so normal mouse and keyboard use is never blocked. | B, C | Planned |
+| S3-E | Interaction with virtual objects and diagrams (point, select, highlight, demonstrate), through validated scene descriptions only. | G, H | Planned |
+| S3-F | Project-context retrieval: identify project, repo, history and open tasks before acting; verify current state, never trust old notes. Uses the existing memory and agents. | J | Planned |
+| S3-G | Optional work environments (assistant, research, coding, engineering, science, learning, project management) switched by task. | S3-E, S3-F | Planned |
+| S3-H | Full integration with voice, memory, agents and the holographic engine; performance report on the HP EliteBook i5-1245U. | all | Planned |
+
+Rules specific to Stage 3:
+- Behaviour mirrors real ZEARN states (listening, thinking, speaking, working, error, idle). No random animation that implies activity that is not happening.
+- No claim of human consciousness; the personality is a consistent style, nothing more.
+- Photorealistic rendering stays optional. Default is a light holographic body with adaptive level of detail and reduced idle rendering.
+- Each stage ships with automated tests where possible, a measured performance note (CPU/GPU/RAM on Zeal's PC), a demo, and docs. Nothing is "done" until Zeal has run it.
+- Order of work: finish C (observation) and the missing PC tests first, then H, then S3-A onward. S3-A cannot start before there is a 3D engine to build on.
