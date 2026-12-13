@@ -1000,6 +1000,22 @@ button.ov-row:hover{background:var(--hover-hi)}
 .project-summary{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0 4px;font-size:var(--t-md);line-height:1.5}
 .project-summary dt{color:var(--text3);font-weight:500}
 .project-summary dd{margin:0;color:var(--text);overflow-wrap:anywhere}
+/* live work steps in a build reply */
+.work-steps{margin:0 0 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:2px 14px 8px;font-family:var(--font)}
+.ws-sum{display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 0;font:600 var(--t-md) var(--font);color:var(--text2);list-style:none}
+.ws-spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--border-hi);border-top-color:var(--accent);animation:ws-rot .9s linear infinite}
+.ws-spin.off{animation:none;border-color:var(--accent-2);background:var(--accent-2)}
+@keyframes ws-rot{to{transform:rotate(360deg)}}
+.ws-step{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+.ws-mark{flex:0 0 auto;width:16px;height:16px;margin-top:2px;border-radius:50%;border:1.5px solid var(--border-hi);display:grid;place-items:center;font-size:10px;color:var(--on-accent)}
+.ws-step[data-state="done"] .ws-mark{background:var(--accent-2);border-color:var(--accent-2)}
+.ws-step[data-state="fail"] .ws-mark{background:var(--danger,#c0392b);border-color:var(--danger,#c0392b)}
+.ws-step[data-state="stop"] .ws-mark{background:var(--text3);border-color:var(--text3)}
+.ws-step[data-state="run"] .ws-mark{border-top-color:var(--accent);animation:ws-rot .9s linear infinite}
+.ws-text{display:flex;flex-direction:column}
+.ws-label{font-size:var(--t-md);color:var(--text)}
+.ws-detail{font-size:var(--t-xs);color:var(--text3)}
+@media (prefers-reduced-motion:reduce){.ws-spin,.ws-step[data-state="run"] .ws-mark{animation:none}}
 /* intro screen */
 .intro-greeting{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
 /* the glowing orb is ZEARN's identity: same gradient and glow in every place */
@@ -2351,6 +2367,7 @@ async function sendText(text,retryState=null,displayText=text){
 
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='',full='',streamError='',streamCancelled=false,streamPaused=false,activeRun=null;
+    let workEl=null,workSteps=[],workStart=0,workDone=false;
     while(true){
       const{value,done}=await reader.read();if(done)break;
       buf+=dec.decode(value,{stream:true});
@@ -2362,6 +2379,12 @@ async function sendText(text,retryState=null,displayText=text){
         try{
           const p=JSON.parse(raw);
           recordEvidence(p);
+          if(STEP_LABELS[p.phase]||(workEl&&stepsFinished(p))){
+            if(!workEl){workEl=document.createElement('details');workEl.className='work-steps';workEl.open=true;workStart=Date.now();body2.insertBefore(workEl,bubble);mountResponse()}
+            workSteps=stepsReduce(workSteps,p,Date.now());
+            if(stepsFinished(p)){workDone=true;workEl.open=false}
+            paintWorkSteps(workEl,workSteps,workDone,workStart,Date.now());
+          }
           if(p.cancelled){streamCancelled=true;streamError=p.error||'Project build cancelled.';wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());continue}
           if(p.paused){streamPaused=true;streamError=p.error||'Project build paused.';wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());continue}
           if(p.error){streamError=p.error;wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());continue}
@@ -2584,6 +2607,7 @@ async function sendText(text,retryState=null,displayText=text){
         }catch{}
       }
     }
+    if(workEl&&!workDone){workSteps=stepsReduce(workSteps,{error:'The stream ended before the build finished.'},Date.now());workDone=true;paintWorkSteps(workEl,workSteps,true,workStart,Date.now())}
     if(streamError)full+=(full?'\n\n':'')+(requestIsProjectBuild?(streamCancelled?`⏹ ${streamError}`:streamPaused?`⏸ ${streamError}`:`⚠️ Project build failed: ${streamError}`):`⚠️ Request failed: ${streamError}`);
     if(!full)full='The server returned an empty response. Please try again.';
     mountResponse();
@@ -3740,6 +3764,43 @@ function projectSummaryLines(p){
   if(n)lines.push(['Not yet verified',n+(n===1?' acceptance criterion':' acceptance criteria')+' still need a real run.']);
   lines.push(['Next','Open the source, run the interactive preview, or ask for changes below.']);
   return lines;
+}
+/* Live "Working…" steps in a build reply. A step appears only when the server
+   sends the phase event for it, and a result is shown only from the event that
+   carries it. The reducer is pure so it can be tested without a browser. */
+const STEP_LABELS={Planning:'Planning the build',AcceptanceCriteria:'Listing what must be true when it is done',Building:'Writing the source files',Packaging:'Packaging the project',Execution:'Running checks in a sandbox',Validation:'Validating the result',Review:"Reviewing (the model's own report)"};
+function stepsReduce(steps,p,now){
+  const out=steps.map(x=>({...x}));
+  const closeOpen=(state,detail)=>{const o=out.find(x=>x.state==='run');if(o){o.state=state;o.t1=now;if(detail)o.detail=detail}};
+  if(p&&STEP_LABELS[p.phase]){
+    let cur=out.find(x=>x.key===p.phase);
+    if(!cur){closeOpen('done');cur={key:p.phase,label:STEP_LABELS[p.phase],state:'run',detail:'',t0:now,t1:0};out.push(cur)}
+    if(p.phase==='AcceptanceCriteria'&&Array.isArray(p.criteria))cur.detail=p.criteria.length+' listed (planned, not yet verified)';
+    if(p.phase==='Packaging'&&Array.isArray(p.project_files))cur.detail=p.project_files.length+' files';
+    if(p.phase==='Execution'&&p.checks){const st=String(p.checks.status||'');cur.state=st==='passed'?'done':'fail';cur.t1=now;cur.detail=st==='passed'?'Checks passed':st==='blocked'?'Checks could not run':'Checks failed'}
+  }
+  if(p&&(p.phase==='Complete'||p.done))closeOpen('done');
+  if(p&&p.cancelled)closeOpen('stop','Cancelled');
+  else if(p&&p.paused)closeOpen('stop','Paused');
+  else if(p&&p.error)closeOpen('fail',String(p.error).slice(0,120));
+  return out;
+}
+function stepsFinished(p){return !!(p&&(p.phase==='Complete'||p.done||p.cancelled||p.paused||p.error))}
+function paintWorkSteps(el,steps,finished,startedAt,now){
+  el.replaceChildren();
+  const sum=mk('summary','ws-sum');
+  const secs=Math.max(1,Math.round((now-startedAt)/1000));
+  const bad=steps.some(x=>x.state==='fail'||x.state==='stop');
+  sum.append(mk('span','ws-spin'+(finished?' off':'')));
+  sum.append(mk('span',null,finished?(bad?'Stopped':'Finished')+' · '+steps.length+(steps.length===1?' step':' steps')+' · '+secs+'s':'Working… '+steps.length+(steps.length===1?' step':' steps')));
+  el.append(sum);
+  for(const x of steps){
+    const row=mk('div','ws-step');row.dataset.state=x.state;
+    row.append(mk('span','ws-mark',x.state==='done'?'✓':x.state==='fail'?'✕':x.state==='stop'?'■':''));
+    const t=mk('span','ws-text');t.append(mk('span','ws-label',x.label));
+    if(x.detail)t.append(mk('span','ws-detail',x.detail));
+    row.append(t);el.append(row);
+  }
 }
 function openArtifact(data){
   if(!data)return;
