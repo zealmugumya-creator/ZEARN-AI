@@ -988,3 +988,27 @@ test('a finished project summary only states what the build result actually prov
   assert.match(passed.Checked, /passed/);
   assert.ok(!('Not yet verified' in passed), 'no unverified line when there are no criteria');
 });
+
+test('live work steps are driven only by the phase events the server sends', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const start = script.indexOf('const STEP_LABELS=');
+  const end = script.indexOf('function paintWorkSteps');
+  assert.ok(start > 0 && end > start, 'the step reducer is readable in isolation');
+  const { stepsReduce, stepsFinished } = new Function(script.slice(start, end) + '\nreturn { stepsReduce, stepsFinished };')();
+  let s = [];
+  s = stepsReduce(s, { phase: 'Planning' }, 1);
+  assert.deepEqual(s.map((x) => x.state), ['run']);
+  s = stepsReduce(s, { phase: 'Building' }, 2);
+  assert.deepEqual(s.map((x) => x.state), ['done', 'run'], 'a new phase closes the previous one');
+  s = stepsReduce(s, { phase: 'Execution', checks: { status: 'failed' } }, 3);
+  assert.equal(s[2].state, 'fail');
+  assert.equal(s[2].detail, 'Checks failed', 'a failed sandbox run is never shown as passed');
+  s = stepsReduce(s, { phase: 'Complete' }, 4);
+  assert.ok(!s.some((x) => x.state === 'run'), 'nothing is left spinning after Complete');
+  assert.equal(stepsReduce([], { phase: 'Run', run_id: 'r1' }, 1).length, 0, 'unknown phases create no step');
+  const stopped = stepsReduce(stepsReduce([], { phase: 'Building' }, 1), { cancelled: true, error: 'x' }, 2);
+  assert.equal(stopped[0].state, 'stop');
+  assert.ok(stepsFinished({ done: true }) && !stepsFinished({ phase: 'Building' }));
+});
