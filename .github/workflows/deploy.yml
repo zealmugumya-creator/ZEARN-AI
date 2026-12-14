@@ -202,19 +202,23 @@ jobs:
           if [ -z "$BACKEND_URL" ]; then
             BACKEND_URL="https://zearn-backend.onrender.com"
           fi
-          curl -f "${BACKEND_URL}/health" || echo "⚠️ Health check failed — verify deployment manually"
+          # Render redeploys itself from main and may take minutes (cold start),
+          # so retry for ~5 minutes. If it never answers, this job FAILS.
+          for i in $(seq 1 15); do
+            if curl -fsS --max-time 20 "${BACKEND_URL}/health"; then
+              echo ""; echo "✅ Backend healthy (attempt $i)"; exit 0
+            fi
+            echo "Attempt $i/15: not healthy yet, waiting 20s"; sleep 20
+          done
+          echo "❌ Backend never answered /health at ${BACKEND_URL}"
+          exit 1
 
       - name: Deployment Summary
+        if: always()
         run: |
-          echo "## 🚀 ZEARN OS v5.0 Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "## Deploy result: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Branch:** main" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Time:** $(date -u)" >> $GITHUB_STEP_SUMMARY
           echo "- **Frontend:** https://zearn-frontend.pages.dev" >> $GITHUB_STEP_SUMMARY
           echo "- **API:** ${{ secrets.BACKEND_URL }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Phase 5 Routes Active" >> $GITHUB_STEP_SUMMARY
-          echo "- POST /api/incident — log security incident" >> $GITHUB_STEP_SUMMARY
-          echo "- GET  /api/business/shift-report — shift report" >> $GITHUB_STEP_SUMMARY
-          echo "- GET  /api/alerts/stream — SSE live alerts" >> $GITHUB_STEP_SUMMARY
-          echo "- GET  /api/staff/:name — staff profile + confrontation report" >> $GITHUB_STEP_SUMMARY
