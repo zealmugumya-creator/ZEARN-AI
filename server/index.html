@@ -1226,6 +1226,60 @@ button.ov-row:hover{background:var(--hover-hi)}
   .menu-btn{width:46px;height:46px;border:0;border-radius:50%;background:var(--surface2);color:var(--text)}
   .input-hint{display:none}
 }
+
+/* ── Sidebar like the Claude drawer ────────────────────────────────────────
+   New chat and Search first, then only what matters: Projects, Your library,
+   Pinned and Recents. Everything else is folded under "More"; the theme switch
+   and the other tools are in the account menu. On a phone the same pieces sit
+   in a bar at the bottom: settings, search, new chat. */
+.sb-logo{display:flex;align-items:center;gap:10px;cursor:pointer}
+.sb-orb{width:22px;height:22px;border-radius:50%;flex:0 0 auto;background:radial-gradient(circle at 35% 35%,#3ce3b0,#3bc9ff,#9b8cff);box-shadow:0 0 12px rgb(59 201 255/.45)}
+.sb-word{font-family:var(--serif);font-size:20px;font-weight:600;letter-spacing:.01em}
+.new-btn{border:0;background:transparent;color:var(--text);justify-content:flex-start;gap:10px;font-weight:500}
+.new-btn:hover{background:var(--hover)}
+.new-btn .sb-ico{display:flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent)}
+.new-btn .sb-ico svg{width:16px;height:16px}
+.sb-scroll .conv-list{flex:0 0 auto;min-height:0}
+.sb-scroll .sb-section{text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--text3)}
+.new-btn .sb-label{flex:0 1 auto;text-align:left}
+.sb-nav-btn[hidden]{display:none}
+.sb-more{margin:2px 0}
+.sb-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 12px;color:var(--text3);font-size:13px;border-radius:10px}
+.sb-more>summary::-webkit-details-marker{display:none}
+.sb-more>summary::after{content:"⌄";margin-left:auto;transition:transform .15s}
+.sb-more[open]>summary::after{transform:rotate(180deg)}
+.sb-more>summary:hover{background:var(--hover);color:var(--text2)}
+.sb-fold{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;background:transparent;cursor:pointer;text-align:left}
+.sb-fold .sb-chev{transition:transform .15s}
+.sb-fold[aria-expanded="false"] .sb-chev{transform:rotate(180deg)}
+.sb-ctx{padding:2px 8px 8px}
+.sb-ctx-back{display:flex;gap:6px;align-items:center;width:100%;padding:8px 10px;border:1px solid var(--border-hi);border-radius:10px;background:transparent;color:var(--text);font:500 13px var(--font);cursor:pointer;text-align:left}
+.sb-ctx-back:hover{background:var(--hover)}
+.conv-item{font-size:14px}
+.conv-item.active{background:var(--surface2)}
+.conv-more-btn{display:block;width:100%;padding:8px 12px;border:0;background:transparent;color:var(--text3);font:400 13px var(--font);text-align:left;cursor:pointer;border-radius:10px}
+.conv-more-btn:hover{background:var(--hover);color:var(--text2)}
+.conv-more-btn[hidden],#pinned-list[hidden]{display:none}
+.tb-more-item#theme-btn{width:100%}
+.sb-foot{padding:6px 10px}
+#app[data-nav="collapsed"] .sb-word,#app[data-nav="collapsed"] .sb-more>summary span,#app[data-nav="collapsed"] .sb-scroll{display:none}
+@media(max-width:700px){
+  #sidebar{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto auto auto;align-content:stretch}
+  #sidebar .sb-top{grid-column:1/-1;grid-row:1}
+  #sidebar .sb-scroll{grid-column:1/-1;grid-row:2;min-height:0;overflow:auto}
+  #sidebar #sb-nav{grid-column:1/-1;grid-row:3}
+  #sidebar #sb-nav>.sb-nav-btn[data-view="projects"],#sidebar #sb-nav>.sb-nav-btn[data-view="artifacts"]{display:none}
+  #sidebar .sb-foot{display:contents}
+  #sidebar .sb-foot .sb-nav-btn{grid-column:1;grid-row:4;width:48px;height:48px;border-radius:50%;padding:0;justify-content:center;background:var(--surface2);margin:8px 0 8px 12px}
+  #sidebar .sb-foot .sb-nav-btn .sb-label{display:none}
+  #sidebar .sb-search{grid-column:2;grid-row:4;padding:8px 8px}
+  #sidebar .sb-search input{height:48px;border-radius:24px;background:var(--surface2);border:0;padding:0 18px;font-size:16px}
+  #sidebar .new-btn{grid-column:3;grid-row:4;width:48px;height:48px;border-radius:50%;padding:0;margin:8px 12px 8px 0;justify-content:center;background:var(--text);color:var(--bg)}
+  #sidebar .new-btn .sb-ico{background:transparent;color:var(--bg);width:auto;height:auto}
+  #sidebar .new-btn .sb-label{display:none}
+  #sidebar .sb-user{grid-column:1/-1;grid-row:5}
+  .sb-word{font-size:24px}
+}
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -1303,42 +1357,48 @@ button.ov-row:hover{background:var(--hover-hi)}
        Every destination button routes to a view that has a screen builder. -->
   <div id="sidebar" role="navigation" aria-label="Primary">
     <div class="sb-top">
-      <div class="sb-logo">⚡ ZEARN</div>
+      <div class="sb-logo" role="link" tabindex="0" title="Home" onclick="go('home')" onkeydown="if(event.key==='Enter')go('home')"><span class="sb-orb" aria-hidden="true"></span><span class="sb-word">ZEARN</span></div>
       <button class="sb-icon" id="nav-collapse" type="button" onclick="toggleNav()" aria-expanded="true" aria-controls="sidebar" aria-label="Collapse navigation" title="Collapse navigation">«</button>
       <button class="sb-icon sb-close" type="button" onclick="closeSidebar()" aria-label="Close navigation">✕</button>
     </div>
-    <button class="new-btn" id="sb-new" type="button" onclick="newChat()" title="New conversation"><span class="sb-ico" aria-hidden="true">＋</span><span class="sb-label">New conversation</span></button>
+    <button class="new-btn" id="sb-new" type="button" onclick="newChat()" title="New chat"><span class="sb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H7.5A2.5 2.5 0 0 0 5 7.5v9A2.5 2.5 0 0 0 7.5 19h9a2.5 2.5 0 0 0 2.5-2.5V12"/><path d="m17.5 4.5 2 2L11 15l-3 .8.8-3z"/></svg></span><span class="sb-label">New chat</span></button>
     <div class="sb-search">
-      <input id="conv-search" type="search" placeholder="Search conversations" aria-label="Search conversations" oninput="filterConvs(this.value)"/>
+      <input id="conv-search" type="search" placeholder="Search" aria-label="Search conversations" oninput="filterConvs(this.value)"/>
     </div>
     <nav class="sb-nav" id="sb-nav" aria-label="ZEARN sections">
-      <button type="button" class="sb-nav-btn" data-view="home" onclick="go('home')" aria-label="Home" title="Home"><svg><use href="#i-home"/></svg><span class="sb-label">Home</span></button>
-      <button type="button" class="sb-nav-btn" data-view="workspace" onclick="go('workspace')" aria-label="Workspace" title="Workspace — code, files and preview" aria-current="page"><svg><use href="#i-workspace"/></svg><span class="sb-label">Workspace</span></button>
+      <button type="button" class="sb-nav-btn" data-view="home" onclick="go('home')" aria-label="Home" title="Home" hidden><svg><use href="#i-home"/></svg><span class="sb-label">Home</span></button>
+      <button type="button" class="sb-nav-btn" data-view="workspace" onclick="go('workspace')" aria-label="Chats" title="Chats" aria-current="page" hidden><svg><use href="#i-workspace"/></svg><span class="sb-label">Chats</span></button>
       <button type="button" class="sb-nav-btn" data-view="projects" onclick="go('projects')" aria-label="Projects" title="Projects"><svg><use href="#i-projects"/></svg><span class="sb-label">Projects</span></button>
-      <button type="button" class="sb-nav-btn" data-view="artifacts" onclick="go('artifacts')" aria-label="Artifacts" title="Artifacts — saved builds you can download"><svg><use href="#i-files"/></svg><span class="sb-label">Artifacts</span></button>
+      <button type="button" class="sb-nav-btn" data-view="artifacts" onclick="go('artifacts')" aria-label="Your library" title="Your library — saved builds and files"><svg><use href="#i-files"/></svg><span class="sb-label">Your library</span></button>
+      <details class="sb-more" id="sb-more"><summary><span>More</span></summary>
       <button type="button" class="sb-nav-btn" data-view="agents" onclick="go('agents')" aria-label="Agents" title="Agents"><svg><use href="#i-agents"/></svg><span class="sb-label">Agents</span></button>
       <button type="button" class="sb-nav-btn" data-view="knowledge" onclick="go('knowledge')" aria-label="Knowledge" title="Knowledge"><svg><use href="#i-knowledge"/></svg><span class="sb-label">Knowledge</span></button>
       <button type="button" class="sb-nav-btn" data-view="models" onclick="go('models')" aria-label="Models" title="Models"><svg><use href="#i-models"/></svg><span class="sb-label">Models</span></button>
-      <button type="button" class="sb-nav-btn" data-view="tools" onclick="go('tools')" aria-label="Tools and Integrations" title="Tools &amp; Integrations — MCP servers"><svg><use href="#i-tools"/></svg><span class="sb-label">Tools &amp; Integrations</span></button>
+      <button type="button" class="sb-nav-btn" data-view="tools" onclick="go('tools')" aria-label="Plugins" title="Plugins and integrations"><svg><use href="#i-tools"/></svg><span class="sb-label">Plugins</span></button>
+      </details>
     </nav>
     <div class="sb-scroll">
-      <div class="sb-section sb-group-head">Projects <button class="sb-add" type="button" onclick="createProject()" aria-label="New project" title="New project">＋</button></div>
-      <button class="project-item" id="all-projects" type="button" onclick="showAllProjects()">All conversations</button>
-      <div class="project-list" id="project-list"></div>
+      <div class="sb-ctx" id="sb-ctx" hidden>
+        <button class="sb-ctx-back" id="all-projects" type="button" onclick="showAllProjects()" aria-label="Leave this project and show all chats"><span aria-hidden="true">‹</span> <span id="sb-ctx-name">Project</span></button>
+      </div>
+      <div class="project-list" id="project-list" hidden></div>
       <div id="project-task-section" hidden>
         <div class="sb-section sb-group-head">Tasks <button class="sb-add" type="button" onclick="createProjectTask()" aria-label="New task" title="New task">＋</button></div>
         <div class="project-list" id="project-task-list"></div>
       </div>
       <div id="project-artifact-section" hidden>
-        <div class="sb-section">Project Artifacts</div>
+        <div class="sb-section">Project files</div>
         <div class="project-list" id="project-artifact-list"></div>
       </div>
-      <div class="sb-section sb-group-head">Chats and tasks <button class="sb-add" id="archive-filter" type="button" onclick="toggleArchived()" aria-pressed="false" aria-label="Show archived conversations" title="Show archived conversations">🗄</button></div>
+      <div id="pinned-section" hidden>
+        <button class="sb-section sb-fold" id="pinned-fold" type="button" aria-expanded="true" aria-controls="pinned-list" onclick="togglePinnedFold()">Pinned <span class="sb-chev" aria-hidden="true">⌃</span></button>
+        <div class="conv-list" id="pinned-list"></div>
+      </div>
+      <div class="sb-section sb-group-head">Recents <button class="sb-add" id="archive-filter" type="button" onclick="toggleArchived()" aria-pressed="false" aria-label="Show archived conversations" title="Show archived conversations">🗄</button></div>
       <div class="conv-list" id="conv-list"></div>
+      <button class="conv-more-btn" id="conv-showmore" type="button" onclick="toggleShowMore()" hidden>Show more</button>
     </div>
     <div class="sb-foot">
-      <div class="sb-section">Customize</div>
-      <button class="sb-theme" id="theme-btn" type="button" onclick="toggleTheme()" aria-label="Switch to the light theme">◐ Light theme</button>
       <button type="button" class="sb-nav-btn" data-view="settings" onclick="go('settings')" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg><span class="sb-label">Settings</span></button>
     </div>
     <div class="sb-user" id="sb-user">
@@ -1346,6 +1406,7 @@ button.ov-row:hover{background:var(--hover-hi)}
       <button type="button" class="sb-logout" onclick="logout()">Sign out</button>
 
       <div id="tb-more-menu" role="group" aria-label="More tools and integrations" hidden>
+        <button class="tb-more-item" id="theme-btn" type="button" role="menuitem" onclick="closeMoreMenu();toggleTheme()" aria-label="Switch to the light theme">◐ Light theme</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/ultron.html','Command HUD (Ultron)')"><span class="g" aria-hidden="true">🛰</span>Command HUD (Ultron)</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openNativeCompanion()"><span class="g" aria-hidden="true">🔵</span>Floating companion</button>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/devices.html','Devices')"><span class="g" aria-hidden="true">💻</span>Devices (PC companion)</button>
@@ -1917,7 +1978,7 @@ function bindSidebarKeys(){
   const nav=document.getElementById('sb-nav');
   if(nav)nav.addEventListener('keydown',ev=>{
     if(!['ArrowDown','ArrowUp','Home','End'].includes(ev.key))return;
-    const buttons=[...nav.querySelectorAll('.sb-nav-btn')];
+    const buttons=[...nav.querySelectorAll('.sb-nav-btn')].filter(b=>!b.hidden&&b.offsetParent!==null);
     const at=buttons.indexOf(document.activeElement);
     if(at===-1||!buttons.length)return;
     ev.preventDefault();
@@ -2016,7 +2077,8 @@ async function loadProjects(){
 function renderProjects(){
   const el=document.getElementById('project-list');if(!el)return;
   el.innerHTML=projects.map(p=>`<div class="project-item${p.id===activeProjectId?' active':''}" title="${escH(p.name)}" onclick="openProject('${escH(String(p.id))}')">${escH(p.name)}</div>`).join('');
-  document.getElementById('all-projects')?.classList.toggle('active',!activeProjectId);
+  const ctx=document.getElementById('sb-ctx');if(ctx)ctx.hidden=!activeProjectId;
+  const ctxName=document.getElementById('sb-ctx-name');if(ctxName)ctxName.textContent=activeProjectName||'Project';
   const taskSection=document.getElementById('project-task-section');if(taskSection)taskSection.hidden=!activeProjectId;
   // The artifact strip belongs to a project. With no project open it would be a
   // permanent panel duplicating the Artifacts destination, so it stays hidden.
@@ -2036,7 +2098,7 @@ function openProject(id){
   if(activePane==='progress')renderRunHistory();
   if(buildMode)document.getElementById('inp').placeholder=`Describe the next change to ${activeProjectName}…`;
 }
-function showAllProjects(){activeProjectId=null;activeProjectName='';renderProjects();newChat();loadConvs();loadProjectArtifacts();renderRunHistory()}
+function showAllProjects(){activeProjectId=null;activeProjectName='';convShowAll=false;renderProjects();newChat();loadConvs();loadProjectArtifacts();renderRunHistory()}
 const TASK_STATUS_LABEL={todo:'To do',in_progress:'In progress',blocked:'Blocked',done:'Done'};
 async function loadProjectTasks(){
   if(!activeProjectId)return;
@@ -2088,53 +2150,77 @@ function closeConvMenu(){
   document.querySelectorAll('.conv-more[aria-expanded="true"],#wp-copy-caret[aria-expanded="true"]')
     .forEach(b=>b.setAttribute('aria-expanded','false'));
 }
+let convShowAll=false;
+function pinnedOpen(){try{return localStorage.getItem('z_pins_open')!=='0'}catch{return true}}
+function togglePinnedFold(){try{localStorage.setItem('z_pins_open',pinnedOpen()?'0':'1')}catch{}renderConvs()}
+function toggleShowMore(){convShowAll=!convShowAll;renderConvs()}
+const RECENTS_FIRST=8;
+function convRow(c,pins){
+  const title=String(c.title||'Untitled');
+  const pinned=pins.includes(String(c.id));
+  const row=mk('div','conv-row');
+  const open=mk('button','conv-item'+(c.id===convId?' active':''),title);
+  open.type='button';open.title=title;
+  open.onclick=()=>{openConv(c.id,title,c.project_id||'');closeSidebar()};
+  const more=mk('button','conv-more','⋯');
+  more.type='button';
+  more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
+  more.setAttribute('aria-label','Actions for '+title);
+  const menu=mk('div','conv-menu');menu.hidden=true;menu.setAttribute('role','menu');
+  const item=(label,action,danger)=>{
+    const b=mk('button',danger?'danger':null,label);
+    b.type='button';b.setAttribute('role','menuitem');
+    b.onclick=()=>{closeConvMenu();action()};
+    menu.append(b);
+  };
+  item(pinned?'Unpin':'Pin',()=>togglePin(c.id));
+  item('Rename',()=>renameConversation(c.id,title));
+  item(c.archived?'Restore':'Archive',()=>archiveConversation(c.id,!c.archived));
+  item('Delete',()=>deleteConversation(c.id,title),true);
+  more.onclick=ev=>{
+    ev.stopPropagation();
+    const opening=menu.hidden;
+    closeConvMenu();
+    if(opening){
+      menu.hidden=false;more.setAttribute('aria-expanded','true');
+      const first=menu.querySelector('button');if(first)first.focus();
+    }
+  };
+  row.append(open,more,menu);
+  return row;
+}
 function renderConvs(){
   const el=document.getElementById('conv-list');if(!el)return;
   closeConvMenu();
   const pins=pinnedIds();
-  const visible=(activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs)
-    .filter(c=>!convFilter||String(c.title||'').toLowerCase().includes(convFilter))
-    .sort((a,b)=>(pins.includes(String(b.id))?1:0)-(pins.includes(String(a.id))?1:0));
+  const matching=(activeProjectId?convs.filter(c=>c.project_id===activeProjectId):convs)
+    .filter(c=>!convFilter||String(c.title||'').toLowerCase().includes(convFilter));
+  const pinned=matching.filter(c=>pins.includes(String(c.id)));
+  const recents=matching.filter(c=>!pins.includes(String(c.id)));
   paintTopbar();
+  // Pinned: only when something is pinned, and it can be folded away.
+  const pinSection=document.getElementById('pinned-section'),pinList=document.getElementById('pinned-list'),fold=document.getElementById('pinned-fold');
+  if(pinSection&&pinList){
+    pinSection.hidden=!pinned.length;
+    const open=pinnedOpen();
+    if(fold)fold.setAttribute('aria-expanded',String(open));
+    pinList.hidden=!open;
+    pinList.replaceChildren(...pinned.map(c=>convRow(c,pins)));
+  }
   el.replaceChildren();
   if(convNotice)el.append(mk('div','conv-empty warn',convNotice));
-  if(!visible.length){
-    el.append(mk('div','conv-empty',convFilter?'No conversation matches "'+convFilter+'".'
+  const moreBtn=document.getElementById('conv-showmore');
+  if(!recents.length){
+    if(moreBtn)moreBtn.hidden=true;
+    if(!pinned.length)el.append(mk('div','conv-empty',convFilter?'No conversation matches "'+convFilter+'".'
       :showArchived?'No archived conversations.':'No conversations yet. Start one above.'));
     return;
   }
-  for(const c of visible.slice(0,50)){
-    const title=String(c.title||'Untitled');
-    const row=mk('div','conv-row');
-    const open=mk('button','conv-item'+(c.id===convId?' active':'')+(pins.includes(String(c.id))?' pinned':''),(pins.includes(String(c.id))?'📌 ':'')+title);
-    open.type='button';open.title=title;
-    open.onclick=()=>openConv(c.id,title,c.project_id||'');
-    const more=mk('button','conv-more','⋯');
-    more.type='button';
-    more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
-    more.setAttribute('aria-label','Actions for '+title);
-    const menu=mk('div','conv-menu');menu.hidden=true;menu.setAttribute('role','menu');
-    const item=(label,action,danger)=>{
-      const b=mk('button',danger?'danger':null,label);
-      b.type='button';b.setAttribute('role','menuitem');
-      b.onclick=()=>{closeConvMenu();action()};
-      menu.append(b);
-    };
-    item(pins.includes(String(c.id))?'Unpin':'Pin',()=>togglePin(c.id));
-    item('Rename',()=>renameConversation(c.id,title));
-    item(c.archived?'Restore':'Archive',()=>archiveConversation(c.id,!c.archived));
-    item('Delete',()=>deleteConversation(c.id,title),true);
-    more.onclick=ev=>{
-      ev.stopPropagation();
-      const opening=menu.hidden;
-      closeConvMenu();
-      if(opening){
-        menu.hidden=false;more.setAttribute('aria-expanded','true');
-        const first=menu.querySelector('button');if(first)first.focus();
-      }
-    };
-    row.append(open,more,menu);
-    el.append(row);
+  const shown=convShowAll||convFilter?recents.slice(0,50):recents.slice(0,RECENTS_FIRST);
+  for(const c of shown)el.append(convRow(c,pins));
+  if(moreBtn){
+    moreBtn.hidden=!!convFilter||recents.length<=RECENTS_FIRST;
+    moreBtn.textContent=convShowAll?'Show less':'Show more';
   }
 }
 async function openConv(id,title,projectId=null){

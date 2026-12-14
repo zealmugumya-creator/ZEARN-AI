@@ -287,8 +287,8 @@ test('the workspace shell routes to real screens and never renders a status the 
     ['home', 'workspace', 'projects', 'artifacts', 'agents', 'knowledge', 'models', 'tools', 'settings'],
     'the sidebar holds the nine destinations the brief names, in order, and nothing that routes nowhere');
   assert.deepEqual(navButtons.map(([, , , label]) => label),
-    ['Home', 'Workspace', 'Projects', 'Artifacts', 'Agents', 'Knowledge', 'Models',
-      'Tools and Integrations', 'Settings'],
+    ['Home', 'Chats', 'Projects', 'Your library', 'Agents', 'Knowledge', 'Models',
+      'Plugins', 'Settings'],
     'each destination is announced by a plain-language name');
   for (const [, attribute, handler, label] of navButtons) {
     assert.equal(attribute, handler, `the ${label} button's data-view and its go() target agree`);
@@ -333,7 +333,7 @@ test('the workspace shell routes to real screens and never renders a status the 
 
   // Search and the three conversation actions have to reach the server. A menu
   // that only looks like a menu is the thing this test exists to catch.
-  assert.match(html, /id="conv-search" type="search" placeholder="Search conversations" aria-label="Search conversations" oninput="filterConvs\(this\.value\)"/,
+  assert.match(html, /id="conv-search" type="search" placeholder="Search" aria-label="Search conversations" oninput="filterConvs\(this\.value\)"/,
     'the sidebar search filters the conversation list as it is typed');
   assert.match(script, /\.filter\(c=>!convFilter\|\|String\(c\.title\|\|''\)\.toLowerCase\(\)\.includes\(convFilter\)\)/,
     'the filter compares titles, not markup');
@@ -478,7 +478,7 @@ test('Home is the conversation and the diagnostics it lost are still reachable',
   const menu = menuMatch[0];
   const names = new Set([...script.matchAll(/(?:function |async function )([A-Za-z0-9_]+)/g)].map((m) => m[1]));
   const called = [...menu.matchAll(/onclick="closeMoreMenu\(\);([A-Za-z]+)\(/g)].map((m) => m[1]);
-  assert.equal(called.length, 8, 'every overflow item is listed (Ultron HUD with Vision inside it, Floating companion, Devices and the merged Control Center)');
+  assert.equal(called.length, 9, 'every overflow item is listed (the theme switch, Ultron HUD with Vision inside it, Floating companion, Devices and the merged Control Center)');
   for (const name of called) assert.ok(names.has(name), `overflow item calls ${name}, which the script does not define`);
   assert.doesNotMatch(html, /\.tb-actions \.tb-btn:not\(#talk-btn\):not\(#tb-more\)\{display:none\}/,
     'no mobile rule hides the Share, Progress and panel controls any more');
@@ -1083,4 +1083,19 @@ test('the phone layout follows the Claude app: round top buttons, four bottom ic
   assert.match(html, /\.input-row:not\(\.has-text\) \.send-btn\{display:none\}/, 'an empty composer offers voice, a typed one offers send');
   assert.match(script, /if\(!authToken\)\{\s*const guest=mk\('div','home-guest'\)/, 'a guest sees a Sign in prompt instead of "Login required"');
   assert.match(script, /async function homeRecents\(host\)\{\s*if\(!authToken\)return;/, 'a guest never triggers the failing chat request');
+});
+
+test('the sidebar is the Claude drawer: New chat, Search, Projects, Your library, Pinned, Recents and a folded More', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const sidebar = /<div id="sidebar"[\s\S]*?<div class="sb-user"/.exec(html)?.[0] ?? '';
+  assert.match(sidebar, /<span class="sb-label">New chat<\/span>/, 'the first action is New chat');
+  assert.match(sidebar, /<details class="sb-more" id="sb-more"><summary><span>More<\/span><\/summary>[\s\S]*?data-view="agents"[\s\S]*?data-view="tools"[\s\S]*?<\/details>/, 'Agents, Knowledge, Models and Plugins sit under More');
+  assert.match(sidebar, /id="pinned-section"[\s\S]*?Pinned[\s\S]*?id="pinned-list"/, 'there is a Pinned group');
+  assert.match(sidebar, />Recents </, 'the history is called Recents');
+  assert.doesNotMatch(sidebar, /Customize|Chats and tasks|All conversations/, 'the old section names are gone');
+  assert.doesNotMatch(sidebar, /id="theme-btn"/, 'the theme switch lives in the account menu, not the sidebar');
+  assert.match(script, /const RECENTS_FIRST=8;/, 'Recents shows eight chats and a Show more button');
+  assert.match(script, /pinList\.replaceChildren\(\.\.\.pinned\.map\(c=>convRow\(c,pins\)\)\)/, 'pinned chats are listed in their own group');
 });
