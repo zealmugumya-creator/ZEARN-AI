@@ -4,6 +4,8 @@ Owner: Mugumya Zeal. This file merges the Stage 1 prompt, the Stage 2 prompt and
 Directive. If another document disagrees, this one wins. Status lines are evidence-based: a feature is
 "done" only when it passed automated tests AND Zeal tested it on his real Windows PC.
 
+> Order of work across the whole product (engine reliability first, then this companion plan): see [`ZEARN_STAGES.md`](ZEARN_STAGES.md).
+
 ## Vision
 ZEARN becomes one persistent desktop intelligence: it can **see and act** (desktop, browser, files, terminal),
 **think and solve** (existing brain, memory and agents), and **show and simulate** (interactive 3D holographic
