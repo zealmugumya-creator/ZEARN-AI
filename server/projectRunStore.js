@@ -190,3 +190,37 @@ export async function queueProjectRun({ query, ownerKey, projectId, runId, actio
     },
   });
 }
+
+/* ── Draft implementation, saved so Resume skips the expensive code step ──
+   Kept in its own column (draft_code) because a generated project is larger
+   than the specification/checkpoint limits. Both helpers are best-effort: if the
+   column has not been migrated yet they return null/false and the build simply
+   behaves as before (it repeats the code step on resume). */
+const MAX_DRAFT_CHARS = 1_500_000;
+
+export async function saveRunDraft({ query, ownerKey, projectId, runId, draft }) {
+  if (typeof draft !== 'string' || !draft.trim() || draft.length > MAX_DRAFT_CHARS) return false;
+  try {
+    const result = await query(
+      `UPDATE zearn_project_runs SET draft_code=$4
+       WHERE id=$1 AND owner_key=$2 AND project_id=$3`,
+      [runId, ownerKey, projectId, draft]
+    );
+    return result.rowCount > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadRunDraft({ query, ownerKey, projectId, runId }) {
+  try {
+    const result = await query(
+      `SELECT draft_code FROM zearn_project_runs WHERE id=$1 AND owner_key=$2 AND project_id=$3`,
+      [runId, ownerKey, projectId]
+    );
+    const draft = result.rows[0]?.draft_code;
+    return typeof draft === 'string' && draft.trim() ? draft : null;
+  } catch {
+    return null;
+  }
+}
