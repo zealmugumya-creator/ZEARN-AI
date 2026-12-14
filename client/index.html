@@ -1280,6 +1280,11 @@ button.ov-row:hover{background:var(--hover-hi)}
   #sidebar .sb-user{grid-column:1/-1;grid-row:5}
   .sb-word{font-size:24px}
 }
+
+.mk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:2px 0 4px}
+.mk-tile{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.mk-tile:hover,.mk-tile:focus-visible{background:rgba(255,255,255,.06);outline:none}
+.mk-ico{font-size:16px}.mk-lbl{font-size:13px}
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -4421,7 +4426,7 @@ function renderEvidence(){
    server evidence events, builds opened in the panel, files the user attached.
    Nothing is invented; an empty section says so. */
 const sessionUploads=new Set();
-const OV_OPEN={progress:true,outputs:true,used:true};
+const OV_OPEN={progress:true,outputs:true,make:true,used:true};
 function fileExt(path){const m=/\.([A-Za-z0-9]+)$/.exec(String(path||''));return m?m[1].toLowerCase():''}
 function extBadge(path){const e=fileExt(path);return e?e.toUpperCase():'FILE'}
 function ovSection(key,title,count){
@@ -4443,6 +4448,19 @@ function ovRow(icon,name,badge,onclick,title){
   if(badge)row.append(mk('span','ov-badge',badge));
   return row;
 }
+const MAKE_STARTERS=[
+  ['Docs','📄','Write a document: '],
+  ['Design','🎨','Design a page or poster: '],
+  ['Slides','🖼','Make a slide deck about: '],
+  ['Sheets','▦','Build a spreadsheet for: ']
+];
+function startMake(text){
+  selectPane('ask');
+  const inp=document.getElementById('inp');if(!inp)return;
+  inp.value=text;inp.focus();
+  try{inp.setSelectionRange(text.length,text.length)}catch{}
+  if(typeof autoResize==='function')autoResize();
+}
 function renderOverview(){
   const host=document.getElementById('cl-overview');if(!host)return;
   host.replaceChildren();
@@ -4462,7 +4480,7 @@ function renderOverview(){
   // Outputs: builds opened in this window, newest first, with their files.
   const builds=recentBuilds.slice(0,6);
   const outs=ovSection('outputs','Outputs',builds.length||null);
-  if(!builds.length)outs.body.append(mk('div','ov-empty','Nothing built yet. Files and projects ZEARN makes appear here.'));
+  if(!builds.length)outs.body.append(mk('div','ov-empty','Open a file, artifact, or page to see it here. Things ZEARN makes appear in this list.'));
   for(const b of builds){
     const main=b.files.find(f=>String(f.path)===String(b.entryPath))||b.files[0];
     outs.body.append(ovRow(b.files.length>1?'📦':'📄',b.title||'Build',b.files.length>1?b.files.length+' files':extBadge(main&&main.path),
@@ -4474,6 +4492,19 @@ function renderOverview(){
     }
   }
   host.append(outs.sec);
+
+  // Make something new: starters that fill the composer; nothing is sent or built until the person sends it.
+  const mk2=ovSection('make','Make something new');
+  const grid=mk('div','mk-grid');
+  for(const [label,icon,starter] of MAKE_STARTERS){
+    const b=mk('button','mk-tile');b.type='button';
+    b.append(mk('span','mk-ico',icon),mk('span','mk-lbl',label));
+    b.title='Start a '+label.toLowerCase()+' request in the chat';
+    b.onclick=()=>startMake(starter);
+    grid.append(b);
+  }
+  mk2.body.append(grid);
+  host.append(mk2.sec);
 
   // Used in this session: only what the window can prove.
   const sources=[...new Set(evidence.map(e=>String(e.source||'').trim()).filter(Boolean))];
@@ -4784,7 +4815,7 @@ async function renderPreviewPane(){
   if(panelMode==='code'){renderBuildCode(host);return}
   if(!activePreview){
     if(buildItem)renderBuildPreview(host);
-    else host.append(mk('div','notice','No running preview. Start a project build, or run an interactive preview from a saved project card — ZEARN only shows a frame once the preview service returns a live session.'));
+    else host.append(mk('div','notice','Open a file, artifact, or page to see it here. ZEARN only shows a frame once the preview service returns a live session.'));
     if(activeProjectId){
       const b=mk('button','mini-btn','Run interactive preview from saved source');b.type='button';
       b.onclick=async()=>{
