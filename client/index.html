@@ -3141,7 +3141,25 @@ function loadVoices(){
   }
   if(speechSynthesis.getVoices().length)pop();speechSynthesis.addEventListener('voiceschanged',pop);
 }
+// Cloud voice (server decides if it is enabled). Any failure falls back to the browser voice.
+let zvAudio=null,zvCloudOff=false;
+function zvStop(){try{if(zvAudio){zvAudio.pause();zvAudio=null}}catch{}}
+async function zearnCloudSpeak(text){
+  if(zvCloudOff||!authToken)return false;
+  try{
+    let voice='';try{voice=localStorage.getItem('z_voice')||''}catch{}
+    const r=await fetch(API+'/api/voice/speak',{method:'POST',headers:H(),body:JSON.stringify({text:String(text||''),voice:voice||undefined,style:'casual'}),signal:AbortSignal.timeout(35000)});
+    if(!r.ok){if(r.status===503||r.status===401)zvCloudOff=true;return false}
+    const url=URL.createObjectURL(await r.blob());
+    zvStop();const a=new Audio(url);zvAudio=a;a.onended=()=>URL.revokeObjectURL(url);
+    await a.play();return true;
+  }catch{return false}
+}
 function speakText(t){
+  zvStop();if('speechSynthesis' in window)speechSynthesis.cancel();
+  zearnCloudSpeak(t).then(played=>{if(!played)speakTextBrowser(t)});
+}
+function speakTextBrowser(t){
   if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){addMsg('assistant','Speech playback is not supported by this browser. Try Chrome or Edge and check that device audio is enabled.');return}
   speechSynthesis.cancel();
   const idx=document.getElementById('voice-sel')?.value||0;
