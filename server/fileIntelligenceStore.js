@@ -238,3 +238,8 @@ export async function deleteOwnedFile({ query, ownerKey, fileId }) {
   return result.rowCount > 0;
 }
 
+
+/** Postgres undefined_table / undefined_column: the file-intelligence migration is not applied yet. */
+export function isMissingFileSchemaError(error) {
+  return error?.code === '42P01' || error?.code === '42703';
+}

@@ -33,7 +33,7 @@ import { fetchPublicHttpsUrl } from './urlSafety.js';
 import { isTextWithinByteLimit, readBoundedBody } from './uploadSafety.js';
 import { parseMultipartFile, parseMultipartFiles } from './multipartUpload.js';
 import { processFileIntelligence } from './fileIntelligenceService.js';
-import { associateFile, deleteOwnedFile, getFileInContext, persistFileBatch } from './fileIntelligenceStore.js';
+import { associateFile, deleteOwnedFile, getFileInContext, isMissingFileSchemaError, persistFileBatch } from './fileIntelligenceStore.js';
 import {
   cleanupProjectPreviews, createProjectPreview, getProjectPreview,
   getProjectPreviewFile, removeProjectPreview,
@@ -104,9 +104,20 @@ export function registerPatchRoutes(app, pool, callAI, resolveIdentity, requireA
           storageStatus = stored.persisted ? 'stored' : 'ephemeral';
         } catch (storeError) {
           console.error('[FileIntelligence] storage failed:', storeError.code || 'database_error');
-          const error = new Error('File storage is temporarily unavailable; the upload was not accepted.');
-          error.statusCode = storeError.statusCode || 503;
-          throw error;
+          // 42P01/42703: the file tables or columns are not in this database yet (migration
+          // not applied). The text was already extracted, so use the files for this message
+          // only instead of rejecting the upload. Every other failure still rejects.
+          if (isMissingFileSchemaError(storeError)) {
+            storageStatus = 'ephemeral';
+            processed.forEach(file => { file.fileId = null; file.reused = false; });
+            processed.forEach(file => {
+              file.warnings = [...(file.warnings || []), 'Saving files to your account is not set up on the server yet, so this file is used for this message only.'];
+            });
+          } else {
+            const error = new Error('File storage is temporarily unavailable; the upload was not accepted.');
+            error.statusCode = storeError.statusCode || 503;
+            throw error;
+          }
         }
       }
       if (legacySingleFile) {
