@@ -105,3 +105,12 @@ Rules specific to Stage 3:
 - Photorealistic rendering stays optional. Default is a light holographic body with adaptive level of detail and reduced idle rendering.
 - Each stage ships with automated tests where possible, a measured performance note (CPU/GPU/RAM on Zeal's PC), a demo, and docs. Nothing is "done" until Zeal has run it.
 - Order of work: finish C (observation) and the missing PC tests first, then H, then S3-A onward. S3-A cannot start before there is a 3D engine to build on.
+
+## Digital human — slice 1 (hologram renderer) — `client/hologram.html`
+Status: **built and automatically tested; not yet verified on Zeal's PC.**
+- Real-time Three.js (pinned 0.165.0, bundled, no CDN). Surface-sampled green/cyan particles, fresnel ghost shell, edge lines, scanlines, projection platform with moving ring segments and rising particles.
+- States: idle, listening, thinking, speaking, pointing, walking, sitting, blended smoothly; blinking; mouth driven by an audio level (`ZearnHologram.attachAudioElement(audio)` or `setMouthLevel`).
+- Customisation (validated data only): clothing, hair, colours, height, motion style, voice id.
+- Adaptive quality for the i5-1245U (low/medium/high steps on frame time).
+- `?transparent=1&bare=1` gives a see-through, control-free page for the floating companion; same-origin `postMessage({type:'zearn-hologram',state,level,profile})` drives it.
+- Limits: the body is a procedural placeholder (mannequin-like), not a realistic face. A realistic suited male needs a licensed rigged GLB with facial morph targets (next slice: GLB loader + viseme morphs). Not yet wired into the companion window or to the voice engine's live audio.
