@@ -54,6 +54,7 @@ import { completeChatTurn, claimChatTurn, failChatTurn, hashChatPayload, isValid
 import { isValidVisionConversationId, loadVisionConversation, saveVisionExchange } from './visionConversationStore.js';
 import { createProject, getProject, listProjects } from './projectStore.js';
 import { createTask, listProjectTasks, updateProjectTask } from './taskStore.js';
+import { createGeminiTtsProvider, createRequireVoiceSession, createVoiceService, registerVoiceRoutes } from './voiceEngine.js';
 import { createProjectRun, getProjectRun, listProjectRuns, updateProjectRun, recoverExpiredProjectRuns, loadRunDraft, saveRunDraft, redactProjectRunText } from './projectRunStore.js';
 import { monitorProjectRunCancellation } from './projectRunCancellation.js';
 import { registerProjectRunActionRoutes } from './projectRunRoutes.js';
@@ -2329,6 +2330,18 @@ const visionLimiter = makeLimiter({
   windowMs: 60 * 1000, max: 12,
   keyFn: req => String(req.userId || getClientIp(req)),
   message: 'Camera analysis is limited to 12 requests per minute. Please wait before scanning again.',
+});
+
+// ── Cloud voice (off unless ZEARN_CLOUD_VOICE=true; keys stay on the server) ──
+const voiceService = createVoiceService({ provider: createGeminiTtsProvider() });
+registerVoiceRoutes(app, {
+  service: voiceService,
+  requireSession: createRequireVoiceSession(validateSession, ADMIN_TOKEN, safeEqual),
+  limiter: makeLimiter({
+    windowMs: 60 * 1000, max: 20,
+    keyFn: req => String(req.userId || getClientIp(req)),
+    message: 'Voice is limited to 20 requests per minute. The browser voice is used instead.',
+  }),
 });
 
 app.post('/api/vision/analyze', requireVisionSession, visionLimiter, validateVisionPayload, async (req, res) => {

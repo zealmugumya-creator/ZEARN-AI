@@ -1108,3 +1108,12 @@ test('sent pictures are shown fitted in the chat and audio errors name their rea
   assert.match(html, /\.msg-wrap\.user \.msg-photo\{[^}]*max-width:min\(100%,320px\)[^}]*object-fit:contain/);
   assert.match(html, /Audio playback failed'\+\(ev&&ev\.error/);
 });
+
+test('Speak tries the cloud voice first and falls back to the browser voice', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.join(testDir, '../../client/index.html'), 'utf8');
+  assert.match(html, /async function zearnCloudSpeak\(text\)/);
+  assert.match(html, /fetch\(API\+'\/api\/voice\/speak'/);
+  assert.match(html, /zearnCloudSpeak\(t\)\.then\(played=>\{if\(!played\)speakTextBrowser\(t\)\}\)/);
+  assert.ok(!/GEMINI|x-goog-api-key/i.test(html), 'no provider keys or headers in the client');
+});
