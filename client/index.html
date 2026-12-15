@@ -1285,6 +1285,9 @@ button.ov-row:hover{background:var(--hover-hi)}
 .mk-tile{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .mk-tile:hover,.mk-tile:focus-visible{background:rgba(255,255,255,.06);outline:none}
 .mk-ico{font-size:16px}.mk-lbl{font-size:13px}
+
+.msg-wrap.user .msg-photo{display:block;margin-left:auto;max-width:min(100%,320px);max-height:300px;width:auto;height:auto;object-fit:contain;border-radius:14px;border:1px solid var(--border);background:var(--surface2);cursor:zoom-in}
+#img-preview img{max-width:100%;object-fit:contain}
 </style>
   <link rel="manifest" href="/manifest.json"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -2694,6 +2697,7 @@ async function sendText(text,retryState=null,displayText=text){
   if(!retryState)hideWelcome();
 
   // User bubble
+  if(imgData&&!retryState)addUserPhoto('data:'+(imgMime||'image/jpeg')+';base64,'+imgData);
   if(text&&!retryState)addMsg('user',displayText);
 
   // Show feedback immediately, including while a new conversation is being
@@ -3027,6 +3031,14 @@ async function sendText(text,retryState=null,displayText=text){
   document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
 }
 
+function addUserPhoto(src){
+  const chat=document.getElementById('chat');if(!chat)return null;
+  const w=mk('div','msg-wrap user');
+  const img=mk('img','msg-photo');img.src=src;img.alt='Attached picture';img.loading='lazy';
+  img.onclick=()=>{try{window.open(src,'_blank','noopener')}catch{}};
+  w.append(img);chat.appendChild(w);w.scrollIntoView({block:'end'});
+  return w;
+}
 function addMsg(role,content){
   const chat=document.getElementById('chat');
   const w=document.createElement('div');w.className='msg-wrap '+role;
@@ -3135,7 +3147,7 @@ function speakText(t){
   const idx=document.getElementById('voice-sel')?.value||0;
   const clean=String(t||'').replace(/[#*`_]/g,'').trim();
   const chunks=clean.match(/[\s\S]{1,220}(?:\s|$)/g)||[clean];
-  chunks.forEach((chunk,index)=>{const u=new SpeechSynthesisUtterance(chunk);if(voices[idx])u.voice=voices[idx];u.rate=.95;u.pitch=1.05;if(index===chunks.length-1)u.onerror=()=>addMsg('assistant','Audio playback failed. Check the browser audio output and try Speak again.');speechSynthesis.speak(u)});
+  chunks.forEach((chunk,index)=>{const u=new SpeechSynthesisUtterance(chunk);if(voices[idx])u.voice=voices[idx];u.rate=.95;u.pitch=1.05;if(index===chunks.length-1)u.onerror=ev=>addMsg('assistant','Audio playback failed'+(ev&&ev.error?' ('+ev.error+')':'')+'. Check the browser audio output and try Speak again.');speechSynthesis.speak(u)});
 }
 function toggleAutoSpeak(){
   autoSpeak=!autoSpeak;
