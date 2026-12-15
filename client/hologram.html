@@ -38,6 +38,16 @@ body.bare #bar,body.bare #hud{display:none}
   <label>Accent <input id="pAccent" type="color" value="#3bc9ff"></label>
   <label>Motion <select id="pStyle"><option>natural</option><option>calm</option><option>energetic</option></select></label>
 </div>
+<script>
+// Classic script (runs even if the module fails): shows the real error on screen.
+(function(){
+  var errs=[];
+  function show(m){errs.push(String(m).slice(0,300));var h=document.getElementById('hud');if(h){h.style.color='#ff9b9b';h.style.opacity='1';h.textContent='3D error: '+errs.join(' | ')}}
+  window.addEventListener('error',function(e){show(e.message||'script error')});
+  window.addEventListener('unhandledrejection',function(e){show(e.reason&&e.reason.message||e.reason)});
+  setTimeout(function(){if(!window.__zearnHologramReady&&!errs.length)show('the 3D script did not start (blocked or failed to load)')},5000);
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import {
@@ -444,6 +454,7 @@ if (initial) setState(initial);
 rebuildFigure();
 resize();
 window.__zearnHologramReady = true;
+try { document.getElementById('hudQ').textContent = 'quality ' + quality.level.name + ' · ' + (renderer.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL1'); } catch {}
 requestAnimationFrame(frame);
 </script>
 </body>
