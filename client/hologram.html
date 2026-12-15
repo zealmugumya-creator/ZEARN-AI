@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZEARN hologram</title>
+<style>
+:root{--bg:#02060a;--g:#3ce3b0;--c:#3bc9ff;--v:#9b8cff;--ink:#d8fff4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px system-ui,Segoe UI,sans-serif;overflow:hidden}
+body.transparent,body.transparent html{background:transparent}
+canvas#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:96vw;padding:8px 10px;border:1px solid rgba(60,227,176,.35);border-radius:14px;background:rgba(2,14,18,.72);backdrop-filter:blur(8px)}
+#bar button,#bar select,#bar input{font:inherit;color:var(--ink);background:rgba(60,227,176,.08);border:1px solid rgba(60,227,176,.35);border-radius:9px;padding:6px 10px;cursor:pointer}
+#bar button[aria-pressed=true]{background:rgba(60,227,176,.3);border-color:var(--g)}
+#bar input[type=color]{padding:0;width:34px;height:30px}
+#bar label{display:flex;align-items:center;gap:4px;opacity:.85}
+#hud{position:fixed;left:12px;top:10px;font-size:12px;opacity:.8;letter-spacing:.04em}
+#fallback{display:none;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center;padding:24px}
+body.bare #bar,body.bare #hud{display:none}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="ZEARN holographic assistant"></canvas>
+<div id="hud"><span id="hudState">idle</span> · <span id="hudQ"></span></div>
+<div id="fallback">Your browser could not start 3D graphics (WebGL). The hologram needs WebGL.</div>
+<div id="bar" role="toolbar" aria-label="Hologram controls">
+  <button data-s="idle" aria-pressed="true">Idle</button>
+  <button data-s="listening" aria-pressed="false">Listening</button>
+  <button data-s="thinking" aria-pressed="false">Thinking</button>
+  <button data-s="speaking" aria-pressed="false">Speaking</button>
+  <button data-s="pointing" aria-pressed="false">Pointing</button>
+  <button data-s="walking" aria-pressed="false">Walking</button>
+  <button data-s="sitting" aria-pressed="false">Sitting</button>
+  <label>Clothes <select id="pClothing"><option value="suit">Suit</option><option value="suit_tie">Suit + tie</option><option value="shirt">Shirt</option></select></label>
+  <label>Hair <select id="pHair"><option>textured</option><option>short</option><option>bald</option><option>long</option></select></label>
+  <label>Main <input id="pPrimary" type="color" value="#3ce3b0"></label>
+  <label>Accent <input id="pAccent" type="color" value="#3bc9ff"></label>
+  <label>Motion <select id="pStyle"><option>natural</option><option>calm</option><option>energetic</option></select></label>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {
+  AVATAR_STATES, DEFAULT_PROFILE, validateProfile, createAvatarState, createMouthSmoother,
+  levelFromTimeDomain, createQualityController, computePose, blinkAmount, CLOTHING,
+} from './hologram-core.js';
+
+const params = new URLSearchParams(location.search);
+const transparent = params.get('transparent') === '1';
+if (transparent) document.body.classList.add('transparent');
+if (params.get('bare') === '1') document.body.classList.add('bare');
+
+const canvas = document.getElementById('stage');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: transparent, powerPreference: 'low-power' });
+} catch (e) {
+  document.getElementById('fallback').style.display = 'flex';
+  document.getElementById('bar').style.display = 'none';
+  throw e;
+}
+renderer.setClearColor(0x02060a, transparent ? 0 : 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+let camAngle = 0.0, camPitch = 0.12;
+const camTarget = new THREE.Vector3(0, 0.95, 0);
+
+let profile = validateProfile(DEFAULT_PROFILE);
+const state = createAvatarState('idle');
+const mouth = createMouthSmoother();
+const quality = createQualityController(2);
+let mouthInput = 0;
+
+const U = {
+  uTime: { value: 0 },
+  uScale: { value: 1 },
+  uPrimary: { value: new THREE.Color(profile.primary) },
+  uAccent: { value: new THREE.Color(profile.accent) },
+};
+
+/* ---- materials ---- */
+const pointMat = new THREE.ShaderMaterial({
+  uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `
+    attribute float aRand; attribute float aTone;
+    uniform float uTime; uniform float uScale;
+    varying float vA; varying float vTone; varying float vScan;
+    void main(){
+      vec4 wp = modelMatrix * vec4(position,1.0);
+      vec4 mv = viewMatrix * wp;
+      float flick = 0.75 + 0.25*sin(uTime*3.0 + aRand*40.0);
+      float scan = smoothstep(0.55,1.0, sin(wp.y*38.0 - uTime*2.2)*0.5+0.5);
+      vScan = scan; vA = flick; vTone = aTone;
+      gl_PointSize = (1.6 + aRand*1.6 + scan*1.2) * uScale * (6.0 / -mv.z);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform vec3 uPrimary; uniform vec3 uAccent;
+    varying float vA; varying float vTone; varying float vScan;
+    void main(){
+      vec2 d = gl_PointCoord - 0.5; float r = length(d);
+      if(r>0.5) discard;
+      float soft = smoothstep(0.5,0.0,r);
+      vec3 col = mix(uPrimary, uAccent, clamp(vTone*0.8 + vScan*0.25,0.0,1.0));
+      gl_FragColor = vec4(col*(0.38+vScan*0.7), soft*vA*0.8);
+    }`,
+});
+
+const ghostMat = new THREE.ShaderMaterial({
+  uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+  vertexShader: `
+    varying vec3 vN; varying vec3 vV; varying float vY;
+    void main(){
+      vec4 wp = modelMatrix*vec4(position,1.0);
+      vec4 mv = viewMatrix*wp;
+      vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vY = wp.y;
+      gl_Position = projectionMatrix*mv;
+    }`,
+  fragmentShader: `
+    uniform vec3 uPrimary; uniform vec3 uAccent; uniform float uTime;
+    varying vec3 vN; varying vec3 vV; varying float vY;
+    void main(){
+      float f = pow(1.0 - max(dot(normalize(vN), normalize(vV)),0.0), 2.2);
+      float scan = 0.65 + 0.35*sin(vY*120.0 - uTime*3.0);
+      vec3 col = mix(uPrimary, uAccent, f);
+      gl_FragColor = vec4(col, (0.05 + f*0.42)*scan);
+    }`,
+});
+
+const lineMat = new THREE.LineBasicMaterial({ color: 0x3bc9ff, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xbffff0 });
+const mouthMat = new THREE.MeshBasicMaterial({ color: 0xbffff0 });
+
+/* ---- surface sampling ---- */
+function sampleSurface(geometry, count, tone) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  const pos = g.attributes.position;
+  const tris = pos.count / 3;
+  const areas = new Float32Array(tris);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  let total = 0;
+  for (let i = 0; i < tris; i++) {
+    a.fromBufferAttribute(pos, i * 3); b.fromBufferAttribute(pos, i * 3 + 1); c.fromBufferAttribute(pos, i * 3 + 2);
+    ab.subVectors(b, a); ac.subVectors(c, a);
+    areas[i] = ab.cross(ac).length() / 2; total += areas[i];
+  }
+  const cdf = new Float32Array(tris); let run = 0;
+  for (let i = 0; i < tris; i++) { run += areas[i]; cdf[i] = run / total; }
+  const positions = new Float32Array(count * 3), rand = new Float32Array(count), tones = new Float32Array(count);
+  for (let n = 0; n < count; n++) {
+    const r = Math.random(); let lo = 0, hi = tris - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cdf[mid] < r) lo = mid + 1; else hi = mid; }
+    a.fromBufferAttribute(pos, lo * 3); b.fromBufferAttribute(pos, lo * 3 + 1); c.fromBufferAttribute(pos, lo * 3 + 2);
+    let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    positions[n * 3] = a.x + (b.x - a.x) * u + (c.x - a.x) * v;
+    positions[n * 3 + 1] = a.y + (b.y - a.y) * u + (c.y - a.y) * v;
+    positions[n * 3 + 2] = a.z + (b.z - a.z) * u + (c.z - a.z) * v;
+    rand[n] = Math.random(); tones[n] = tone + (Math.random() - 0.5) * 0.15;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  out.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
+  out.setAttribute('aTone', new THREE.BufferAttribute(tones, 1));
+  if (g !== geometry) g.dispose();
+  return out;
+}
+
+/* ---- humanoid built from joint groups ---- */
+let figure = null; // { root, joints, pointObjs, lineObjs, eyes, mouth, dispose }
+function buildFigure(p) {
+  const outfit = CLOTHING[p.clothing];
+  const joints = {};
+  const pointObjs = [];
+  const lineObjs = [];
+  const geoms = [];
+  const root = new THREE.Group();
+  const j = (name, parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); joints[name] = g; return g; };
+
+  // part(parent, geometry, {pos, scale, dense, tone})
+  const part = (parent, geo, o = {}) => {
+    const m = new THREE.Mesh(geo, ghostMat);
+    if (o.pos) m.position.set(...o.pos);
+    if (o.rot) m.rotation.set(...o.rot);
+    if (o.scale) m.scale.set(...o.scale);
+    parent.add(m);
+    geoms.push(geo);
+    const holder = new THREE.Group();
+    holder.position.copy(m.position); holder.rotation.copy(m.rotation); holder.scale.copy(m.scale);
+    parent.add(holder);
+    const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), lineMat);
+    holder.add(wire); lineObjs.push(wire);
+    // sample on the unit geometry; holder carries the transform
+    const approxArea = Math.max(0.02, (o.area || 0.2));
+    const count = Math.round(approxArea * (o.density || 9000));
+    const pts = new THREE.Points(sampleSurface(geo, count, o.tone ?? 0.3), pointMat);
+    pts.userData.base = count;
+    holder.add(pts); pointObjs.push(pts);
+    return m;
+  };
+
+  const hips = j('hips', root, 0, 0.98, 0);
+  const chest = j('chest', hips, 0, 0.12, 0);
+  const neck = j('neck', chest, 0, 0.5, 0);
+  const head = j('head', neck, 0, 0.1, 0);
+
+  part(hips, new THREE.CylinderGeometry(0.17, 0.15, 0.22, 14, 2), { pos: [0, 0.02, 0], scale: [1.1, 1, 0.8], area: 0.3, tone: 0.25 });
+  part(chest, new THREE.CylinderGeometry(0.2, 0.17, 0.52, 16, 3), { pos: [0, 0.25, 0], scale: [1.3, 1, 0.78], area: 0.55, tone: outfit.jacket ? 0.2 : 0.35 });
+  if (outfit.jacket) part(chest, new THREE.BoxGeometry(0.1, 0.5, 0.02), { pos: [0, 0.25, 0.155], area: 0.12, tone: 0.55 });
+  if (outfit.tie) part(chest, new THREE.BoxGeometry(0.035, 0.34, 0.012), { pos: [0, 0.3, 0.165], area: 0.06, tone: 0.9 });
+  part(hips, new THREE.BoxGeometry(0.36, 0.035, 0.22), { pos: [0, 0.1, 0.005], area: 0.1, tone: 0.7 }); // belt
+  part(neck, new THREE.CylinderGeometry(0.045, 0.05, 0.14, 10), { pos: [0, 0.02, 0], area: 0.08, tone: 0.65 });
+  part(head, new THREE.SphereGeometry(0.105, 18, 14), { pos: [0, 0.14, 0], scale: [0.9, 1.12, 0.98], area: 0.35, tone: 0.7, density: 14000 });
+  part(head, new THREE.BoxGeometry(0.075, 0.075, 0.06), { pos: [0, 0.075, 0.02], area: 0.06, tone: 0.6 }); // jaw
+  if (p.hair !== 'bald') {
+    const cap = new THREE.SphereGeometry(0.112, 16, 10, 0, Math.PI * 2, 0, p.hair === 'short' ? 1.15 : 1.35);
+    part(head, cap, { pos: [0, 0.155, -0.008], scale: [0.95, p.hair === 'textured' ? 1.22 : 1.12, 1.02], area: 0.3, tone: 0.1, density: 12000 });
+    if (p.hair === 'long') part(head, new THREE.CylinderGeometry(0.1, 0.07, 0.3, 12, 1, true), { pos: [0, 0.03, -0.07], area: 0.25, tone: 0.1 });
+  }
+
+  const eyes = [];
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), eyeMat);
+    eye.position.set(sx * 0.037, 0.165, 0.096); head.add(eye); eyes.push(eye); geoms.push(eye.geometry);
+  }
+  const mouthMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.008), mouthMat);
+  mouthMesh.position.set(0, 0.095, 0.1); head.add(mouthMesh); geoms.push(mouthMesh.geometry);
+
+  for (const [side, sx] of [['L', 1], ['R', -1]]) {
+    const sh = j('arm' + side, chest, sx * 0.265, 0.45, 0);
+    part(sh, new THREE.CylinderGeometry(0.052, 0.046, 0.3, 10), { pos: [0, -0.15, 0], area: 0.12, tone: outfit.jacket ? 0.2 : 0.35 });
+    const el = j('fore' + side, sh, 0, -0.3, 0);
+    part(el, new THREE.CylinderGeometry(0.045, 0.036, 0.28, 10), { pos: [0, -0.14, 0], area: 0.11, tone: 0.3 });
+    part(el, new THREE.SphereGeometry(0.04, 10, 8), { pos: [0, -0.31, 0], scale: [0.8, 1.2, 0.6], area: 0.04, tone: 0.65 });
+    const lg = j('leg' + side, hips, sx * 0.09, -0.02, 0);
+    part(lg, new THREE.CylinderGeometry(0.075, 0.058, 0.44, 12), { pos: [0, -0.22, 0], area: 0.2, tone: 0.2 });
+    const kn = j('knee' + side, lg, 0, -0.44, 0);
+    part(kn, new THREE.CylinderGeometry(0.056, 0.042, 0.44, 12), { pos: [0, -0.22, 0], area: 0.18, tone: 0.2 });
+    part(kn, new THREE.BoxGeometry(0.085, 0.05, 0.2), { pos: [0, -0.47, 0.045], area: 0.08, tone: 0.5 });
+  }
+
+  const dispose = () => {
+    geoms.forEach(g => g.dispose());
+    pointObjs.forEach(o => o.geometry.dispose());
+    lineObjs.forEach(o => o.geometry.dispose());
+  };
+  return { root, joints, pointObjs, lineObjs, eyes, mouth: mouthMesh, dispose };
+}
+
+function rebuildFigure() {
+  if (figure) { scene.remove(figure.root); figure.dispose(); }
+  figure = buildFigure(profile);
+  figure.root.scale.setScalar(profile.height);
+  scene.add(figure.root);
+  applyQuality(true);
+}
+
+/* ---- projection platform ---- */
+const platform = new THREE.Group();
+scene.add(platform);
+const ringMats = [];
+function buildPlatform() {
+  const mkMat = (opacity) => { const m = new THREE.MeshBasicMaterial({ color: 0x3bc9ff, transparent: true, opacity, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }); ringMats.push(m); return m; };
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.85, 64), mkMat(0.07));
+  disc.rotation.x = -Math.PI / 2; platform.add(disc);
+  platform.userData.rings = [];
+  const specs = [[0.82, 0.86, 1, 0.9, 0.0], [0.7, 0.72, 0.6, 0.6, 0.0], [0.55, 0.58, 0.35, 0.8, 0.0], [0.4, 0.41, 0.22, 0.5, 0.0]];
+  specs.forEach(([ri, ro, speed], i) => {
+    const group = new THREE.Group(); group.rotation.x = -Math.PI / 2; group.position.y = 0.002 * i;
+    const segs = 6 + i * 2;
+    for (let s = 0; s < segs; s++) {
+      const len = (Math.PI * 2 / segs) * (0.55 + 0.25 * (s % 2));
+      const arc = new THREE.Mesh(new THREE.RingGeometry(ri, ro, 28, 1, s * (Math.PI * 2 / segs), len), mkMat(0.7 - i * 0.1));
+      group.add(arc);
+    }
+    group.userData.speed = (i % 2 ? -1 : 1) * (0.25 + speed * 0.35);
+    platform.add(group); platform.userData.rings.push(group);
+  });
+  // rising particles
+  const n = 220, pos = new Float32Array(n * 3), rnd = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.8;
+    pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 2; pos[i * 3 + 2] = Math.sin(a) * r; rnd[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aRand', new THREE.BufferAttribute(rnd, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aRand; uniform float uTime; varying float vA;
+      void main(){ vec3 p = position; p.y = mod(p.y + uTime*(0.08+aRand*0.18), 2.0); vA = 1.0 - p.y/2.0;
+        vec4 mv = modelViewMatrix*vec4(p,1.0); gl_PointSize = (1.5+aRand*2.0)*(6.0/-mv.z); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform vec3 uAccent; varying float vA; void main(){ float r=length(gl_PointCoord-0.5); if(r>0.5) discard; gl_FragColor=vec4(uAccent, smoothstep(0.5,0.0,r)*vA*0.8); }`,
+  });
+  const pts = new THREE.Points(g, m); platform.add(pts); platform.userData.particles = pts;
+}
+buildPlatform();
+
+/* ---- quality ---- */
+let lastQualityName = '';
+function applyQuality(force) {
+  const q = quality.level;
+  if (!force && q.name === lastQualityName) return;
+  lastQualityName = q.name;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pixelRatio));
+  resize();
+  if (figure) {
+    for (const o of figure.pointObjs) {
+      const total = o.userData.base;
+      o.geometry.setDrawRange(0, Math.max(50, Math.round(total * q.pointScale)));
+    }
+    for (const l of figure.lineObjs) l.visible = q.lines;
+  }
+  platform.userData.particles.visible = q.name !== 'low';
+  document.getElementById('hudQ').textContent = 'quality ' + q.name;
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.8 ? 46 : 32;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+/* ---- input: drag to look around ---- */
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, a: camAngle, p: camPitch }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (!drag) return; camAngle = drag.a - (e.clientX - drag.x) * 0.006; camPitch = Math.min(0.5, Math.max(-0.1, drag.p + (e.clientY - drag.y) * 0.004)); });
+canvas.addEventListener('pointerup', () => { drag = null; });
+
+/* ---- animation ---- */
+const clock = new THREE.Clock();
+let talkDemoUntil = 0;
+function frame() {
+  const dt = Math.min(0.1, clock.getDelta());
+  const t = clock.elapsedTime;
+  U.uTime.value = t;
+  const frameMs = dt * 1000;
+  quality.sample(frameMs); applyQuality(false);
+
+  const w = state.update(dt);
+  let level = mouthInput;
+  if (talkDemoUntil > performance.now()) level = Math.max(level, 0.35 + 0.35 * Math.abs(Math.sin(t * 9)) * (0.6 + 0.4 * Math.sin(t * 3.1)));
+  const speaking = state.target === 'speaking';
+  const m = mouth.update(speaking ? level : 0, dt);
+  const pose = computePose(w, t, profile.animationStyle, m);
+
+  const J = figure.joints;
+  J.hips.position.y = 0.98 - pose.sit * 0.46 + pose.hipsY;
+  J.hips.rotation.z = pose.hipsX;
+  J.chest.rotation.y = -pose.headY * 0.3;
+  J.chest.scale.y = 1 + pose.chestY;
+  J.head.rotation.set(pose.headX, pose.headY, pose.headZ);
+  J.armL.rotation.set(pose.armL.x, 0, pose.armL.z); J.armR.rotation.set(pose.armR.x, 0, pose.armR.z);
+  J.foreL.rotation.x = pose.foreL; J.foreR.rotation.x = pose.foreR;
+  J.legL.rotation.x = pose.legL; J.legR.rotation.x = pose.legR;
+  J.kneeL.rotation.x = pose.kneeL; J.kneeR.rotation.x = pose.kneeR;
+  const blink = blinkAmount(t);
+  for (const e of figure.eyes) e.scale.y = Math.max(0.08, 1 - blink);
+  figure.mouth.scale.y = 1 + m * 5; figure.mouth.scale.x = 1 - m * 0.25;
+
+  platform.userData.rings.forEach(g => { g.rotation.z += g.userData.speed * dt; });
+  const pulse = 0.5 + 0.5 * Math.sin(t * 1.6);
+  ringMats.forEach((mat, i) => { mat.color.copy(U.uAccent.value); if (i === 0) mat.opacity = 0.05 + pulse * 0.05; });
+
+  const dist = 6.2;
+  camera.position.set(Math.sin(camAngle) * dist, 0.95 + camPitch * 3, Math.cos(camAngle) * dist);
+  camera.lookAt(camTarget);
+  renderer.render(scene, camera);
+  document.getElementById('hudState').textContent = state.target;
+  requestAnimationFrame(frame);
+}
+
+/* ---- public API (state is set by validated enum only) ---- */
+function setState(next) {
+  if (!state.set(next)) return false;
+  document.querySelectorAll('#bar [data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === next)));
+  return true;
+}
+function setProfile(next) {
+  profile = validateProfile({ ...profile, ...(next || {}) });
+  U.uPrimary.value.set(profile.primary); U.uAccent.value.set(profile.accent);
+  rebuildFigure();
+  return { ...profile };
+}
+let audioCtx = null, analyser = null, audioBuf = null, audioRaf = 0;
+function attachAudioElement(el) {
+  if (!el) return false;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaElementSource(el);
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 512;
+    audioBuf = new Uint8Array(analyser.fftSize);
+    src.connect(analyser); analyser.connect(audioCtx.destination);
+    cancelAnimationFrame(audioRaf);
+    const pump = () => { analyser.getByteTimeDomainData(audioBuf); mouthInput = levelFromTimeDomain(audioBuf); audioRaf = requestAnimationFrame(pump); };
+    pump();
+    el.addEventListener('ended', () => { cancelAnimationFrame(audioRaf); mouthInput = 0; setState('idle'); }, { once: true });
+    el.addEventListener('play', () => setState('speaking'));
+    return true;
+  } catch { return false; }
+}
+window.ZearnHologram = {
+  states: AVATAR_STATES.slice(),
+  setState, setProfile, attachAudioElement,
+  setMouthLevel(v) { mouthInput = Math.min(1, Math.max(0, Number(v) || 0)); },
+  getState: () => state.target,
+  getProfile: () => ({ ...profile }),
+  getQuality: () => quality.level.name,
+};
+// Same-origin parent (e.g. the app or the desktop companion) can drive it with messages.
+addEventListener('message', ev => {
+  if (ev.origin !== location.origin) return;
+  const d = ev.data;
+  if (!d || d.type !== 'zearn-hologram') return;
+  if (d.state) setState(d.state);
+  if (typeof d.level === 'number') window.ZearnHologram.setMouthLevel(d.level);
+  if (d.profile) setProfile(d.profile);
+});
+
+/* ---- controls ---- */
+document.querySelectorAll('#bar [data-s]').forEach(b => b.addEventListener('click', () => {
+  setState(b.dataset.s);
+  if (b.dataset.s === 'speaking') talkDemoUntil = performance.now() + 4000;
+}));
+const bind = (id, key) => document.getElementById(id).addEventListener('input', e => setProfile({ [key]: e.target.value }));
+bind('pClothing', 'clothing'); bind('pHair', 'hair'); bind('pPrimary', 'primary'); bind('pAccent', 'accent'); bind('pStyle', 'animationStyle');
+
+const initial = params.get('state');
+if (initial) setState(initial);
+rebuildFigure();
+resize();
+window.__zearnHologramReady = true;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
