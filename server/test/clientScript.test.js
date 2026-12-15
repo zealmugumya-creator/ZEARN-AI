@@ -1099,3 +1099,12 @@ test('the sidebar is the Claude drawer: New chat, Search, Projects, Your library
   assert.match(script, /const RECENTS_FIRST=8;/, 'Recents shows eight chats and a Show more button');
   assert.match(script, /pinList\.replaceChildren\(\.\.\.pinned\.map\(c=>convRow\(c,pins\)\)\)/, 'pinned chats are listed in their own group');
 });
+
+test('sent pictures are shown fitted in the chat and audio errors name their reason', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.join(testDir, '../../client/index.html'), 'utf8');
+  assert.match(html, /function addUserPhoto\(src\)/);
+  assert.match(html, /if\(imgData&&!retryState\)addUserPhoto\(/);
+  assert.match(html, /\.msg-wrap\.user \.msg-photo\{[^}]*max-width:min\(100%,320px\)[^}]*object-fit:contain/);
+  assert.match(html, /Audio playback failed'\+\(ev&&ev\.error/);
+});
