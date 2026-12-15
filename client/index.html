@@ -3142,8 +3142,22 @@ function loadVoices(){
   if(speechSynthesis.getVoices().length)pop();speechSynthesis.addEventListener('voiceschanged',pop);
 }
 // Cloud voice (server decides if it is enabled). Any failure falls back to the browser voice.
-let zvAudio=null,zvCloudOff=false;
-function zvStop(){try{if(zvAudio){zvAudio.pause();zvAudio=null}}catch{}}
+let zvAudio=null,zvCloudOff=false,zhRaf=0,zhCtx=null;
+// Tells the hologram window (same origin only) when ZEARN is speaking and how loud it is.
+const zhBC=('BroadcastChannel' in window)?new BroadcastChannel('zearn-hologram'):null;
+function zhSend(m){try{if(zhBC)zhBC.postMessage(Object.assign({type:'zearn-hologram'},m))}catch{}}
+function zhWatchAudio(a){
+  try{
+    zhCtx=zhCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const src=zhCtx.createMediaElementSource(a),an=zhCtx.createAnalyser();an.fftSize=512;
+    const buf=new Uint8Array(an.fftSize);src.connect(an);an.connect(zhCtx.destination);
+    cancelAnimationFrame(zhRaf);
+    const pump=()=>{an.getByteTimeDomainData(buf);let sum=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;sum+=v*v}
+      zhSend({state:'speaking',level:Math.min(1,Math.sqrt(sum/buf.length)*3.2)});zhRaf=requestAnimationFrame(pump)};
+    pump();
+  }catch{zhSend({state:'speaking'})}
+}
+function zvStop(){try{if(zvAudio){zvAudio.pause();zvAudio=null}}catch{}cancelAnimationFrame(zhRaf);zhSend({state:'idle',level:0})}
 async function zearnCloudSpeak(text){
   if(zvCloudOff||!authToken)return false;
   try{
@@ -3151,8 +3165,8 @@ async function zearnCloudSpeak(text){
     const r=await fetch(API+'/api/voice/speak',{method:'POST',headers:H(),body:JSON.stringify({text:String(text||''),voice:voice||undefined,style:'casual'}),signal:AbortSignal.timeout(35000)});
     if(!r.ok){if(r.status===503||r.status===401)zvCloudOff=true;return false}
     const url=URL.createObjectURL(await r.blob());
-    zvStop();const a=new Audio(url);zvAudio=a;a.onended=()=>URL.revokeObjectURL(url);
-    await a.play();return true;
+    zvStop();const a=new Audio(url);zvAudio=a;a.onended=()=>{URL.revokeObjectURL(url);cancelAnimationFrame(zhRaf);zhSend({state:'idle',level:0})};
+    await a.play();zhWatchAudio(a);return true;
   }catch{return false}
 }
 function speakText(t){
@@ -3165,7 +3179,7 @@ function speakTextBrowser(t){
   const idx=document.getElementById('voice-sel')?.value||0;
   const clean=String(t||'').replace(/[#*`_]/g,'').trim();
   const chunks=clean.match(/[\s\S]{1,220}(?:\s|$)/g)||[clean];
-  chunks.forEach((chunk,index)=>{const u=new SpeechSynthesisUtterance(chunk);if(voices[idx])u.voice=voices[idx];u.rate=.95;u.pitch=1.05;if(index===chunks.length-1)u.onerror=ev=>addMsg('assistant','Audio playback failed'+(ev&&ev.error?' ('+ev.error+')':'')+'. Check the browser audio output and try Speak again.');speechSynthesis.speak(u)});
+  chunks.forEach((chunk,index)=>{const u=new SpeechSynthesisUtterance(chunk);if(voices[idx])u.voice=voices[idx];u.rate=.95;u.pitch=1.05;if(index===0)u.onstart=()=>zhSend({state:'speaking'});if(index===chunks.length-1)u.onend=()=>zhSend({state:'idle',level:0});if(index===chunks.length-1)u.onerror=ev=>{zhSend({state:'idle',level:0});addMsg('assistant','Audio playback failed'+(ev&&ev.error?' ('+ev.error+')':'')+'. Check the browser audio output and try Speak again.')};speechSynthesis.speak(u)});
 }
 function toggleAutoSpeak(){
   autoSpeak=!autoSpeak;

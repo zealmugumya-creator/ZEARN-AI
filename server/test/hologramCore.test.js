@@ -63,3 +63,13 @@ test('hologram page uses validated enums and never evaluates code', async () => 
   assert.ok(html.includes("ev.origin !== location.origin"));
   assert.ok(html.includes('window.ZearnHologram'));
 });
+
+test('chat client broadcasts speaking state and level to the hologram window', async () => {
+  const chat = await readFile(new URL('../../client/index.html', import.meta.url), 'utf8');
+  const holo = await readFile(new URL('../../client/hologram.html', import.meta.url), 'utf8');
+  assert.ok(chat.includes("new BroadcastChannel('zearn-hologram')"));
+  assert.ok(chat.includes("zhSend({state:'idle',level:0})"));
+  assert.ok(chat.includes('zhWatchAudio(a)'));
+  assert.ok(holo.includes("new BroadcastChannel('zearn-hologram')"));
+  assert.equal(chat, await readFile(new URL('../index.html', import.meta.url), 'utf8'));
+});
