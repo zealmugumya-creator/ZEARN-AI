@@ -1491,7 +1491,9 @@ button.ov-row:hover{background:var(--hover-hi)}
           <span class="plus-wrap">
             <button class="icon-btn" id="plus-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="plus-menu" aria-label="Add files, a folder or build a project" title="Add files, a folder or build a project" onclick="togglePlusMenu()"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
             <div class="pop-menu plus-pop" id="plus-menu" role="menu" aria-label="Add to this chat" hidden>
-              <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();triggerImg()"><span class="pm-g" aria-hidden="true">📎</span>Add files or photos</button>
+              <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();document.getElementById('cam-file').click()"><span class="pm-g" aria-hidden="true">📷</span>Camera</button>
+              <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();document.getElementById('photo-file').click()"><span class="pm-g" aria-hidden="true">🖼️</span>Photos</button>
+              <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();triggerImg()"><span class="pm-g" aria-hidden="true">📎</span>Files</button>
               <button type="button" role="menuitem" class="pm-item" onclick="closePopMenus();triggerFolder()"><span class="pm-g" aria-hidden="true">📁</span>Upload a project folder</button>
               <button type="button" role="menuitem" class="pm-item" id="project-build-topbar" aria-pressed="false" onclick="closePopMenus();toggleProjectBuild()">✦ Build project</button>
             </div>
@@ -1507,6 +1509,8 @@ button.ov-row:hover{background:var(--hover-hi)}
         <button class="send-btn" id="send-btn" onclick="sendMsg()" aria-label="Send message">↑</button>
       </div>
       <div class="input-hint" id="input-hint"><span id="conn-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:5px;vertical-align:middle"></span>ZEARN AI</div>
+      <input type="file" id="cam-file" accept="image/*" capture="environment" style="display:none" onchange="onImgFile(event)"/>
+      <input type="file" id="photo-file" accept="image/*" style="display:none" onchange="onImgFile(event)"/>
       <input type="file" id="img-file" multiple accept="image/*,.txt,.md,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.php,.rb,.sql,.html,.css,.json,.xml,.yaml,.yml,.sh,.ps1,.log,.csv,.pdf,.docx,.zip" style="display:none" onchange="onImgFile(event)"/>
       <input type="file" id="folder-input" webkitdirectory directory multiple style="display:none" onchange="onImgFile(event)"/>
     </div>
@@ -2497,7 +2501,10 @@ async function sendMsg(){
   await sendText(promptText,null,shownText);
 }
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}}
-function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px';const row=t.closest('.input-row');if(row)row.classList.toggle('has-text',!!t.value.trim())}
+function hasAttachment(){return !!(imgData||attachmentText||attachmentFileIds.length)}
+// The send arrow must appear for text OR an attachment; otherwise a photo with no caption can never be sent.
+function syncComposerState(){const t=document.getElementById('inp');const row=t&&t.closest('.input-row');if(row)row.classList.toggle('has-text',!!t.value.trim()||hasAttachment())}
+function autoResize(){const t=document.getElementById('inp');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px';syncComposerState()}
 
 
 // Agent display config
@@ -3226,9 +3233,13 @@ function toggleVoiceInput(){
 }
 
 // ── Image ─────────────────────────────────────────────────────
+document.addEventListener('paste',e=>{
+  const items=Array.from(e.clipboardData?.items||[]).filter(i=>i.kind==='file'&&i.type.startsWith('image/'));
+  if(!items.length)return;const f=items[0].getAsFile();if(!f)return;e.preventDefault();onImgFile({target:{files:[f],value:''}});
+});
 function triggerImg(){document.getElementById('img-file').click()}
 function triggerFolder(){document.getElementById('folder-input').click()}
-function clearImg(){imgData=null;imgMime=null;attachmentText='';attachmentName='';attachmentFileIds=[];const p=document.getElementById('img-preview');p.style.display='none';document.getElementById('img-prev-img').style.display='';const label=document.getElementById('file-preview');if(label)label.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent=''}
+function clearImg(){setTimeout(syncComposerState,0);imgData=null;imgMime=null;attachmentText='';attachmentName='';attachmentFileIds=[];const p=document.getElementById('img-preview');p.style.display='none';document.getElementById('img-prev-img').style.display='';const label=document.getElementById('file-preview');if(label)label.style.display='none';const caption=document.getElementById('file-preview-label');if(caption)caption.textContent=''}
 function readChatImage(file){return new Promise((resolve,reject)=>{
   if(file.size>15*1024*1024)return reject(new Error('An image is larger than 15 MB.'));
   const reader=new FileReader();reader.onerror=()=>reject(new Error('I could not read that image. Please try another file.'));
@@ -3270,6 +3281,7 @@ async function onImgFile(e){
     const fileLabel=document.getElementById('file-preview'),caption=document.getElementById('file-preview-label');
     if(fileLabel)fileLabel.style.display=nextName?'block':'none';if(caption)caption.textContent=nextName?`Attached: ${nextName} — ${attachmentFileIds.length?'saved for this account':'temporary for this message'}`:'';
   }catch(error){addMsg('assistant','Could not inspect those files: '+error.message)}
+  syncComposerState();
 }
 
 // ── Avatar ────────────────────────────────────────────────────

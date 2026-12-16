@@ -1146,3 +1146,15 @@ test('project builds are saved into the chat they were asked in', async () => {
   assert.match(server, /SELECT 1 FROM conversations WHERE id=\$1 AND session_id=\$2/, 'only the owner of the conversation can append to it');
   assert.match(server, /INSERT INTO conversation_messages \(conversation_id, role, content\) VALUES \(\$1,'assistant',\$2\)/);
 });
+
+test('an attachment alone makes the send arrow appear, and the + menu offers camera, photos and files', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  assert.match(html, /function syncComposerState\(\)\{[^}]*toggle\('has-text',!!t\.value\.trim\(\)\|\|hasAttachment\(\)\)/);
+  assert.match(html, /function hasAttachment\(\)\{return !!\(imgData\|\|attachmentText\|\|attachmentFileIds\.length\)\}/);
+  assert.match(html, /syncComposerState\(\);\n\}/, 'attaching refreshes the composer state');
+  assert.match(html, /id="cam-file" accept="image\/\*" capture="environment"/);
+  assert.match(html, /id="photo-file" accept="image\/\*"/);
+  assert.match(html, /document\.addEventListener\('paste'/);
+  assert.equal(await readFile(path.resolve(testDir, '../index.html'), 'utf8'), html);
+});
