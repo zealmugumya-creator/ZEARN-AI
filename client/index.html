@@ -1714,6 +1714,7 @@ let monitorAdminToken='';
 let authToken=localStorage.getItem('z_token')||'';
 let currentUser=JSON.parse(localStorage.getItem('z_user')||'null');
 let buildMode=false;
+let buildAuto=false; // true when ZEARN (not the user) switched project mode on for this turn
 let projectRuntimeReady=false;
 async function refreshProjectRuntimeStatus(){
   const status=document.getElementById('project-runtime-status');
@@ -1732,7 +1733,7 @@ async function refreshProjectRuntimeStatus(){
   }catch(error){status.textContent=error.message||'Could not verify the isolated runtime; checks remain off.';}
 }
 function toggleProjectBuild(){
-  buildMode=!buildMode;
+  buildMode=!buildMode;buildAuto=false; // a manual toggle pins the mode
   const button=document.getElementById('build-btn');
   const topbarButton=document.getElementById('project-build-topbar');
   const input=document.getElementById('inp');
@@ -1777,6 +1778,11 @@ function isProjectBuildRequest(text){
   const action=/\b(build|code|complete|create|develop|finish|generate|implement|make|scaffold|write)\b/i.test(text);
   const deliverable=/\b(full[- ]stack|web app|mobile app|website|web site|webpage|landing page|dashboard|saas|platform|software|complete app|working app|game|desktop app|frontend|backend|backend service|component|feature|api|workflow|application|plugin|tool|bot)\b/i.test(text);
   return action&&deliverable;
+}
+// Questions and explanations about building are chat, not a build request
+// ("how do I build a website?", "what is a REST api?").
+function isQuestionNotBuild(text){
+  return /^\s*(?:how|what|why|which|when|where|who|is|are|does|do|should|explain|compare|difference|tell me|describe|review|can you explain|could you explain)\b/i.test(String(text||''));
 }
 function isProjectChangeRequest(text){
   return !!activeProjectId&&activeMode==='code'&&/\b(add|build|change|complete|create|develop|edit|fix|implement|improve|refactor|remove|update)\b/i.test(text)&&!/^\s*(?:explain|what|why|how|review|describe)\b/i.test(text);
@@ -2477,7 +2483,12 @@ function quickSend(t){document.getElementById('inp').value=t;sendMsg()}
 async function sendMsg(){
   const inp=document.getElementById('inp');
   const text=inp.value.trim();if(!text&&!imgData&&!attachmentText&&!attachmentFileIds.length)return;if(busy||pendingRecovery)return;
-  if(!buildMode&&!isDocumentRequest(text)&&(isProjectBuildRequest(text)||isProjectChangeRequest(text)))toggleProjectBuild();
+  // One chat, two behaviours: decide per message. Build requests switch project
+  // mode on; once the user goes back to chatting, an auto-enabled mode switches off.
+  // A mode the user turned on by hand stays on until they turn it off.
+  const wantsBuild=!isDocumentRequest(text)&&!isQuestionNotBuild(text)&&(isProjectBuildRequest(text)||isProjectChangeRequest(text));
+  if(wantsBuild&&!buildMode){toggleProjectBuild();buildAuto=true;}
+  else if(!wantsBuild&&buildMode&&buildAuto&&text){toggleProjectBuild();}
   inp.value='';autoResize();
   const promptText=attachmentName?`${text||'Please read and analyze the attached files.'}\n\n[Attached files: ${attachmentName}]${attachmentText?`\n\n<file_content>\n${attachmentText}\n</file_content>`:''}`:text;
   const shownText=attachmentText?`${text||'Please read and analyze this attached file.'}\nFile: ${attachmentName}`:text;

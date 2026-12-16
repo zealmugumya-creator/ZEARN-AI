@@ -64,7 +64,7 @@ test('the main inline browser script remains a single valid HTML script block', 
     'complete app and website requests are routed through the project builder automatically');
   assert.match(script, /const action=\/.*?complete\|create\|develop\|finish\|generate\|implement.*?write/,
     'common implementation and completion verbs route application-sized work into the builder');
-  assert.match(script, /if\(!buildMode&&!isDocumentRequest\(text\)&&\(isProjectBuildRequest\(text\)\|\|isProjectChangeRequest\(text\)\)\)toggleProjectBuild\(\)/,
+  assert.match(script, /const wantsBuild=!isDocumentRequest\(text\)&&!isQuestionNotBuild\(text\)&&\(isProjectBuildRequest\(text\)\|\|isProjectChangeRequest\(text\)\);\s*if\(wantsBuild&&!buildMode\)\{toggleProjectBuild\(\);buildAuto=true;\}/,
     'app requests and code edits in an active project enter the project builder automatically');
   assert.match(script, /function startProjectBuild\(promptText\)/,
     'the welcome project starter activates the project workspace before sending');
@@ -1116,4 +1116,23 @@ test('Speak tries the cloud voice first and falls back to the browser voice', as
   assert.match(html, /fetch\(API\+'\/api\/voice\/speak'/);
   assert.match(html, /zearnCloudSpeak\(t\)\.then\(played=>\{if\(!played\)speakTextBrowser\(t\)\}\)/);
   assert.ok(!/GEMINI|x-goog-api-key/i.test(html), 'no provider keys or headers in the client');
+});
+
+test('one chat decides per message between building and chatting', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const grab = name => html.match(new RegExp(`function ${name}\\([^)]*\\)\\{[\\s\\S]*?\\n\\}`))[0];
+  const src = ['isProjectBuildRequest', 'isQuestionNotBuild'].map(grab).join('\n');
+  const { build, question } = new Function(`${src}; return { build: isProjectBuildRequest, question: isQuestionNotBuild };`)();
+  const wants = t => build(t) && !question(t);
+  assert.equal(wants('Build a to-do web app with local storage'), true);
+  assert.equal(wants('can you build me a landing page for my shop?'), true);
+  assert.equal(wants('how do I build a website?'), false);
+  assert.equal(wants('what is a REST api?'), false);
+  assert.equal(wants('explain how to create a web app'), false);
+  assert.equal(wants('thanks, that was helpful'), false);
+  // auto-enabled project mode switches itself off again; a manual toggle pins it
+  assert.match(html, /else if\(!wantsBuild&&buildMode&&buildAuto&&text\)\{toggleProjectBuild\(\);\}/);
+  assert.match(html, /buildMode=!buildMode;buildAuto=false;/);
+  assert.equal(await readFile(path.resolve(testDir, '../index.html'), 'utf8'), html);
 });
