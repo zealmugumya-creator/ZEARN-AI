@@ -1727,6 +1727,7 @@ async function refreshProjectRuntimeStatus(){
     const data=await response.json();
     projectRuntimeReady=data.executionEnabled===true&&data.executionAdapterAvailable===true&&['daytona','e2b'].includes(data.recommendedProvider);
     checkbox.disabled=!projectRuntimeReady;
+    const ro=document.getElementById('build-runtime-options');if(ro)ro.style.display=(buildMode&&projectRuntimeReady)?'block':'none';
     status.textContent=projectRuntimeReady
       ? 'Ready when you opt in. ZEARN does not enforce a monthly spending cap; configure one in the provider account.'
       : String(data.reason||data.diagnostics?.join(' ')||'Isolated test execution is not configured. Static checks remain available.');
@@ -1739,13 +1740,14 @@ function toggleProjectBuild(){
   const input=document.getElementById('inp');
   if(button){button.style.color=buildMode?'var(--accent-2)':'';button.setAttribute('aria-pressed',String(buildMode));button.title=buildMode?'Project builder enabled':'Toggle complete project builder';}
   if(topbarButton){topbarButton.setAttribute('aria-pressed',String(buildMode));topbarButton.textContent=buildMode?'✓ Project mode on':'✦ Build project';}
-  if(input)input.placeholder=buildMode?(activeProjectId?`Describe the next change to ${activeProjectName||'this project'}…`:'Describe the project ZEARN should plan, build, validate and package…'):'Ask anything — ZEARN picks the best agents automatically…';
+  // One chat: the box looks the same whether ZEARN is chatting or building. Only continuing a named project changes the hint.
+  if(input)input.placeholder=(buildMode&&activeProjectId)?`Describe the next change to ${activeProjectName||'this project'}…`:'Ask anything — ZEARN picks the best agents automatically…';
   const hint=document.getElementById('input-hint');
   if(hint)hint.dataset.mode=buildMode?'project-builder':'chat';
   const buildNote=document.getElementById('build-active-note');
-  if(buildNote)buildNote.style.display=buildMode?'block':'none';
+  if(buildNote)buildNote.style.display='none'; // no separate "project workspace" banner in the chat
   const runtimeOptions=document.getElementById('build-runtime-options');
-  if(runtimeOptions)runtimeOptions.style.display=buildMode?'block':'none';
+  if(runtimeOptions)runtimeOptions.style.display=(buildMode&&projectRuntimeReady)?'block':'none';
   if(buildMode){const checks=document.getElementById('project-execute-checks');if(checks)checks.checked=false;refreshProjectRuntimeStatus();}
 }
 function startProjectBuild(promptText){if(!buildMode)toggleProjectBuild();document.getElementById('inp').value=promptText;document.getElementById('inp').focus();}
