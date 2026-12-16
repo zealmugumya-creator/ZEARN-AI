@@ -85,7 +85,8 @@ import {
 } from './localStore.js';
 
 // ── AI Providers ──────────────────────────────────────────────
-import { callAI, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError, getUnsupportedCredentials } from './aiProviders.js';
+import { summarizeGateway } from './gatewayStats.js';
+import { callAI, getProviderCooldowns, getProviderStatus, getSelectedModelForProvider, getProviderConfigurationError, getUnsupportedCredentials } from './aiProviders.js';
 import { getLastProviderTests, getRecentAIRequestTraces, recordAIRequestTrace, recordProviderTest, safeProviderErrorCategory, getProviderDiagnosticState, isValidProviderProbeResponse } from './aiDiagnostics.js';
 import { classifyTask, shouldSearchWeb, isCasualGreeting, getOfficeGuidance, buildOfficeReviewPrompt, getConfiguredModel } from './taskRouter.js';
 import { addProjectAcceptanceReport, addProjectManifest, classifyProjectReview, diffProjectFiles, extractAcceptanceCriteria, extractProjectArchive, parseProjectFiles, requireProjectModelResponse, validateProjectFiles } from './projectBuilder.js';
@@ -2686,6 +2687,7 @@ app.get('/api/admin/ai/diagnostics', requireAdmin, (_req, res) => {
     routingStrategy: process.env.AI_ROUTING_STRATEGY || 'priority',
     unsupportedCredentials: getUnsupportedCredentials(),
     recentRequests: getRecentAIRequestTraces(50),
+    gateway: summarizeGateway(getRecentAIRequestTraces(50), getProviderCooldowns()),
     testedAt: new Date().toISOString(),
   });
 });
