@@ -288,6 +288,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 #av-canvas{border-radius:50%;margin:0 auto 20px;display:block}
 .av-holo{display:none;width:100%;height:300px;border:0;border-radius:16px;background:#02060a;margin-bottom:8px}
 #avatar-panel.holo .av-holo{display:block}#avatar-panel.holo #av-canvas{display:none}
+.web-form{display:flex;gap:6px;padding:10px 12px}.web-url{flex:1;min-width:0;height:34px;border-radius:8px;border:1px solid var(--border-hi);background:var(--inset);color:var(--text);padding:0 10px;font-size:13px}
+.web-out{padding:0 12px 16px}.web-title{margin:6px 0;font-size:15px}.web-sub{margin:14px 0 6px;font-size:12px;color:var(--text2)}
+.web-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55;max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--inset)}
+.web-links{display:flex;flex-direction:column;gap:4px}.web-link{text-align:left;background:none;border:1px solid var(--border);border-radius:8px;padding:6px 9px;color:var(--text);font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av-status{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);margin-bottom:16px}
 .av-controls{display:flex;gap:12px;justify-content:center;margin-bottom:16px}
 .av-btn{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--border-hi);background:rgb(var(--accent-rgb)/.06);color:var(--text2);font-size:13px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
@@ -1536,6 +1540,7 @@ button.ov-row:hover{background:var(--hover-hi)}
       <button type="button" class="wp-tab" role="tab" id="tab-files" aria-selected="false" aria-controls="pane-files" onclick="selectPane('files')"><svg><use href="#i-files"/></svg>Files</button>
       <button type="button" class="wp-tab" role="tab" id="tab-progress" aria-selected="true" aria-controls="pane-progress" onclick="selectPane('progress')"><svg><use href="#i-progress"/></svg>Progress</button>
       <button type="button" class="wp-tab" role="tab" id="tab-brain" aria-selected="false" aria-controls="pane-brain" onclick="selectPane('brain')"><svg><use href="#i-brain"/></svg>Brain</button>
+      <button type="button" class="wp-tab" role="tab" id="tab-web" aria-selected="false" aria-controls="pane-web" onclick="selectPane('web')">Web</button>
     </div>
     <div class="wp-body">
       <div class="wp-pane" id="pane-progress" role="tabpanel" aria-labelledby="tab-progress">
@@ -1551,6 +1556,7 @@ button.ov-row:hover{background:var(--hover-hi)}
       <div class="wp-pane" id="pane-files" role="tabpanel" aria-labelledby="tab-files" hidden></div>
       <div class="wp-pane" id="pane-preview" role="tabpanel" aria-label="Open build preview and source" hidden></div>
       <div class="wp-pane" id="pane-brain" role="tabpanel" aria-labelledby="tab-brain" hidden></div>
+      <div class="wp-pane" id="pane-web" role="tabpanel" aria-labelledby="tab-web" hidden></div>
     </div>
   </aside>
 
@@ -3766,7 +3772,7 @@ async function zearnDownload(url, filename) {
    model configuration) the screen says so rather than pretending.
    ══════════════════════════════════════════════════════════════ */
 const VIEWS=['home','workspace','projects','artifacts','agents','knowledge','models','tools','settings'];
-const PANES=['ask','progress','files','preview','brain'];
+const PANES=['ask','progress','files','preview','brain','web'];
 const EVIDENCE_STAGES=[['planned','Planned'],['implemented','Implemented'],['tested','Tested'],['verified','Verified']];
 let activeView='workspace',activePane='progress',paneWidth=460,lastContentPane='progress';
 let evidence=[],evidencePaint=0,activePreview=null,routeLock=false,paneFiles=[],buildChanges=null;
@@ -3842,7 +3848,7 @@ document.addEventListener('pointerdown',ev=>{
 /* ── workpane tabs and resize ──────────────────────────────── */
 function markPanes(){
   PANES.forEach(n=>{const t=document.getElementById('tab-'+n);if(t)t.setAttribute('aria-selected',String(n===activePane))});
-  ['progress','files','preview','brain'].forEach(n=>{const p=document.getElementById('pane-'+n);if(p)p.hidden=(n!==activePane)});
+  ['progress','files','preview','brain','web'].forEach(n=>{const p=document.getElementById('pane-'+n);if(p)p.hidden=(n!==activePane)});
 }
 function selectPane(name){
   if(!PANES.includes(name))return;
@@ -3859,6 +3865,7 @@ function selectPane(name){
   if(name==='files')loadFilesPane();
   if(name==='preview')renderPreviewPane();
   if(name==='brain')renderBrainPane();
+  if(name==='web')renderWebPane();
   writeHash();
 }
 function toggleWorkpane(){
@@ -3931,6 +3938,7 @@ function panelHeadInfo(){
   }
   if(activePane==='files')return {title:'Project files',sub:paneFiles.length?paneFiles.length+' file(s) from the last saved archive · read-only':'No project selected'};
   if(activePane==='progress')return {title:'Progress',sub:'Only what the server reported, stage by stage'};
+  if(activePane==='web')return {title:'Web',sub:'Read a public web page here — text and links only'};
   if(activePane==='brain')return {title:'Brain',sub:'Runs, outcomes and what ZEARN can measure about itself'};
   return {title:'Workspace',sub:'The panel is closed'};
 }
@@ -5151,6 +5159,42 @@ async function loadBrainStatus(){
       +' — if this build is not deployed yet the route simply does not exist, and no run was started.';
   }
   brainStatusLoading=false;renderIfBrainActive();
+}
+// ── Web pane: read-only page reader. The server fetches public https pages; nothing runs here. ──
+let webLast=null;
+function renderWebPane(){
+  const host=document.getElementById('pane-web');if(!host||host.dataset.ready)return;
+  host.dataset.ready='1';
+  const form=mk('form','web-form');
+  const inp=mk('input','web-url');inp.type='text';inp.id='web-url';inp.placeholder='Type a web address, e.g. example.com';inp.setAttribute('aria-label','Web address');inp.autocomplete='off';
+  const go=mk('button','mini-btn','Read');go.type='submit';
+  form.append(inp,go);
+  const out=mk('div','web-out');out.id='web-out';out.append(mk('div','notice','Reads public pages only (https). You get the text and links — no logins, no clicking, no scripts. The page is fetched by ZEARN\'s server, so sites that block frames still work.'));
+  host.append(form,out);
+  form.onsubmit=ev=>{ev.preventDefault();webOpen(inp.value)};
+}
+async function webOpen(address){
+  const out=document.getElementById('web-out'),inp=document.getElementById('web-url');if(!out)return;
+  out.textContent='';out.append(mk('div','notice','Reading…'));
+  try{
+    const r=await fetch(API+'/api/page/read',{method:'POST',headers:H(),body:JSON.stringify({url:address}),signal:AbortSignal.timeout(25000)});
+    const d=await r.json().catch(()=>({}));
+    out.textContent='';
+    if(!r.ok){out.append(mk('div','notice',r.status===401?'Sign in to read pages here.':(d.error||'The page could not be read.')));return}
+    webLast=d;if(inp)inp.value=d.url;
+    out.append(mk('h3','web-title',d.title||d.url));
+    const pre=mk('div','web-text');pre.textContent=d.text||'(This page has no readable text.)';out.append(pre);
+    if(d.truncated)out.append(mk('div','notice','Only the first part of the page is shown.'));
+    if(d.links&&d.links.length){
+      out.append(mk('h4','web-sub','Links'));
+      const ul=mk('div','web-links');
+      d.links.forEach(l=>{const b=mk('button','web-link',l.label);b.type='button';b.title=l.url;b.onclick=()=>webOpen(l.url);ul.append(b)});
+      out.append(ul);
+    }
+    const ask=mk('button','mini-btn','Ask ZEARN about this page');ask.type='button';
+    ask.onclick=()=>{selectPane('ask');const i=document.getElementById('inp');if(i){i.value='Summarise this page for me ('+d.url+'):\n\n'+String(d.text||'').slice(0,3500);autoResize();i.focus()}};
+    out.append(ask);
+  }catch{out.textContent='';out.append(mk('div','notice','The page reader could not be reached. Check your connection and try again.'))}
 }
 function renderIfBrainActive(){if(activePane==='brain'&&document.getElementById('pane-brain'))renderBrainPane()}
 async function loadBrainOutcomes(){
