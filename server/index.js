@@ -3095,6 +3095,22 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
     return res.status(400).json({ error: 'executeChecks or runtimeProvider is invalid' });
   }
   const sid = req.conversationOwnerKey;
+  // Keep the build inside the chat it was asked in: capture the streamed text so the
+  // conversation reopens with the request and the result instead of looking empty.
+  const buildConversationId = typeof req.body?.conversationId === 'string' && req.body.conversationId.length <= 100 ? req.body.conversationId : null;
+  const buildTranscript = [];
+  if (buildConversationId) {
+    const originalWrite = res.write.bind(res);
+    res.write = (chunk, ...rest) => {
+      try {
+        const m = /^data: (.*)\n\n$/s.exec(String(chunk));
+        const evt = m ? JSON.parse(m[1]) : null;
+        if (evt && typeof evt.text === 'string') buildTranscript.push(evt.text);
+        else if (evt && typeof evt.error === 'string') buildTranscript.push(`\n⚠️ ${evt.error}\n`);
+      } catch {}
+      return originalWrite(chunk, ...rest);
+    };
+  }
   let safeTaskSummary = redactProjectRunText(task);
   if (projectId !== null && (typeof projectId !== 'string' || !projectId || projectId.length > 100)) {
     return res.status(400).json({ error: 'projectId is invalid' });
@@ -3588,6 +3604,18 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
   }
   stopCancellationMonitor();
   clearInterval(hb);
+  if (buildConversationId) {
+    try {
+      const owned = await query('SELECT 1 FROM conversations WHERE id=$1 AND session_id=$2', [buildConversationId, sid]);
+      if (owned.rowCount) {
+        await query(`INSERT INTO conversation_messages (conversation_id, role, content) VALUES ($1,'user',$2)`, [buildConversationId, redactProjectRunText(task).slice(0, 8000)]);
+        const transcript = buildTranscript.join('').trim().slice(0, 60000);
+        if (transcript) await query(`INSERT INTO conversation_messages (conversation_id, role, content) VALUES ($1,'assistant',$2)`, [buildConversationId, transcript]);
+      }
+    } catch (saveError) {
+      console.error('[AgentBuild] conversation transcript could not be saved:', saveError.message);
+    }
+  }
   res.end();
 });
 
