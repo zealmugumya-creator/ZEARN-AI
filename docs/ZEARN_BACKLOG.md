@@ -1,6 +1,6 @@
 # ZEARN backlog: what is not built yet
 
-Updated: 2026-11-04. One list so nothing from earlier chats and specs is lost. "Built" means merged and CI green. "Verified" means Zeal saw it work on his own hardware. The long-range plan stays in `roadmap/ZEARN_MASTER_DEVELOPMENT_ROADMAP.md`; this file is the short, current to-do list.
+Updated: 2026-12-16 (see the 2026-12-16 section at the end; older sections are history). One list so nothing from earlier chats and specs is lost. "Built" means merged and CI green. "Verified" means Zeal saw it work on his own hardware. The long-range plan stays in `roadmap/ZEARN_MASTER_DEVELOPMENT_ROADMAP.md`; this file is the short, current to-do list.
 
 ## Built, and verified on Zeal's PC (2026-11-04)
 - Pairing a Windows PC, folder inspect, ping.
@@ -45,3 +45,28 @@ Updated: 2026-11-04. One list so nothing from earlier chats and specs is lost. "
 - Review and delete the accidental untracked `server/node` and `server/set` in the repo folder.
 - Decide whether Render should keep `ZEARN_BRAIN_ENABLED=true` (needs a sandbox and costs money when used), and whether to set `ZEARN_NEURAL_LEARNING_ENABLED=true`.
 - The old pages `zearn-home.html`, `zearn-monitor.html` and `command-center.html` are no longer in the menu (Control Center replaced them). Delete them once you are happy with it.
+
+
+## Update 2026-12-16 (checked against merged code and the live database)
+
+Built and merged since 2026-11-04 (all CI green; "verified" only where Zeal tested it):
+- Claude-style layout (modes, top bar, composer, phone layout, sidebar, right panel, Make-something-new starters).
+- Honest deploy workflow (health check loops and fails if the service never comes up).
+- Resumable project builds: the generated code is saved after the implementation step and reused on resume (production column `draft_code` applied 2026-12-15).
+- Safe file upload fallback; file-intelligence tables applied to production 2026-12-15 (uploads can now be saved to the account). Not yet re-tested by Zeal.
+- Picture shown fitted in chat; clearer audio-failure message.
+- Cloud voice engine (Gemini TTS, off until `ZEARN_CLOUD_VOICE=true` and a key are set on Render).
+- Digital human hologram (`hologram.html`): live on the real PC and phone (verified loads); body is a placeholder; chat and voice panel drive it; embedded in the voice panel.
+- In-app Web page reader (Web tab; read-only text and links of public https pages).
+- Full build error text shown (was cut at 120 characters).
+
+Still not built (needs Zeal or a decision):
+- Realistic digital human: needs a rigged `.glb` with a licence we can verify. Loader and viseme morph targets come after the model is chosen.
+- Gemini Live (real-time voice), interruption/VAD, voice settings screen, comparing Achird/Sulafat/Charon by ear. Cloud voice is untested live.
+- Real code execution and test running for builds, and a live app preview: needs the paid sandbox (cap in USD) or an alternative.
+- Real browser inside the desktop app (Tauri webview): Rust code that must be built and tested on Zeal's PC.
+- Brain learning: switch `ZEARN_NEURAL_LEARNING_ENABLED=true` on Render (free); brain code runs need the sandbox.
+- Items 1 to 7 of the "Not built" list above (Tauri app with wake word, Android app, automation engine, computer use, chat-integrated PC actions, phone screenshots, device handoff). "Run agent" for the brain exists as the Run box in the Brain tab.
+- Architecture notes: Brain Observatory, secure file pipeline (malware/OCR/ZIP safety), structured errors and controlled repair, knowledge graph/provenance, Cloudflare edge protection, Brain Engineering Constitution.
+- Stage 2 model gateway (Workers AI first), Stage 4 execution, Stage 5 persistent work manager, Stage 6 agents, Stage 7 benchmark lab (see `ZEARN_STAGES.md`).
+- Housekeeping still open: choose a LICENSE; rotate phone helper token and revoke old devices; delete the stray `server/node` and `server/set` files; remove old launcher/pages; strip the phone number from `knowledge/*.json`, `server/.env.example` and `services/database/schema.sql`; add a CSP.

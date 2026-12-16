@@ -1016,7 +1016,7 @@ button.ov-row:hover{background:var(--hover-hi)}
 .ws-step[data-state="run"] .ws-mark{border-top-color:var(--accent);animation:ws-rot .9s linear infinite}
 .ws-text{display:flex;flex-direction:column}
 .ws-label{font-size:var(--t-md);color:var(--text)}
-.ws-detail{font-size:var(--t-xs);color:var(--text3)}
+.ws-detail{font-size:var(--t-xs);color:var(--text3);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 @media (prefers-reduced-motion:reduce){.ws-spin,.ws-step[data-state="run"] .ws-mark{animation:none}}
 /* app and website preview: device widths, and a tall frame when the panel is expanded */
 .pv-frame{margin:0 auto;transition:max-width var(--m-1,.15s)}
@@ -4276,7 +4276,7 @@ function stepsReduce(steps,p,now){
   if(p&&(p.phase==='Complete'||p.done))closeOpen('done');
   if(p&&p.cancelled)closeOpen('stop','Cancelled');
   else if(p&&p.paused)closeOpen('stop','Paused');
-  else if(p&&p.error)closeOpen('fail',String(p.error).slice(0,120));
+  else if(p&&p.error)closeOpen('fail',String(p.error).slice(0,900));
   return out;
 }
 function stepsFinished(p){return !!(p&&(p.phase==='Complete'||p.done||p.cancelled||p.paused||p.error))}
