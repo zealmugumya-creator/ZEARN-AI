@@ -73,3 +73,9 @@ test('chat client broadcasts speaking state and level to the hologram window', a
   assert.ok(holo.includes("new BroadcastChannel('zearn-hologram')"));
   assert.equal(chat, await readFile(new URL('../index.html', import.meta.url), 'utf8'));
 });
+
+test('hologram page works as a plain static file: three is mapped to a pinned CDN URL', async () => {
+  const html = await readFile(new URL('../../client/hologram.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('type="importmap"'));
+  assert.ok(/"three":"https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.165\.0\//.test(html));
+});
