@@ -111,6 +111,11 @@ function ready(name) {
   if (Date.now() > cd[name]) { delete cd[name]; return true; }
   return false;
 }
+/** Seconds left on each provider cooldown, for the gateway summary. */
+export function getProviderCooldowns() {
+  const now = Date.now();
+  return Object.fromEntries(Object.entries(cd).map(([name, until]) => [name.toLowerCase(), Math.max(0, Math.round((until - now) / 1000))]).filter(([, s]) => s > 0));
+}
 function cooldown(name, ms) {
   cd[name] = Date.now() + ms;
   console.log(`⏸  ${name} cooldown ${ms / 60000}min`);

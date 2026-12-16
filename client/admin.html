@@ -150,6 +150,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:1
   </div>
   <div id="ai-diagnostic-status" role="status" style="font-size:11px;color:var(--text2);margin-bottom:8px">Use the Admin token above, then load diagnostics.</div>
   <div style="overflow:auto"><table class="table"><thead><tr><th>Provider</th><th>Configured model</th><th>State</th><th>Last test</th><th>Latency</th><th>Result</th></tr></thead><tbody id="ai-providers"><tr><td colspan="6">No diagnostic data loaded.</td></tr></tbody></table></div>
+  <div id="ai-gateway" style="margin-top:10px;font-size:12px;color:var(--text2)"></div>
 </div>
 
 </div>
@@ -322,6 +323,19 @@ function renderAIProviders(data){
     tr.appendChild(td);body.appendChild(tr);
   }
 }
+function renderGateway(g){
+  const host=document.getElementById('ai-gateway');if(!host)return;
+  host.textContent='';
+  if(!g){host.textContent='Gateway summary is not available from this server version.';return;}
+  const line=(text,bold)=>{const d=document.createElement('div');if(bold)d.style.fontWeight='600';d.style.margin='3px 0';d.textContent=text;host.appendChild(d)};
+  line(`Gateway: ${g.requests} recent request(s), ${g.answered} answered, ${g.failedRequests} with no answer.`,true);
+  (g.providers||[]).forEach(p=>line(`${p.provider}: ${p.succeeded}/${p.attempts} succeeded (${p.successRate===null?'n/a':p.successRate+'%'})${p.medianLatencyMs!==null?', median '+p.medianLatencyMs+' ms':''}${p.cooldownSeconds?', cooling down '+p.cooldownSeconds+' s':''}${p.lastFailure?'; last failure: '+p.lastFailure.category:''}`));
+  if((g.fallbacks||[]).length){
+    line('Why requests fell back:',true);
+    g.fallbacks.slice(0,8).forEach(f=>line(`${f.at||''} ${f.taskType}: ${f.result} after ${f.failedBefore.map(x=>x.provider+' ('+x.category+')').join(', ')}`));
+  }
+  line(g.note||'');
+}
 async function loadAIDiagnostics(){
   const token=document.getElementById('admin-token').value.trim();
   if(!token){aiStatus.textContent='Enter the admin token in the secure field at the top of this page first.';return;}
@@ -331,6 +345,7 @@ async function loadAIDiagnostics(){
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);
     renderAIProviders(data);
+    renderGateway(data.gateway);
     const rows=Array.isArray(data.providers)?data.providers:[];
     const configured=rows.filter(provider=>provider.configured);
     const invalid=rows.filter(provider=>provider.diagnosticState==='configuration-invalid').length;
