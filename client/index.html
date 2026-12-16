@@ -286,6 +286,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 #avatar-panel.show{display:flex}
 .av-inner{width:min(440px,94vw);border:1px solid var(--border-hi);border-radius:24px;padding:32px 24px;text-align:center;background:var(--surface)}
 #av-canvas{border-radius:50%;margin:0 auto 20px;display:block}
+.av-holo{display:none;width:100%;height:300px;border:0;border-radius:16px;background:#02060a;margin-bottom:8px}
+#avatar-panel.holo .av-holo{display:block}#avatar-panel.holo #av-canvas{display:none}
 .av-status{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);margin-bottom:16px}
 .av-controls{display:flex;gap:12px;justify-content:center;margin-bottom:16px}
 .av-btn{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--border-hi);background:rgb(var(--accent-rgb)/.06);color:var(--text2);font-size:13px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
@@ -1575,11 +1577,13 @@ button.ov-row:hover{background:var(--hover-hi)}
 <!-- AVATAR PANEL -->
 <div id="avatar-panel">
   <div class="av-inner">
+    <iframe class="av-holo" id="av-holo" title="ZEARN digital human" loading="lazy" allow="" tabindex="-1" aria-hidden="true"></iframe>
     <canvas id="av-canvas" width="160" height="160"></canvas>
     <div class="av-status" id="av-status">READY TO LISTEN</div>
     <div class="av-controls">
       <button class="av-btn" id="av-mic" onclick="avToggleMic()">🎤 Mic</button>
       <button class="av-btn" id="av-mute" onclick="avToggleMute()">🔊 Sound</button>
+      <button class="av-btn" id="av-holo-btn" type="button" onclick="avToggleHolo()" aria-pressed="true">🧍 Digital human</button>
     </div>
     <div class="av-transcript" id="av-transcript">Just talk, I'm listening</div>
     <img id="av-shot" alt="Latest phone screenshot" style="display:none;max-height:180px;border-radius:8px;margin-top:8px">
@@ -3273,12 +3277,20 @@ function avStartLipSync(text){
 }
 function avStopLipSync(){clearInterval(avSyllableTimer);avMouthT=0;avMouth=0}
 let avConvOn=false,avSilence=0,avGotFinal=false;
+function avHoloWanted(){try{return localStorage.getItem('z_holo')!=='0'}catch{return true}}
+function avApplyHolo(){
+  const on=avHoloWanted(),panel=document.getElementById('avatar-panel'),fr=document.getElementById('av-holo'),btn=document.getElementById('av-holo-btn');
+  panel.classList.toggle('holo',on);if(btn)btn.setAttribute('aria-pressed',String(on));
+  if(on){if(!fr.getAttribute('src'))fr.setAttribute('src','hologram.html?bare=1&transparent=1')}
+  else fr.removeAttribute('src');                                  // frees the graphics card when it is off
+}
+function avToggleHolo(){try{localStorage.setItem('z_holo',avHoloWanted()?'0':'1')}catch{}avApplyHolo()}
 async function openAvatar(){
-  document.getElementById('avatar-panel').classList.add('show');startAvAnim();avPhoneRestore();
+  document.getElementById('avatar-panel').classList.add('show');avApplyHolo();startAvAnim();avPhoneRestore();
   if(await avStartEngine())return;                               // new streaming conversation engine
   avConvOn=true;avSilence=0;startAvConv();                       // fallback: the older one-turn-at-a-time flow
 }
-function closeAvatar(){avConvOn=false;avEngine?.stop();avEngine=null;document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync();avPhonePending=null}
+function closeAvatar(){avConvOn=false;try{document.getElementById('av-holo').removeAttribute('src')}catch{}zhSend({state:'idle',level:0});avEngine?.stop();avEngine=null;document.getElementById('avatar-panel').classList.remove('show');cancelAnimationFrame(avFrame);avRec?.stop();speechSynthesis.cancel();avStopLipSync();avPhonePending=null}
 function startAvAnim(){
   const c=document.getElementById('av-canvas'),ctx=c.getContext('2d');
   function frame(){
@@ -3315,7 +3327,7 @@ function startAvAnim(){
   frame();
 }
 function setAvState(s){
-  avState=s;
+  avState=s;zhSend({state:s==='listening'||s==='thinking'||s==='speaking'?s:'idle'});
   const labels={idle:'READY TO LISTEN',listening:'LISTENING…',thinking:'THINKING…',speaking:'SPEAKING…'};
   document.getElementById('av-status').textContent=labels[s]||'READY';
   document.getElementById('av-mic').className='av-btn'+(s==='listening'?' active':'');

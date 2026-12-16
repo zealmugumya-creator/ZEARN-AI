@@ -79,3 +79,11 @@ test('hologram page works as a plain static file: three is mapped to a pinned CD
   assert.ok(html.includes('type="importmap"'));
   assert.ok(/"three":"https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.165\.0\//.test(html));
 });
+
+test('voice panel embeds the hologram and reports avatar states to it', async () => {
+  const chat = await readFile(new URL('../../client/index.html', import.meta.url), 'utf8');
+  assert.ok(chat.includes('id="av-holo"') && chat.includes('hologram.html?bare=1&transparent=1'));
+  assert.ok(chat.includes("function setAvState(s){\n  avState=s;zhSend({state:"));
+  assert.ok(chat.includes("removeAttribute('src')"));
+  assert.equal(chat, await readFile(new URL('../index.html', import.meta.url), 'utf8'));
+});
