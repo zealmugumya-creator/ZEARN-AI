@@ -94,3 +94,10 @@ test('chat has a Web pane that calls the page reader and shows text only', async
   assert.ok(chat.includes("pre.textContent=d.text"));
   assert.equal(chat, await readFile(new URL('../index.html', import.meta.url), 'utf8'));
 });
+
+test('a failed build step keeps the full error text (not cut at 120 characters)', async () => {
+  const chat = await readFile(new URL('../../client/index.html', import.meta.url), 'utf8');
+  assert.ok(chat.includes("closeOpen('fail',String(p.error).slice(0,900))"));
+  assert.ok(!chat.includes("closeOpen('fail',String(p.error).slice(0,120))"));
+  assert.ok(/\.ws-detail\{[^}]*white-space:pre-wrap/.test(chat));
+});
