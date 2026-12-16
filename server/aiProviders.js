@@ -117,6 +117,11 @@ export function getProviderCooldowns() {
   const now = Date.now();
   return Object.fromEntries(Object.entries(cd).map(([name, until]) => [name.toLowerCase(), Math.max(0, Math.round((until - now) / 1000))]).filter(([, s]) => s > 0));
 }
+/** ", paused: gemini_1 (240s)" for providers skipped because they are cooling down. */
+function pausedNote() {
+  const paused = Object.entries(getProviderCooldowns()).map(([n, sec]) => `${n} (${sec}s)`);
+  return paused.length ? `; paused: ${paused.join(', ')}` : '';
+}
 function cooldown(name, ms) {
   // With a single configured provider there is nothing to fall back to, so a long
   // cooldown only turns one blip into minutes of "no working model". Cap it.
@@ -499,7 +504,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
     ? 'No inference provider is configured on this backend. In Render, open the zearn-backend service → Environment and add a valid server-side key such as OPENROUTER_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY. For private local inference, configure LOCAL_LLM_URL and LOCAL_LLM_MODEL on the backend host or connect it through the authenticated local-model gateway; localhost on Render is not your PC.'
     : `Configured providers were unavailable${tried.length ? ` (${tried.join(', ')})` : ' or are in cooldown'}. Open ZEARN Admin → AI diagnostics and run a provider-pinned test to see the safe error category.`;
   return {
-    response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}).\n\n${diagnosis}\n\nNever expose an unauthenticated Ollama port to the internet.`,
+    response: `⚠️ ZEARN has no working language model right now (tried: ${tried.join(', ') || 'none configured'}${pausedNote()}).\n\n${diagnosis}\n\nNever expose an unauthenticated Ollama port to the internet.`,
     provider: 'offline'
   };
 }
