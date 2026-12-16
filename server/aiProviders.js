@@ -106,6 +106,7 @@ registerTokenCounter('anthropic', async (input, model, { signal } = {}) => {
 const cd = {};
 const RATE_CD = 20 * 60 * 1000;   // 20 min on rate limit
 const ERR_CD  =  5 * 60 * 1000;   // 5 min on other error
+const SOLO_CD = 45 * 1000;        // only one provider configured: retry soon
 function ready(name) {
   if (!cd[name]) return true;
   if (Date.now() > cd[name]) { delete cd[name]; return true; }
@@ -117,6 +118,12 @@ export function getProviderCooldowns() {
   return Object.fromEntries(Object.entries(cd).map(([name, until]) => [name.toLowerCase(), Math.max(0, Math.round((until - now) / 1000))]).filter(([, s]) => s > 0));
 }
 function cooldown(name, ms) {
+  // With a single configured provider there is nothing to fall back to, so a long
+  // cooldown only turns one blip into minutes of "no working model". Cap it.
+  try {
+    const configured = getProviderStatus().filter(p => p.configured).length;
+    if (configured <= 1) ms = Math.min(ms, SOLO_CD);
+  } catch {}
   cd[name] = Date.now() + ms;
   console.log(`⏸  ${name} cooldown ${ms / 60000}min`);
 }

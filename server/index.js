@@ -3395,12 +3395,18 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
       }
       res.write(`data: ${JSON.stringify({ phase: 'Repair', text: `\n⚠️ Validation found issues; applying one bounded repair pass...\n` })}\n\n`);
       await persistProjectRun({ checkpoint: { phase: 'repairing', attempt: attempt + 1, issues: validation.issues.slice(0, 10) } });
-      const repair = await callAI(
-        `You are repairing a generated ${language} project after completeness and static validation. Correct every listed issue, especially missing runnable entry points, placeholder tests, missing package.json scripts.test commands, unfinished implementation markers, setup instructions, and syntax/manifest errors. Preserve the requested scope. Prefer the typed JSON contract {"files":[{"path":"relative/path","content":"complete file contents"}]}; otherwise use exact ### FILE: path blocks and fenced complete file contents. Never claim tests were executed.`,
-        `Task: ${task}\nFramework: ${framework}\n${projectKnowledge.prompt}\nValidation issues:\n${validation.issues.join('\n')}\n\nPrevious project output:\n${codeText}`,
-        [], { taskType: 'coding', sessionId: `${sid}:repair`, temperature: 0.1, signal: buildController.signal }
-      );
+      const repairSystem = `You are repairing a generated ${language} project after completeness and static validation. Correct every listed issue, especially missing runnable entry points, placeholder tests, missing package.json scripts.test commands, unfinished implementation markers, setup instructions, and syntax/manifest errors. Preserve the requested scope. Prefer the typed JSON contract {"files":[{"path":"relative/path","content":"complete file contents"}]}; otherwise use exact ### FILE: path blocks and fenced complete file contents. Never claim tests were executed.`;
+      const repairUser = `Task: ${task}\nFramework: ${framework}\n${projectKnowledge.prompt}\nValidation issues:\n${validation.issues.join('\n')}\n\nPrevious project output:\n${codeText}`;
+      let repair = await callAI(repairSystem, repairUser, [], { taskType: 'coding', sessionId: `${sid}:repair`, temperature: 0.1, signal: buildController.signal });
       assertNotCancelled();
+      if (repair?.provider === 'offline') {
+        // Free-tier keys rate-limit per minute: wait once, then retry the repair.
+        res.write(`data: ${JSON.stringify({ phase: 'Repair', text: '\n⏳ The model is rate-limited; waiting 50 seconds and retrying the repair once...\n' })}\n\n`);
+        await new Promise(r => setTimeout(r, 50000));
+        assertNotCancelled();
+        repair = await callAI(repairSystem, repairUser, [], { taskType: 'coding', sessionId: `${sid}:repair2`, temperature: 0.1, signal: buildController.signal });
+        assertNotCancelled();
+      }
       codeText = requireProjectModelResponse(repair, 'repair');
     }
 
