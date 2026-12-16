@@ -17,14 +17,18 @@ canvas#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-a
 #bar label{display:flex;align-items:center;gap:4px;opacity:.85}
 #hud{position:fixed;left:12px;top:10px;font-size:12px;opacity:.8;letter-spacing:.04em}
 #fallback{display:none;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center;padding:24px}
-body.bare #bar,body.bare #hud{display:none}
+body.bare #bar,body.bare #hud,body.bare #tog{display:none}
+#tog{position:fixed;right:12px;top:10px;z-index:3;font:inherit;color:var(--ink);background:rgba(2,14,18,.72);border:1px solid rgba(60,227,176,.45);border-radius:999px;padding:8px 14px;cursor:pointer}
+#bar.closed{display:none}
+@media (max-width:700px){#bar{bottom:8px;gap:4px;padding:6px 8px;font-size:12px}#bar button,#bar select{padding:5px 8px}}
 </style>
 </head>
 <body>
 <canvas id="stage" aria-label="ZEARN holographic assistant"></canvas>
 <div id="hud"><span id="hudState">idle</span> · <span id="hudQ"></span></div>
 <div id="fallback">Your browser could not start 3D graphics (WebGL). The hologram needs WebGL.</div>
-<div id="bar" role="toolbar" aria-label="Hologram controls">
+<button id="tog" type="button" aria-expanded="false">Controls</button>
+<div id="bar" class="closed" role="toolbar" aria-label="Hologram controls">
   <button data-s="idle" aria-pressed="true">Idle</button>
   <button data-s="listening" aria-pressed="false">Listening</button>
   <button data-s="thinking" aria-pressed="false">Thinking</button>
@@ -441,6 +445,12 @@ if ('BroadcastChannel' in window) {
     if (typeof d.level === 'number') window.ZearnHologram.setMouthLevel(d.level);
   };
 }
+
+/* ---- controls: hidden on phones until opened, so they never cover the figure ---- */
+const bar = document.getElementById('bar'), tog = document.getElementById('tog');
+function setBar(open) { bar.classList.toggle('closed', !open); tog.setAttribute('aria-expanded', String(open)); tog.textContent = open ? 'Hide' : 'Controls'; camTarget.y = open && innerWidth < 700 ? 0.55 : 0.95; }
+tog.addEventListener('click', () => setBar(bar.classList.contains('closed')));
+setBar(innerWidth >= 700);
 
 /* ---- controls ---- */
 document.querySelectorAll('#bar [data-s]').forEach(b => b.addEventListener('click', () => {
