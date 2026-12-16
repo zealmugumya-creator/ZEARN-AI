@@ -1136,3 +1136,13 @@ test('one chat decides per message between building and chatting', async () => {
   assert.match(html, /buildMode=!buildMode;buildAuto=false;/);
   assert.equal(await readFile(path.resolve(testDir, '../index.html'), 'utf8'), html);
 });
+
+test('project builds are saved into the chat they were asked in', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const server = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+  assert.match(html, /task:text,language:'auto',projectId:activeProjectId,conversationId:convId\|\|undefined,/);
+  assert.match(server, /buildConversationId/);
+  assert.match(server, /SELECT 1 FROM conversations WHERE id=\$1 AND session_id=\$2/, 'only the owner of the conversation can append to it');
+  assert.match(server, /INSERT INTO conversation_messages \(conversation_id, role, content\) VALUES \(\$1,'assistant',\$2\)/);
+});

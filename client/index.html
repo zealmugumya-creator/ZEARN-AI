@@ -2743,7 +2743,7 @@ async function sendText(text,retryState=null,displayText=text){
   let submittedBody=null,submittedUrl=null,streamedWrap=null;
   try{
     // Build body
-    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':modeFor(text),requestId:crypto.randomUUID()});
+    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,conversationId:convId||undefined,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':modeFor(text),requestId:crypto.randomUUID()});
     if(!retryState&&!requestIsProjectBuild&&imgData)body.image=imgData,body.imageMime=imgMime;
     if(!retryState&&!requestIsProjectBuild&&attachmentFileIds.length)body.fileIds=[...attachmentFileIds];
     submittedBody=body;
