@@ -87,3 +87,10 @@ test('voice panel embeds the hologram and reports avatar states to it', async ()
   assert.ok(chat.includes("removeAttribute('src')"));
   assert.equal(chat, await readFile(new URL('../index.html', import.meta.url), 'utf8'));
 });
+
+test('chat has a Web pane that calls the page reader and shows text only', async () => {
+  const chat = await readFile(new URL('../../client/index.html', import.meta.url), 'utf8');
+  assert.ok(chat.includes("id=\"pane-web\"") && chat.includes("/api/page/read") && chat.includes("const PANES=['ask','progress','files','preview','brain','web']"));
+  assert.ok(chat.includes("pre.textContent=d.text"));
+  assert.equal(chat, await readFile(new URL('../index.html', import.meta.url), 'utf8'));
+});
