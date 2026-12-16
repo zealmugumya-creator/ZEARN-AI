@@ -218,18 +218,33 @@ function buildFigure(p) {
   const chest = j('chest', hips, 0, 0.12, 0);
   const neck = j('neck', chest, 0, 0.5, 0);
   const head = j('head', neck, 0, 0.1, 0);
+  const cloth = outfit.jacket ? 0.2 : 0.35;
 
-  part(hips, new THREE.CylinderGeometry(0.17, 0.15, 0.22, 14, 2), { pos: [0, 0.02, 0], scale: [1.1, 1, 0.8], area: 0.3, tone: 0.25 });
-  part(chest, new THREE.CylinderGeometry(0.2, 0.17, 0.52, 16, 3), { pos: [0, 0.25, 0], scale: [1.3, 1, 0.78], area: 0.55, tone: outfit.jacket ? 0.2 : 0.35 });
-  if (outfit.jacket) part(chest, new THREE.BoxGeometry(0.1, 0.5, 0.02), { pos: [0, 0.25, 0.155], area: 0.12, tone: 0.55 });
-  if (outfit.tie) part(chest, new THREE.BoxGeometry(0.035, 0.34, 0.012), { pos: [0, 0.3, 0.165], area: 0.06, tone: 0.9 });
-  part(hips, new THREE.BoxGeometry(0.36, 0.035, 0.22), { pos: [0, 0.1, 0.005], area: 0.1, tone: 0.7 }); // belt
-  part(neck, new THREE.CylinderGeometry(0.045, 0.05, 0.14, 10), { pos: [0, 0.02, 0], area: 0.08, tone: 0.65 });
-  part(head, new THREE.SphereGeometry(0.105, 18, 14), { pos: [0, 0.14, 0], scale: [0.9, 1.12, 0.98], area: 0.35, tone: 0.7, density: 14000 });
-  part(head, new THREE.BoxGeometry(0.075, 0.075, 0.06), { pos: [0, 0.075, 0.02], area: 0.06, tone: 0.6 }); // jaw
+  // Torso: broad shoulders tapering to the waist, jacket skirt over the hips, V of shirt and collar.
+  part(hips, new THREE.CylinderGeometry(0.165, 0.15, 0.2, 16, 2), { pos: [0, 0.0, 0], scale: [1.15, 1, 0.78], area: 0.3, tone: 0.25 });
+  part(chest, new THREE.CylinderGeometry(0.215, 0.15, 0.56, 18, 3), { pos: [0, 0.26, 0], scale: [1.32, 1, 0.74], area: 0.6, tone: cloth });
+  if (outfit.jacket) {
+    part(hips, new THREE.CylinderGeometry(0.17, 0.185, 0.2, 16, 1, true), { pos: [0, -0.05, 0], scale: [1.22, 1, 0.82], area: 0.3, tone: 0.18 });
+    for (const sx of [-1, 1]) part(chest, new THREE.BoxGeometry(0.045, 0.34, 0.02), { pos: [sx * 0.05, 0.38, 0.145], rot: [0, 0, sx * -0.28], area: 0.05, tone: 0.55 }); // lapels
+  }
+  if (outfit.shirt) part(chest, new THREE.BoxGeometry(0.075, 0.3, 0.015), { pos: [0, 0.4, 0.152], area: 0.04, tone: 0.45 });
+  if (outfit.tie) part(chest, new THREE.BoxGeometry(0.032, 0.32, 0.012), { pos: [0, 0.32, 0.162], area: 0.05, tone: 0.9 });
+  part(hips, new THREE.BoxGeometry(0.34, 0.032, 0.21), { pos: [0, 0.095, 0.005], area: 0.1, tone: 0.7 }); // belt
+  part(chest, new THREE.TorusGeometry(0.07, 0.014, 6, 16), { pos: [0, 0.54, 0.01], rot: [Math.PI / 2, 0, 0], scale: [1, 1.1, 1], area: 0.05, tone: 0.5 }); // collar
+  part(neck, new THREE.CylinderGeometry(0.043, 0.05, 0.14, 10), { pos: [0, 0.02, 0], area: 0.08, tone: 0.65 });
+
+  // Head: skull, jaw, nose, ears, brows.
+  part(head, new THREE.SphereGeometry(0.105, 20, 16), { pos: [0, 0.145, 0], scale: [0.88, 1.12, 0.98], area: 0.35, tone: 0.7, density: 15000 });
+  part(head, new THREE.SphereGeometry(0.072, 14, 10), { pos: [0, 0.088, 0.018], scale: [1, 0.85, 0.95], area: 0.12, tone: 0.65 }); // jaw / chin
+  part(head, new THREE.ConeGeometry(0.014, 0.05, 8), { pos: [0, 0.135, 0.108], rot: [Math.PI / 2 - 0.2, 0, 0], area: 0.02, tone: 0.8 }); // nose
+  for (const sx of [-1, 1]) {
+    part(head, new THREE.SphereGeometry(0.02, 8, 6), { pos: [sx * 0.093, 0.14, 0], scale: [0.5, 1.2, 0.8], area: 0.02, tone: 0.7 }); // ear
+    part(head, new THREE.BoxGeometry(0.036, 0.007, 0.01), { pos: [sx * 0.037, 0.182, 0.1], rot: [0, 0, sx * -0.12], area: 0.01, tone: 0.2 }); // brow
+  }
   if (p.hair !== 'bald') {
     const cap = new THREE.SphereGeometry(0.112, 16, 10, 0, Math.PI * 2, 0, p.hair === 'short' ? 1.15 : 1.35);
     part(head, cap, { pos: [0, 0.155, -0.008], scale: [0.95, p.hair === 'textured' ? 1.22 : 1.12, 1.02], area: 0.3, tone: 0.1, density: 12000 });
+    if (p.hair === 'textured') for (let k = 0; k < 5; k++) part(head, new THREE.ConeGeometry(0.018, 0.05, 5), { pos: [(k - 2) * 0.03, 0.262, 0.02 - Math.abs(k - 2) * 0.012], rot: [0.25, 0, (k - 2) * 0.22], area: 0.01, tone: 0.1 });
     if (p.hair === 'long') part(head, new THREE.CylinderGeometry(0.1, 0.07, 0.3, 12, 1, true), { pos: [0, 0.03, -0.07], area: 0.25, tone: 0.1 });
   }
 
@@ -242,16 +257,21 @@ function buildFigure(p) {
   mouthMesh.position.set(0, 0.095, 0.1); head.add(mouthMesh); geoms.push(mouthMesh.geometry);
 
   for (const [side, sx] of [['L', 1], ['R', -1]]) {
-    const sh = j('arm' + side, chest, sx * 0.265, 0.45, 0);
-    part(sh, new THREE.CylinderGeometry(0.052, 0.046, 0.3, 10), { pos: [0, -0.15, 0], area: 0.12, tone: outfit.jacket ? 0.2 : 0.35 });
+    const sh = j('arm' + side, chest, sx * 0.29, 0.5, 0);
+    part(sh, new THREE.SphereGeometry(0.062, 12, 10), { pos: [0, 0, 0], area: 0.06, tone: cloth }); // shoulder cap
+    part(sh, new THREE.CylinderGeometry(0.052, 0.045, 0.3, 12), { pos: [0, -0.15, 0], area: 0.12, tone: cloth });
     const el = j('fore' + side, sh, 0, -0.3, 0);
-    part(el, new THREE.CylinderGeometry(0.045, 0.036, 0.28, 10), { pos: [0, -0.14, 0], area: 0.11, tone: 0.3 });
-    part(el, new THREE.SphereGeometry(0.04, 10, 8), { pos: [0, -0.31, 0], scale: [0.8, 1.2, 0.6], area: 0.04, tone: 0.65 });
+    part(el, new THREE.CylinderGeometry(0.044, 0.034, 0.27, 12), { pos: [0, -0.135, 0], area: 0.11, tone: cloth });
+    part(el, new THREE.BoxGeometry(0.034, 0.02, 0.03), { pos: [0, -0.275, 0], area: 0.01, tone: 0.5 }); // cuff
+    part(el, new THREE.BoxGeometry(0.07, 0.09, 0.026), { pos: [0, -0.33, 0], area: 0.04, tone: 0.65 }); // palm
+    for (let f = 0; f < 4; f++) part(el, new THREE.BoxGeometry(0.014, 0.06, 0.016), { pos: [(f - 1.5) * 0.017, -0.4, 0], area: 0.008, tone: 0.65 });
+    part(el, new THREE.BoxGeometry(0.014, 0.05, 0.016), { pos: [sx * -0.046, -0.34, 0.01], rot: [0, 0, sx * 0.5], area: 0.008, tone: 0.65 }); // thumb
     const lg = j('leg' + side, hips, sx * 0.09, -0.02, 0);
-    part(lg, new THREE.CylinderGeometry(0.075, 0.058, 0.44, 12), { pos: [0, -0.22, 0], area: 0.2, tone: 0.2 });
+    part(lg, new THREE.CylinderGeometry(0.08, 0.06, 0.44, 14), { pos: [0, -0.22, 0], area: 0.2, tone: 0.2 });
     const kn = j('knee' + side, lg, 0, -0.44, 0);
-    part(kn, new THREE.CylinderGeometry(0.056, 0.042, 0.44, 12), { pos: [0, -0.22, 0], area: 0.18, tone: 0.2 });
-    part(kn, new THREE.BoxGeometry(0.085, 0.05, 0.2), { pos: [0, -0.47, 0.045], area: 0.08, tone: 0.5 });
+    part(kn, new THREE.CylinderGeometry(0.058, 0.04, 0.44, 14), { pos: [0, -0.22, 0], area: 0.18, tone: 0.2 });
+    part(kn, new THREE.BoxGeometry(0.09, 0.055, 0.24), { pos: [0, -0.47, 0.055], area: 0.09, tone: 0.55 }); // shoe
+    part(kn, new THREE.SphereGeometry(0.045, 10, 8), { pos: [0, -0.455, 0.14], scale: [0.95, 0.6, 0.9], area: 0.03, tone: 0.55 }); // toe cap
   }
 
   const dispose = () => {
