@@ -70,3 +70,10 @@ Still not built (needs Zeal or a decision):
 - Architecture notes: Brain Observatory, secure file pipeline (malware/OCR/ZIP safety), structured errors and controlled repair, knowledge graph/provenance, Cloudflare edge protection, Brain Engineering Constitution.
 - Stage 2 model gateway (Workers AI first), Stage 4 execution, Stage 5 persistent work manager, Stage 6 agents, Stage 7 benchmark lab (see `ZEARN_STAGES.md`).
 - Housekeeping still open: choose a LICENSE; rotate phone helper token and revoke old devices; delete the stray `server/node` and `server/set` files; remove old launcher/pages; strip the phone number from `knowledge/*.json`, `server/.env.example` and `services/database/schema.sql`; add a CSP.
+
+## 2026-12-17 — Key-free blueprint builder + provider failure reasons
+- `/api/agent/build` falls back to ZEARN's own blueprints (farm marketplace, task app, business site) when no AI model answers (plan, implementation or repair). Deterministic templates, not AI-generated and not a neural network.
+- Each blueprint passes `validateProjectFiles`; its own tests (7/4/3) are executed in `test/blueprintBuilder.test.js`. Headless-browser flows checked once by hand.
+- Provider cooldown message now says WHY each provider paused (auth, rate limit, billing, too large...).
+- Still open: real cause of Gemini/OpenRouter failures (needs Admin → AI diagnostics output), file-by-file generation with checkpoints, sandbox build/test, local model route (needs approval).
+- Not "done" until Zeal tests on his phone/PC.

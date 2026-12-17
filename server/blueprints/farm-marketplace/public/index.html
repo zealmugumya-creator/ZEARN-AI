@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}}</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>{{NAME}}</h1>
+  <nav id="nav" aria-label="Main"></nav>
+</header>
+<main>
+  <p id="notice" role="status" class="notice" hidden></p>
+  <section id="auth" class="card" hidden>
+    <h2 id="auth-title">Sign in</h2>
+    <form id="auth-form">
+      <label id="name-row" hidden>Your name <input name="name" autocomplete="name"></label>
+      <label>Email <input name="email" type="email" autocomplete="email" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <label id="role-row" hidden>I am a
+        <select name="role"><option value="buyer">buyer</option><option value="farmer">farmer</option></select>
+      </label>
+      <button type="submit" id="auth-submit">Sign in</button>
+    </form>
+    <p><button type="button" class="link" id="auth-switch">New here? Create an account</button></p>
+  </section>
+  <section id="market" hidden>
+    <form id="search" class="row">
+      <input name="q" placeholder="Search produce" aria-label="Search produce">
+      <input name="category" placeholder="Category" aria-label="Category">
+      <button type="submit">Search</button>
+    </form>
+    <div id="products" class="grid"></div>
+    <aside id="basket" class="card" hidden>
+      <h2>Your basket</h2>
+      <ul id="basket-list"></ul>
+      <p><strong>Total: <span id="basket-total">0.00</span></strong></p>
+      <button type="button" id="checkout">Place order</button>
+    </aside>
+  </section>
+  <section id="farmer" class="card" hidden>
+    <h2>Sell produce</h2>
+    <form id="product-form" class="row">
+      <input name="name" placeholder="Name" required>
+      <input name="price" type="number" step="0.01" min="0.01" placeholder="Price" required>
+      <input name="unit" placeholder="Unit (kg)" value="kg">
+      <input name="quantity" type="number" min="0" step="1" placeholder="In stock" required>
+      <input name="category" placeholder="Category">
+      <button type="submit">Add</button>
+    </form>
+    <h3>Your listings</h3>
+    <div id="mine" class="grid"></div>
+  </section>
+  <section id="orders" class="card" hidden>
+    <h2>Orders</h2>
+    <div id="orders-list"></div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
