@@ -118,8 +118,13 @@ export function getProviderCooldowns() {
   return Object.fromEntries(Object.entries(cd).map(([name, until]) => [name.toLowerCase(), Math.max(0, Math.round((until - now) / 1000))]).filter(([, s]) => s > 0));
 }
 /** ", paused: gemini_1 (240s)" for providers skipped because they are cooling down. */
+const lastFailure = {};
+/** Remember the safe error category of each provider's latest failure (never the raw message). */
+function noteFailure(name, err) {
+  try { lastFailure[String(name).toLowerCase()] = safeProviderErrorCategory(err); } catch {}
+}
 function pausedNote() {
-  const paused = Object.entries(getProviderCooldowns()).map(([n, sec]) => `${n} (${sec}s)`);
+  const paused = Object.entries(getProviderCooldowns()).map(([n, sec]) => `${n}: ${lastFailure[n] || 'failed'}, ${sec}s`);
   return paused.length ? `; paused: ${paused.join(', ')}` : '';
 }
 function cooldown(name, ms) {
@@ -364,6 +369,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
         throwIfAborted(options);
         visionTried.push(`${a.name} (${safeProviderErrorCategory(err)})`);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+        noteFailure(a.slot, err);
         cooldown(a.slot, isRate ? RATE_CD : ERR_CD);
         console.error(`❌ ${a.name}: ${safeProviderErrorCategory(err)}`);
       }
@@ -446,6 +452,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       tried.push(groqSlot.slot);
       recordModelFailure(groqSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(err.message);
+      noteFailure(groqSlot.slot, err);
       cooldown(groqSlot.slot, isRate ? RATE_CD : ERR_CD);
       console.error(`❌ ${groqSlot.slot}: ${safeProviderErrorCategory(err)}`);
     }
@@ -467,6 +474,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       tried.push(geminiSlot.slot);
       recordModelFailure(geminiSlot.slot);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+      noteFailure(geminiSlot.slot, err);
       cooldown(geminiSlot.slot, isRate ? RATE_CD : ERR_CD);
       console.error(`❌ ${geminiSlot.slot}: ${safeProviderErrorCategory(err)}`);
     }
@@ -492,6 +500,7 @@ export async function callAI(systemPrompt, userMessage, history = [], options = 
       tried.push(name);
       recordModelFailure(name);
       const isRate = /429|quota|rate.?limit|too.?many|exhausted/i.test(err.message);
+      noteFailure(name, err);
       cooldown(name, isRate ? RATE_CD : ERR_CD);
       console.error(`❌ ${name}: ${safeProviderErrorCategory(err)}`);
     },
@@ -856,6 +865,7 @@ async function tryPrimaryProvider(taskType, sys, user, history, temp, options, t
     tried.push(candidate.name);
     recordModelFailure(candidate.name);
     const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
+    noteFailure(candidate.name, error);
     if (!providerOverride) cooldown(candidate.name, isRate ? RATE_CD : ERR_CD);
     console.warn(`[ModelRouter] Preferred ${provider} failed; using fallback chain: ${safeProviderErrorCategory(error)}`);
     if (providerOverride) return { response: `${provider}: ${safeProviderErrorCategory(error)}`, provider: 'offline' };
@@ -904,6 +914,7 @@ async function runBalancedProviderChain(taskType, sys, user, history, temp, opti
         tried.push(candidate.name);
         recordModelFailure(candidate.slot);
         const isRate = /429|quota|rate.?limit|too.?many|exhausted|exceeded/i.test(error.message);
+        noteFailure(candidate.slot, error);
         cooldown(candidate.slot, isRate ? RATE_CD : ERR_CD);
         console.warn(`[ModelRouter] ${candidate.name} failed; trying next configured provider: ${safeProviderErrorCategory(error)}`);
       }

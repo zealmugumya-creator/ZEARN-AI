@@ -1,0 +1,25 @@
+:root { --green: #2f7d32; --green-dark: #1f5a22; --bg: #f6f8f3; --card: #ffffff; --text: #1d2a1d; --muted: #5c6b5c; --border: #d6ded3; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; background: var(--green); color: #fff; }
+.top h1 { margin: 0; font-size: 1.25rem; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+nav button { background: rgba(255, 255, 255, .15); color: #fff; border: 1px solid rgba(255, 255, 255, .4); }
+main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 6px; }
+.item h3 { margin: 0; }
+.muted { color: var(--muted); font-size: .9rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row input { flex: 1 1 140px; }
+form label { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; }
+input, select { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; min-height: 44px; }
+button { padding: 10px 14px; border-radius: 8px; border: 0; background: var(--green); color: #fff; font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
+button:hover { background: var(--green-dark); }
+button.link { background: none; color: var(--green-dark); text-decoration: underline; padding: 4px; min-height: 0; }
+button.danger { background: #b3261e; }
+.notice { padding: 10px 14px; border-radius: 8px; background: #e7f3e8; border: 1px solid #b8d9ba; }
+.notice.error { background: #fdeceb; border-color: #f3b7b3; }
+ul { padding-left: 20px; }
+@media (max-width: 560px) { main { padding: 10px; } .top { padding: 12px; } }

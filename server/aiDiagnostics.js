@@ -99,6 +99,10 @@ export function safeProviderErrorCategory(error) {
     return 'provider endpoint not found (HTTP 404)';
   }
   if (status === 429) return 'provider quota or rate limit reached (HTTP 429)';
+  if (status === 402) return 'billing or credits required (HTTP 402)';
+  if (status === 408) return 'provider request timed out (HTTP 408)';
+  if (status === 413) return 'request too large for this provider (HTTP 413)';
+  if (status === 422) return 'request not accepted by this model (HTTP 422)';
   if (status === 400) return 'request rejected; check model and request capability (HTTP 400)';
   if (status >= 500) return `provider service error (HTTP ${status})`;
   if (/timeout|timed out/i.test(message)) return 'provider timed out';

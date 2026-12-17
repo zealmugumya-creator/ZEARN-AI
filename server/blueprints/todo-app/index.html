@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}}</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>{{NAME}}</h1>
+  <form id="add-form">
+    <input id="new-task" placeholder="What needs doing?" aria-label="New task" maxlength="200" autocomplete="off">
+    <button type="submit">Add</button>
+  </form>
+  <p id="error" role="alert" class="error"></p>
+  <ul id="list"></ul>
+  <footer>
+    <span id="count">0 left</span>
+    <span class="filters">
+      <button type="button" id="f-all">All</button>
+      <button type="button" id="f-active">Active</button>
+      <button type="button" id="f-completed">Completed</button>
+    </span>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

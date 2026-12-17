@@ -1,0 +1,11 @@
+{
+  "name": "{{SLUG}}",
+  "version": "1.0.0",
+  "description": "{{NAME}} - a responsive business website with a validated contact form.",
+  "type": "module",
+  "scripts": {
+    "start": "node -e \"console.log('Open index.html in a browser, or run: npx serve .')\"",
+    "test": "node --test"
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}}</title>
+<meta name="description" content="{{TAGLINE}}">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#top">{{NAME}}</a>
+  <button type="button" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav id="site-nav" aria-label="Main">
+    <a href="#about">About</a><a href="#services">Services</a><a href="#contact">Contact</a>
+  </nav>
+</header>
+<main id="top">
+  <section class="hero">
+    <h1>{{NAME}}</h1>
+    <p>{{TAGLINE}}</p>
+    <a class="cta" href="#contact">Get in touch</a>
+  </section>
+  <section id="about">
+    <h2>About us</h2>
+    <p>{{ABOUT}}</p>
+  </section>
+  <section id="services">
+    <h2>What we do</h2>
+    <div class="cards">
+      <article><h3>{{SERVICE_1}}</h3><p>Clear scope, honest timelines and regular updates.</p></article>
+      <article><h3>{{SERVICE_2}}</h3><p>Built around what you actually need, not a generic package.</p></article>
+      <article><h3>{{SERVICE_3}}</h3><p>Support after delivery, so you are never left on your own.</p></article>
+    </div>
+  </section>
+  <section id="contact">
+    <h2>Contact</h2>
+    <form id="contact-form" novalidate>
+      <label>Name <input name="name" autocomplete="name"><span class="err" id="err-name" role="alert"></span></label>
+      <label>Email <input name="email" type="email" autocomplete="email"><span class="err" id="err-email" role="alert"></span></label>
+      <label>Message <textarea name="message" rows="5"></textarea><span class="err" id="err-message" role="alert"></span></label>
+      <button type="submit">Send message</button>
+      <p id="form-status" role="status"></p>
+    </form>
+  </section>
+</main>
+<footer class="foot">&copy; {{NAME}}</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

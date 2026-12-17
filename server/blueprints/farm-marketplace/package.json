@@ -1,0 +1,13 @@
+{
+  "name": "{{SLUG}}",
+  "version": "1.0.0",
+  "description": "{{NAME}} - a farmer-to-buyer marketplace with accounts, products, orders and a JSON-file database.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}
