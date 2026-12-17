@@ -1429,6 +1429,7 @@ button.ov-row:hover{background:var(--hover-hi)}
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();openEmbedded('/mcp-panel.html','MCP integrations')"><span class="g" aria-hidden="true">🔗</span>MCP integrations</button>
         <div class="tb-more-sep" aria-hidden="true"></div>
         <button type="button" class="tb-more-item" onclick="closeMoreMenu();showMemory()"><span class="g" aria-hidden="true">🧠</span>What ZEARN remembers</button>
+        <button type="button" class="tb-more-item" id="memory-toggle" onclick="closeMoreMenu();toggleMemory()"><span class="g" aria-hidden="true">⏸</span><span id="memory-toggle-label">Pause memory</span></button>
         <div class="tb-more-sep" aria-hidden="true"></div>
         <button type="button" class="tb-more-item" id="btn-install" onclick="closeMoreMenu();installPWA()" style="display:none"><span class="g" aria-hidden="true">&#8659;</span>Install ZEARN as an app</button>
       </div>
@@ -2673,39 +2674,52 @@ async function handleWebModeSearch(message) {
 }
 
 
-// ── Show what ZEARN remembers about this user ─────────────────
+// ── Memory you control: see it, forget one thing, forget everything, or pause it ──
+function memoryEnabled(){try{return localStorage.getItem('z_memory')!=='off'}catch{return true}}
+function syncMemoryToggle(){const l=document.getElementById('memory-toggle-label');if(l)l.textContent=memoryEnabled()?'Pause memory':'Resume memory'}
+setTimeout(syncMemoryToggle,0);
+function toggleMemory(){
+  try{localStorage.setItem('z_memory',memoryEnabled()?'off':'on')}catch{}
+  syncMemoryToggle();
+  addMsg('assistant',memoryEnabled()?'Memory is on again. I will remember useful things from our chats.':'Memory is paused. I will not read or save memories until you resume it. Existing memories stay until you forget them.');
+}
 async function showMemory() {
   try {
-    const sid = getSid();
-    const r = await fetch(API + '/api/memory/' + sid, { headers: H() });
+    const r = await fetch(API + '/api/memory/' + getSid(), { headers: H() });
     const d = await r.json();
-
-    let md_text = '';
-
-    if (d.profile && (d.profile.name || d.profile.location || d.profile.occupation || d.profile.interests?.length)) {
-      md_text += '**👤 Your Profile**\n\n';
-      if (d.profile.name) md_text += `- Name: **${d.profile.name}**\n`;
-      if (d.profile.location) md_text += `- Location: ${d.profile.location}\n`;
-      if (d.profile.occupation) md_text += `- Occupation: ${d.profile.occupation}\n`;
-      if (d.profile.expertise_level && d.profile.expertise_level !== 'unknown') md_text += `- Expertise: ${d.profile.expertise_level}\n`;
-      if (d.profile.interests?.length) md_text += `- Interests: ${d.profile.interests.join(', ')}\n`;
-      if (d.profile.total_conversations) md_text += `- Conversations remembered: ${d.profile.total_conversations}\n`;
-      md_text += '\n';
+    if (!r.ok) throw new Error(d.error || ('status ' + r.status));
+    document.getElementById('memory-panel')?.remove();
+    const panel = document.createElement('div');
+    panel.id = 'memory-panel';
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'What ZEARN remembers');
+    panel.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--surface,#2b2a27);color:var(--text,#eee);border:1px solid var(--border,#444);border-radius:16px;max-width:520px;width:100%;max-height:80vh;overflow:auto;padding:16px';
+    const head = document.createElement('div'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px';
+    const title = document.createElement('strong'); title.textContent = memoryEnabled() ? 'What ZEARN remembers' : 'What ZEARN remembers (memory paused)';
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = '✕'; close.setAttribute('aria-label', 'Close'); close.onclick = () => panel.remove();
+    head.append(title, close); card.append(head);
+    const p = d.profile || {};
+    const facts = [p.name && 'Name: ' + p.name, p.location && 'Location: ' + p.location, p.occupation && 'Occupation: ' + p.occupation, p.interests?.length && 'Interests: ' + p.interests.join(', ')].filter(Boolean);
+    facts.forEach(t => { const row = document.createElement('div'); row.style.cssText = 'padding:6px 0;opacity:.85'; row.textContent = '👤 ' + t; card.append(row); });
+    const list = document.createElement('div'); card.append(list);
+    const memories = d.memories || [];
+    if (!memories.length && !facts.length) { const e = document.createElement('p'); e.textContent = "Nothing saved yet. As we chat I'll remember useful things, and you can remove any of them here."; card.append(e); }
+    memories.forEach(m => {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--border,#444)';
+      const text = document.createElement('span'); text.style.flex = '1'; text.textContent = '💭 [' + m.memory_type + '] ' + m.content;
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Forget';
+      del.onclick = async () => { del.disabled = true; try { const x = await fetch(API + '/api/memory/item/' + encodeURIComponent(m.id), { method: 'DELETE', headers: H() }); if (!x.ok) throw new Error('status ' + x.status); row.remove(); } catch (err) { del.disabled = false; del.textContent = 'Retry'; } };
+      row.append(text, del); list.append(row);
+    });
+    if (memories.length) {
+      const all = document.createElement('button'); all.type = 'button'; all.textContent = 'Forget everything'; all.style.cssText = 'margin-top:12px';
+      all.onclick = async () => { if (!confirm('Forget everything ZEARN has saved about you? This cannot be undone.')) return; try { const x = await fetch(API + '/api/memory', { method: 'DELETE', headers: H() }); if (!x.ok) throw new Error('status ' + x.status); panel.remove(); addMsg('assistant', 'Done. I have forgotten everything I had saved.'); } catch (err) { all.textContent = 'Could not clear. Retry'; } };
+      card.append(all);
     }
-
-    if (d.memories?.length) {
-      md_text += '**💭 Things I Remember**\n\n';
-      d.memories.slice(0, 10).forEach(m => {
-        md_text += `- *[${m.memory_type}]* ${m.content}\n`;
-      });
-    }
-
-    if (!d.profile?.name && !d.memories?.length) {
-      md_text = "I don't have any saved memories about you yet. Keep chatting and I'll start remembering things about you, your projects, and your preferences across all our conversations — even when you start a new chat.";
-    }
-
-    addMsg('assistant', md_text);
-  } catch(e) {
+    panel.append(card); panel.addEventListener('click', e => { if (e.target === panel) panel.remove(); });
+    document.body.append(panel);
+  } catch (e) {
     addMsg('assistant', 'Could not load memory: ' + e.message);
   }
 }
@@ -2750,7 +2764,7 @@ async function sendText(text,retryState=null,displayText=text){
   let submittedBody=null,submittedUrl=null,streamedWrap=null;
   try{
     // Build body
-    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,conversationId:convId||undefined,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':modeFor(text),requestId:crypto.randomUUID()});
+    const body=retryState?.body||(requestIsProjectBuild?{task:text,language:'auto',projectId:activeProjectId,conversationId:convId||undefined,executeChecks:projectRuntimeReady&&!!document.getElementById('project-execute-checks')?.checked,runtimeProvider:'auto'}:{message:text||'[Image attached]',mode:documentRequest&&buildMode?'auto':modeFor(text),requestId:crypto.randomUUID(),...(memoryEnabled()?{}:{memory:false})});
     if(!retryState&&!requestIsProjectBuild&&imgData)body.image=imgData,body.imageMime=imgMime;
     if(!retryState&&!requestIsProjectBuild&&attachmentFileIds.length)body.fileIds=[...attachmentFileIds];
     submittedBody=body;

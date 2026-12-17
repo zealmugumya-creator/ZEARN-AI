@@ -478,7 +478,7 @@ test('Home is the conversation and the diagnostics it lost are still reachable',
   const menu = menuMatch[0];
   const names = new Set([...script.matchAll(/(?:function |async function )([A-Za-z0-9_]+)/g)].map((m) => m[1]));
   const called = [...menu.matchAll(/onclick="closeMoreMenu\(\);([A-Za-z]+)\(/g)].map((m) => m[1]);
-  assert.equal(called.length, 9, 'every overflow item is listed (the theme switch, Ultron HUD with Vision inside it, Floating companion, Devices and the merged Control Center)');
+  assert.equal(called.length, 10, 'every overflow item is listed (the memory pause switch, the theme switch, Ultron HUD with Vision inside it, Floating companion, Devices and the merged Control Center)');
   for (const name of called) assert.ok(names.has(name), `overflow item calls ${name}, which the script does not define`);
   assert.doesNotMatch(html, /\.tb-actions \.tb-btn:not\(#talk-btn\):not\(#tb-more\)\{display:none\}/,
     'no mobile rule hides the Share, Progress and panel controls any more');
@@ -1156,5 +1156,22 @@ test('an attachment alone makes the send arrow appear, and the + menu offers cam
   assert.match(html, /id="cam-file" accept="image\/\*" capture="environment"/);
   assert.match(html, /id="photo-file" accept="image\/\*"/);
   assert.match(html, /document\.addEventListener\('paste'/);
+  assert.equal(await readFile(path.resolve(testDir, '../index.html'), 'utf8'), html);
+});
+
+test('memory is controllable: forget one, forget all, pause', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const server = await readFile(path.resolve(testDir, '../index.js'), 'utf8');
+  const mem = await readFile(path.resolve(testDir, '../memorySystem.js'), 'utf8');
+  assert.match(html, /\.\.\.\(memoryEnabled\(\)\?\{\}:\{memory:false\}\)/, 'paused memory is sent with each chat request');
+  assert.match(html, /function toggleMemory\(\)/);
+  assert.match(html, /method: 'DELETE'/);
+  assert.match(server, /req\.body\?\.memory === false\) throw/, 'paused memory is not read into the prompt');
+  assert.match(server, /if \(req\.body\?\.memory !== false\) await extractMemoriesFromConversation/, 'paused memory is not written');
+  assert.match(server, /app\.delete\('\/api\/memory\/item\/:id', resolveConversationIdentity/);
+  assert.match(server, /app\.delete\('\/api\/memory', resolveConversationIdentity/);
+  assert.match(mem, /DELETE FROM user_memory WHERE id=\$1 AND session_id=\$2/, 'a memory can only be forgotten by its owner');
+  assert.match(mem, /DELETE FROM user_memory WHERE session_id=\$1/);
   assert.equal(await readFile(path.resolve(testDir, '../index.html'), 'utf8'), html);
 });

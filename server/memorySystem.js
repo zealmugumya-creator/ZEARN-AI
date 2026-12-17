@@ -160,7 +160,7 @@ export async function saveMemory(sessionId, type, content, importance = 5, tags 
 export async function getMemories(sessionId, limit = 10) {
   try {
     const r = await pool.query(
-      `SELECT memory_type, content, importance, tags, created_at
+      `SELECT id, memory_type, content, importance, tags, created_at
        FROM user_memory
        WHERE session_id = $1
        ORDER BY importance DESC, created_at DESC
@@ -171,6 +171,16 @@ export async function getMemories(sessionId, limit = 10) {
   } catch (e) {
     return [];
   }
+}
+
+// ── Forget one memory / all memories (owner-scoped) ────────────
+export async function deleteMemory(sessionId, id) {
+  const r = await pool.query('DELETE FROM user_memory WHERE id=$1 AND session_id=$2', [Number(id), sessionId]);
+  return r.rowCount;
+}
+export async function clearMemories(sessionId) {
+  const r = await pool.query('DELETE FROM user_memory WHERE session_id=$1', [sessionId]);
+  return r.rowCount;
 }
 
 // ── Save conversation summary ──────────────────────────────────

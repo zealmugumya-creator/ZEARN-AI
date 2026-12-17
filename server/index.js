@@ -126,7 +126,7 @@ import { CORPUS as RETRIEVAL_CORPUS, CASES as RETRIEVAL_CASES } from './eval/ret
 import { evaluateHoldout } from './eval/holdout.js';
 import {
   setupMemoryTables, buildMemoryContext,
-  extractMemoriesFromConversation, getMemories, getProfile, summarizeConversation,
+  extractMemoriesFromConversation, getMemories, getProfile, summarizeConversation, deleteMemory, clearMemories,
 } from './memorySystem.js';
 import { setupCuriosityTables, startCuriosityScheduler, getCuriosityStats, getZearnThoughts, requestCuriosityRun } from './curiosityEngine.js';
 import { setupSelfAuditTables, startSelfAuditScheduler, runSelfAudit, getLatestSelfAudit } from './selfAudit.js';
@@ -1098,6 +1098,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
 
     // ── Memory context ────────────────────────────────────────
     try {
+      if (req.body?.memory === false) throw new Error('memory paused by the user');
       const memCtx = await buildMemoryContext(sid, conversationId, trimmedMsg);
       if (memCtx) addPromptBlock('memory', memCtx);
     } catch {}
@@ -1380,7 +1381,7 @@ app.post('/api/chat/:conversationId', resolveConversationIdentity, chatLimiter, 
     setImmediate(async () => {
       try {
         // Extract memories from this conversation
-        await extractMemoriesFromConversation(sid, trimmedMsg, fullResponse, callAI);
+        if (req.body?.memory !== false) await extractMemoriesFromConversation(sid, trimmedMsg, fullResponse, callAI);
       } catch {}
 
       try {
@@ -2311,6 +2312,16 @@ app.get('/api/memory/:sessionId', resolveConversationIdentity, async (req, res) 
 // ═══════════════════════════════════════════════════════════════
 // VISION ROUTES
 // ═══════════════════════════════════════════════════════════════
+
+app.delete('/api/memory/item/:id', resolveConversationIdentity, async (req, res) => {
+  if (!/^\d{1,12}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid memory id' });
+  try { res.json({ deleted: await deleteMemory(req.conversationOwnerKey, req.params.id) }); }
+  catch { res.status(500).json({ error: 'Could not forget that memory' }); }
+});
+app.delete('/api/memory', resolveConversationIdentity, async (req, res) => {
+  try { res.json({ deleted: await clearMemories(req.conversationOwnerKey) }); }
+  catch { res.status(500).json({ error: 'Could not clear memory' }); }
+});
 
 // Camera capture is sensitive and can fan out to paid vision providers.
 // Require a real, active account session even when guest chat is enabled.
