@@ -3403,7 +3403,11 @@ app.post('/api/agent/build', resolveConversationIdentity, chatLimiter, async (re
         codeText = requireProjectModelResponse(reviewRepair, 'review correction');
         projectReviewStatus = 'corrected';
       } else {
-        throw new Error('Independent project review returned neither APPROVED nor actionable CRITIQUE/IMPROVED output.');
+        // An unreadable review must not destroy a build that already has code:
+        // record it as unavailable; static validation below still decides.
+        projectReviewStatus = 'unavailable';
+        console.warn('[AgentBuild] independent review was not in the expected format; static validation remains required.');
+        res.write(`data: ${JSON.stringify({ phase: 'Review', text: 'The reviewer did not answer in a usable format, so the review is skipped. File checks still run.\n' })}\n\n`);
       }
     } catch (reviewError) {
       assertNotCancelled();
