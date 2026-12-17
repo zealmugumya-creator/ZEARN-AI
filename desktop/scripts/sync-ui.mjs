@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const FILES = ['hologram.js', 'voice.js', 'pc.js', 'phone.js'];
+const FILES = ['hologram.js', 'voice.js', 'pc.js', 'phone.js', 'hud.js', 'look.js', 'unlock.js'];
 const check = process.argv.includes('--check');
 // Windows checkouts may convert line endings; compare content, not newline style.
 const norm = (t) => t.replace(/\r\n/g, '\n');
@@ -19,6 +19,26 @@ for (const f of FILES) {
   mkdirSync(path.dirname(dst), { recursive: true });
   writeFileSync(dst, src);
   console.log(`synced ${f}`);
+}
+
+// hud.js imports ../vision-gesture.js, which resolves to desktop/ui/vision-gesture.js here.
+// ultron.html is GENERATED from client/ultron.html so the desktop and web Ultron screens cannot drift:
+// same markup, but the script is the desktop loader and the web-only "GO TO" links are replaced.
+const copies = [
+  [path.join(root, 'client', 'vision-gesture.js'), path.join(root, 'desktop', 'ui', 'vision-gesture.js'), (t) => t],
+  [path.join(root, 'client', 'ultron.html'), path.join(root, 'desktop', 'ui', 'ultron.html'), (t) => {
+    let out = t.replace('<script type="module" src="./ultron/hud.js"></script>', '<script type="module" src="./ultron-desktop.js"></script>');
+    out = out.replace(/<section class="panel"><h2>GO TO<\/h2>[\s\S]*?<\/section>/, '<section class="panel"><h2>COMPANION</h2>\n      <div class="row" style="justify-content:flex-start"><button id="relock" type="button">LOCK</button></div>\n      <div style="color:var(--dim);margin-top:6px;font-size:12px">This is Ultron running inside the ZEARN Companion. Close this window to go back to the small avatar.</div>\n    </section>');
+    if (!out.includes('ultron-desktop.js') || out.includes('>GO TO<')) throw new Error('ultron.html transform failed: client/ultron.html changed shape');
+    return out;
+  }],
+];
+for (const [from, dst, fn] of copies) {
+  const src = fn(readFileSync(from, 'utf8'));
+  if (existsSync(dst) && norm(readFileSync(dst, 'utf8')) === norm(src)) continue;
+  if (check) { console.error(`stale: ${path.relative(root, dst)}`); stale++; continue; }
+  writeFileSync(dst, src);
+  console.log(`synced ${path.relative(root, dst)}`);
 }
 
 // The phone helper (dependency-free Node code) is bundled with the app and run hidden in the background,

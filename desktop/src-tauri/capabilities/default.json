@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the ZEARN floating companion window",
-  "windows": ["main"],
+  "description": "Permissions for the ZEARN floating companion window and the Ultron window",
+  "windows": ["main", "ultron"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
