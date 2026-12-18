@@ -120,3 +120,28 @@ test('PC companion runs hidden with a fixed program, a validated pairing code an
   const wf = readFileSync(path.join(root, '.github/workflows/desktop-windows.yml'), 'utf8');
   assert.match(wf, /helpers\/scripts\/companion\.mjs/);
 });
+
+test('Ultron runs inside the companion: own window, same shared code, token never in localStorage', () => {
+  const rs = readFileSync(path.join(root, 'desktop/src-tauri/src/main.rs'), 'utf8');
+  assert.match(rs, /async fn open_ultron/);
+  assert.match(rs, /generate_handler!\[open_ultron,/);
+  assert.match(rs, /WebviewUrl::App\("ultron\.html"/);
+  assert.deepEqual(caps.windows, ['main', 'ultron']);
+  const html = readFileSync(path.join(root, 'desktop/ui/ultron.html'), 'utf8');
+  assert.match(html, /src="\.\/ultron-desktop\.js"/);
+  assert.ok(!/>GO TO</.test(html) && !/href="index\.html"/.test(html), 'web-only links must not ship in the app');
+  const boot = readFileSync(path.join(root, 'desktop/ui/ultron-desktop.js'), 'utf8');
+  assert.match(boot, /secret_get/);
+  assert.ok(!/localStorage\.setItem/.test(boot), 'the login must stay in memory');
+  const hud = readFileSync(path.join(root, 'client/ultron/hud.js'), 'utf8');
+  assert.match(hud, /__zearnAuth/);
+  const ui = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
+  assert.match(ui, /invoke\('open_ultron'\)/);
+});
+
+test('the Ultron window opens only from a deliberate click, never by itself', () => {
+  const ui = readFileSync(path.join(root, 'desktop/ui/app.js'), 'utf8');
+  const calls = ui.match(/open_ultron/g) || [];
+  assert.equal(calls.length, 1);
+  assert.match(ui, /\$\('ultron'\)\.addEventListener\('click'/);
+});

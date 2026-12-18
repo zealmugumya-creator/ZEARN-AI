@@ -77,3 +77,10 @@ Still not built (needs Zeal or a decision):
 - Provider cooldown message now says WHY each provider paused (auth, rate limit, billing, too large...).
 - Still open: real cause of Gemini/OpenRouter failures (needs Admin → AI diagnostics output), file-by-file generation with checkpoints, sandbox build/test, local model route (needs approval).
 - Not "done" until Zeal tests on his phone/PC.
+
+## 2026-12-17 — Ultron inside the Windows companion
+- Companion has an "Ultron" button that opens the full Ultron screen in its own window (same code as web Ultron, synced by `desktop/scripts/sync-ui.mjs`; `ultron.html` is generated from `client/ultron.html`).
+- Login comes from Windows Credential Manager into memory only (`ultron-desktop.js` → `__zearnAuth`), never localStorage.
+- Known limit: hand tracking loads MediaPipe from a CDN, which the companion's strict CSP blocks, so gestures are off in the app (hold-to-unlock, voice, PC, phone, camera LOOK still work). Bundling MediaPipe locally is ~20 MB; needs Zeal's OK.
+- The installed companion does NOT update itself unless the signed release secret is set; Zeal must download the new installer from the "Desktop companion (Windows build)" run and reinstall.
+- Not tested on real Windows yet (Rust compiles only on the Windows CI runner).

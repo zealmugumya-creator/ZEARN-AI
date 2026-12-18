@@ -212,6 +212,8 @@ addEventListener('pagehide', () => { controller.stop(); stopCamera(); });
 /* ── live status (read-only; shares the Workspace login if present) ── */
 function authHeaders() {
   const h = {};
+  // The desktop companion keeps the login in memory / Windows Credential Manager and hands it over here.
+  try { const injected = globalThis.__zearnAuth?.(); if (injected) return { ...injected }; } catch { /* ignore */ }
   try {
     const t = localStorage.getItem('z_token'), s = localStorage.getItem('z_sid');
     if (t) h.Authorization = `Bearer ${t}`;

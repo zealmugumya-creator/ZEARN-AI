@@ -37,7 +37,7 @@ function paint() {
   $('chip').textContent = CHIP[state];
   const note = $('approvals-note');
   note.hidden = approvals === 0;
-  if (approvals) note.textContent = `${approvals} request${approvals > 1 ? 's' : ''} waiting for your approval. Approve in the ZEARN web app (Devices).`;
+  if (approvals) note.textContent = `${approvals} request${approvals > 1 ? 's' : ''} waiting for your approval. Open Ultron (or the Devices page) to approve.`;
 }
 const holo = createHologram($('holo'), { getState: () => state, reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
 
@@ -143,6 +143,7 @@ async function ask(message) {
 }
 $('send').addEventListener('click', () => { const v = $('ask').value; $('ask').value = ''; ask(v); });
 $('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('send').click(); } });
+$('ultron').addEventListener('click', () => { touch(); invoke('open_ultron').catch((e) => addLog('zearn', `Could not open Ultron: ${e}`)); });
 $('stop').addEventListener('click', () => { speechSynthesis?.cancel(); speaking = false; paint(); });
 
 // ── sign-in (the server requires login; never bypassed) ──────────────────

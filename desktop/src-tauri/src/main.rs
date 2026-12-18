@@ -47,6 +47,25 @@ fn focus_window(window: WebviewWindow) -> Result<(), String> {
     window.set_focus().map_err(|e| e.to_string())
 }
 
+/// Opens (or focuses) the full Ultron screen in its own window. It is the same page and code as the web
+/// Ultron, bundled in the app. Only called after a deliberate click; it never opens by itself.
+#[tauri::command]
+async fn open_ultron(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("ultron") {
+        let _ = w.unminimize();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "ultron", tauri::WebviewUrl::App("ultron.html".into()))
+        .title("ZEARN Ultron")
+        .inner_size(1000.0, 720.0)
+        .min_inner_size(420.0, 520.0)
+        .resizable(true)
+        .decorations(true)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn quit(app: tauri::AppHandle) {
     app.exit(0);
@@ -318,7 +337,7 @@ fn main() {
         )
         // Opt-in only: nothing is registered until the user turns "Start with Windows" on.
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![set_mode, move_window, set_always_on_top, focus_window, check_update, phone_start, phone_stop, phone_status, companion_start, companion_stop, companion_status, companion_pair, secret_get, secret_set, secret_clear, quit])
+        .invoke_handler(tauri::generate_handler![open_ultron, set_mode, move_window, set_always_on_top, focus_window, check_update, phone_start, phone_stop, phone_status, companion_start, companion_stop, companion_status, companion_pair, secret_get, secret_set, secret_clear, quit])
         .setup(|app| {
             // The updater needs its public key in tauri.conf.json; without it the app simply never self-updates.
             if app.config().plugins.0.contains_key("updater") {
