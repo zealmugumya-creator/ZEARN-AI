@@ -1192,3 +1192,15 @@ test('a built project opens on its real front page, not on a server script', asy
   assert.match(html, /'Download · '\+clipText/, 'the panel menu can download the open file');
   assert.equal(html, await readFile(path.resolve(testDir, '../index.html'), 'utf8'), 'client and server copies match');
 });
+
+test('the panel menu can share and print the open file without running anything in it', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  assert.match(html, /async function shareTextFile/);
+  assert.match(html, /navigator\.canShare&&navigator\.canShare\(\{files:\[file\]\}\)/, 'share uses the phone share sheet and falls back to a download');
+  const print = html.match(/function printTextFile[\s\S]*?\n\}/)[0];
+  assert.match(print, /pre\.textContent=text/, 'printed text is inserted as text, never as HTML');
+  assert.ok(!/innerHTML/.test(print));
+  assert.match(html, /'Print \/ Save as PDF'/);
+  assert.match(html, /'Share…'/);
+});
