@@ -4116,6 +4116,13 @@ function toggleCopyMenu(){
     dl.type='button';dl.setAttribute('role','menuitem');
     dl.onclick=async()=>{closeConvMenu();try{await saveTextFile(String(openFile.content??''),String(openFile.path).split('/').pop()||'file.txt')}catch(e){flashPanelButton(button,String(e.message).slice(0,40),true)}};
     menu.append(dl);
+    const fname=String(openFile.path).split('/').pop()||'file.txt';
+    const sh=mk('button',null,'Share…');sh.type='button';sh.setAttribute('role','menuitem');
+    sh.onclick=async()=>{closeConvMenu();try{const how=await shareTextFile(String(openFile.content??''),fname);flashPanelButton(button,how==='shared'?'Shared':'Downloaded instead',false)}catch(e){if(e&&e.name==='AbortError')return;flashPanelButton(button,String(e.message).slice(0,40),true)}};
+    menu.append(sh);
+    const pr=mk('button',null,'Print / Save as PDF');pr.type='button';pr.setAttribute('role','menuitem');
+    pr.onclick=()=>{closeConvMenu();try{printTextFile(String(openFile.content??''),fname)}catch(e){flashPanelButton(button,String(e.message).slice(0,40),true)}};
+    menu.append(pr);
   }
   menu.hidden=false;caret.setAttribute('aria-expanded','true');
   const first=menu.querySelector('button');if(first)first.focus();
@@ -4367,6 +4374,30 @@ function saveBlob(blob,filename){
 async function saveTextFile(content,filename){
   if(!String(content||''))throw new Error('There was no text in this file to save.');
   saveBlob(new Blob([String(content)],{type:'text/plain;charset=utf-8'}),filename);
+}
+/* Share with the phone's own share sheet (a private hand-off, not a public link). Falls back to a download. */
+async function shareTextFile(content,filename){
+  const text=String(content||'');
+  if(!text)throw new Error('There was no text in this file to share.');
+  const file=new File([text],filename,{type:'text/plain'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:filename});return 'shared'}
+  saveBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),filename);return 'downloaded';
+}
+/* Print the file as plain text in a throwaway frame. The text goes in via textContent, so nothing in it can run. */
+function printTextFile(content,filename){
+  const text=String(content||'');
+  if(!text)throw new Error('There was no text in this file to print.');
+  const frame=document.createElement('iframe');
+  frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.append(frame);
+  const doc=frame.contentDocument;
+  doc.title=filename;
+  const style=doc.createElement('style');style.textContent='body{margin:16px;font:12px/1.45 ui-monospace,Consolas,monospace}h1{font:600 14px sans-serif}pre{white-space:pre-wrap;word-break:break-word}';
+  const h=doc.createElement('h1');h.textContent=filename;
+  const pre=doc.createElement('pre');pre.textContent=text;
+  doc.head.append(style);doc.body.append(h,pre);
+  frame.contentWindow.focus();frame.contentWindow.print();
+  setTimeout(()=>frame.remove(),60000);
 }
 async function saveServerFile(path,filename){
   const response=await fetch(apiUrl(path),{headers:H(),signal:AbortSignal.timeout(60000)});
