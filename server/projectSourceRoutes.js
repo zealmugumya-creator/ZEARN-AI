@@ -130,7 +130,7 @@ export function registerProjectSourceRoute(app, {
   });
 }
 
-async function loadOwnerProjectSource({ query, ownerKey, projectId, getProject, listArtifacts, getArtifact, extractProjectArchive }) {
+export async function loadOwnerProjectSource({ query, ownerKey, projectId, getProject, listArtifacts, getArtifact, extractProjectArchive }) {
   const project = await getProject({ query, ownerKey, projectId });
   if (!project) return null;
   const artifacts = await listArtifacts({ query, ownerKey, projectId });

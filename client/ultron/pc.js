@@ -103,7 +103,7 @@ export function createPcClient({ base, getHeaders = () => ({}), fetchFn = (...a)
     const out = [];
     for (const dev of (d.body.devices || []).filter((x) => x.status === 'active')) {
       const r = await api('GET', `/api/devices/${dev.id}/tasks?limit=50`);
-      if (r.status === 200) out.push(...(r.body.tasks || []).filter((t) => t.status === 'awaiting_approval' && (t.kind === 'command' || t.kind === 'phone.action')));
+      if (r.status === 200) out.push(...(r.body.tasks || []).filter((t) => t.status === 'awaiting_approval' && (t.kind === 'command' || t.kind === 'phone.action' || t.kind === 'project.run')));
     }
     return out;
   }

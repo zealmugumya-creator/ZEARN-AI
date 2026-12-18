@@ -145,3 +145,14 @@ test('the Ultron window opens only from a deliberate click, never by itself', ()
   assert.equal(calls.length, 1);
   assert.match(ui, /\$\('ultron'\)\.addEventListener\('click'/);
 });
+
+test('the companion can run a ZEARN project locally, and the app offers it with an on-screen approval', () => {
+  const ui = readFileSync(path.join(root, 'client/index.html'), 'utf8');
+  assert.match(ui, /kind:'project\.run'/);
+  assert.match(ui, /Run on my PC \(free\)/);
+  assert.match(ui, /approval_required/);
+  const pc = readFileSync(path.join(root, 'client/ultron/pc.js'), 'utf8');
+  assert.match(pc, /t\.kind === 'project\.run'/);
+  const bundled = readFileSync(path.join(root, 'desktop/src-tauri/resources/helpers/companion/projectRunner.js'), 'utf8');
+  assert.match(bundled, /--ignore-scripts/);
+});

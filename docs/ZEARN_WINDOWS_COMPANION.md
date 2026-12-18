@@ -42,3 +42,14 @@ Limits, honestly: the never-allowed list is a safety net, not a sandbox. An appr
 `node scripts/companion.mjs orb` opens `orb.html` as a small app-style Edge/Chrome window: an orb (or a robot face, tap it to switch) that shows idle / listening / thinking / speaking / working / needs-approval / error, a Listen button for "Hey Zearn…", a typing box, and Approve/Reject buttons for anything waiting on you. It reuses your ZEARN login and the same safety rules (commands never run without an on-screen Approve).
 
 Float on top: the orb page has a **Float on top** button that moves the orb into a small always-on-top window (browser Document Picture-in-Picture, Chrome or Edge 116+). The orb tab must stay open (it can be minimised); the mic and voice session stay in that tab. Honest limits: it is still a browser feature, so it cannot start at login by itself, you must press the button each time (browsers require a click), and there is no global keyboard shortcut. Voice recognition is your browser's speech service (Chrome/Edge send audio to it while the mic is on); ZEARN records nothing and there is no offline wake-word engine yet. A native always-on-top Windows app (Tauri) with a local wake word is the next step if you want those.
+
+## Run a ZEARN project on your own PC (free sandbox)
+
+No cloud sandbox and no cost: ZEARN sends a finished project to your paired PC and the companion runs it there.
+
+1. Open a project in ZEARN (panel Preview) and press **Run its tests** or **Start it** under "Run on my PC (free)".
+2. It appears as "Needs your approval" (here, in Ultron, or on the Devices page). Press Approve. Level 3, so it never runs by itself.
+3. The companion downloads the files for THAT approved task only, writes them to `<first approved folder>\zearn-projects\<project>`, and runs fixed commands: `npm test`, or `npm start` on a free local port (and `npm install --ignore-scripts` first if it has dependencies).
+4. Output streams back with secrets redacted. For Start, open the printed `http://localhost:PORT` in the browser on that PC. Stop in ZEARN ends it (the whole process tree is killed).
+
+Needs: the companion running, `commands on` on that PC, an approved folder, and "Allow commands" for the device. Safety: the project's own scripts (including install hooks) are checked against the never-allowed list; install scripts never run; paths that escape the folder, `node_modules` and `.git` are refused. It is not a sandbox: an approved project runs with your Windows rights, so only approve projects you asked ZEARN to build. Tested end to end on Linux (real companion, real routes, the farm project's backend answered on a local port); not yet on Windows.

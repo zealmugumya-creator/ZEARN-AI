@@ -84,3 +84,7 @@ Still not built (needs Zeal or a decision):
 - Known limit: hand tracking loads MediaPipe from a CDN, which the companion's strict CSP blocks, so gestures are off in the app (hold-to-unlock, voice, PC, phone, camera LOOK still work). Bundling MediaPipe locally is ~20 MB; needs Zeal's OK.
 - The installed companion does NOT update itself unless the signed release secret is set; Zeal must download the new installer from the "Desktop companion (Windows build)" run and reinstall.
 - Not tested on real Windows yet (Rust compiles only on the Windows CI runner).
+
+## 2026-12-18 — Free "Run on my PC" sandbox
+- New device task `project.run` (level 3). Companion fetches the project via `GET /api/device/tasks/:id/project` (only the device holding that approved, claimed task), writes it under an approved folder and runs `npm test` / `npm start`. UI: "Run on my PC (free)" in the project panel; approvals also listed in Ultron.
+- Open: Windows test by Zeal; stronger isolation (Docker) only with approval; MediaPipe bundling for gestures; Share/Publish/Print; Skills, Connectors, Permission, Record video.

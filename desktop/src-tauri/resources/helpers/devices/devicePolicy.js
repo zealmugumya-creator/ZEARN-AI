@@ -48,7 +48,13 @@ export const TASK_KINDS = Object.freeze({
   'phone.read': { capability: 'phone.read', level: 1, retrySafe: true, requires: { action: 'string' }, optional: { params: 'object' }, phoneLevel: LEVEL.READ },
   'phone.action': { capability: 'phone.control', level: 3, retrySafe: false, requires: { action: 'string' }, optional: { params: 'object' }, phoneLevel: LEVEL.CONFIRM },
   'command': { capability: 'terminal.run', level: 3, retrySafe: false, requires: { command: 'string' }, optional: { cwd: 'string', timeout_seconds: 'number' } },
+  // Run a ZEARN project on the person's own PC (free, no cloud sandbox). Level 3: always needs an on-screen Approve.
+  // The files are fetched by the companion from ZEARN for THIS approved task only; the commands are fixed by the companion.
+  'project.run': { capability: 'terminal.run', level: 3, retrySafe: false, requires: { project_id: 'string' }, optional: { mode: 'string', timeout_seconds: 'number' } },
 });
+
+export const PROJECT_RUN_MODES = Object.freeze(['test', 'start']);
+export const PROJECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 
 export const TASK_STATUSES = Object.freeze([
   'awaiting_approval', 'pending', 'claimed', 'running',
@@ -140,6 +146,13 @@ export function validateTaskRequest(kind, payload) {
     if (typeof value !== type) return { ok: false, error: `payload_${field}_invalid` };
     if (type === 'string' && (value.length === 0 || value.length > 2000)) return { ok: false, error: `payload_${field}_invalid` };
     if (type === 'number' && !(value >= 1 && value <= 600)) return { ok: false, error: `payload_${field}_invalid` };
+  }
+  if (kind === 'project.run') {
+    if (!PROJECT_ID_PATTERN.test(body.project_id)) return { ok: false, error: 'payload_project_id_invalid' };
+    if (body.mode !== undefined && !PROJECT_RUN_MODES.includes(body.mode)) return { ok: false, error: 'payload_mode_invalid' };
+    const clean = { project_id: body.project_id, mode: body.mode || 'test' };
+    if (body.timeout_seconds !== undefined) clean.timeout_seconds = body.timeout_seconds;
+    return { ok: true, spec, payload: clean };
   }
   if (spec.phoneLevel) {
     if (levelOf(body.action) !== spec.phoneLevel || body.action === 'screenshot') return { ok: false, error: 'payload_action_not_relayable' };
