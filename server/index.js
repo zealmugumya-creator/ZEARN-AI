@@ -63,7 +63,7 @@ import { deviceFeatureStatus, isDeviceCompanionPath, registerDeviceRoutes } from
 import { registerProjectRuntimeStatusRoute } from './projectRuntimeRoutes.js';
 import { createOutcomeLog } from './cognition/outcomeLog.js';
 import { forecastFor } from './cognition/capabilityLedger.js';
-import { registerProjectSourceRoute } from './projectSourceRoutes.js';
+import { registerProjectSourceRoute, loadOwnerProjectSource } from './projectSourceRoutes.js';
 import { runRequestedProjectChecks } from './projectRuntimeExecution.js';
 import { createDaytonaProjectRuntime } from './daytonaProjectRuntime.js';
 import { createE2BProjectRuntime } from './e2bProjectRuntime.js';
@@ -2010,6 +2010,7 @@ if (DEVICE_FEATURE.enabled) {
   registerDeviceRoutes(app, {
     query, validateSession, getOwnerKey: getConversationOwnerKey,
     adminToken: ADMIN_TOKEN, deviceTokenSecret: DEVICE_FEATURE.secret,
+    loadProjectSource: ({ ownerKey, projectId }) => loadOwnerProjectSource({ query, ownerKey, projectId, getProject, listArtifacts, getArtifact, extractProjectArchive }),
     limiters: {
       pair: makeLimiter({ windowMs: 10 * 60 * 1000, max: 10, keyFn: ipKey, message: 'Too many pairing attempts. Please wait and try again.' }),
       token: makeLimiter({ windowMs: 60 * 1000, max: 30, keyFn: ipKey, message: 'Too many token requests.' }),

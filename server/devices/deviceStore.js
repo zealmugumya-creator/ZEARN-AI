@@ -307,6 +307,16 @@ export async function expireApprovals({ query, ownerKey = null }) {
   return result.rows;
 }
 
+/** The running (already approved and claimed) task of this device, or null. Used to release files only to the task that needs them. */
+export async function getClaimedTaskForDevice({ query, deviceId, taskId }) {
+  if (!isUuid(taskId)) return null;
+  const row = (await query(
+    `SELECT ${TASK_COLUMNS} FROM public.zearn_device_tasks WHERE id=$1 AND device_id=$2 AND status = ANY($3::text[])`,
+    [taskId, deviceId, ['claimed', 'running']],
+  )).rows[0];
+  return row || null;
+}
+
 export async function approveTask({ query, ownerKey, taskId, actionHash }) {
   if (!isUuid(taskId)) return { ok: false, notFound: true };
   await expireApprovals({ query, ownerKey });

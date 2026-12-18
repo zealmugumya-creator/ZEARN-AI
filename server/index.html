@@ -4928,6 +4928,65 @@ function writeHashForFile(path){
   history.replaceState(null,'','#/'+activeView+(q.toString()?'?'+q.toString():''));
 }
 
+/* ── Run on my PC: the free sandbox. ZEARN sends the project to YOUR paired PC (companion), you approve on screen. ── */
+function runOnPcCard(projectId){
+  const card=mk('div','notice');card.style.marginTop='10px';
+  card.append(mk('strong',null,'Run on my PC (free)'));
+  card.append(mk('div',null,'Runs this project on your own paired PC, with no cloud sandbox and no cost. You approve it on screen first. It needs the ZEARN Companion running with commands switched on.'));
+  const row=mk('div','pv-bar');
+  const test=mk('button','mini-btn','Run its tests');test.type='button';
+  const start=mk('button','mini-btn','Start it');start.type='button';
+  const stop=mk('button','mini-btn','Stop');stop.type='button';stop.hidden=true;
+  const status=mk('div',null,'');status.setAttribute('role','status');status.style.margin='6px 0';
+  const approvalRow=mk('div','pv-bar');approvalRow.hidden=true;
+  const out=mk('pre',null,'');out.hidden=true;out.style.maxHeight='220px';out.style.overflow='auto';out.style.whiteSpace='pre-wrap';
+  row.append(test,start,stop);card.append(row,status,approvalRow,out);
+  let task=null,stopped=false;
+  const say=t=>{status.textContent=t};
+  async function go(mode){
+    test.disabled=start.disabled=true;out.hidden=true;out.textContent='';approvalRow.replaceChildren();approvalRow.hidden=true;stopped=false;
+    try{
+      say('Looking for your paired PC…');
+      const list=await fetchJson(API+'/api/devices');
+      const devices=(list.devices||[]).filter(d=>d.status==='active');
+      if(!devices.length)throw new Error('No paired PC yet. Pair one on the Devices page.');
+      const device=devices.find(d=>d.online)||devices[0];
+      if(!device.online)throw new Error('Your PC looks offline. Open the ZEARN Companion on it and try again.');
+      let made;
+      try{made=await fetchJson(API+'/api/devices/'+encodeURIComponent(device.id)+'/tasks',{method:'POST',body:JSON.stringify({kind:'project.run',payload:{project_id:String(projectId),mode}})})}
+      catch(e){throw new Error(e.status===403?'Commands are not allowed for this PC yet. On the Devices page press "Allow commands".':e.message)}
+      task=made.task;
+      if(made.approval_required){
+        say('Waiting for your approval. '+String(task.approval_summary||''));
+        const ok=mk('button','mini-btn','Approve');ok.type='button';
+        const no=mk('button','mini-btn','Reject');no.type='button';
+        ok.onclick=async()=>{ok.disabled=no.disabled=true;try{await fetchJson(API+'/api/device-tasks/'+task.id+'/approve',{method:'POST',body:JSON.stringify({action_hash:task.action_hash})});approvalRow.hidden=true;await follow()}catch(e){say('Could not approve: '+e.message)}};
+        no.onclick=async()=>{try{await fetchJson(API+'/api/device-tasks/'+task.id+'/reject',{method:'POST'})}catch{}approvalRow.hidden=true;say('Rejected. Nothing was run.');test.disabled=start.disabled=false};
+        approvalRow.append(ok,no);approvalRow.hidden=false;
+      }else await follow();
+    }catch(e){say(e.message);test.disabled=start.disabled=false}
+  }
+  async function follow(){
+    stop.hidden=false;out.hidden=false;say('Running on your PC…');
+    let after='',text='',url='';const TERMINAL=['succeeded','failed','cancelled'];
+    for(let i=0;i<300&&!stopped;i++){
+      let r;try{r=await fetchJson(API+'/api/device-tasks/'+task.id+(after?'?after='+encodeURIComponent(after):''))}catch(e){say('Lost contact with the server.');break}
+      for(const ev of r.events||[]){after=ev.id;if(ev.type==='output'&&ev.data&&ev.data.text){text+=String(ev.data.text)+'\n';const m=String(ev.data.text).match(/Open (http:\/\/localhost:\d+)/);if(m)url=m[1]}}
+      out.textContent=text.slice(-6000);out.scrollTop=out.scrollHeight;
+      if(url)say('Running. Open '+url+' in your browser on that PC. Press Stop when you are done.');
+      if(TERMINAL.includes(r.task.status)){
+        say(r.task.status==='succeeded'?(url?'Finished.':'Done: it ran and passed.'):r.task.status==='cancelled'?'Stopped.':'It did not finish: '+String(r.task.failure_reason||'see the output above')+'.');
+        break;
+      }
+      await new Promise(res=>setTimeout(res,2000));
+    }
+    stop.hidden=true;test.disabled=start.disabled=false;
+  }
+  test.onclick=()=>go('test');start.onclick=()=>go('start');
+  stop.onclick=async()=>{stopped=false;try{await fetchJson(API+'/api/device-tasks/'+task.id+'/cancel',{method:'POST'});say('Stopping…')}catch(e){say('Could not stop: '+e.message)}};
+  return card;
+}
+
 /* ── Preview pane: shows the preview the server actually issued ── */
 async function renderPreviewPane(){
   const host=document.getElementById('pane-preview');if(!host)return;
@@ -4948,6 +5007,7 @@ async function renderPreviewPane(){
         }catch(error){b.disabled=false;b.textContent='Retry — '+String(error.message).slice(0,60)}
       };
       host.append(b);
+      host.append(runOnPcCard(activeProjectId));
     }
     return;
   }

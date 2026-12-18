@@ -314,8 +314,8 @@ async function refreshPcApprovals() {
     if (shownApprovals.has(t.id)) continue;
     const box = document.createElement('div'); box.style.cssText = 'border:1px solid var(--a);padding:8px;margin-top:6px';
     const head = document.createElement('div'); head.textContent = `${t.device_name || 'PC'} wants to run:`;
-    const cmd = document.createElement('pre'); cmd.textContent = t.payload.command; cmd.style.margin = '4px 0';
-    const where = document.createElement('div'); where.textContent = `in ${t.payload.cwd || '(no folder)'}`; where.style.color = 'var(--dim)';
+    const cmd = document.createElement('pre'); cmd.textContent = t.kind === 'project.run' ? (t.approval_summary || 'Run a ZEARN project on this PC') : t.payload.command; cmd.style.margin = '4px 0';
+    const where = document.createElement('div'); where.textContent = t.kind === 'project.run' ? `project ${String(t.payload.project_id).slice(0, 40)}, mode ${t.payload.mode || 'test'}` : `in ${t.payload.cwd || '(no folder)'}`; where.style.color = 'var(--dim)';
     const warn = document.createElement('div'); const chk = t.command_check || { notes: [] };
     warn.textContent = chk.blocked ? chk.reason : (chk.notes || []).map(n => `Heads up: ${n}`).join(' '); warn.style.color = 'var(--b, orange)';
     const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'justify-content:flex-start;margin-top:6px';

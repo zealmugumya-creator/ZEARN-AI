@@ -6,15 +6,16 @@
 import { randomUUID } from 'node:crypto';
 import { redact } from './redact.js';
 import { inspectProject } from './inspect.js';
-import { runCommand as defaultRunCommand } from './commandRunner.js';
+import { runCommand as defaultRunCommand, scrubEnv } from './commandRunner.js';
+import { runProject as defaultRunProject } from './projectRunner.js';
 import { resolveApproved } from './scope.js';
 import { checkCommand } from '../devices/commandPolicy.js';
 import { computeActionHash } from '../devices/devicePolicy.js';
 import { levelOf, LEVEL, validateParams } from '../phone/policy.js';
 
-const SUPPORTED = new Set(['ping', 'project.inspect', 'command', 'phone.read', 'phone.action']);
+const SUPPORTED = new Set(['ping', 'project.inspect', 'command', 'project.run', 'phone.read', 'phone.action']);
 
-export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedFolders, getAllowCommands = async () => false, getAllowPhone = async () => false, getPhoneController = async () => null, runCommand = defaultRunCommand, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, inspect = inspectProject, waitSeconds = 20 }) {
+export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedFolders, getAllowCommands = async () => false, getAllowPhone = async () => false, getPhoneController = async () => null, runCommand = defaultRunCommand, runProject = defaultRunProject, fetchFn = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log, inspect = inspectProject, waitSeconds = 20 }) {
   let token = null; let tokenAt = 0; let stopped = false; let revoked = false;
   const seen = new Set();
   const running = new Map(); // taskId -> AbortController
@@ -75,6 +76,41 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
     return send(task.id, 'failed', { error: result.error || `Command exited with code ${result.exitCode}.`, exit_code: result.exitCode, duration_ms: result.durationMs });
   }
 
+  // Run a ZEARN project on this PC. Same gates as a command (hash recomputed, local switch, approved folder),
+  // plus: the files are fetched only for this approved task, and the commands are fixed (npm test / npm start).
+  async function executeProject(task, ctl) {
+    const fail = (error) => send(task.id, 'failed', { error });
+    if (task.action_hash !== computeActionHash({ deviceId, kind: task.kind, payload: task.payload })) return fail('The task does not match what was approved, so it was not run.');
+    if (!(await getAllowCommands())) return fail('Commands are switched off on this PC. Run: node scripts/companion.mjs commands on');
+    let baseFolder;
+    try {
+      const approved = await getApprovedFolders();
+      baseFolder = await resolveApproved(approved?.[0], approved);
+    } catch (error) { return fail(error.message); }
+    const mode = task.payload?.mode === 'start' ? 'start' : 'test';
+    const got = await api('GET', `/api/device/tasks/${task.id}/project`, { auth: await ensureToken() });
+    if (got.status !== 200 || !Array.isArray(got.body?.files)) return fail(`Could not fetch the project from ZEARN (${got.status}).`);
+    await send(task.id, 'started');
+    const pending = [];
+    let lastBeat = Date.now();
+    const beat = setInterval(() => { if (Date.now() - lastBeat > 15_000) { lastBeat = Date.now(); pending.push(send(task.id, 'heartbeat').catch(() => {})); } }, 5000);
+    let result;
+    try {
+      result = await runProject({
+        project: got.body.project, files: got.body.files, baseFolder, mode, signal: ctl.signal,
+        timeoutSeconds: task.payload?.timeout_seconds,
+        run: (o) => runCommand({ ...o, env: { ...scrubEnv(), ...(o.env || {}) } }),
+        onOutput: (chunk) => { lastBeat = Date.now(); pending.push(send(task.id, 'output', chunk).catch(() => {})); },
+      });
+    } catch (error) { clearInterval(beat); await Promise.all(pending); return fail(redact(error?.message || 'could not run the project').slice(0, 300)); }
+    finally { clearInterval(beat); }
+    await Promise.all(pending);
+    if (result.status === 'cancelled') return send(task.id, 'cancelled');
+    if (result.status === 'completed') return send(task.id, 'completed', { exit_code: 0, summary: result.url ? `ran at ${result.url}` : 'tests passed', ...(result.url ? { result: { url: result.url } } : {}) });
+    if (result.status === 'timeout') return mode === 'start' ? send(task.id, 'completed', { exit_code: 0, summary: 'time limit reached; the project was stopped' }) : fail('The tests ran longer than their time limit and were stopped.');
+    return send(task.id, 'failed', { error: result.error || `It ended with exit code ${result.exitCode ?? '?'}.`, exit_code: result.exitCode ?? null });
+  }
+
   // Phone actions (relayed). Same idea as commands: hash recomputed here, a local switch, the phone policy
   // re-checked locally, and only read/confirm-level actions. Dangerous actions are never run through this path.
   async function executePhone(task) {
@@ -101,13 +137,14 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
   async function execute(task) {
     const ctl = new AbortController(); running.set(task.id, ctl);
     try {
-      const needsL3 = task.kind === 'command' || task.kind === 'phone.action';
+      const needsL3 = task.kind === 'command' || task.kind === 'phone.action' || task.kind === 'project.run';
       const allowed = SUPPORTED.has(task.kind) && (needsL3 ? Number(task.level) === 3 : Number(task.level) <= 1);
       if (!allowed) {
         await send(task.id, 'failed', { error: `This companion does not run "${task.kind}" at level ${task.level}. It was not run.` });
         return;
       }
       if (task.kind === 'command') { await executeCommand(task, ctl); return; }
+      if (task.kind === 'project.run') { await executeProject(task, ctl); return; }
       if (task.kind === 'phone.read' || task.kind === 'phone.action') { await executePhone(task); return; }
       await send(task.id, 'started');
       if (task.kind === 'ping') {
@@ -140,7 +177,7 @@ export function createCompanion({ base, deviceId, getRefreshSecret, getApprovedF
     if (!task || seen.has(task.id)) return;
     seen.add(task.id);
     log(`task ${task.id}: ${task.kind} (level ${task.level})`);
-    if (task.kind === 'command') {
+    if (task.kind === 'command' || task.kind === 'project.run') {
       const job = execute(task).catch((error) => log(`task ${task.id} crashed: ${error.message}`)).finally(() => inflight.delete(job));
       inflight.add(job);
     } else await execute(task);
