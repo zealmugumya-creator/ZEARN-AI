@@ -1175,3 +1175,20 @@ test('memory is controllable: forget one, forget all, pause', async () => {
   assert.match(mem, /DELETE FROM user_memory WHERE session_id=\$1/);
   assert.equal(await readFile(path.resolve(testDir, '../index.html'), 'utf8'), html);
 });
+
+test('a built project opens on its real front page, not on a server script', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  const fn = html.match(/function pickEntryPath\(files\)\{[\s\S]*?\n\}/)[0];
+  const pick = new Function(`${fn}; return pickEntryPath;`)();
+  const of = (...p) => pick(p.map(x => ({ path: x })));
+  assert.equal(of('server.js', 'public/index.html', 'public/app.js', 'package.json'), 'public/index.html');
+  assert.equal(of('index.html', 'server.js'), 'index.html');
+  assert.equal(of('src/App.jsx', 'web/site/index.html', 'tests/index.html'), 'web/site/index.html');
+  assert.equal(of('tests/index.html', 'server.js'), 'server.js', 'test fixtures are never the entry page');
+  assert.equal(of('server.js', 'README.md'), 'server.js');
+  assert.equal(of(), '');
+  assert.match(html, /This project also has a backend \(/, 'the preview says plainly when a backend is not running');
+  assert.match(html, /'Download · '\+clipText/, 'the panel menu can download the open file');
+  assert.equal(html, await readFile(path.resolve(testDir, '../index.html'), 'utf8'), 'client and server copies match');
+});
