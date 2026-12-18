@@ -4110,6 +4110,13 @@ function toggleCopyMenu(){
     item.onclick=async()=>{closeConvMenu();await writePanelCopy(option.text,button)};
     menu.append(item);
   });
+  const openFile=currentBuildFile();
+  if(openFile){
+    const dl=mk('button',null,'Download · '+clipText(String(openFile.path).split('/').pop(),28));
+    dl.type='button';dl.setAttribute('role','menuitem');
+    dl.onclick=async()=>{closeConvMenu();try{await saveTextFile(String(openFile.content??''),String(openFile.path).split('/').pop()||'file.txt')}catch(e){flashPanelButton(button,String(e.message).slice(0,40),true)}};
+    menu.append(dl);
+  }
   menu.hidden=false;caret.setAttribute('aria-expanded','true');
   const first=menu.querySelector('button');if(first)first.focus();
 }
@@ -4227,6 +4234,8 @@ function renderStaticBuild(host){
   const reload=mk('button','mini-btn','Reload');reload.type='button';reload.onclick=()=>{frame.srcdoc=html};
   bar.append(deviceBar(frame),reload);
   host.append(mk('div','notice','Shown from the saved files in a sandboxed frame. ZEARN did not install, build or serve anything, and the page has no access to this site. Pages that need a backend or a build step will not work here; use Run interactive preview for those.'));
+  const backend=files.find(f=>/(^|\/)(server|app)\.(js|mjs|py)$/i.test(String(f.path))&&!/(^|\/)(public|client|static)\//i.test(String(f.path)));
+  if(backend)host.append(mk('div','notice','This project also has a backend ('+String(backend.path)+'). It is not running in this preview, so buttons that save or load data will not work here. Download the project and follow the README to run it, or use Run interactive preview if it is set up.'));
   host.append(frame);
 }
 function renderBuildMarkdown(host){
@@ -4392,8 +4401,16 @@ function codeBlockSpec(full){
   };
 }
 function pickEntryPath(files){
-  return ['index.html','src/App.jsx','src/main.jsx','main.js','server.js','app.py']
-    .find(candidate=>files.some(f=>String(f.path)===candidate))||String(files[0]&&files[0].path||'');
+  // Open a built project on the page a person would see first, not on a server script.
+  // Order: root index.html, then public/dist/build/www/site, then the shallowest index.html anywhere,
+  // then React entries, then server/app scripts, then the first file.
+  const paths=(files||[]).map(f=>String(f&&f.path||'')).filter(Boolean);
+  const has=x=>paths.includes(x);
+  for(const c of ['index.html','public/index.html','dist/index.html','build/index.html','www/index.html','site/index.html','src/index.html'])if(has(c))return c;
+  const anyIndex=paths.filter(x=>/(^|\/)index\.html$/i.test(x)&&!/(^|\/)(node_modules|test|tests)\//i.test(x)).sort((x,y)=>x.split('/').length-y.split('/').length)[0];
+  if(anyIndex)return anyIndex;
+  for(const c of ['src/App.jsx','src/main.jsx','main.js','server.js','app.py'])if(has(c))return c;
+  return paths[0]||'';
 }
 function projectSourceArtifact(projectId,projectName){
   return fetchJson(API+'/api/projects/'+encodeURIComponent(String(projectId))+'/source',{signal:AbortSignal.timeout(30000)})
