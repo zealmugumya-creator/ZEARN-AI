@@ -1204,3 +1204,31 @@ test('the panel menu can share and print the open file without running anything 
   assert.match(html, /'Print \/ Save as PDF'/);
   assert.match(html, /'Share…'/);
 });
+
+test('a dropped connection during a build reconnects to the saved run instead of failing', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await readFile(path.resolve(testDir, '../../client/index.html'), 'utf8');
+  assert.match(html, /try\{chunk=await reader\.read\(\)\}/, 'a cut stream is caught while reading');
+  assert.match(html, /recoverBuildRun\(activeRun/, 'the build flow reconnects to the run');
+  const fn = html.match(/async function recoverBuildRun\(run,onTick\)\{[\s\S]*?\n\}\nasync function fetchJson/)[0].replace(/async function fetchJson$/, '');
+  const run = (responses) => {
+    const calls = [];
+    const fakeFetch = async (url) => {
+      calls.push(url);
+      const next = responses.shift();
+      if (next === 'throw') throw new TypeError('network error');
+      return { status: next.status || 200, ok: (next.status || 200) < 400, json: async () => next.body };
+    };
+    const real = globalThis.setTimeout;
+    const make = new Function('API', 'H', 'fetch', 'setTimeout', `${fn}; return recoverBuildRun;`);
+    const timers = (cb) => real(cb, 0);
+    return { fn: make('https://x', () => ({}), fakeFetch, timers), calls };
+  };
+  const t = run(['throw', { body: { status: 'running' } }, { body: { status: 'completed', checkpoint: { phase: 'completed' } } }]);
+  const done = await t.fn({ projectId: 'p1', runId: 'r1' }, () => {});
+  assert.equal(done.status, 'completed', 'keeps polling through a network blip until the run finishes');
+  assert.equal(t.calls[0], 'https://x/api/projects/p1/runs/r1');
+  assert.equal((await run([{ body: { status: 'failed', failure_summary: 'boom' } }]).fn({ projectId: 'p', runId: 'r' })).failure_summary, 'boom');
+  assert.equal((await run([{ status: 404, body: {} }]).fn({ projectId: 'p', runId: 'r' })).status, 'missing');
+  assert.equal((await run([{ status: 401, body: {} }]).fn({ projectId: 'p', runId: 'r' })).status, 'auth');
+});
