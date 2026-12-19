@@ -2794,8 +2794,12 @@ async function sendText(text,retryState=null,displayText=text){
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='',full='',streamError='',streamCancelled=false,streamPaused=false,activeRun=null;
     let workEl=null,workSteps=[],workStart=0,workDone=false;
+    let streamDropped=false,sawFinish=false;
     while(true){
-      const{value,done}=await reader.read();if(done)break;
+      let chunk;
+      try{chunk=await reader.read()}
+      catch(readErr){if(requestIsProjectBuild){streamDropped=true;break}throw readErr}
+      const{value,done}=chunk;if(done)break;
       buf+=dec.decode(value,{stream:true});
       const blocks=buf.split('\n\n');buf=blocks.pop()||'';
       for(const blk of blocks){
@@ -2814,7 +2818,7 @@ async function sendText(text,retryState=null,displayText=text){
           if(p.cancelled){streamCancelled=true;streamError=p.error||'Project build cancelled.';wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());continue}
           if(p.paused){streamPaused=true;streamError=p.error||'Project build paused.';wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());continue}
           if(p.error){streamError=p.error;wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());continue}
-          if(p.phase==='Complete'||p.done){wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove())}
+          if(p.phase==='Complete'||p.done){sawFinish=true;wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove())}
           if(p.phase==='Run'&&p.run_id&&p.project_id){
             mountResponse();
             activeRun={runId:p.run_id,projectId:p.project_id};
@@ -3033,7 +3037,31 @@ async function sendText(text,retryState=null,displayText=text){
         }catch{}
       }
     }
+    let recoveredNote='';
+    if(streamDropped||(requestIsProjectBuild&&activeRun&&!sawFinish&&!streamError&&!streamCancelled&&!streamPaused)){
+      if(activeRun){
+        mountResponse();
+        if(!workEl){bubble.innerHTML=md('The connection dropped. The build keeps running on the server, so I am reconnecting to it…')}
+        const run=await recoverBuildRun(activeRun,j=>{if(workEl)paintWorkSteps(workEl,workSteps,false,workStart,Date.now());bubble.innerHTML=md('Reconnected to your build. Status: **'+String(j.status||'running')+'**'+(j.checkpoint?.phase?' · '+String(j.checkpoint.phase):'')+'…')});
+        wrap.querySelectorAll('[data-project-run-control]').forEach(button=>button.remove());
+        if(run.status==='completed'){
+          workDone=true;
+          if(workEl){workSteps=stepsReduce(workSteps,{phase:'Complete'},Date.now());paintWorkSteps(workEl,workSteps,true,workStart,Date.now());workEl.open=false}
+          activeProjectId=activeRun.projectId;
+          try{loadProjects();loadProjectArtifacts();loadProjectTasks()}catch{}
+          recoveredNote='✅ The connection dropped, but your build finished on the server. Open it below.';
+          try{openArtifact(await projectSourceArtifact(activeRun.projectId,String(activeProjectName||'Project')))}catch{}
+        }else if(run.status==='failed'){streamError=run.failure_summary||'The build failed on the server.'}
+        else if(run.status==='cancelled'){streamCancelled=true;streamError='Project build cancelled.'}
+        else if(run.status==='paused'){streamPaused=true;streamError='Project build paused.'}
+        else if(run.status==='auth'){logout();return}
+        else{streamError='Lost the connection and could not confirm the build result. Tap Retry build to check it again.'}
+      }else{
+        throw new Error('The connection dropped before the build started reporting. Check Projects before starting another build')
+      }
+    }
     if(workEl&&!workDone){workSteps=stepsReduce(workSteps,{error:'The stream ended before the build finished.'},Date.now());workDone=true;paintWorkSteps(workEl,workSteps,true,workStart,Date.now())}
+    if(recoveredNote)full+=(full?'\n\n':'')+recoveredNote;
     if(streamError)full+=(full?'\n\n':'')+(requestIsProjectBuild?(streamCancelled?`⏹ ${streamError}`:streamPaused?`⏸ ${streamError}`:`⚠️ Project build failed: ${streamError}`):`⚠️ Request failed: ${streamError}`);
     if(!full)full='The server returned an empty response. Please try again.';
     mountResponse();
@@ -3819,6 +3847,23 @@ let runHistory={projectId:null,loaded:false,loading:false,runs:[],error:''};
 
 function appEl(){return document.getElementById('app')}
 function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e}
+async function recoverBuildRun(run,onTick){
+  const url=API+'/api/projects/'+encodeURIComponent(run.projectId)+'/runs/'+encodeURIComponent(run.runId);
+  const end=Date.now()+12*60*1000;
+  while(Date.now()<end){
+    await new Promise(r=>setTimeout(r,4000));
+    try{
+      const r=await fetch(url,{headers:H(),signal:AbortSignal.timeout(15000)});
+      if(r.status===401)return{status:'auth'};
+      if(r.status===404)return{status:'missing'};
+      if(!r.ok)continue;
+      const j=await r.json();
+      if(['completed','failed','cancelled','paused'].includes(j.status))return j;
+      if(onTick)onTick(j);
+    }catch{}
+  }
+  return{status:'timeout'};
+}
 async function fetchJson(url,options){
   const r=await fetch(url,Object.assign({headers:H(),signal:AbortSignal.timeout(20000)},options||{}));
   const d=await r.json().catch(()=>({}));
