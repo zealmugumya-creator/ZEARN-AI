@@ -1,0 +1,154 @@
+<!-- Copyright (C) 2026 Mugumya Zeal. All rights reserved. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="color-scheme" content="dark"/>
+<title>ZEARN Labs</title>
+<style>
+:root{--bg:#090b11;--card:#10131c;--card2:#161a26;--line:rgba(255,255,255,.08);--text:#eef1f8;--dim:#98a0b5;--violet:#8b7bff;--blue:#6e8cff;--pink:#ff6aa8;--amber:#ffc857;--ok:#47d18c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding:0 16px 40px}
+.wrap{max-width:1040px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;padding:14px 0}
+header h1{font-size:15px;letter-spacing:.14em;font-weight:700;background:linear-gradient(90deg,var(--violet),var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.back{border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer;min-height:36px}
+.hidden{display:none!important}
+.lead{color:var(--dim);font-size:14px;line-height:1.5;margin:6px 0 18px;max-width:60ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.lab-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.lab-card[disabled]{opacity:.55;cursor:default}
+.lab-card h3{font-size:16px;margin-bottom:6px}
+.lab-card p{font-size:13px;color:var(--dim);line-height:1.45}
+.badge{display:inline-block;font-size:11px;padding:3px 8px;border-radius:99px;margin-bottom:10px;border:1px solid var(--line);color:var(--dim)}
+.badge.live{color:#0b1;border-color:rgba(71,209,140,.4);color:var(--ok)}
+.rule{margin-top:20px;font-size:12.5px;color:var(--dim);line-height:1.55;border-left:3px solid var(--violet);padding:4px 0 4px 12px;max-width:70ch}
+/* lab */
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;border:1px solid var(--line);background:var(--card);color:var(--dim);padding:10px;border-radius:12px;font-size:14px;cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{color:var(--text);border-color:var(--violet);background:var(--card2)}
+.cols{display:grid;gap:14px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.stage{background:radial-gradient(120% 90% at 50% 0%,#151a2b 0%,var(--card) 60%);border:1px solid var(--line);border-radius:18px;padding:12px}
+.kicker{display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.stage h2{text-align:center;font-size:15px;letter-spacing:.2em;margin:6px 0 4px}
+canvas{display:block;width:100%;touch-action:manipulation}
+#net{height:min(62vw,340px);min-height:230px}
+#cap{min-height:3.2em;text-align:center;font-size:17px;font-weight:600;line-height:1.35;padding:8px 6px 4px}
+#cmp{text-align:center;font-size:13px;color:var(--dim);min-height:1.6em;font-family:var(--mono)}
+#cmp b.off{color:var(--pink)}#cmp b.on{color:var(--amber)}
+.sw{display:flex;gap:18px;justify-content:center;align-items:center;margin:8px 0}
+.swb{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:99px;padding:8px 14px 8px 10px;min-height:44px;cursor:pointer;font-size:14px}
+.knob{width:34px;height:20px;border-radius:99px;background:#2a3042;position:relative;transition:background .2s}
+.knob::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cfd5e6;transition:transform .2s}
+.swb[aria-checked=true] .knob{background:var(--blue)}.swb[aria-checked=true] .knob::after{transform:translateX(14px)}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--dim);border-radius:10px;padding:7px 10px;font:12px var(--mono);cursor:pointer;min-height:36px;display:flex;gap:6px;align-items:center}
+.chip[aria-pressed=true]{border-color:var(--violet);color:var(--text)}
+.dot{width:10px;height:10px;border-radius:50%;border:1.5px solid #555;background:transparent}
+.dot.on{background:var(--amber);border-color:var(--amber);box-shadow:0 0 8px var(--amber)}
+.mark.ok{color:var(--ok)}.mark.bad{color:var(--pink)}
+.prog{height:3px;background:#1d2232;border-radius:3px;margin:10px 4px 0;overflow:hidden}
+.prog>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--amber));transition:width .3s}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px}
+.panel h4{font-size:12px;letter-spacing:.1em;color:var(--dim);padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;font-weight:600}
+#code{padding:8px 0;font:12px/1.65 var(--mono);overflow-x:auto}
+.ln{display:flex;gap:10px;padding:0 12px;color:#5d6682;white-space:pre}
+.ln i{font-style:normal;width:1.4em;text-align:right;color:#3d4560}
+.ln.hl{background:rgba(139,123,255,.16);color:#e5e8ff;box-shadow:inset 3px 0 var(--violet)}
+.note{font-size:11.5px;color:var(--dim);padding:8px 12px 10px;line-height:1.45}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;padding:12px}
+.btn{border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:12px;padding:10px 14px;font-size:14px;cursor:pointer;min-height:44px}
+.btn.pri{background:linear-gradient(135deg,var(--violet),#6a5cf0);border:none}
+.btn[disabled]{opacity:.4;cursor:default}
+.row{display:flex;align-items:center;gap:10px;width:100%;font-size:13px;color:var(--dim)}
+.row input{flex:1;accent-color:var(--violet);min-height:28px}
+.row output{width:3.2em;text-align:right;color:var(--text);font-family:var(--mono)}
+#loss{height:84px}
+details{padding:10px 12px;font-size:13px;color:var(--dim);line-height:1.55}
+summary{cursor:pointer;color:var(--text);min-height:32px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="back hidden" id="back" type="button" aria-label="Back to all labs">‹ Labs</button>
+    <h1>ZEARN LABS</h1>
+  </header>
+
+  <section id="hub">
+    <p class="lead">Interactive science and AI labs. Change a setting, watch what happens. Every lab runs real maths in your browser and lists its assumptions and limits, so you can tell a simulation from a picture.</p>
+    <div class="grid">
+      <button class="lab-card" id="open-neural" type="button">
+        <span class="badge live">Live</span>
+        <h3>Neural networks</h3>
+        <p>Watch a tiny network learn XOR. Follow one signal, see the weights change, then break it by removing a hidden neuron.</p>
+      </button>
+      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Chaos theory</h3><p>Lorenz system: change the start by a billionth and watch the paths split.</p></button>
+      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Black holes &amp; lensing</h3><p>Light bending, event horizon, time dilation.</p></button>
+      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Quantum waves</h3><p>Wave functions, superposition and measurement probability.</p></button>
+      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Geometry &amp; dimensions</h3><p>Rotate and slice higher-dimensional shapes.</p></button>
+      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>The human brain</h3><p>Explore regions and connections (NEUROCORE).</p></button>
+    </div>
+    <p class="rule"><b>Rule for every lab:</b> the picture comes from the equations, not the other way round. Each lab says what it models, what it assumes and what it leaves out.</p>
+  </section>
+
+  <section id="lab" class="hidden">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-learn" aria-selected="true" type="button">Guided lesson</button>
+      <button class="tab" role="tab" id="tab-free" aria-selected="false" type="button">Free play</button>
+    </div>
+    <div class="cols">
+      <div>
+        <div class="stage">
+          <div class="kicker"><span>Data science made easy</span><span id="stepno">1 / 11</span></div>
+          <h2>NEURAL NETWORKS</h2>
+          <canvas id="net" aria-label="Neural network diagram" role="img"></canvas>
+          <div id="cap" aria-live="polite"></div>
+          <div id="cmp"></div>
+          <div class="sw" id="sw">
+            <button class="swb" id="swA" role="switch" aria-checked="false" type="button"><span class="knob"></span>A</button>
+            <button class="swb" id="swB" role="switch" aria-checked="false" type="button"><span class="knob"></span>B</button>
+          </div>
+          <div class="chips" id="chips"></div>
+          <div class="prog" id="progwrap"><i id="prog"></i></div>
+        </div>
+        <div class="panel" style="margin-top:12px" id="lessonctl">
+          <div class="ctl">
+            <button class="btn" id="prev" type="button">‹ Back</button>
+            <button class="btn pri" id="next" type="button">Next ›</button>
+            <button class="btn" id="auto" type="button">▶ Auto-play</button>
+            <button class="btn" id="speak" type="button" aria-pressed="false">🔊 Read aloud</button>
+          </div>
+        </div>
+        <div class="panel hidden" id="freectl">
+          <div class="ctl">
+            <button class="btn pri" id="train" type="button">▶ Train</button>
+            <button class="btn" id="stepbtn" type="button">1 step</button>
+            <button class="btn" id="reset" type="button">Reset</button>
+            <button class="btn" id="seed" type="button">New random start</button>
+            <label class="row">Hidden neurons <input id="hid" type="range" min="1" max="8" value="2"/><output id="hidv">2</output></label>
+            <label class="row">Learning rate <input id="lr" type="range" min="0.05" max="4" step="0.05" value="1"/><output id="lrv">1</output></label>
+            <label class="row">Speed <input id="spd" type="range" min="1" max="120" value="12"/><output id="spdv">12</output></label>
+          </div>
+          <p class="note" id="freehint"></p>
+        </div>
+      </div>
+      <div>
+        <div class="panel"><h4><span>xor.py</span><span>PYTHON / NUMPY</span></h4><div id="code"></div>
+          <p class="note">Same algorithm as this animation. The starting numbers come from ZEARN's own random generator, so they differ from NumPy's.</p></div>
+        <div class="panel"><h4><span>LOSS</span><span id="lossv"></span></h4><canvas id="loss" aria-label="Loss over training steps" role="img"></canvas></div>
+        <div class="panel"><details><summary>What this models, and what it doesn't</summary>
+          A network with 2 inputs, a hidden layer and 1 output, sigmoid units, trained by full-batch gradient descent on the 4 XOR examples with cross-entropy loss. Every number you see is computed live from that network.<br><br>
+          It is a teaching model. It is not ZEARN's brain and it does not show how large language models work inside, only the same learning rule on a problem small enough to see. With 2 hidden neurons some random starts get stuck, and with 1 it cannot work. Both are real behaviour, not bugs.
+        </details></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script type="module" src="/labs/neural-lab.js"></script>
+</body>
+</html>
