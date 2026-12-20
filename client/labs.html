@@ -84,6 +84,9 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
 #bh-sky{aspect-ratio:1/1;height:auto;max-height:420px;margin:0 auto;border-radius:12px}
 #bh-time{height:min(92vw,360px);min-height:300px}
 #bh-cap{min-height:4.2em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
+#q-view{height:min(78vw,340px);min-height:260px}
+#q-cap{min-height:5.6em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
+.sw3{background:#ff6aa8}.sw4{background:#6e8cff}.sw5{background:#a78bfa}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -104,7 +107,7 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
       </button>
       <button class="lab-card" id="open-chaos" type="button"><span class="badge live">Live</span><h3>Chaos theory</h3><p>The butterfly effect. Start two paths a billionth apart and watch them become completely different.</p></button>
       <button class="lab-card" id="open-bh" type="button"><span class="badge live">Live</span><h3>Black holes &amp; lensing</h3><p>Shoot light past a black hole, see the lensed sky and its shadow, and watch time slow down.</p></button>
-      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Quantum waves</h3><p>Wave functions, superposition and measurement probability.</p></button>
+      <button class="lab-card" id="open-quantum" type="button"><span class="badge live">Live</span><h3>Quantum waves</h3><p>Fire a quantum wave at a barrier it cannot climb and watch part of it tunnel through. Then see a particle on a quantum spring. Double slit comes next.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Geometry &amp; dimensions</h3><p>Rotate and slice higher-dimensional shapes.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>The human brain</h3><p>Explore regions and connections (NEUROCORE).</p></button>
     </div>
@@ -247,9 +250,53 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
       </div>
     </div>
   </section>
+
+  <section id="lab-quantum" class="hidden">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="q-t-tun" aria-selected="true" type="button">Tunnelling</button>
+      <button class="tab" role="tab" id="q-t-osc" aria-selected="false" type="button">Quantum spring</button>
+    </div>
+    <div class="cols">
+      <div>
+        <div class="stage">
+          <div class="kicker"><span>Quantum waves</span><span id="q-time">t = 0.0</span></div>
+          <h2 id="q-title">TUNNELLING</h2>
+          <canvas id="q-view" aria-label="A quantum wave packet and the potential it moves in" role="img"></canvas>
+          <div class="legend" id="q-legend"></div>
+          <div id="q-cap" aria-live="polite"></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="ctl">
+            <button class="btn pri" id="q-play" type="button">❚❚ Pause</button>
+            <button class="btn" id="q-restart" type="button">Fire again</button>
+            <button class="btn" id="q-show" type="button">Show: colour = phase</button>
+            <div id="q-c-tun" class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+              <label class="row">Energy E <input id="q-E" type="range" min="0.2" max="6" step="0.05" value="1"/><output id="q-Ev">1.0</output></label>
+              <label class="row">Barrier height <input id="q-V" type="range" min="0.5" max="6" step="0.1" value="2"/><output id="q-Vv">2.0</output></label>
+              <label class="row">Barrier width <input id="q-a" type="range" min="0.2" max="4" step="0.1" value="1.5"/><output id="q-av">1.5</output></label>
+            </div>
+            <div id="q-c-osc" class="row hidden" style="flex-direction:column;align-items:stretch;gap:8px">
+              <label class="row">Start as <select id="q-state" class="sel"></select></label>
+            </div>
+            <label class="row">Speed <input id="q-spd" type="range" min="1" max="10" value="3"/><output id="q-spdv">3</output></label>
+          </div>
+          <p class="note" id="q-hint"></p>
+        </div>
+      </div>
+      <div>
+        <div class="panel"><h4><span>MEASURED FROM THE EQUATIONS</span></h4><table class="ro" id="q-ro"></table></div>
+        <div class="panel"><h4><span>REAL-WORLD CHECK</span></h4><p class="note" id="q-real" style="font-size:13px"></p></div>
+        <div class="panel"><details><summary>What this models, and what it doesn't</summary>
+          One particle moving along a line, obeying the time-dependent Schrödinger equation, solved on your device with the split-operator Fourier method. Units are chosen so that ħ = mass = 1, so the numbers are not in joules or metres.<br><br>
+          The coloured shape is the probability of finding the particle at each place; the colour shows the phase of the wave. Nothing here is a tiny ball: the wave is all there is until something measures it, and measuring is not simulated. The barrier's edges are softened by 0.12 so the grid can resolve them, and the far ends of the box absorb the wave so it does not wrap round, so a little probability disappears there. Real tunnelling happens in three dimensions with many particles.
+        </details></div>
+      </div>
+    </div>
+  </section>
 </div>
 <script type="module" src="/labs/neural-lab.js"></script>
 <script type="module" src="/labs/chaos-lab.js"></script>
 <script type="module" src="/labs/bh-lab.js"></script>
+<script type="module" src="/labs/quantum-lab.js"></script>
 </body>
 </html>
