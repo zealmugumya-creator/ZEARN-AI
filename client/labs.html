@@ -85,7 +85,9 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
 #bh-time{height:min(92vw,360px);min-height:300px}
 #bh-cap{min-height:4.2em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
 #q-view{height:min(78vw,340px);min-height:260px}
-#q-cap{min-height:5.6em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
+#ds-view{height:min(78vw,340px);min-height:240px}
+#ds-dots{height:90px}
+#ds-cap,#q-cap{min-height:5.6em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
 .sw3{background:#ff6aa8}.sw4{background:#6e8cff}.sw5{background:#a78bfa}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -107,7 +109,8 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
       </button>
       <button class="lab-card" id="open-chaos" type="button"><span class="badge live">Live</span><h3>Chaos theory</h3><p>The butterfly effect. Start two paths a billionth apart and watch them become completely different.</p></button>
       <button class="lab-card" id="open-bh" type="button"><span class="badge live">Live</span><h3>Black holes &amp; lensing</h3><p>Shoot light past a black hole, see the lensed sky and its shadow, and watch time slow down.</p></button>
-      <button class="lab-card" id="open-quantum" type="button"><span class="badge live">Live</span><h3>Quantum waves</h3><p>Fire a quantum wave at a barrier it cannot climb and watch part of it tunnel through. Then see a particle on a quantum spring. Double slit comes next.</p></button>
+      <button class="lab-card" id="open-quantum" type="button"><span class="badge live">Live</span><h3>Quantum waves</h3><p>Fire a quantum wave at a barrier it cannot climb and watch part of it tunnel through. Then see a particle on a quantum spring. </p></button>
+      <button class="lab-card" id="open-doubleslit" type="button"><span class="badge live">Live</span><h3>Double slit</h3><p>Send a quantum wave at two slits and watch the stripes build up on the screen, then fire single electrons and see them arrive one dot at a time.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Geometry &amp; dimensions</h3><p>Rotate and slice higher-dimensional shapes.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>The human brain</h3><p>Explore regions and connections (NEUROCORE).</p></button>
     </div>
@@ -293,10 +296,45 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
       </div>
     </div>
   </section>
+
+  <section id="lab-doubleslit" class="hidden">
+    <div class="cols">
+      <div>
+        <div class="stage">
+          <div class="kicker"><span>Quantum waves</span><span id="ds-time">t = 0.0</span></div>
+          <h2>THE DOUBLE SLIT</h2>
+          <canvas id="ds-view" aria-label="A quantum wave passing through two slits and landing on a screen" role="img"></canvas>
+          <canvas id="ds-dots" aria-label="Where single electrons landed on the screen" role="img"></canvas>
+          <div class="legend"><span>Brightness = probability</span><span>Left: source. Wall in the middle. Right edge: screen</span></div>
+          <div id="ds-cap" aria-live="polite"></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="ctl">
+            <button class="btn pri" id="ds-play" type="button">❚❚ Pause</button>
+            <button class="btn" id="ds-restart" type="button">Fire again</button>
+            <button class="btn" id="ds-slits" type="button">Slits: both open</button>
+            <label class="row">Slit gap d <input id="ds-d" type="range" min="3" max="6" step="0.5" value="4"/><output id="ds-dv">4.0</output></label>
+            <button class="btn" id="ds-e1" type="button">Fire 50 electrons</button>
+            <button class="btn" id="ds-e2" type="button">Fire 1000</button>
+          </div>
+          <p class="note" id="ds-hint"></p>
+        </div>
+      </div>
+      <div>
+        <div class="panel"><h4><span>MEASURED FROM THE EQUATIONS</span></h4><table class="ro" id="ds-ro"></table></div>
+        <div class="panel"><h4><span>REAL-WORLD CHECK</span></h4><p class="note" id="ds-real" style="font-size:13px"></p></div>
+        <div class="panel"><details><summary>What this models, and what it doesn't</summary>
+          One particle moving in a flat plane, obeying the time-dependent Schrödinger equation (units ħ = mass = 1), solved on your device with a 2D split-operator Fourier method. The wall is a hard mask: the wave is set to zero inside it, so nothing leaks through the solid part, and the edges of the box absorb the wave. The stripes on the screen are the probability that flows through the screen line, added up over time.<br><br>
+          Electrons: the dots are drawn at random from that computed pattern, one at a time. That shows how a smooth pattern appears from separate hits, but the dots are sampled, not simulated as little balls. Slits here are about one wavelength wide and the screen is close, so the fringe spacing is a little different from the textbook far-field formula; the page compares with the exact path-difference result. Nothing detects which slit the particle used; that would destroy the stripes and is not simulated.
+        </details></div>
+      </div>
+    </div>
+  </section>
 </div>
 <script type="module" src="/labs/neural-lab.js"></script>
 <script type="module" src="/labs/chaos-lab.js"></script>
 <script type="module" src="/labs/bh-lab.js"></script>
 <script type="module" src="/labs/quantum-lab.js"></script>
+<script type="module" src="/labs/slit-lab.js"></script>
 </body>
 </html>
