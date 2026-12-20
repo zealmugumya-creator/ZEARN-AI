@@ -69,6 +69,16 @@ canvas{display:block;width:100%;touch-action:manipulation}
 #loss{height:84px}
 details{padding:10px 12px;font-size:13px;color:var(--dim);line-height:1.55}
 summary{cursor:pointer;color:var(--text);min-height:32px}
+.legend{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.sw1{background:#8b7bff}.sw2{background:#ffc857}
+#c-view{height:min(86vw,420px);min-height:280px;touch-action:pan-y;cursor:grab}
+#c-cap{min-height:4.2em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
+#c-chart{height:130px}
+.ro{width:100%;border-collapse:collapse;font-size:13px}
+.ro td{padding:9px 12px;border-bottom:1px solid var(--line)}
+.ro td:last-child{text-align:right;font-family:var(--mono);color:var(--text)}
+.ro td:first-child{color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -87,7 +97,7 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
         <h3>Neural networks</h3>
         <p>Watch a tiny network learn XOR. Follow one signal, see the weights change, then break it by removing a hidden neuron.</p>
       </button>
-      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Chaos theory</h3><p>Lorenz system: change the start by a billionth and watch the paths split.</p></button>
+      <button class="lab-card" id="open-chaos" type="button"><span class="badge live">Live</span><h3>Chaos theory</h3><p>The butterfly effect. Start two paths a billionth apart and watch them become completely different.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Black holes &amp; lensing</h3><p>Light bending, event horizon, time dilation.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Quantum waves</h3><p>Wave functions, superposition and measurement probability.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Geometry &amp; dimensions</h3><p>Rotate and slice higher-dimensional shapes.</p></button>
@@ -148,7 +158,45 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
       </div>
     </div>
   </section>
+
+  <section id="lab-chaos" class="hidden">
+    <div class="cols">
+      <div>
+        <div class="stage">
+          <div class="kicker"><span>Chaos theory · Lorenz system</span><span id="c-time">t = 0.0</span></div>
+          <h2>THE BUTTERFLY EFFECT</h2>
+          <canvas id="c-view" aria-label="Two paths of the Lorenz system, drag to rotate" role="img"></canvas>
+          <div class="legend"><span><i class="sw1"></i>Path A</span><span><i class="sw2"></i>Path B (nudged)</span><span>Drag to rotate</span></div>
+          <div id="c-cap" aria-live="polite"></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="ctl">
+            <button class="btn pri" id="c-play" type="button">❚❚ Pause</button>
+            <button class="btn" id="c-restart" type="button">Restart</button>
+            <button class="btn" id="c-same" type="button" aria-pressed="false">Same start (no nudge)</button>
+            <label class="row">Nudge <input id="c-eps" type="range" min="2" max="12" value="9"/><output id="c-epsv">1e-9</output></label>
+            <label class="row">Speed <input id="c-spd" type="range" min="1" max="40" value="6"/><output id="c-spdv">6</output></label>
+            <label class="row">ρ (rho) <input id="c-rho" type="range" min="0.5" max="40" step="0.5" value="28"/><output id="c-rhov">28</output></label>
+            <label class="row">σ (sigma) <input id="c-sig" type="range" min="1" max="20" step="0.5" value="10"/><output id="c-sigv">10</output></label>
+            <label class="row">β (beta) <input id="c-bet" type="range" min="0.5" max="6" step="0.1" value="2.7"/><output id="c-betv">2.7</output></label>
+          </div>
+          <p class="note">Try ρ = 0.5 or 10: the system is not chaotic there, and the two paths settle together. Chaos starts around ρ ≈ 24.</p>
+        </div>
+      </div>
+      <div>
+        <div class="panel"><h4><span>MEASURED FROM THIS RUN</span></h4>
+          <table class="ro" id="c-ro"></table>
+        </div>
+        <div class="panel"><h4><span>GAP BETWEEN THE TWO PATHS</span><span>log scale</span></h4><canvas id="c-chart" aria-label="Separation between the two paths over time, log scale" role="img"></canvas></div>
+        <div class="panel"><details><summary>What this models, and what it doesn't</summary>
+          The Lorenz system (1963): three equations that came from a simplified model of heated air rising in a layer. They are integrated here with a fixed-step Runge-Kutta 4 method in ordinary double-precision numbers.<br><br>
+          It is not a weather forecast. It shows why forecasts of a chaotic system have a time limit: errors in the starting data grow roughly exponentially. The growth rate shown is an estimate from one run, so it varies a little. Nudges below about 1e-12 are close to the computer's own rounding, so do not read much into them.
+        </details></div>
+      </div>
+    </div>
+  </section>
 </div>
 <script type="module" src="/labs/neural-lab.js"></script>
+<script type="module" src="/labs/chaos-lab.js"></script>
 </body>
 </html>
