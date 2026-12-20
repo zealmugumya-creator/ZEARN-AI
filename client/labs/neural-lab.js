@@ -291,7 +291,7 @@ addEventListener('resize', resize);
 addEventListener('keydown', e => { if (S.mode !== 'learn' || $('lab').classList.contains('hidden')) return; if (e.key === 'ArrowRight') go(S.step + 1); if (e.key === 'ArrowLeft') go(S.step - 1); });
 
 function route() {
-  const lab = location.hash === '#neural', any = lab || location.hash === '#chaos';
+  const lab = location.hash === '#neural', any = lab || location.hash === '#chaos' || location.hash === '#blackhole';
   $('hub').classList.toggle('hidden', any); $('lab').classList.toggle('hidden', !lab); $('back').classList.toggle('hidden', !any);
   if (lab) { requestAnimationFrame(() => { resize(); S.step = 0; setMode('learn'); }); } else { clearInterval(S.auto); S.auto = null; S.training = false; try { speechSynthesis.cancel(); } catch {} }
 }

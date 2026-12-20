@@ -79,6 +79,11 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
 .ro td{padding:9px 12px;border-bottom:1px solid var(--line)}
 .ro td:last-child{text-align:right;font-family:var(--mono);color:var(--text)}
 .ro td:first-child{color:var(--dim)}
+.sel{flex:1;min-height:44px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px}
+#bh-rays,#bh-sky{height:min(86vw,400px);min-height:280px}
+#bh-sky{aspect-ratio:1/1;height:auto;max-height:420px;margin:0 auto;border-radius:12px}
+#bh-time{height:min(92vw,360px);min-height:300px}
+#bh-cap{min-height:4.2em;text-align:center;font-size:16px;font-weight:600;line-height:1.4;padding:8px 6px 2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -98,7 +103,7 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
         <p>Watch a tiny network learn XOR. Follow one signal, see the weights change, then break it by removing a hidden neuron.</p>
       </button>
       <button class="lab-card" id="open-chaos" type="button"><span class="badge live">Live</span><h3>Chaos theory</h3><p>The butterfly effect. Start two paths a billionth apart and watch them become completely different.</p></button>
-      <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Black holes &amp; lensing</h3><p>Light bending, event horizon, time dilation.</p></button>
+      <button class="lab-card" id="open-bh" type="button"><span class="badge live">Live</span><h3>Black holes &amp; lensing</h3><p>Shoot light past a black hole, see the lensed sky and its shadow, and watch time slow down.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Quantum waves</h3><p>Wave functions, superposition and measurement probability.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>Geometry &amp; dimensions</h3><p>Rotate and slice higher-dimensional shapes.</p></button>
       <button class="lab-card" type="button" disabled><span class="badge">Planned</span><h3>The human brain</h3><p>Explore regions and connections (NEUROCORE).</p></button>
@@ -195,8 +200,56 @@ summary{cursor:pointer;color:var(--text);min-height:32px}
       </div>
     </div>
   </section>
+
+  <section id="lab-bh" class="hidden">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="bh-t-rays" aria-selected="true" type="button">Light bending</button>
+      <button class="tab" role="tab" id="bh-t-sky" aria-selected="false" type="button">Lensed sky</button>
+      <button class="tab" role="tab" id="bh-t-time" aria-selected="false" type="button">Time</button>
+    </div>
+    <div class="cols">
+      <div>
+        <div class="stage">
+          <div class="kicker"><span>Black holes</span><span id="bh-rs"></span></div>
+          <h2 id="bh-title">LIGHT BENDING</h2>
+          <canvas id="bh-rays" aria-label="Light rays bending around a black hole" role="img"></canvas>
+          <canvas id="bh-sky" class="hidden" aria-label="Simulated view of the sky around a black hole" role="img"></canvas>
+          <canvas id="bh-time" class="hidden" aria-label="Two clocks and a chart of clock speed near a black hole" role="img"></canvas>
+          <div id="bh-cap" aria-live="polite"></div>
+        </div>
+        <div class="panel" style="margin-top:12px">
+          <div class="ctl">
+            <label class="row">Black hole <select id="bh-mass" class="sel"></select></label>
+            <div id="bh-c-rays" class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+              <label class="row">Ray height b <input id="bh-b" type="range" min="0.5" max="8" step="0.01" value="3.4"/><output id="bh-bv">3.40</output></label>
+              <button class="btn" id="bh-fan" type="button" aria-pressed="false">Show many rays</button>
+            </div>
+            <div id="bh-c-sky" class="row hidden" style="flex-direction:column;align-items:stretch;gap:8px">
+              <label class="row">Your distance <input id="bh-dist" type="range" min="3" max="100" step="1" value="20"/><output id="bh-distv">20</output></label>
+              <label class="row">Zoom <input id="bh-zoom" type="range" min="1.3" max="8" step="0.1" value="3.5"/><output id="bh-zoomv">3.5×</output></label>
+              <div class="row"><button class="btn" id="bh-mode" type="button">Show: stars</button><button class="btn" id="bh-src" type="button" aria-pressed="true">Star behind: on</button></div>
+            </div>
+            <div id="bh-c-time" class="row hidden" style="flex-direction:column;align-items:stretch;gap:8px">
+              <label class="row">Distance r <input id="bh-r" type="range" min="0" max="1000" step="1" value="500"/><output id="bh-rv">5.8</output></label>
+              <div class="row"><button class="btn" id="bh-r15" type="button">Photon sphere</button><button class="btn" id="bh-r3" type="button">Last stable orbit</button><button class="btn" id="bh-r101" type="button">Almost the horizon</button></div>
+            </div>
+          </div>
+          <p class="note" id="bh-hint"></p>
+        </div>
+      </div>
+      <div>
+        <div class="panel"><h4><span>MEASURED FROM THE EQUATIONS</span></h4><table class="ro" id="bh-ro"></table></div>
+        <div class="panel"><h4><span>REAL-WORLD CHECK</span></h4><p class="note" id="bh-real" style="font-size:13px"></p></div>
+        <div class="panel"><details><summary>What this models, and what it doesn't</summary>
+          A black hole that does not spin and has no charge (the Schwarzschild solution of general relativity). Light rays are computed from its exact null geodesics, and clock speeds from the exact formula for a clock held at rest. Lengths are in units of the Schwarzschild radius r<sub>s</sub> = 2GM/c², which is 2.95 km for every Sun of mass.<br><br>
+          Left out: spin (real black holes spin, which shifts and squashes the shadow), the glowing disc of gas around them, and light from the gas itself. The sky view uses a made-up star field, not real star positions. A clock held at rest near the hole would need an enormous rocket to stay there, and a falling observer feels nothing special at the horizon; the formula is for the held clock.
+        </details></div>
+      </div>
+    </div>
+  </section>
 </div>
 <script type="module" src="/labs/neural-lab.js"></script>
 <script type="module" src="/labs/chaos-lab.js"></script>
+<script type="module" src="/labs/bh-lab.js"></script>
 </body>
 </html>
