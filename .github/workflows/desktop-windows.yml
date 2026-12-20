@@ -41,6 +41,32 @@ jobs:
             desktop/src-tauri/target/release/zearn-desktop.exe
           if-no-files-found: error
 
+  # Attaches the freshly built, UNSIGNED installer to a pre-release so it can be downloaded without
+  # opening the Actions page (artifact downloads need a GitHub sign-in). Not self-updating, and marked
+  # --latest=false so it never replaces the signed updater release. Windows SmartScreen will warn.
+  preview-release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zearn-companion-windows
+          path: dist
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mapfile -t files < <(find dist -name '*.exe')
+          [ "${#files[@]}" -gt 0 ] || { echo "no exe found"; exit 1; }
+          gh release create "companion-preview-${{ github.run_number }}" "${files[@]}" \
+            --prerelease --latest=false \
+            --title "ZEARN companion preview ${{ github.run_number }}" \
+            --notes "Unsigned build of main at ${{ github.sha }}. Compiles and packages on a Windows runner; not yet tested on a real PC. Windows SmartScreen may warn: More info, then Run anyway."
+
   # Publishes a signed, self-updating release. Runs only on main, and only once the updater key exists:
   #  - desktop/updater-pubkey.txt (public key, committed)
   #  - TAURI_SIGNING_PRIVATE_KEY (GitHub secret, never in the repo or in chat)
